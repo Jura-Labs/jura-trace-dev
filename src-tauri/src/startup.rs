@@ -5,7 +5,7 @@
 //!
 //! - [`dirs_next_data_dir`] — early (pre-Tauri) data directory resolution
 //! - [`init_logging`] — dual stdout + file logging initialisation
-//! - [`kill_orphan_sidecars`] — SIGKILL any leftover `jura-sidecar` processes
+//! - [`kill_orphan_sidecars`] — SIGKILL leftover `jura-sidecar` processes no running Jura Trace owns
 //! - [`cleanup_stale_mei_dirs`] — remove stale PyInstaller `_MEI*` temp dirs
 //! - [`spawn_sidecar`] — spawn the PyInstaller sidecar binary via Tauri shell
 //! - [`wait_for_sidecar_ready`] — poll `/health/ready` with exponential back-off
