@@ -8,6 +8,10 @@ rust-version = "1.96"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/Jura-Labs/jura-trace-dev"
 homepage = "https://juralabs.org"
+# Never published to crates.io. It also makes about.toml's
+# `private = { ignore = true }` leave this crate out of the third-party
+# licence list; without it `cargo about` rejects our own AGPL licence.
+publish = false
 # With the introduction of the `gen-detectors` codegen binary (commit
 # 485856a), `cargo run` without a `--bin` flag can no longer pick a
 # default. Pin it to the main Tauri binary so `cargo tauri dev`,
