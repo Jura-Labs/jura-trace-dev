@@ -212,7 +212,7 @@ Once you are comfortable with the basics, explore the following:
 
 **Is Jura Trace free?**
 
-Yes. Jura Trace is published under the **AGPL-3.0-or-later** licence, which means it is free and open-source for everyone, including journalists, cultural institutions, community organisations, researchers, and individual professionals. Commercial use that complies with the AGPL's terms (in particular, the requirement to make modified source available if you operate the software as a network service) needs no additional licence. If your use case cannot meet the AGPL's terms, a commercial licence is available. See [`COMMERCIAL.md`](https://github.com/Jura-Labs/jura-trace/blob/main/COMMERCIAL.md) or email `licensing@juralabs.org`.
+Yes. Jura Trace is published under the **AGPL-3.0-or-later** licence, which means it is free and open-source for everyone, including journalists, cultural institutions, community organisations, researchers, and individual professionals.
 
 **Does Jura Trace need an internet connection?**
 

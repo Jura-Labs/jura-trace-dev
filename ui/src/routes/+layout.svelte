@@ -609,7 +609,7 @@
       </div>
       <!-- AGPL-3.0 §5(d) Appropriate Legal Notices -->
       <p class="mt-4 text-[0.7rem] leading-relaxed text-center muted-help">
-        Copyright &copy; 2025{new Date().getFullYear() > 2025 ? `–${new Date().getFullYear()}` : ''} Paul Griffiths, published by Jura Labs CIC.
+        Copyright &copy; 2025{new Date().getFullYear() > 2025 ? `–${new Date().getFullYear()}` : ''} Jura Labs CIC.
         Free software under
         <a
           href="/help/open-source"

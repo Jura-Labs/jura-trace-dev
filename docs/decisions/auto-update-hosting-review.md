@@ -324,7 +324,6 @@ Inspected via the GitHub MCP (`get_file_contents`) on 2026-06-18. The repo root 
 .github/ISSUE_TEMPLATE/
 .github/PULL_REQUEST_TEMPLATE.md
 CODE_OF_CONDUCT.md
-COMMERCIAL.md
 CONTRIBUTING.md
 GENAI_USE_POLICY.md
 GETTING_STARTED.md

@@ -152,13 +152,11 @@ and the command line" covers the same ground.
 
 ## Licence
 
-**AGPL-3.0-or-later** — free and open-source for anyone, including commercial use that complies with the AGPL's network-use clause and copyleft terms. See [`LICENSE`](LICENSE) for the full text.
-
-A commercial licence is available for use cases that cannot operate under the AGPL — for example, integration into closed-source products, internal modified deployments, or cases requiring contractual indemnification. See [`COMMERCIAL.md`](COMMERCIAL.md) for the process, or email `licensing@juralabs.org`.
+**AGPL-3.0-or-later**: free and open source for anyone, on the AGPL's terms. See [`LICENSE`](LICENSE) for the full text.
 
 **AI training:** the copyright holder asks that this source not be used as training data for ML/AI systems without written permission. That is a request, not a licence term; the licence is plain AGPL-3.0-or-later with nothing added. See [`TRAINING.md`](TRAINING.md) and [`NOTICE`](NOTICE).
 
-Copyright © 2025-2026 Paul Griffiths, published by Jura Labs CIC under perpetual royalty-free licence.
+Copyright © 2025-2026 Jura Labs Community Interest Company (Companies House 17117467).
 
 ## On the use of Generative AI in this codebase
 

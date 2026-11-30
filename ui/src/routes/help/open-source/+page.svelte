@@ -101,8 +101,8 @@
 
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 space-y-4">
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Copyright &copy; 2025&ndash;2026 Paul Griffiths, published by Jura Labs
-        Community Interest Company (UK, Companies House 17117467).
+        Copyright &copy; 2025&ndash;2026 Jura Labs Community Interest Company
+        (UK, Companies House 17117467).
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         This program is free software: you may redistribute it and/or modify it
@@ -115,8 +115,7 @@
           >GNU Affero General Public Licence</a
         >
         as published by the Free Software Foundation, either version 3 or (at your
-        option) any later version (AGPL-3.0-or-later). A commercial-licence path is
-        available on request.
+        option) any later version (AGPL-3.0-or-later).
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed font-medium">
         This program is distributed in the hope that it will be useful, but WITHOUT

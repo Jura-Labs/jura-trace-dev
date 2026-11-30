@@ -200,7 +200,7 @@ jobs:
           ---
 
           - **Privacy:** everything runs on your device. No telemetry, no accounts.
-          - **Licence:** [AGPL-3.0-or-later](https://github.com/Jura-Labs/jura-trace/blob/main/LICENSE) — free and open source, with a parallel commercial-licence path documented in [COMMERCIAL.md](https://github.com/Jura-Labs/jura-trace/blob/main/COMMERCIAL.md).
+          - **Licence:** [AGPL-3.0-or-later](https://github.com/Jura-Labs/jura-trace/blob/main/LICENSE): free and open source.
           - **Security:** [SECURITY.md](https://github.com/Jura-Labs/jura-trace/blob/main/SECURITY.md)
           - **Bugs:** [open an issue](https://github.com/Jura-Labs/jura-trace/issues/new/choose)
           - **General:** [hello@juralabs.org](mailto:hello@juralabs.org) • [juralabs.org](https://juralabs.org)

@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to Jura Trace — a local-first desktop application for forensic media verification, published as open-source public-interest infrastructure.
 
-Jura Trace is published under AGPL-3.0-or-later with a parallel commercial-licence path (see `LICENSE` and `COMMERCIAL.md`). The Contributor Licence Agreement below is what makes that dual-licensing model work.
+Jura Trace is published by Jura Labs CIC under AGPL-3.0-or-later (see `LICENSE` and `NOTICE`).
 
 ## How to contribute
 
@@ -18,27 +18,15 @@ Jura Trace is published under AGPL-3.0-or-later with a parallel commercial-licen
 - **Frontend:** SvelteKit 5 runes (`$state`, `$derived`), TailwindCSS, British spelling for user-facing text (American spelling acceptable in code identifiers for framework consistency).
 - **Commits** must pass the pre-commit hook: `cargo fmt`, `cargo check --all-targets`, `cargo clippy --all-targets -- -D warnings`, `svelte-check`, `npm test` (vitest). The hook lives in `.githooks/pre-commit` (tracked in the repo) but git does not enable it automatically. After cloning, run **`git config core.hooksPath .githooks`** once per clone to activate it. Without this step the hook is silently inert and commits with clippy/svelte-check failures will land.
 
-## Contributor Licence Agreement
+## Licensing your contribution
 
-To preserve the dual-licensing model that funds continued development, contributors must agree to the Jura Trace Contributor Licence Agreement before their contributions can be merged.
+By submitting a contribution, you confirm that:
 
-The CLA is short and standard. By submitting a contribution, you confirm that:
+1. **You wrote it yourself**, or you have permission from the original author to submit it. If your employer holds rights in your work, you have your employer's permission to contribute.
+2. **You license it under AGPL-3.0-or-later**, the same licence as the rest of Jura Trace.
+3. **Any third-party material in it** is properly attributed and under a licence compatible with AGPL-3.0-or-later.
 
-1. **You wrote the contribution yourself**, or you have permission from the original author to submit it. If your employer holds rights in your work, you have your employer's permission to contribute.
-2. **You grant Paul Griffiths (the copyright holder) a perpetual, worldwide, non-exclusive, royalty-free, irrevocable licence** to use, reproduce, modify, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute your contribution and any derivative works thereof.
-3. **You retain copyright** in your contribution; the licence above is a grant, not an assignment.
-4. **The grant includes the right to relicense** your contribution under any future open-source licence (for example, a future GPL revision) and **the right to license it commercially** as part of the dual-licensing model described in `COMMERCIAL.md`.
-5. **Your contribution is your original work** or properly attributed under a licence compatible with AGPL-3.0-or-later.
-
-This CLA is required because Jura Trace is published under AGPL-3.0-or-later with a parallel commercial-licence path. Without the CLA, every commercial-licence sale would require unanimous agreement from every contributor, which becomes impractical quickly.
-
-In practice, contributing means agreeing to the CLA. There is no separate document to sign at this stage; submitting a pull request is taken as agreement to the terms above.
-
-## What does NOT change
-
-- **Your copyright in your contribution** — you retain it.
-- **Your right to use your own contribution** elsewhere under any terms you wish — granting Paul a non-exclusive licence does not restrict your own use.
-- **The AGPL guarantees to users** — your contribution remains available under AGPL-3.0-or-later to every user, forever.
+You keep the copyright in your contribution. There is no separate agreement to sign.
 
 ## Code of conduct
 
@@ -59,7 +47,7 @@ Jura Trace is a forensic verification tool. The detection logic, signing flows, 
 
 ### Not acceptable
 
-- AI-only authorship without human substantive editing (creates ungrantable rights under the CLA above; potentially licence-pollutes the codebase)
+- AI-only authorship without human substantive editing (it may not be protected by copyright, so it cannot be licensed with certainty)
 - AI-generated changes to high-risk files (see list below) without explicit human review of every line
 - AI-suggested dependency upgrades accepted without checking the upstream changelog and the relevant advisory database
 - AI-generated security-research reports without a working reproducer
@@ -91,7 +79,7 @@ The pull-request template includes an `AI-Disclosure` section. Fill it in honest
 - For which parts of the change
 - What you manually verified
 
-Honest disclosure earns reviewer time; concealment is grounds for closure as a CLA violation.
+Honest disclosure earns reviewer time; concealment is grounds for closing the pull request.
 
 ### Why this is asymmetric
 

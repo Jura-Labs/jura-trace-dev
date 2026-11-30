@@ -434,14 +434,7 @@ This DPIA should be reviewed:
 
 ## Appendix B: Jura Trace Tier Relevance
 
-This DPIA is relevant to all tiers of Jura Trace. The core data processing described in this document is identical across tiers. The following tier-specific considerations apply:
-
-| Tier | Additional Considerations |
-|---|---|
-| **Community** (free, non-commercial) | No additional data processing beyond what is described in this DPIA. |
-| **Professional** (£199/year) | Report customisation adds organisation name, analyst name, and case reference to exported reports. These are entered by the operator and stored locally. Reverse image search (MONITOR Layer 2) sends a perceptual hash to TinEye or Google Vision via the operator's own API key — this is an external data transfer requiring separate consideration. |
-| **Team** (£79/seat/month) | Shared SQLite database on network storage may require additional access control assessment. Multiple operators accessing the same database increases the surface for unauthorised access to analysis results. |
-| **Enterprise** (from £6,000/year) | Optional cloud AI API (see Risk R8). Silent installer deployment via MDM/GPO should be covered by the organisation's existing software deployment DPIA or equivalent. Custom RAG knowledge base import does not involve personal data unless the organisation's corpus contains it. |
+This DPIA covers the single Community release of Jura Trace. Reverse image search, when an operator enables it with their own API key, sends a perceptual hash to the chosen provider; treat that as an external data transfer requiring separate consideration.
 
 ---
 
@@ -472,7 +465,7 @@ This DPIA is relevant to all tiers of Jura Trace. The core data processing descr
 **Vendor**: Juralabs Community Interest Company
 **Website**: https://juralabs.org
 **Product**: Jura Trace v0.9.0-rc.1
-**Licence**: AGPL-3.0-or-later (commercial licence available on request — see [`COMMERCIAL.md`](../../COMMERCIAL.md))
+**Licence**: AGPL-3.0-or-later
 
 For questions about this DPIA template or the data processing described herein, contact Jura Labs CIC via the website above.
 

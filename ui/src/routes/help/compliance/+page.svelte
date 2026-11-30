@@ -412,21 +412,10 @@
     </h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
       Jura Trace is licenced under the GNU Affero General Public License, version 3 or later.
-      You may use, study, modify, and redistribute the software for any purpose (including
-      commercial use), provided you comply with the AGPL's terms. The two requirements that
+      You may use, study, modify, and redistribute the software for any purpose, provided
+      you comply with the AGPL's terms. The two requirements that
       typically matter are: source disclosure if you operate a modified version as a hosted
       network service, and copyleft on any larger product that incorporates Jura Trace.
-    </p>
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      A separate <strong class="font-semibold text-text-light dark:text-text-dark">commercial licence</strong>
-      is available for organisations whose use case cannot operate under the AGPL, for
-      example, integration into closed-source products, internal modified deployments without
-      source release, or cases requiring contractual indemnification beyond what the AGPL
-      provides. Contact
-      <a
-        href="mailto:licensing@juralabs.org"
-        class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >licensing@juralabs.org</a> for the commercial-licence process.
     </p>
   </section>
 

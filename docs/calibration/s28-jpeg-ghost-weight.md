@@ -343,7 +343,7 @@ Three primary options, in order of preference:
 - **URL**: https://www.ee.columbia.edu/ln/dvmm/downloads/authsplcuncmp/
 - **Scale**: 363 images (183 authentic, 180 spliced)
 - **Licence**: CC-BY for academic/research use. Confirmed non-commercial clearance
-  consistent with Jura Trace PolyForm Noncommercial licence.
+  consistent with the licence at the time (since replaced by AGPL-3.0-or-later).
 - **Caveat**: Images are uncompressed PNG/TIFF — the authentic images were never JPEG
   compressed. This means JPEG Ghost scores will be 0.0 for authentic samples (PNG
   short-circuit in `jpeg_ghost.py` line 62–72). **Not suitable as-is** for
@@ -359,9 +359,8 @@ Three primary options, in order of preference:
   (ground-truth masks only; images via
   https://github.com/CasiaNuoDB/CASIA-CMFD/releases)
 - **Scale**: 7,491 images (1,701 authentic, 5,123 spliced, 667 copy-move)
-- **Licence**: **Research-only, NOT for commercial use.** Jura Trace is a commercial
-  product (PolyForm Noncommercial is a source-availability licence, not a
-  non-commercial product classification — Jura Labs CIC sells paid tiers). CASIA v2
+- **Licence**: **Research-only, NOT for commercial use.** Jura Trace is AGPL software that anyone may use commercially,
+  so its data must allow commercial use. CASIA v2
   cannot be used for production calibration, benchmark artefacts shipped with the
   product, or any evaluation whose output influences released code. **Do not
   download, do not use for "research benchmarks" tied to Jura Trace, do not cite in
@@ -406,11 +405,11 @@ plus 30 minutes runtime to generate 150 images.
 ### 5.2 Recommendation
 
 **Use Option 3 (synthetic local generator) for production calibration.** It is the
-only option that is licence-clean for a commercial product under the Option C
+only option that is licence-clean for AGPL software that anyone may use commercially under the Option C
 binding strategy.
 
 **Do NOT use Option 2 (CASIA v2)** — non-commercial licence, incompatible with
-Jura Trace as a commercial product. Rejected 2026-04-11. Any real-world splice
+Jura Trace, which is AGPL software that anyone may use commercially. Rejected 2026-04-11. Any real-world splice
 benchmark must source imagery with explicit commercial clearance.
 
 **Do not use Option 1 (Columbia Uncompressed)** as the primary authentic FP corpus —
@@ -427,7 +426,7 @@ the PNG short-circuit makes it structurally unsuitable.
 - [ ] If weight ≠ 0.5 is recommended, patch `src-tauri/src/lib.rs` line 685 and
       update the comment to cite this document.
 - [x] ~~Submit CASIA v2 research access form~~ — **rejected 2026-04-11**, CASIA v2
-      is non-commercial and Jura Trace is a commercial product.
+      is non-commercial and Jura Trace is AGPL software that anyone may use commercially.
 
 ---
 
@@ -546,7 +545,7 @@ Q ∈ {60, 70, 80, 90} applied a uniform quantisation that wiped the
 differential source-region ghost patterns JPEG Ghost is designed to
 detect. CASIA v2 was considered as a real-world alternative but **rejected
 2026-04-11** as a non-commercial-licence dataset incompatible with Jura
-Trace's commercial product status.
+Trace's AGPL licence, which allows commercial use.
 
 v2 rebuilds the synthetic corpus with four specific fixes targeting the
 v1 failure mode, while remaining fully CC-BY licence-clean:

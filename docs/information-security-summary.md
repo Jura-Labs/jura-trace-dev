@@ -33,13 +33,13 @@ contact: "security@juralabs.org"
 11. [Compliance Considerations](#10-compliance-considerations)
 12. [Logging and Monitoring](#11-logging-and-monitoring)
 13. [Incident Response](#12-incident-response)
-14. [Licence and Commercial Terms](#13-licence-and-commercial-terms)
+14. [Licence](#13-licence)
 
 ---
 
 ## Executive Summary
 
-Jura Trace is a local-first desktop application for content verification and protection. It runs entirely on the user's device. All processing — including forensic image analysis, C2PA signing, perceptual fingerprinting, invisible watermarking, and AI detection — occurs on-device. No content, metadata, or analysis result is transmitted to external servers as part of normal operation. The application stores data in a local SQLite database under the user's application data directory. Optional features that involve external communication (a version-update check and, at Professional tier and above, an opt-in reverse image search integration) are explicit user actions with no data shared with Juralabs. The architecture is designed to give organisations complete sovereignty over their content and analysis data.
+Jura Trace is a local-first desktop application for content verification and protection. It runs entirely on the user's device. All processing — including forensic image analysis, C2PA signing, perceptual fingerprinting, invisible watermarking, and AI detection — occurs on-device. No content, metadata, or analysis result is transmitted to external servers as part of normal operation. The application stores data in a local SQLite database under the user's application data directory. Optional features that involve external communication (a version-update check and, an opt-in reverse image search integration) are explicit user actions with no data shared with Juralabs. The architecture is designed to give organisations complete sovereignty over their content and analysis data.
 
 ---
 
@@ -158,7 +158,7 @@ The SQLite database is not encrypted at the application level. The data-at-rest 
 
 **Required for institutional deployment**: enable full-disk encryption on all devices running Jura Trace — FileVault (macOS, default since Catalina), BitLocker (Windows, default since 11 24H2), or LUKS or equivalent on Linux. This protects the database and all other local data transparently.
 
-**On application-level encryption** (SQLCipher and similar): we evaluated this and decided not to ship it. For a local-first application on a modern OS where FDE is default-on, application-level encryption adds passphrase-management UX cost without meaningfully reducing the realistic threat surface (malware running as the user can read either the database or the keychain that would hold the passphrase). If your deployment has a specific requirement that OS-level FDE cannot satisfy, contact us to discuss as a Custom Engineering deliverable.
+**On application-level encryption** (SQLCipher and similar): we evaluated this and decided not to ship it. For a local-first application on a modern OS where FDE is default-on, application-level encryption adds passphrase-management UX cost without meaningfully reducing the realistic threat surface (malware running as the user can read either the database or the keychain that would hold the passphrase).
 
 ### User account separation
 
@@ -193,7 +193,7 @@ Two features involve external network communication. Both require explicit user 
 
 **Auto-update check**: The application checks `juralabs.org/api/updates/` for new version information once a day at startup and when the user asks, falling back to GitHub Releases. This is a single HTTPS GET request. No user data, no file content, no analysis results, and no telemetry are transmitted. From v1.3.0 the request path contains the operating system, architecture, install type and current application version, and nothing else; releases up to v1.2.0 request a fixed `latest.json` that carries none of these. The update service keeps a daily count per platform and version, with no identifier of any kind. Standard network mode turns the automatic check off, for organisations that manage application updates centrally.
 
-**Reverse image search** (Professional tier and above, future): When enabled, Jura Trace can perform reverse image search via TinEye or Google Vision APIs. This feature requires the user to supply their own API credentials. Jura Trace sends a thumbnail-sized image crop (not the full file) to the configured API endpoint. Per-analysis consent is required. This feature is not enabled by default and is not available on the Community tier.
+**Reverse image search** (opt-in, with your own API key): When enabled, Jura Trace can perform reverse image search via TinEye or Google Vision APIs. This feature requires the user to supply their own API credentials. Jura Trace sends a thumbnail-sized image crop (not the full file) to the configured API endpoint. Per-analysis consent is required. This feature is not enabled by default and is not available on the Community tier.
 
 ### No telemetry
 
@@ -403,13 +403,11 @@ Jura Trace detects AI-generated content but does not itself generate AI content.
 
 The optional Ollama integration (LLaVA and Qwen2.5 models) runs locally. Juralabs does not operate these models as a service; the user operates them on their own device. Article 50 transparency obligations (disclosure that content is AI-generated) apply to the organisation using these features to generate content descriptions, not to Jura Trace as a tool.
 
-Organisations using Jura Trace verification reports in automated decision-making processes should assess their obligations under Article 14 (human oversight) of the EU AI Act. The application explicitly supports human oversight through its visual inspection checklist and signal agreement dashboard. An EU AI Act compliance report template is available from Professional tier upward.
+Organisations using Jura Trace verification reports in automated decision-making processes should assess their obligations under Article 14 (human oversight) of the EU AI Act. The application explicitly supports human oversight through its visual inspection checklist and signal agreement dashboard.
 
 ### AGPL-3.0-or-later
 
-Jura Trace is published under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). This licence is free and open-source for everyone, including journalists, researchers, NGOs, cultural institutions, and commercial users who can comply with the AGPL's terms. **Use cases that cannot comply with the AGPL (for example, integration into closed-source products or internal modified deployments without source disclosure) require a commercial licence.**
-
-Organisations deploying Jura Trace in a context that cannot meet the AGPL's network-use or copyleft requirements should contact `licensing@juralabs.org` to discuss a commercial licence. See [`COMMERCIAL.md`](../COMMERCIAL.md) for full details.
+Jura Trace is published under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). This licence is free and open source for everyone who complies with its terms.
 
 ### ISO 27001 considerations
 
@@ -488,41 +486,10 @@ The principal residual risk is unauthorised access to the local SQLite database 
 
 ---
 
-## 13. Licence and Commercial Terms
+## 13. Licence
 
-### Licence model
-
-Jura Trace uses a split-licence model: the same application software is available under two licence frameworks.
-
-**AGPL-3.0-or-later** (all tiers, free and open-source): Grants full use, modification, and redistribution of the software, subject to the AGPL's copyleft and network-use terms. No payment required for any use case that complies with those terms. This is not a trial — it is a permanent open-source licence for all users including journalism, education, research, NGO work, and cultural heritage.
-
-**Commercial licence** (available on request): Grants permission to use Jura Trace in contexts that cannot comply with the AGPL, such as integration into closed-source products or internal modified deployments. Commercial licences are issued by Paul Griffiths personally. Email `licensing@juralabs.org` or see [`COMMERCIAL.md`](../COMMERCIAL.md).
-
-### Tier summary for procurement
-
-| Tier | Price | Seats | Primary use case |
-|---|---|---|---|
-| Community | Free | 1 | Non-commercial (journalists, NGOs, cultural institutions, researchers) |
-| Professional | £199/year | 1 | Individual commercial practitioners |
-| Team | £79/seat/month (3–20 seats) | 3–20 | Small commercial teams |
-| Enterprise | From £6,000/year | Unlimited | Large organisations, institutional procurement |
-| Grant-Subsidised | £0 (by application) | Enterprise-equivalent | Public interest organisations with funding barriers |
-
-### Enterprise procurement
-
-Enterprise licences include:
-
-- Silent installer (MSI for Windows, PKG for macOS) with ADMX/MDM templates for Group Policy or Jamf/Intune deployment
-- Central TOML configuration file for organisation-wide defaults
-- Compliance documentation pack (DPIA template, this Information Security Summary, AGPL licence summary)
-- Auto-update management (automatic / notify-only / disabled for air-gapped deployments)
-- SLA-backed support (4-hour response for critical issues, named account contact)
-- Source code access for internal security audit purposes (contractual right under Enterprise licence)
-
-To initiate an Enterprise procurement discussion: security@juralabs.org or contact Juralabs Community Interest Company directly.
+Jura Trace is published by Jura Labs CIC under AGPL-3.0-or-later. It grants full use, modification and redistribution, subject to the AGPL's copyleft and network-use terms. There is one Community release, free for everyone, with no paid tiers.
 
 ---
 
-*Document version 1.0. Last updated 25 March 2026.*
-*Product version v0.9.0-rc.1.*
-*Juralabs Community Interest Company (UK). https://juralabs.org*
+*Jura Labs Community Interest Company (UK). https://juralabs.org*

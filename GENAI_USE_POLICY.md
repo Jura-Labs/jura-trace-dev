@@ -126,7 +126,6 @@ This policy is reviewed at minimum each major release and updated as the practic
 |---------|-------|
 | Questions about this policy | paul@juralabs.org |
 | Security concerns about AI-assisted code in this project | security@juralabs.org |
-| Commercial-use questions | licensing@juralabs.org |
 
 ---
 

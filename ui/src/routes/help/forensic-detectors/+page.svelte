@@ -218,8 +218,7 @@
       reference-fingerprint approach (Lukáš/Fridrich/Goljan 2006 §3) where
       individual camera sensors are pre-enrolled is appropriate for
       institutional workflows (museum collections, news-agency staff
-      equipment) and is offered as a separate Custom Engineering deliverable
-      rather than a default capability.
+      equipment) and is not part of the default checks.
     </p>
   </section>
 
