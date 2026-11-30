@@ -179,7 +179,7 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
         // v1.3 user group invitation (W48-17). The frontend opens the page in
         // the OS browser; the URL is a single constant in ui/src/lib/userGroup.ts.
         let join_user_group =
-            MenuItemBuilder::with_id("join-user-group", "Join the user group\u{2026}")
+            MenuItemBuilder::with_id("join-user-group", "Join the User Group\u{2026}")
                 .build(app)?;
         let search_help = MenuItemBuilder::with_id("search-help", "Search Help\u{2026}")
             .accelerator("CmdOrCtrl+Shift+F")
@@ -260,7 +260,7 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
         // v1.3 user group invitation (W48-17). The frontend opens the page in
         // the OS browser; the URL is a single constant in ui/src/lib/userGroup.ts.
         let join_user_group =
-            MenuItemBuilder::with_id("join-user-group", "Join the user group\u{2026}")
+            MenuItemBuilder::with_id("join-user-group", "Join the User Group\u{2026}")
                 .build(app)?;
         let search_help = MenuItemBuilder::with_id("search-help", "Search Help\u{2026}")
             .accelerator("CmdOrCtrl+Shift+F")

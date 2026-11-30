@@ -12,9 +12,9 @@ User group:
 
 - Using Jura Trace in your organisation? Join the user group and tell us
   how you use it: <https://juralabs.org/jura-trace/users>.
-- After updating to v1.3.0 a "What's new" screen shows this invitation
-  once, and the Help menu has a "Join the user group…" item with the same
-  link. Either one opens the page in your browser.
+- A "What's new" screen shows this invitation once, after updating to
+  v1.3.0 or on first run of a new install, and the Help menu has a "Join
+  the User Group…" item with the same link. Either one opens the page in your browser.
 
 Ollama is dropped:
 

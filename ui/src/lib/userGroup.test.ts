@@ -93,18 +93,28 @@ describe('isAtLeastRelease', () => {
 describe("What's new screen: shown once", () => {
   it('shows after updating an existing install to 1.3', () => {
     const s = memoryStorage();
-    expect(shouldShowWhatsNew({ wasOnboardedAtLaunch: true, appVersion: '1.3.0', storage: s })).toBe(true);
+    s.setItem('jura-onboarded', 'true');
+    expect(shouldShowWhatsNew({ appVersion: '1.3.0', storage: s })).toBe(true);
   });
 
-  it('does not show again once it has been shown or dismissed', () => {
+  it('shows once on the first run of a fresh 1.3 install', () => {
     const s = memoryStorage();
-    const gate = { wasOnboardedAtLaunch: true, appVersion: '1.3.0', storage: s };
+    expect(shouldShowWhatsNew({ appVersion: '1.3.0', storage: s })).toBe(true);
+    markWhatsNewSeen(s);
+    expect(shouldShowWhatsNew({ appVersion: '1.3.0', storage: s })).toBe(false);
+  });
+
+  it('never shows twice, once it has been shown or dismissed', () => {
+    const s = memoryStorage();
+    const gate = { appVersion: '1.3.0', storage: s };
     expect(shouldShowWhatsNew(gate)).toBe(true);
     markWhatsNewSeen(s);
     expect(shouldShowWhatsNew(gate)).toBe(false);
-    // Next launch, and the one after: still hidden.
+    // Next launch, and the one after, and a patch release: still hidden.
     expect(shouldShowWhatsNew({ ...gate })).toBe(false);
     expect(shouldShowWhatsNew({ ...gate, appVersion: '1.3.1' })).toBe(false);
+    markWhatsNewSeen(s);
+    expect(shouldShowWhatsNew(gate)).toBe(false);
   });
 
   it('stores one local flag and nothing else', () => {
@@ -113,21 +123,15 @@ describe("What's new screen: shown once", () => {
     expect([...s.data.entries()]).toEqual([[WHATS_NEW_SEEN_KEY, WHATS_NEW_RELEASE]]);
   });
 
-  it('does not show on a fresh install', () => {
-    expect(
-      shouldShowWhatsNew({ wasOnboardedAtLaunch: false, appVersion: '1.3.0', storage: memoryStorage() }),
-    ).toBe(false);
-  });
-
   it('does not show before 1.3 or in the browser dev build', () => {
     for (const v of ['1.2.0', '0.1.0-dev']) {
-      expect(shouldShowWhatsNew({ wasOnboardedAtLaunch: true, appVersion: v, storage: memoryStorage() })).toBe(false);
+      expect(shouldShowWhatsNew({ appVersion: v, storage: memoryStorage() })).toBe(false);
     }
   });
 
   it('does not show when storage is unavailable, so it can never nag', () => {
-    expect(shouldShowWhatsNew({ wasOnboardedAtLaunch: true, appVersion: '1.3.0', storage: throwingStorage })).toBe(false);
-    expect(shouldShowWhatsNew({ wasOnboardedAtLaunch: true, appVersion: '1.3.0', storage: null })).toBe(false);
+    expect(shouldShowWhatsNew({ appVersion: '1.3.0', storage: throwingStorage })).toBe(false);
+    expect(shouldShowWhatsNew({ appVersion: '1.3.0', storage: null })).toBe(false);
     expect(() => markWhatsNewSeen(throwingStorage)).not.toThrow();
     expect(() => markWhatsNewSeen(undefined)).not.toThrow();
   });

@@ -3,9 +3,10 @@
 /**
  * Opt-in user group invitation for Jura Trace (W48-17, v1.3.0).
  *
- * Two places carry the invitation: a "What's new" screen shown once after
- * updating to 1.3, and a Help menu item, "Join the user group…". Both open
- * the same page on juralabs.org in the user's default browser.
+ * Two places carry the invitation: a "What's new" screen shown once on 1.3
+ * (after updating, and on a fresh install's first run, in both cases after
+ * the setup wizard closes), and a Help menu item, "Join the User Group…".
+ * Both open the same page on juralabs.org in the user's default browser.
  *
  * What this module deliberately does NOT do:
  *
@@ -70,8 +71,6 @@ export function isAtLeastRelease(version: string | null | undefined): boolean {
 }
 
 export interface WhatsNewGate {
-  /** `jura-onboarded` was already set when the app started: an existing install. */
-  wasOnboardedAtLaunch: boolean;
   /** Version reported by the desktop runtime. */
   appVersion: string | null | undefined;
   storage: FlagStorage | null | undefined;
@@ -80,14 +79,14 @@ export interface WhatsNewGate {
 /**
  * Whether the 1.3 "What's new" screen should be shown on this launch.
  *
- * Shown only to an install that existed before this launch (so after an
- * update, not on a fresh install), running 1.3 or later, that has not seen
- * it. If storage cannot be read the screen is not shown: without storage the
+ * Shown to any install running 1.3 or later that has not seen it: after an
+ * update and on a fresh install's first run alike (Paul, 30 Nov 2026). The
+ * layout holds it back until onboarding and the setup wizard have closed.
+ * If storage cannot be read the screen is not shown: without storage the
  * dismissal could not be remembered and the screen would reappear on every
  * launch. The Help menu item is always there.
  */
 export function shouldShowWhatsNew(gate: WhatsNewGate): boolean {
-  if (!gate.wasOnboardedAtLaunch) return false;
   if (!isAtLeastRelease(gate.appVersion)) return false;
   if (!gate.storage) return false;
   try {

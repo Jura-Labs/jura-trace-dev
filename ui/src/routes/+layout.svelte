@@ -93,9 +93,6 @@
   });
 
   onMount(async () => {
-    // Read before anything below can set it: an existing install, not a fresh one.
-    const wasOnboardedAtLaunch = localStorage.getItem('jura-onboarded') !== null;
-
     const stored = localStorage.getItem('jura-dark-mode');
     // Treat absence or 'true' as dark (dark-first default)
     darkMode = stored === null ? true : stored === 'true';
@@ -184,11 +181,10 @@
     }
 
     // Decided only now, after the onboarding and setup-wizard flags are set:
-    // an update reopens the wizard, and the screen (and its "seen" flag)
-    // must wait until the wizard is closed, not flash up during the awaits
-    // above.
+    // a fresh install runs onboarding then the wizard, and an update reopens
+    // the wizard. The screen (and its "seen" flag) waits until both are
+    // closed, and must not flash up during the awaits above.
     whatsNewPending = shouldShowWhatsNew({
-      wasOnboardedAtLaunch,
       appVersion: reportedVersion,
       storage: localStorage,
     });
@@ -283,9 +279,6 @@
 
   function completeOnboarding() {
     localStorage.setItem('jura-onboarded', 'true');
-    // A fresh install does not get the "What's new" screen on a later
-    // launch; the invitation stays in the Help menu.
-    markWhatsNewSeen(localStorage);
     showOnboarding = false;
     // Show the setup wizard unless the user has already completed it
     if (!localStorage.getItem('jura-setup-complete')) {
