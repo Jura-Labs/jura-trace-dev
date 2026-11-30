@@ -545,7 +545,7 @@ Community release, with no paid tiers.
 
 ### Disconnected environments
 
-Jura Trace operates without internet access for all core functionality. To deploy in a fully disconnected environment:
+Checks run on the local machine. Signing contacts a timestamp server, and the update check and weather lookup need a network connection. To deploy in a disconnected environment:
 
 1. Disable the auto-updater by setting `"updates_enabled": false` in `config.json`.
 2. Pre-download and bundle any required ML models before deployment.

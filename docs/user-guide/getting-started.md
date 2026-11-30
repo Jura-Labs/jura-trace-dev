@@ -32,8 +32,6 @@ Jura Trace gives you two tools in one application.
 
 **VERIFY** analyses any file you receive or find online, giving you a trust score and a set of forensic signals that indicate whether the content has been manipulated or AI-generated. It checks for EXIF anomalies (inconsistencies in the file's recorded technical history), image splicing patterns, AI-generation signatures, embedded credentials, and more.
 
-The tagline is "Know What's Real" — that is the bedrock of what Jura Trace is built to help you do.
-
 Jura Trace is developed by **Juralabs Community Interest Company (UK)** and is published under the **AGPL-3.0-or-later** licence, free and open-source for anyone who can comply with its terms.
 
 ---

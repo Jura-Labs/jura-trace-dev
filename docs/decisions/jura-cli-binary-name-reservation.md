@@ -46,7 +46,7 @@ The decision is recorded here so any future change to the CLI binary name requir
 - Cross-platform binaries (mac / linux / windows), ~5 MB each
 - Independent auto-updater
 
-## What v1.1 ships (post-NLnet funding)
+## What v1.1 ships
 
 - `jura serve` headless mode (unlocks museum Linux deployment)
 - `jura batch <glob>` parallel verification with NDJSON output

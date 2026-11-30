@@ -14,7 +14,7 @@ The policy applies whether or not the project is currently funded by NLnet. Wher
 
 ### 1. Human responsibility is non-delegable
 
-AI tools may assist, but human contributors remain accountable for the correctness, security, reproducibility, and licensing of every contribution. Commits drafted by the maintainer's AI assistant are authored as `claude-trace` and carry a `Co-Authored-By` line, so the history shows what it drafted. A human reviews and signs off; a human is answerable.
+AI tools may assist, but human contributors remain accountable for the correctness, security, reproducibility, and licensing of every contribution. Commits drafted with the maintainer's AI assistant are marked, either by a `Co-Authored-By: Claude` line or by the `claude-trace` author name; older commits are not marked consistently. A human reviews and signs off; a human is answerable.
 
 ### 2. Architecture and design decisions are human-led
 

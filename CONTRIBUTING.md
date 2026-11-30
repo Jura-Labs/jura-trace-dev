@@ -1,6 +1,6 @@
 # Contributing to Jura Trace
 
-Thank you for your interest in contributing to Jura Trace — a local-first desktop application for forensic media verification, published as open-source public-interest infrastructure.
+Thank you for your interest in contributing to Jura Trace — a local-first desktop application that checks photos on your own laptop, published as open-source public-interest infrastructure.
 
 Jura Trace is published by Jura Labs CIC under AGPL-3.0-or-later (see `LICENSE` and `NOTICE`).
 

@@ -160,9 +160,9 @@ Copyright © 2025-2026 Jura Labs Community Interest Company (Companies House 171
 
 Jura Trace is developed by one maintainer (Paul Griffiths) with Anthropic's
 Claude as a coding and documentation assistant. Much of the code, tests and
-documentation is first drafted with Claude. Commits drafted by the assistant
-are authored as `claude-trace` and carry a `Co-Authored-By` line, so the
-history shows which work it drafted.
+documentation is first drafted with Claude. Work drafted with it is marked in
+the history, either by a `Co-Authored-By: Claude` line or by the
+`claude-trace` author name. Older commits are not marked consistently.
 
 **Decisions are the maintainer's.** Architecture (the Tauri / Rust / Python
 sidecar / SvelteKit structure, the signing modes, the trust-score weighting,

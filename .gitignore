@@ -276,3 +276,5 @@ CLAUDE.md
 local/
 docs/design/v1.2.0-*.md
 docs/development-workflow.md
+docs/design/fp-telemetry-*.md
+docs/compliance/dpia-phase-b-telemetry-supplement.md
