@@ -568,7 +568,7 @@ jobs:
       # file equal to the lock, so the versions are the same, and the lock also
       # pins the transitive dependencies with hashes (OpenSSF Scorecard,
       # Pinned-Dependencies). Like requirements-ci.txt it leaves out
-      # open-clip-torch and faster-whisper, which are lazy-loaded at runtime.
+      # open-clip-torch, which is lazy-loaded at runtime.
       # PyInstaller is a build tool, not a runtime dependency, so it has its
       # own hashed lock (6.x, constrained by the sidecar lock) in
       # .github/requirements/. One pip run for both, so a pin the two files

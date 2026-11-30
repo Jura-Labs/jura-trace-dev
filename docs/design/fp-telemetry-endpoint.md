@@ -291,7 +291,7 @@ Note: data that has already been included in a quarterly retrain batch (incorpor
 
 ### C.5 Non-warranty statement
 
-The telemetry feature is an investigative aid for model improvement, not a statement about the user's specific use case. Consistent with the pattern established in `sidecar/app/services/claim_checker.py`:
+The telemetry feature is an investigative aid for model improvement, not a statement about the user's specific use case:
 
 > False positive reports submitted via Jura Trace are used solely for the purpose of improving detection models in future releases. Submission of a report does not constitute a warranty, guarantee, or representation by Jura Labs CIC that the submitted analysis result was incorrect. Reports are reviewed in aggregate; individual reports are not evaluated, acted upon, or responded to.
 
@@ -597,4 +597,3 @@ The full response is captured at
 | `docs/compliance/dpia-template.md` | DPIA template; a telemetry supplement should be appended for Phase C |
 | `scripts/train_classifier.py` | Quarterly retrain pipeline; telemetry reports feed in as Phase C work |
 | `scripts/build_validation_test_set.py` | Held-out validation set; must be re-evaluated after each retrain |
-| `sidecar/app/services/claim_checker.py` | Non-warranty notice pattern (lines 104–113) |

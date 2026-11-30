@@ -28,7 +28,7 @@
 
 **Release workflow is thorough.** The 4-platform matrix with `fail-fast: false`, draft-then-publish pattern, SHA-256 checksum generation, and `latest.json` auto-updater manifest is more than most small desktop projects produce. The environment gate on `publish-release` is a meaningful safety check.
 
-**Graceful degradation architecture.** The sidecar-offline path, optional CLIP/Ollama, and FFmpeg detection pattern mean the app continues working when components are absent. This is the right design for a local-first tool aimed at non-technical users.
+**Graceful degradation architecture.** The sidecar-offline path, optional CLIP, and FFmpeg detection pattern mean the app continues working when components are absent. This is the right design for a local-first tool aimed at non-technical users.
 
 **Test coverage is meaningful.** 235 Rust tests, 308 Python tests, and type-checking at every layer catch real regressions. The CI test suite has already caught issues (the Sprint 15 cargo fmt failure). This investment pays off.
 
@@ -82,7 +82,7 @@ Document `JURA_SIDECAR_KEY`, `JURA_DB_PATH`, `JURA_MODELS_DIR`, and `JURA_KB_DIR
 
 #### H5 — Fix Linux release build: pin requirements-ci.txt explicitly
 
-The `requirements-ci.txt` file must explicitly exclude `open-clip-torch` and `faster-whisper` (both are gracefully-degraded optional dependencies). If it is not present or is incomplete, the Linux PyInstaller freeze will OOM or timeout. Verify this file exists and is correct.
+The `requirements-ci.txt` file must explicitly exclude `open-clip-torch` (a gracefully-degraded optional dependency). If it is not present or is incomplete, the Linux PyInstaller freeze will OOM or timeout. Verify this file exists and is correct.
 
 ### Priority: Medium
 
@@ -241,7 +241,7 @@ clean:
 	cd ui && rm -rf node_modules .svelte-kit build
 	cd src-tauri && cargo clean
 
-# ── Docker (sidecar + Ollama local stack) ─────────────────────────────────────
+# ── Docker (sidecar local stack) ──────────────────────────────────────────────
 
 docker-up:
 	docker compose up -d
@@ -625,7 +625,6 @@ The layers communicate as follows:
 - UI → Rust: Tauri IPC (`invoke('command_name', { args })`)
 - Rust → Sidecar: HTTP POST to `http://127.0.0.1:$PORT` with `X-Jura-API-Key` header, where `$PORT` is the ephemeral port `AppState.sidecar_port` picked at startup (Option C, May 2026). In `make dev` (manual `uvicorn`) the port is whatever you start uvicorn on — defaults to 8200 for convenience.
 - Rust → DB: direct `Db` struct method calls (no network)
-- Sidecar → Ollama: HTTP POST to `http://127.0.0.1:11434` (optional)
 
 ### Running the development environment
 

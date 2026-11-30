@@ -75,7 +75,6 @@ v1.0.0 (public release, June 2026)
 - Image forensics: Error Level Analysis, noise patterns, metadata anomalies
 - Deepfake detection: local classifier scoring (a gradient-boosted model
   ensembled with UnivFD, plus CLIP zero-shot), not a language model
-- Claim checking *(planned)*: source-grounded credibility assessment
 - Provenance reading: Verify C2PA provenance manifests on any file
 
 **No language model is in the verdict pipeline.** Every verdict comes from the

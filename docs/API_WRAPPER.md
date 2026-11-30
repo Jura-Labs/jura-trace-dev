@@ -257,7 +257,6 @@ All paths are under `http://127.0.0.1:8300`. Upload routes take
 | `POST /api/v1/protect/fingerprint` | Perceptual hashes of an image |
 | `POST /api/v1/protect/watermark/embed` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404` |
 | `POST /api/v1/protect/watermark/extract` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404` |
-| `POST /api/v1/claims/check` | Check a claim against the knowledge base; normally `503` |
 | `GET /api/v1/stats` | Counts from the local database |
 | `POST /api/v1/auth/keys` | Create a key |
 | `GET /api/v1/auth/keys` | List keys |
@@ -412,16 +411,6 @@ are compiled out: the paths return `404` and the OpenAPI document does not
 list them. The code is kept behind the `watermark` Cargo feature, which is
 off.
 
-### POST /api/v1/claims/check
-
-```json
-{ "claim": "The photograph was taken in 2023.", "context": "optional text" }
-```
-
-Passes the claim to the sidecar's claim checker, which needs a local Ollama
-model. Jura Trace does not install Ollama, so on a normal installation this
-returns `503 ServiceUnavailable`. Do not build on it.
-
 ### GET /api/v1/stats
 
 ```json
@@ -548,8 +537,11 @@ inside their objects, which makes responses large.
 
 `aiGenerator` names the generator when the file's Content Credentials declare
 one. Video and audio analysis was withdrawn from v1.0, so `videoMetadata`,
-`audioMetadata`, `videoDeepfakeResult`, `transcriptionResult`,
-`claimCheckResult` and `claimVerdict` are normally `null`.
+`audioMetadata`, `videoDeepfakeResult`, `transcriptionResult` and
+`claimVerdict` are normally `null`. **(Unreleased)** `claimCheckResult` and
+`aiDescription` are no longer in the result, and `POST /api/v1/claims/check`
+is gone (`404`): claim checking and image description depended on Ollama,
+which Jura Trace no longer supports.
 
 The full schema of each object is in `src-tauri/src/verify/types.rs` and
 `src-tauri/src/sidecar.rs`, and mirrored for TypeScript in

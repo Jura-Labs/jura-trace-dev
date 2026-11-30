@@ -179,17 +179,6 @@ New-NetFirewallRule -DisplayName "Jura Trace Sidecar" `
   -Description "Jura Trace ML analysis sidecar (loopback only)"
 ```
 
-The optional Ollama integration uses port `11434` on the same loopback interface. If you are deploying Ollama alongside Jura Trace:
-
-```powershell
-New-NetFirewallRule -DisplayName "Jura Trace Ollama" `
-  -Direction Inbound -Protocol TCP -LocalPort 11434 `
-  -Action Allow -Profile Private `
-  -Description "Ollama LLM runtime for Jura Trace optional AI features (localhost only)"
-```
-
-Ollama is not required for core Jura Trace functionality. It enables optional Tier 3 image descriptions and RAG claim verification only.
-
 ---
 
 ## FFmpeg deployment
@@ -306,9 +295,8 @@ Jura Trace is a local-first application. All processing occurs on-device. The ta
 | Port | Protocol | Binding | Purpose | Required |
 |---|---|---|---|---|
 | 8200 | TCP | 127.0.0.1 (loopback) | ML sidecar communication | Yes (forensic features) |
-| 11434 | TCP | 127.0.0.1 (loopback) | Ollama LLM runtime | No (optional AI features) |
 
-No external network access is required for core functionality. Both ports bind exclusively to the loopback interface — traffic cannot originate from or reach external hosts.
+No external network access is required for core functionality. The port binds exclusively to the loopback interface — traffic cannot originate from or reach external hosts.
 
 **Optional outbound access** (not enabled by default, not required in the pilot release):
 

@@ -37,8 +37,7 @@ distribution. This file does that.
 Scope: only components that are actually shipped inside the installer are listed.
 Build-time-only tooling (test frameworks, bundlers, linters) and ML libraries
 explicitly excluded from the frozen sidecar binary (torch, torchvision,
-open_clip runtime, timm, transformers, faster-whisper, ctranslate2,
-invisible-watermark) are NOT distributed and are therefore not reproduced here.
+open_clip runtime, timm, transformers, invisible-watermark) are NOT distributed and are therefore not reproduced here.
 
 Authoritative artefact: the per-component inventory below is a curated summary.
 The exhaustive, per-package licence texts with exact copyright holders are
@@ -145,7 +144,7 @@ LICENCE ELECTIONS (recorded for the dual-licensed packages above):
 ================================================================================
 
 Only the libraries in the frozen ONNX/CI build are shipped. The heavyweight
-ML stack (torch, open_clip runtime, transformers, faster-whisper, etc.) is
+ML stack (torch, open_clip runtime, transformers, etc.) is
 excluded by jura-sidecar.spec and is NOT distributed.
 
   fastapi, starlette, pydantic, pydantic-core, python-multipart  MIT / Apache-2.0

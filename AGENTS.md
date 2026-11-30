@@ -104,8 +104,7 @@ Four-layer local-first stack. See `docs/ARCHITECTURE.md` for the full diagram an
 1. **Tauri v2 desktop shell** (Rust) — macOS / Windows / Linux.
 2. **SvelteKit 5 frontend** on port 1420 — tabs: Protect, Verify, Monitor, Settings, Help. Communicates with Rust via Tauri IPC.
 3. **Rust core engine** — C2PA signing/verification, perceptual fingerprinting, EXIF anomaly + MakerNote authenticity, format routing, DWT-DCT-SVD watermarking, video/audio metadata, SQLite database, Axum REST API on port 8300.
-4. **Python ML sidecar** (FastAPI) on port 8200 — image forensics (ELA, noise, copy-move, NPR, chromatic aberration, JPEG ghost, segmented ELA, shadow consistency, colour temperature, splice boundary), GBM deepfake classifier, CLIP ViT-B/32 + UnivFD zero-shot AI detection, RAG claim checker, watermark embed/extract, video frame extraction, video deepfake (per-frame + temporal), audio/video transcription via faster-whisper.
-5. **Ollama** on port 11434 (optional) — LLaVA for Tier 3 descriptions, Qwen2.5 for RAG claim verification.
+4. **Python ML sidecar** (FastAPI) on port 8200 — image forensics (ELA, noise, copy-move, NPR, chromatic aberration, JPEG ghost, segmented ELA, shadow consistency, colour temperature, splice boundary), GBM deepfake classifier, CLIP ViT-B/32 + UnivFD zero-shot AI detection, watermark embed/extract, video frame extraction, video deepfake (per-frame + temporal).
 
 ## Tech Stack
 
@@ -114,10 +113,9 @@ Four-layer local-first stack. See `docs/ARCHITECTURE.md` for the full diagram an
 | Desktop shell | Tauri v2 (Rust) |
 | Frontend | SvelteKit 5 + TailwindCSS (SPA mode, static adapter, Svelte 5 runes) |
 | Core engine | Rust (c2pa-rs, rusqlite, image_hasher, reqwest) |
-| Auto-catalogue | Tier 1: EXIF (Rust), Tier 2: CLIP/ONNX (optional), Tier 3: Ollama (optional) |
+| Auto-catalogue | Tier 1: EXIF (Rust), Tier 2: CLIP/ONNX (optional) |
 | ML sidecar | Python 3.13 + FastAPI (ELA, noise, copy-move, deepfake, NPR, chromatic aberration, JPEG ghost, segmented ELA, shadow consistency, colour temperature, splice boundary, CLIP detection, watermark embed/extract, video metadata, audio metadata, video frame extraction, video deepfake per-frame analysis) |
 | CLIP detection | open_clip ViT-B/32 — optional (~350 MB, lazy-loaded, graceful degradation) |
-| LLM runtime | Ollama — optional (LLaVA for Tier 3 descriptions, Qwen2.5 for RAG claim verification) |
 | Database | SQLite (via rusqlite in Rust) |
 
 ## Development Commands
@@ -293,9 +291,9 @@ Top-level entry points and non-obvious files. Sidecar services live under `sidec
 
 1. **Local-first**: All analysis of user content on-device. No telemetry. Five outbound calls exist and none carries a user's file: the update check and the weather lookup (both Enhanced mode only), a URL the user pastes, the Swagger UI assets on the local API docs page, and the RFC3161 timestamp on signing, which sends a hash derived from the file and is NOT gated by network mode. Never write "no cloud calls" or "nothing leaves the device"; see BL-CLAIM-001.
 2. **Rust for core**: C2PA, hashing, EXIF analysis, file I/O in Rust for performance.
-3. **Python for ML**: Image forensics, deepfake detection, RAG in Python sidecar.
+3. **Python for ML**: Image forensics and deepfake detection in the Python sidecar.
 4. **Graceful degradation**: Sidecar offline = forensics skipped, app still works.
-5. **Tiered AI**: Core features work without AI. CLIP tagging is optional download. Ollama is optional enhancement.
+5. **Tiered AI**: Core features work without AI. CLIP tagging is optional download. No language model is used.
 6. **SvelteKit for UI**: SPA mode via static adapter for Tauri webview. Svelte 5 runes ($state, $derived).
 
 ## Current Status

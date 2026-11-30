@@ -60,8 +60,6 @@ Jura Trace is developed by **Juralabs Community Interest Company (UK)** and is p
 The core features of Jura Trace work without any additional software. The following are optional and unlock additional capabilities:
 
 - **FFmpeg** — required for video and audio file analysis. Without it, image and document verification still works fully.
-- **Ollama** — required for AI-powered claim checking and image description. Without it, all other forensic analysis still runs.
-- **Internet connection** — only required for downloading optional Ollama models on first use. All analysis is local.
 
 ---
 
@@ -83,7 +81,7 @@ When you open Jura Trace for the first time, you will see the onboarding screen.
 
 ### Step 1 — Check service status
 
-Open **SETTINGS** from the navigation bar. Scroll to the 'Services' section. You will see the status of the optional ML analysis service (the forensics engine) and Ollama (the local AI engine).
+Open **SETTINGS** from the navigation bar. Scroll to the 'Services' section. You will see the status of the ML analysis service (the forensics engine).
 
 - A green indicator means the service is running and available.
 - A grey indicator means the service is not running. Core features still work — forensic analysis will be skipped.
@@ -216,7 +214,7 @@ Yes. Jura Trace is published under the **AGPL-3.0-or-later** licence, which mean
 
 **Does Jura Trace need an internet connection?**
 
-No. All analysis runs locally on your device. The only time an internet connection is used is when downloading optional AI models (Ollama) for the first time — and even that is a one-time download. Once models are downloaded, Jura Trace works completely offline.
+No. All analysis runs locally on your device, with no model to download. A few optional network calls exist (an update check, a timestamp when you sign, a URL you ask it to fetch, and a weather lookup); the README lists each one and how to turn it off.
 
 **What file formats does it support?**
 

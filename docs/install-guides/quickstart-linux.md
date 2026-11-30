@@ -56,7 +56,6 @@ Requires Ubuntu 22.04 or later (or equivalent). Ubuntu 20.04 is not supported.
 |---|---|
 | Image and document analysis | Nothing — works immediately |
 | Video and audio analysis | `sudo apt install ffmpeg` |
-| AI-assisted descriptions | Ollama — download from ollama.com |
 
 Full documentation: click **Help** inside the app.
 

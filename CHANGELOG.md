@@ -8,6 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Ollama is dropped:
+
+- Jura Trace no longer talks to Ollama, and nothing in it needs a language
+  model. Claim checking, AI image descriptions and Read Text (all switched
+  off since v1.0) are removed from the app, the analysis engine and the
+  help pages, with the Ollama settings, model downloads and install
+  buttons, the deployment profiles that only stored Ollama settings, and
+  the Ollama port in the app's content security policy.
+- The REST API: `POST /api/v1/claims/check` is gone (`404`; it returned
+  `503` on every normal install), and the verification result no longer
+  has `claimCheckResult` or `aiDescription`. Both were always `null`.
+- The analysis engine's `/health` no longer reports `ollama`,
+  `ollama_models` or the `rag` capability.
+
 The update check:
 
 - The update check now tells the update service which platform it is on

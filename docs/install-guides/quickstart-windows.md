@@ -36,7 +36,6 @@
 |---|---|
 | Image and document analysis | Nothing — works immediately |
 | Video and audio analysis | FFmpeg — see **Settings** for the download link |
-| AI-assisted descriptions | Ollama — download from ollama.com |
 
 Full documentation: click **Help** inside the app.
 
