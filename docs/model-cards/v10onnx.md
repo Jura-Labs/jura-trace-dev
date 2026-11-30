@@ -153,7 +153,8 @@ maps them to the public labels used here.
 How each part was collected and under what licence or consent is not yet
 written up publicly, so this card makes no claim that it was collected with
 consent or under licence. The demographic make-up of the corpus has not been
-measured with human annotation (section 6.5).
+measured with human annotation (section 6.5). The scripts that collected the corpus are not in the public source; the
+scripts that train and evaluate the model from a local copy are in `scripts/`.
 
 ## 6. Evaluation
 

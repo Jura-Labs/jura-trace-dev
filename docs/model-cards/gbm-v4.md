@@ -109,7 +109,8 @@ generator names are withheld from public documentation (commit `773411b5`).
 
 **Gaps.** The corpus is not published, and how each part was collected and
 under what licence or consent is not yet written up publicly. This card
-makes no claim either way. The training metadata records no augmentation
+makes no claim either way. The scripts that collected the corpus are not in the public source; the
+scripts that train and evaluate the model from a local copy are in `scripts/`. The training metadata records no augmentation
 for platform forwarding or file formats; those were added for the UnivFD
 probe.
 
