@@ -109,17 +109,14 @@ produced.
 
 The C2PA module tests include the test vectors in `test-vectors/` (OpenAI,
 Google Pixel with an expired certificate, c2pa-rs reference PNG, tampered,
-stripped, unsigned, and Trace-signed JPEG and PNG), the BL-C2PA-004
+stripped, unsigned, and Trace-signed JPEG and PNG), the
 unsigned-bytes calibration on Trace-signed JPEG, PNG, TIFF and WebP files,
 and the Published-mode action tests.
 
 Two further checks were run locally and are not in the test suite:
 
-- The two exclusion layouts from BL-C2PA-004 were rebuilt on both versions.
-  Trace flags both as leaving part of the image unsigned, on 0.91.3 and on
-  0.92.3. c2pa-rs 0.92.3, like 0.91.3, reports only the informational
-  `assertion.dataHash.additionalExclusionsPresent` for the second layout,
-  so Trace's own check is still needed.
+- Trace's check for a data hash that leaves part of the image unsigned was
+  re-run on both versions and flags the same files on 0.91.3 and 0.92.3.
 - The bytes excluded by the data hash, and the size of the manifest store,
   were recorded for every signed file below. They are identical on both
   versions, so the JSON path Trace reads them from did not change.
