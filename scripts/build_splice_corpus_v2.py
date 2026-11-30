@@ -35,8 +35,8 @@ v2 improvements over scripts/build_splice_corpus.py (v1):
 Licence: uses only COCO (CC-BY 4.0), Open Images (CC-BY 2.0), and
 Flickr30k (non-commercial cleared under Option C corpus strategy — see
 docs/decisions/option-c-corpus-strategy.md). CASIA v1/v2 and other
-research-only datasets are explicitly rejected — Jura Trace is a
-commercial product and requires commercial-use-cleared training data.
+research-only datasets are explicitly rejected — Jura Trace is
+AGPL software that anyone may use commercially and requires commercial-use-cleared training data.
 
 Output: models/splice_calibration_150_v2/
   spliced/      — synthetic forgeries with preserved JPEG ghost patterns
@@ -582,8 +582,8 @@ def build_corpus(corpus_dir: Path, output_dir: Path, count: int, seed: int) -> N
             "All source images are from COCO (CC-BY 4.0) and Flickr30k "
             "(non-commercial cleared under Option C). Generated composites "
             "are derivative works under CC-BY. CASIA v1/v2 and other "
-            "research-only datasets are NOT used — Jura Trace is a "
-            "commercial product."
+            "research-only datasets are NOT used — Jura Trace is "
+            "AGPL software that anyone may use commercially."
         ),
         "images": labels,
     }

@@ -116,7 +116,7 @@ async function injectMockResult(page: import('@playwright/test').Page) {
 }
 
 // Video deepfake analysis is dropped from v1.0 (JTV-138, 2 May 2026) — see
-// CHANGELOG.md and `project_v1_video_audio_drop.md`. The verify page now
+// CHANGELOG.md and an internal decision note. The verify page now
 // renders a "Planned — v1.0.x" banner on video files instead of the timeline,
 // so these timeline / accordion / aggregate-verdict tests are skipped at the
 // describe level. Re-enable as part of JTV-139 (v1.0.1 video re-add) once

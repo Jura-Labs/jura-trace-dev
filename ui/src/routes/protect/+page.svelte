@@ -1200,8 +1200,8 @@
        "Content Credentials" Adobe trademark, clarify the actual
        conformance status (Validator-submitted / Generator-deferred),
        and name the active signing mode at the point of disclosure.
-       Cross-reference: project_c2pa_conformance_gate1.md +
-       project_c2pa_validator_feedback.md. -->
+       Cross-reference: an internal decision note +
+       an internal decision note. -->
   <div
     role="note"
     class="rounded-lg border border-amber/40 bg-amber/10 dark:bg-amber/5 px-4 py-3 text-sm text-amber-dark dark:text-amber-light leading-relaxed"

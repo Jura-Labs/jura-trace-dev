@@ -10,7 +10,7 @@ phase: Phase A (v1.0 launch prep — see CHANGELOG.md)
 Jura Trace is a local-first desktop application for content verification and protection. All processing runs on-device. No data leaves your machine. This guide covers system requirements, installation, optional component setup, and institutional deployment configuration.
 
 **Developed by**: Juralabs Community Interest Company (UK) — https://juralabs.org
-**Licence**: AGPL-3.0-or-later (commercial licence available — see [`COMMERCIAL.md`](../COMMERCIAL.md))
+**Licence**: AGPL-3.0-or-later 
 **Current version**: see [`CHANGELOG.md`](../CHANGELOG.md) for the latest release
 
 ---
@@ -538,22 +538,14 @@ Jura-Trace_x.x.x_x64-setup.exe /S
 
 For Intune, SCCM/MECM, and Group Policy deployment, see [`docs/install-guides/windows-it-deployment.md`](./install-guides/windows-it-deployment.md).
 
-### Licence tiers
+### Licence
 
-Jura Trace operates under a tiered licence structure:
-
-| Tier         | Codename | Use case                                      |
-|--------------|----------|-----------------------------------------------|
-| Community    | Flint    | Individual, non-commercial use — free         |
-| Professional | Stratum  | Individual professionals and researchers      |
-| Team         | Geode    | Small teams and cultural organisations        |
-| Enterprise   | Bedrock  | Large institutions, multi-site deployments    |
-
-Jura Trace is free and open-source under the AGPL-3.0-or-later licence for all tiers. Professional, Team, and Enterprise tiers include additional capabilities and support. A commercial licence is available for use cases that cannot operate under the AGPL. Contact sales@juralabs.org for pricing.
+Jura Trace is free and open source under AGPL-3.0-or-later. There is one
+Community release, with no paid tiers.
 
 ### Disconnected environments
 
-Jura Trace operates without internet access for all core functionality. To deploy in a fully disconnected environment:
+Checks run on the local machine. Signing contacts a timestamp server, and the update check and weather lookup need a network connection. To deploy in a disconnected environment:
 
 1. Disable the auto-updater by setting `"updates_enabled": false` in `config.json`.
 2. Pre-download and bundle any required ML models before deployment.
@@ -599,7 +591,7 @@ The SQLite database is not encrypted at the application level. The data-at-rest 
 1. **OS-level full-disk encryption** — FileVault (macOS, default since Catalina), BitLocker (Windows, default since 11 24H2), or LUKS or equivalent on Linux. Protects all local data transparently. Institutional deployments must verify FDE is enabled.
 2. **User account separation** — Ensure each user has a separate OS account. The database resides in the user's application data directory and is not accessible to other standard users.
 
-Application-level encryption (SQLCipher and similar) was evaluated and not adopted. Rationale: on a local-first application running on a modern OS where FDE is default-on, application-level encryption adds passphrase-management UX cost without meaningfully reducing the realistic threat surface — malware running as the user can read either the database or the keychain that would hold the passphrase. If a deployment has a specific requirement that OS-level FDE cannot satisfy, contact us to discuss as a Custom Engineering deliverable.
+Application-level encryption (SQLCipher and similar) was evaluated and not adopted. Rationale: on a local-first application running on a modern OS where FDE is default-on, application-level encryption adds passphrase-management UX cost without meaningfully reducing the realistic threat surface — malware running as the user can read either the database or the keychain that would hold the passphrase.
 
 ---
 

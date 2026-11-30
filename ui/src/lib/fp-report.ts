@@ -2,7 +2,7 @@
 
 /**
  * False-positive report — Tier 1 payload helpers for the clipboard-then-email
- * pattern locked under `project_fp_report_v1_locked.md`.
+ * pattern locked under an internal decision note.
  *
  * # Why this exists
  *

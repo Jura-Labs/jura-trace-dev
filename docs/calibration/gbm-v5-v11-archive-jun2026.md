@@ -50,7 +50,7 @@ Total corpus: **113,760 images**.
 
 The AVIF + low-res augmentation was generated from 4,985 AI sources × 5 variants = 24,175 variants (150 skipped at MIN_SHORT_SIDE_PX < 256) and from 6,648 authentic sources × 5 variants = 33,240 variants (480 CelebA samples skipped at < 256 px short side; ~256 large Xmas-2021 _DSC photos skipped above 20 MB file-size cap). Stratification was balanced across labels for every variant to prevent format-as-label confound.
 
-Storage path on the development USB: `/Volumes/MAC SSD/Training Data/corpus/`. Subdir layout, augmentation script, manifest format and idempotency rules are documented in the agent project memory `project_v11_avif_lowres_aug.md`.
+Storage path on the development USB: `/Volumes/MAC SSD/Training Data/corpus/`. Subdir layout, augmentation script, manifest format and idempotency rules are documented in the agent.
 
 ---
 
@@ -304,7 +304,7 @@ Next ML interventions, in priority order:
 1. **GBM v5b** (v1.0.1). Asymmetric augmentation: add hard-negative AI samples specifically at AVIF q=60/q=80 and JPEG q=95 carriers, do not add the matched authentic augmentation at those carriers. Combined with feature pruning of `jpeg_ghost_*` and `dct_*` features. Target: lift Thai-photo cross-carrier to ≥ 0.70 without regressing the FP ceiling.
 2. **UnivFD v11b** (v1.0.1 or v1.0.2). Same hard-negative mining strategy applied to the CLIP probe training set. Same target.
 3. **Ensemble down-weighting** (v1.0.1). Sidecar-level change: down-weight low-confidence GBM and UnivFD votes in `compute_trust`, lift the weight of the 11 non-model forensic detectors when the models are uncertain. No retraining required; cheapest intervention.
-4. **Track 3 Global Majority handset corpus** (v1.1). ~1,000 outstanding photos per the original Sprint 28 audit. Materialises a different class of corpus expansion than the Thai-photo work. Reframed as corpus-acquisition-first per `project_v10_retrain_committed.md`.
+4. **Track 3 Global Majority handset corpus** (v1.1). ~1,000 outstanding photos per the original Sprint 28 audit. Materialises a different class of corpus expansion than the Thai-photo work. Reframed as corpus-acquisition-first per an internal decision note.
 
 ---
 
@@ -314,7 +314,5 @@ Next ML interventions, in priority order:
 - `docs/calibration/univfd-v10-multi-format-augmentation-plan.md` — v10 / v11 augmentation execution plan.
 - `docs/calibration/univfd-v9-platform-augmentation.md` — v9 augmentation precedent.
 - `docs/methodology.md` §2.3 — v10onnx production figures, unchanged by this archive.
-- Project memory `project_v10_retrain_committed.md` — model selection decision history.
-- Project memory `project_v11_avif_lowres_aug.md` — v11 corpus generation procedure.
 
 — ENDS —

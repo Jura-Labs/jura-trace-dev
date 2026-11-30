@@ -3,7 +3,8 @@
 //! FP Telemetry — Phase A client-side scaffold.
 //!
 //! This module is the client-side half of the false-positive telemetry
-//! pipeline described in `docs/design/fp-telemetry-endpoint.md`.
+//! pipeline. It is a design scaffold: nothing is uploaded and there is no
+//! telemetry endpoint.
 //!
 //! # What this module does (Phase A — no network calls)
 //!
@@ -19,8 +20,7 @@
 //! # What this module deliberately does NOT do (Phase A)
 //!
 //! The actual HTTP upload is a TODO stub. Phase B wires in the `reqwest`
-//! client, exponential-backoff retry logic, and the upload queue. See the
-//! design document for the full phased rollout plan.
+//! client, exponential-backoff retry logic, and the upload queue.
 //!
 //! # Phase B implementation note
 //!
@@ -33,8 +33,7 @@
 //! - Retry with exponential backoff (30s → 5min → 1hr → 24hr).
 //! - Mark the local `false_positive_reports.uploaded_at` column on success.
 //!
-//! See `docs/design/fp-telemetry-endpoint.md` Part E for the full client
-//! wiring plan.
+//! The client wiring plan is kept outside the public source.
 
 use serde::{Deserialize, Serialize};
 
@@ -55,8 +54,7 @@ pub const SCHEMA_VERSION: u8 = 1;
 /// Wire-format payload for a single false-positive report.
 ///
 /// This struct is designed to carry only anonymised, non-identifying data.
-/// See `docs/design/fp-telemetry-endpoint.md` Part B for the full field
-/// justification and the list of local fields that are intentionally excluded.
+/// The local fields that are intentionally excluded are listed below.
 ///
 /// Fields that must NEVER appear in this struct:
 /// - File path or filename
@@ -212,7 +210,7 @@ pub fn telemetry_enabled() -> bool {
 /// 6. On 400 → log and abandon (not retryable; schema mismatch).
 /// 7. On 5xx or network error → retry with exponential backoff.
 ///
-/// See `docs/design/fp-telemetry-endpoint.md` Part E for the full plan.
+/// The upload plan is kept outside the public source.
 ///
 /// # Errors
 ///

@@ -4,7 +4,7 @@
 **Status**: Accepted
 **Owner**: Paul (Jura Labs CIC)
 **Tickets**: JTV-181 (v1.0 groundwork), JTV-182 (v1.0.1 CLI surface)
-**Related decision**: 2026-05-11 CLI architecture lock (memory `project_cli_v101_locked.md`)
+**Related decision**: 2026-05-11 CLI architecture lock ()
 
 ## Decision
 
@@ -17,7 +17,7 @@ Reserve the binary name `jura` and the Codeberg repo namespace `codeberg.org/jur
 
 1. **Distinct from `jura-trace`**: the desktop installer registers binaries under the `jura-trace` family. `jura` is a clean parent-namespace command that does not collide with `jura-trace`, `jura-sidecar`, or any future Codeberg-namespaced binary.
 2. **Short for daily use**: forensic personas (Fatima Al-Rashid, Amara Diallo, James Okafor — top 3 per the 2026-05-11 persona-testing synthesis) will invoke this binary frequently in shell scripts and case-file evidence chains. A four-character command keeps audit trails compact.
-3. **Codeberg-first**: per `project_hosting_migration_plan.md` (2026-05-05), Codeberg is the primary code host. The CLI lives in its own repo so the desktop monorepo (`jura-archive`) stays self-contained and the CLI's release cadence is independent.
+3. **Codeberg-first**: per an internal decision note (2026-05-05), Codeberg is the primary code host. The CLI lives in its own repo so the desktop monorepo (`jura-archive`) stays self-contained and the CLI's release cadence is independent.
 4. **Matches the v1.0.1 architecture**: the CLI is a thin Rust client (Option B in the 2026-05-11 design), so a standalone Cargo workspace at `codeberg.org/jura-labs/jura-cli` is the natural home.
 
 ## What's reserved vs. created today
@@ -46,7 +46,7 @@ The decision is recorded here so any future change to the CLI binary name requir
 - Cross-platform binaries (mac / linux / windows), ~5 MB each
 - Independent auto-updater
 
-## What v1.1 ships (post-NLnet funding)
+## What v1.1 ships
 
 - `jura serve` headless mode (unlocks museum Linux deployment)
 - `jura batch <glob>` parallel verification with NDJSON output
@@ -61,7 +61,5 @@ The decision is recorded here so any future change to the CLI binary name requir
 
 ## References
 
-- Memory `project_cli_v101_locked.md` — full architecture lock
-- Memory `project_hosting_migration_plan.md` — Codeberg-primary policy
 - `docs/API_WRAPPER.md` — exit-code contract + schema contract
 - Plane: JTV-181 (v1.0 groundwork), JTV-182 (v1.0.1 deliverable)

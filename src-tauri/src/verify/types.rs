@@ -20,7 +20,7 @@ use crate::{c2pa, exif_anomaly, filename_analysis, metadata, pdf_provenance, sid
 /// records into case files; consumers must be able to rely on the field
 /// names and types staying stable across the v1.x series.
 ///
-/// Field names match the spec in `project_cli_v101_locked.md` exactly:
+/// Field names match the spec in an internal decision note exactly:
 ///   engine_version / sidecar_version / model_hashes / verification_mode /
 ///   timestamp_utc.
 ///
@@ -52,7 +52,7 @@ pub struct Provenance {
 }
 
 /// SHA-256 hashes of the ML model files loaded at verify time. Per JTV-181
-/// spec (`project_cli_v101_locked.md`), exposed as a nested block under
+/// spec (an internal decision note), exposed as a nested block under
 /// [`Provenance::model_hashes`] so future model additions extend the surface
 /// without breaking the top-level shape.
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -380,7 +380,7 @@ mod tests {
     /// API contract from v1.0. This test asserts the exact JSON field names
     /// and shape that downstream consumers (the v1.0.1 `jura` CLI and any
     /// external automation) rely on. **Do not change these field names
-    /// between v1.x minor versions** — see `project_cli_v101_locked.md`.
+    /// between v1.x minor versions** — see an internal decision note.
     #[test]
     fn provenance_serialises_with_spec_field_names() {
         let prov = Provenance {

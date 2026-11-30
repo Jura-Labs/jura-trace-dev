@@ -35,7 +35,7 @@ reencode_at_quality) by direct import — do not modify v2.
 
 Licence: uses only COCO (CC-BY 4.0) and Flickr30k (non-commercial cleared
 under Option C corpus strategy). CASIA v1/v2 and other research-only datasets
-are NOT used — Jura Trace is a commercial product.
+are NOT used — Jura Trace is AGPL software that anyone may use commercially.
 
 Output: models/splice_calibration_v3/
   spliced/      — synthetic forgeries (baseline + adversarial)
@@ -831,7 +831,7 @@ def build_corpus(corpus_dir: Path, output_dir: Path, count: int, seed: int) -> N
         "licence_note": (
             "CC-BY 4.0 (COCO) + non-commercial-cleared (Flickr30k under Option C). "
             "CASIA v1/v2 and other research-only datasets are NOT used — "
-            "Jura Trace is a commercial product requiring commercial-use-cleared data."
+            "Jura Trace is AGPL software that anyone may use commercially, requiring commercial-use-cleared data."
         ),
         "images": labels,
     }

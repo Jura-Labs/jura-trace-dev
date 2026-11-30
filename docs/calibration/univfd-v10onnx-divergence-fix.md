@@ -196,4 +196,3 @@ If a future Pillow / numpy update changes the resize semantics of `Image.resize(
 | Update `_UNIVFD_PROBE_SHA256` | ✅ | Now `0534a9e8…` |
 | Update `_MODEL_VERSION` + `_THRESHOLD_BASIS` | ✅ | v10onnx |
 | Rebuild Tauri | ⏳ | Pending — will produce the .dmg that pilot retests |
-| Update memory `project_v10_retrain_committed.md` | ⏳ | Pending |

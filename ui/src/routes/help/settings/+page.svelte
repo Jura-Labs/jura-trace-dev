@@ -327,13 +327,11 @@
       <dt class="text-sm font-semibold text-text-light dark:text-text-dark">Licence</dt>
       <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed">
         AGPL-3.0-or-later. You may use, study, modify, and redistribute this software
-        for any purpose (including commercial use), provided you comply with the AGPL's
-        terms (notably its source-disclosure requirement for hosted/network deployments).
-        A separate commercial licence is available for use cases that cannot operate
-        under the AGPL. See the
+        for any purpose, provided you comply with the AGPL's terms (notably its
+        source-disclosure requirement for hosted/network deployments). See the
         <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">LICENSE</span>
         and
-        <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">COMMERCIAL.md</span>
+        <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">NOTICE</span>
         files for full terms.
       </dd>
     </div>
@@ -519,8 +517,7 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     Jura Trace ships as a single Community release, free for everyone under the
-    AGPL-3.0-or-later licence. Bespoke Custom Engineering is available for institutions
-    that need integration, training, or compliance support.
+    AGPL-3.0-or-later licence.
   </p>
 
   <div class="space-y-4">
@@ -539,23 +536,6 @@
       </p>
     </div>
 
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
-      <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Custom Engineering
-      </p>
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Bespoke engagements for institutions needing integration, training, custom-RAG
-        knowledge bases, MDM packaging, or compliance documentation packs. Also covers
-        embedding Jura Trace in your own product without AGPL contagion (a commercial
-        licence is included in the engagement). Quoted per engagement, typically from
-        £5,000 / 5 days. Email
-        <a
-          href="mailto:consultancy@juralabs.org"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >consultancy@juralabs.org</a>
-        for a quote.
-      </p>
-    </div>
 
   </div>
 </section>

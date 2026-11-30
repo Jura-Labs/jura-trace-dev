@@ -2,7 +2,7 @@
 
 Virtual-machine harness for testing Jura Trace installers on Linux and
 Windows from macOS, addressing the platform-testing blind spot flagged in
-Claude memory (`feedback_platform_testing.md`).
+an internal note.
 
 **Goal:** catch Windows and Linux installer regressions *before* tagging a
 release, reducing the burn rate on CI tags (~£1.10 each) and pilot-user

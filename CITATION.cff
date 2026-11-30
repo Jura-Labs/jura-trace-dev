@@ -1,7 +1,6 @@
 # Citation metadata for Jura Trace. GitHub shows a "Cite this repository"
 # button from this file, and Zenodo reads it when it archives a release.
-# At each release, change version and date-released (see
-# docs/release/mac-release-runbook.md, after publishing).
+# At each release, change version and date-released after publishing.
 cff-version: 1.2.0
 message: "If you use Jura Trace in research or reporting, please cite it as below."
 type: software
@@ -42,5 +41,5 @@ keywords:
   - image forensics
   - provenance
   - AI-generated images
-  - media verification
+  - image provenance
   - OSINT
