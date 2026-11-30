@@ -49,6 +49,15 @@ pub enum Ceiling {
     /// valid ones declaring a source other than a camera capture), no
     /// recognised camera make and model with clean EXIF.
     NoPositiveAuthenticitySignal,
+    /// The score alone would be `trusted`, but the file's own Content
+    /// Credential failed validation (v1.3.0, decided 30 Nov 2026). An
+    /// untrusted signer is not a failure; a broken hash or signature is.
+    CredentialRejected,
+    /// The score alone would be `trusted`, but the file's own Content
+    /// Credential leaves part of the file outside its signature, so that
+    /// part could have been changed without the credential noticing
+    /// (v1.3.0, decided 30 Nov 2026).
+    CredentialPartlyUnsigned,
     /// The score alone would be `trusted`, but the deepfake detector
     /// returned `inconclusive`.
     DeepfakeInconclusive,
@@ -99,6 +108,11 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
 
     let (band, ceiling_applied) = if insufficient_signal(i) {
         (Band::Inconclusive, Some(Ceiling::InsufficientSignal))
+    } else if let (Band::Trusted, Some(c)) = (raw, credential_ceiling(i)) {
+        // Before the positive-signal check, so a file with a camera
+        // MakerNote and a broken credential gives the credential as the
+        // reason, whatever the forensic scores.
+        (Band::Uncertain, Some(c))
     } else if raw == Band::Trusted && !has_positive_authenticity_signal(i) {
         (Band::Uncertain, Some(Ceiling::NoPositiveAuthenticitySignal))
     } else {
@@ -123,6 +137,23 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
             trusted: BAND_TRUSTED_MIN,
             uncertain: BAND_UNCERTAIN_MIN,
         },
+    }
+}
+
+/// The cap for the file's own Content Credential, if it failed.
+///
+/// Only the active manifest counts: `c2pa_valid` is `Some(false)` when it
+/// failed validation or leaves part of the file unsigned, and `None` when
+/// the file has no credentials (which is no evidence either way and caps
+/// nothing). Ingredient manifests are not considered here.
+fn credential_ceiling(i: &VerdictInputs<'_>) -> Option<Ceiling> {
+    if i.c2pa_valid != Some(false) {
+        return None;
+    }
+    if i.c2pa_manifest.is_some_and(|m| m.unsigned_bytes.is_some()) {
+        Some(Ceiling::CredentialPartlyUnsigned)
+    } else {
+        Some(Ceiling::CredentialRejected)
     }
 }
 
@@ -322,6 +353,51 @@ mod tests {
         assert_eq!((v.band, v.ceiling_applied), (Band::Uncertain, None));
         let v = compute_verdict(&inputs(0.1, IMAGE_RUN));
         assert_eq!((v.band, v.ceiling_applied), (Band::Untrusted, None));
+    }
+
+    #[test]
+    fn a_failed_credential_caps_trusted_and_says_why() {
+        let makernote = exif(1.0, false, &[]);
+        let mut rejected = manifest("{}");
+        rejected.is_valid = false;
+        let mut partly_unsigned = manifest("{}");
+        partly_unsigned.unsigned_bytes = Some(5000);
+        for (m, ceiling) in [
+            (&rejected, Ceiling::CredentialRejected),
+            (&partly_unsigned, Ceiling::CredentialPartlyUnsigned),
+        ] {
+            // A high score with a camera MakerNote would otherwise be
+            // trusted; the credential is the reason given.
+            for score in [0.75, 0.99] {
+                let mut i = inputs(score, IMAGE_RUN);
+                i.exif_analysis = Some(&makernote);
+                i.c2pa_valid = Some(false);
+                i.c2pa_manifest = Some(m);
+                let v = compute_verdict(&i);
+                assert_eq!(
+                    (v.band, v.ceiling_applied),
+                    (Band::Uncertain, Some(ceiling))
+                );
+            }
+            // A cap only lowers: a low score keeps its own band.
+            let mut i = inputs(0.2, IMAGE_RUN);
+            i.c2pa_valid = Some(false);
+            i.c2pa_manifest = Some(m);
+            let v = compute_verdict(&i);
+            assert_eq!((v.band, v.ceiling_applied), (Band::Untrusted, None));
+        }
+    }
+
+    #[test]
+    fn no_credentials_or_valid_ones_are_not_capped_by_this_rule() {
+        let makernote = exif(1.0, false, &[]);
+        let valid = manifest("{}");
+        let mut i = inputs(0.8, IMAGE_RUN);
+        i.exif_analysis = Some(&makernote);
+        assert_eq!(compute_verdict(&i).band, Band::Trusted);
+        i.c2pa_valid = Some(true);
+        i.c2pa_manifest = Some(&valid);
+        assert_eq!(compute_verdict(&i).band, Band::Trusted);
     }
 
     #[test]

@@ -69,6 +69,12 @@ fn ceiling_note(ceiling: &str) -> String {
              Content Credentials, or a known camera)"
                 .to_string()
         }
+        "credentialRejected" => {
+            "capped: the file's Content Credentials failed validation".to_string()
+        }
+        "credentialPartlyUnsigned" => {
+            "capped: the file's Content Credentials leave part of the file unsigned".to_string()
+        }
         "deepfakeInconclusive" => "capped: the AI-image detector was inconclusive".to_string(),
         "deepfakeSynthetic" => {
             "capped: the AI-image detector judged the image synthetic".to_string()
