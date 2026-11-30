@@ -3,7 +3,7 @@
 Checks whether a dependency bump changes what the sidecar computes, image by
 image and number by number, before the bump is merged. It was written for
 the 8 September 2026 numpy, scipy, opencv and scikit-learn test and is
-described in `docs/planning/v1.2.0-dependency-debt.md` section 8.
+described in the v1.2.0 dependency review.
 
 It compares two or more Python environments that differ only in their
 pins, running the sidecar code from **this checkout** (so a run from a

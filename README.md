@@ -1,7 +1,5 @@
 # Jura Trace
 
-**Know What's Real.**
-
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23674914.svg)](https://doi.org/10.5281/zenodo.23674914)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16054/badge)](https://www.bestpractices.dev/projects/16054)
 [![Software Heritage](https://archive.softwareheritage.org/badge/origin/https://github.com/Jura-Labs/jura-trace-dev/)](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/Jura-Labs/jura-trace-dev)
@@ -67,19 +65,21 @@ v1.0.0 (public release, June 2026)
 
 ## What It Does
 
-**PROTECT** — Safeguard digital assets
-- C2PA signing: Embed tamper-evident provenance manifests recording origin and rights
-- Fingerprinting: Perceptual hashes that survive crop, resize, and recompression
-
-**VERIFY** — Check content authenticity
+**Verify tab: check a file**
+- Content Credentials: reads C2PA manifests and says whether they are valid,
+  broken or from an untrusted signer
 - Image forensics: Error Level Analysis, noise patterns, metadata anomalies
-- Deepfake detection: local classifier scoring (a gradient-boosted model
-  ensembled with UnivFD, plus CLIP zero-shot), not a language model
-- Provenance reading: Verify C2PA provenance manifests on any file
+- AI-image check: small local classifiers (a gradient-boosted model
+  ensembled with a UnivFD probe on CLIP ViT-B/32, plus CLIP zero-shot)
+- Each result shows the evidence and its uncertainty; a person makes the call
 
-**No language model is in the verdict pipeline.** Every verdict comes from the
-forensic detectors and thresholds set by a human. See "On the use of Generative AI in this
-codebase" below.
+**Protect tab: sign a file**
+- C2PA signing: adds Content Credentials recording who signed the file and when
+- Fingerprinting: perceptual hashes that survive crop, resize and recompression
+
+**No large language model is in the result.** Every result comes from the
+forensic checks and thresholds set by a person. See "On the use of Generative
+AI in this codebase" below.
 
 ## Download
 
@@ -104,8 +104,8 @@ To run Jura Trace:
 - macOS 12+ (Apple silicon), Windows 10+, or Linux (Ubuntu 22.04+)
 - 4 GB of memory (8 GB recommended). No graphics card needed.
 
-Nothing else. Verification and signing work offline, with no model to download
-and no service to start.
+Nothing else: no model to download and no service to start. Signing contacts
+a timestamp server, as described above.
 
 To develop it:
 
@@ -144,16 +144,13 @@ and the command line" covers the same ground.
 - [Command line quickstart](docs/CLI_QUICKSTART.md) — `jura` and `jura-trace-api`
 - [Local REST API](docs/API_WRAPPER.md) — endpoints, the verification result, errors, exit codes
 - [Architecture](docs/ARCHITECTURE.md) — system design, data flow, four-layer stack
-- [Technical Architecture](docs/ARCHITECTURE.md) — system design
 - [Brand Guidelines](docs/BRAND_GUIDELINES.md) — visual identity
 - [Model card: UnivFD probe v10onnx](docs/model-cards/v10onnx.md), the AI-image detector: training data, evaluation, limitations
 - [Model card: GBM v4](docs/model-cards/gbm-v4.md), the forensic-feature classifier: training data, evaluation, limitations
 
 ## Licence
 
-**AGPL-3.0-or-later** — free and open-source for anyone, including commercial use that complies with the AGPL's network-use clause and copyleft terms. See [`LICENSE`](LICENSE) for the full text.
-
-A commercial licence is available for use cases that cannot operate under the AGPL — for example, integration into closed-source products, internal modified deployments, or cases requiring contractual indemnification. See [`COMMERCIAL.md`](COMMERCIAL.md) for the process, or email `licensing@juralabs.org`.
+**AGPL-3.0-or-later**: free and open source for anyone, on the AGPL's terms. See [`LICENSE`](LICENSE) for the full text.
 
 **AI training:** the copyright holder asks that this source not be used as training data for ML/AI systems without written permission. That is a request, not a licence term; the licence is plain AGPL-3.0-or-later with nothing added. See [`TRAINING.md`](TRAINING.md) and [`NOTICE`](NOTICE).
 
@@ -161,21 +158,36 @@ Copyright © 2025-2026 Paul Griffiths, published by Jura Labs CIC under perpetua
 
 ## On the use of Generative AI in this codebase
 
-Jura Trace is developed by a sole maintainer (Paul Griffiths) using Anthropic Claude as a coding and documentation assistant, structured around clear lines of human responsibility.
+Jura Trace is developed by one maintainer (Paul Griffiths) with Anthropic's
+Claude as a coding and documentation assistant. Much of the code, tests and
+documentation is first drafted with Claude. Work drafted with it is marked in
+the history, either by a `Co-Authored-By: Claude` line or by the
+`claude-trace` author name. Older commits are not marked consistently.
 
-**Architecture and design decisions are human-led.** Architectural choices (the four-layer Tauri / Rust / Python sidecar / SvelteKit structure, the Sovereign vs Conformant signing-mode split, the trust-score weighting, the local-first guarantee, the detector lineup, the licence and CIC framing) are made by the maintainer. AI may be consulted on trade-offs but does not decide.
+**Decisions are the maintainer's.** Architecture (the Tauri / Rust / Python
+sidecar / SvelteKit structure, the signing modes, the trust-score weighting,
+the local-first design, which checks ship, the licence) is decided by the
+maintainer. AI may be consulted on trade-offs but does not decide.
 
-**Tests are managed by the developer.** The Rust library tests, Rust API integration tests, Python sidecar tests, Playwright end-to-end tests, and Vitest component tests are authored and reviewed by the maintainer. Recursive and regression-test discipline is run by the maintainer. AI is not used for test sign-off, coverage decisions, or detector threshold setting.
+**Everything is reviewed before it lands.** Nothing reaches `main` without the
+maintainer's review, and CI must pass. AI-drafted code and tests are treated
+as drafts until then.
 
-**Sources are human-verified.** Calibration figures, per-generator recall tables, vendor specification references, trust-list certificate fingerprints, conformance-programme record identifiers, and academic citations are checked against primary sources by the maintainer. AI search and AI summarisation are starting points. They are not sufficient evidence on their own.
+**Tests and thresholds.** Tests are often drafted with AI. The maintainer
+decides what must be tested, reviews each test and signs off the results.
+Detector thresholds and calibration are set by the maintainer, not by AI.
 
-**Code generation is AI-assisted, human-reviewed.** Boilerplate, error-handling patterns, accessibility fixes, and refactoring are sometimes drafted with AI assistance and then reviewed, edited, and integrated by the maintainer. Generated code is treated as a draft. Nothing reaches `main` without human review.
+**Sources are checked by a person.** Calibration figures, recall tables,
+specification references, trust-list fingerprints, conformance record
+identifiers and citations are checked against primary sources by the
+maintainer. AI search and summaries are starting points, not evidence.
 
-**Documentation is AI-assisted, human-edited.** README sections, in-source comments, user-facing guides, and changelog entries frequently begin as AI drafts and are edited for accuracy by the maintainer.
+**Security-sensitive code** (signing, key handling, network boundaries,
+file-system access, IPC permissions, certificate handling, trust evaluation)
+gets explicit human review however it was drafted.
 
-**Security-sensitive code** (signing, key handling, network boundaries, file-system access, IPC permissions, certificate handling, trust evaluation) receives explicit human review regardless of how it was drafted.
-
-**Forensic verdicts** (the runtime detection output users see) are produced by the deployed detectors and human-set thresholds. No large language model is in the verdict pipeline.
+**Results** shown to users come from the shipped detectors and thresholds set
+by a person. No large language model is in the result.
 
 This declaration follows the [NLnet Foundation's policy on the use of Generative AI for funded projects](https://nlnet.nl/genai/) (effective 8 December 2025). The contributor-facing version of this policy, including disclosure requirements for code generation, is in [`GENAI_USE_POLICY.md`](GENAI_USE_POLICY.md).
 

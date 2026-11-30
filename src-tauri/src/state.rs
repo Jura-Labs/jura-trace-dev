@@ -182,9 +182,9 @@ pub enum LicenceTier {
     /// Free tier — AGPL-3.0-or-later. Full verify pipeline + Sovereign-mode signing.
     #[default]
     Community,
-    /// Individual commercial licence — £199/year.
+    /// Reserved. Not offered.
     #[serde(alias = "team", alias = "pro")]
     Professional,
-    /// Enterprise licence — from £6,000/year, unlimited seats.
+    /// Reserved. Not offered.
     Enterprise,
 }

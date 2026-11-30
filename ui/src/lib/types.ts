@@ -569,7 +569,7 @@ export interface VerificationResult {
   /** JTV-181 spec-aligned provenance block — public API contract from v1.0.
    *  Same source data as {@link methodology} above, with field names that match
    *  the v1.0.1 `jura` CLI contract (engineVersion / sidecarVersion / modelHashes
-   *  / verificationMode / timestampUtc). See `project_cli_v101_locked.md`. */
+   *  / verificationMode / timestampUtc). See an internal decision note. */
   provenance?: Provenance | null;
   /** Input quality assessment — conditions that degrade detector reliability. */
   inputQuality?: InputQualityAssessment | null;
@@ -664,7 +664,7 @@ export interface MethodologyRecord {
  * (JTV-182) reads this block to write per-verification reproducibility records
  * into case files.
  *
- * Field names match the spec in `project_cli_v101_locked.md`. The legacy
+ * Field names match the spec in an internal decision note. The legacy
  * {@link MethodologyRecord} is retained for backward compatibility with the
  * existing PDF / ZIP exporters that read `methodology.pipelineVersion` etc.
  */

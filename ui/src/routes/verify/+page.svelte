@@ -1661,7 +1661,7 @@
     try {
       // 1. Local SQLite write — only the API fields that are written to disk.
       //    Tier 2 fields (deepfake_score, deepfake_verdict, signalScoresJson)
-      //    are intentionally NOT passed: per project_fp_report_v1_locked.md
+      //    are intentionally NOT passed: per an internal decision note
       //    they stay absent from the v1.0 payload. The Rust API still accepts
       //    them so the contract is forward-compatible; we just stop sending.
       await markFalsePositive(
@@ -5021,7 +5021,7 @@
                  unvalidated forensic result undermines the still-image
                  trust narrative.  Re-add planned for v1.0.1 with calibration
                  matrix + Tecno/Infinix/Samsung-A/Xiaomi device gate per
-                 JTV-139.  See `project_v1_video_audio_drop.md` agent memory
+                 JTV-139.  See an internal decision note
                  for the full decision context.
                  The render below is a static "Planned — v1.0.1" panel that
                  appears for any video content type.  The underlying

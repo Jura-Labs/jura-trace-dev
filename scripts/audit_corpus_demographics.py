@@ -4,7 +4,7 @@
 Jura Trace — Sprint 29 Fairness Foundation: Corpus Demographic Audit
 
 Inventories the training corpus and produces a demographic profile for TRIED
-Pillar 4 (Fair) compliance and the EMIF grant application.
+Pillar 4 (Fair) compliance.
 
 What this script does:
   1. Walks authentic/ and ai_generated/ corpus directories.

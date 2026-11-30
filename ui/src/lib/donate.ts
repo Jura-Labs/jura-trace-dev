@@ -1,7 +1,6 @@
 // Donation surface constants for Jura Trace.
 //
 // Decision document:
-//   jura-labs-docs/jura-trace-strategy/donation-surface-design-2026-06-02.md
 //
 // Primary mechanism: Stripe Payment Link. Open Collective will be added as
 // a secondary in-app link in v1.0.1 once JTV-166 fiscal-host setup is

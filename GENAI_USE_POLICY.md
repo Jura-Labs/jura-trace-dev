@@ -1,7 +1,7 @@
 # Generative AI Use Policy
 
-**Effective:** 2026-05-30
-**Version:** 1.0
+**Effective:** 2026-05-30 (revised 2026-11-30)
+**Version:** 1.1
 **Applies to:** all contributors to Jura Trace and related Jura Labs CIC codebases.
 
 This policy describes how Generative AI tools (large language models, code assistants) are used in this project and the responsibilities of human contributors. It is published in accordance with the [NLnet Foundation's Policy on the use of Generative Artificial Intelligence for NLnet-funded projects](https://nlnet.nl/genai/) (effective 8 December 2025, version 1.1 of 26 January 2026).
@@ -14,15 +14,15 @@ The policy applies whether or not the project is currently funded by NLnet. Wher
 
 ### 1. Human responsibility is non-delegable
 
-AI tools may assist, but human contributors remain accountable for the correctness, security, reproducibility, and licensing of every contribution. The AI assistant is not a contributor of record. A human signs off; a human is answerable.
+AI tools may assist, but human contributors remain accountable for the correctness, security, reproducibility, and licensing of every contribution. Commits drafted with the maintainer's AI assistant are marked, either by a `Co-Authored-By: Claude` line or by the `claude-trace` author name; older commits are not marked consistently. A human reviews and signs off; a human is answerable.
 
 ### 2. Architecture and design decisions are human-led
 
 AI may be consulted on trade-offs and option-comparison. The choice between options is made by a human contributor who understands and can defend the decision in writing.
 
-### 3. Tests cannot be fully implemented by AI
+### 3. Tests cannot be signed off by AI
 
-Test cases, regression-test design, recursive-test coverage, and detector calibration are not delegated to AI. Generated test scaffolding (argument-parsing stubs, table-driven fixtures, mock-object skeletons) is acceptable as a starting point, but **the test logic, the assertions, and the coverage decisions must be human-authored and human-reviewed**. AI cannot sign off on test coverage.
+AI may draft tests, including their logic and assertions. **A human decides what must be tested, reviews every test and its assertions, and signs off coverage.** Detector calibration and thresholds are not delegated to AI. AI cannot sign off on test coverage.
 
 ### 4. Sources cannot be fully verified by AI
 
@@ -126,7 +126,6 @@ This policy is reviewed at minimum each major release and updated as the practic
 |---------|-------|
 | Questions about this policy | paul@juralabs.org |
 | Security concerns about AI-assisted code in this project | security@juralabs.org |
-| Commercial-use questions | licensing@juralabs.org |
 
 ---
 

@@ -245,3 +245,36 @@ docs/sample-media/source/
 
 # Written by scripts/updater-staging/stage.sh prepare; records where the stage root is.
 scripts/updater-staging/.stage-root
+
+# Internal planning, review and discovery material (30 November 2026).
+# Kept on the maintainer's machine, never published. Public docs stay
+# under docs/user-guide, docs/install-guides, docs/model-cards and the
+# top-level policy files.
+backlog/
+docs/release/
+docs/planning/
+docs/feature-scoping/
+docs/pilot-testing/
+docs/personas/
+docs/design-concepts/
+docs/mockups/
+docs/security-audit-*.md
+docs/security-pen-test-*.md
+docs/*-spike-findings.md
+docs/*-findings.md
+docs/fp-analysis-report.md
+docs/esper-machine-vision.md
+docs/dev-feedback-loops.md
+docs/av-corpus-methodology.md
+docs/runbooks/two-repo-collapse-and-github-archive.md
+agents/
+AGENTS.md
+CLAUDE.md
+
+# Corpus collection and scraping tools stay local. Training and
+# evaluation scripts that read a local corpus remain in scripts/.
+local/
+docs/design/v1.2.0-*.md
+docs/development-workflow.md
+docs/design/fp-telemetry-*.md
+docs/compliance/dpia-phase-b-telemetry-supplement.md

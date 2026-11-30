@@ -32,20 +32,6 @@ kept so that anyone who trains on this code cannot later claim not to have
 known it.
 
 ================================================================================
-COMMERCIAL LICENSING
-================================================================================
-
-A commercial licence is available for use cases that cannot operate under the
-AGPL's network-use clause or copyleft terms — for example, integration into
-closed-source products, internal modified deployments without source release,
-or cases requiring contractual indemnification beyond what the AGPL provides.
-
-Commercial licensing is handled by Paul Griffiths personally
-(Danish enkeltmandsvirksomhed / sole trader). Contact licensing@juralabs.org.
-
-See COMMERCIAL.md in the repository root for the full process.
-
-================================================================================
 SPDX-License-Identifier: AGPL-3.0-or-later
 ================================================================================
 

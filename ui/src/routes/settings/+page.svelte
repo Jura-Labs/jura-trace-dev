@@ -341,12 +341,9 @@
   }
 
   // ── Licence Tier ──────────────────────────────────────────────────────────
-  // v1.0 Community-only — see project_v1_community_only_launch.md (2026-05-09).
-  // The TIER_INFO record + handleTierChange / setLicenceTier IPC + tierChanging /
-  // tierFeedback state are retained in source for the v1.1 Pro-tier unhide; the
-  // UI only surfaces the Community description in the rendered "Your Plan"
-  // section below. Do NOT delete the Professional / Enterprise entries — they
-  // are the v1.1 starting point. v1.0.2 Pro tier work tracked under JTV-170-176.
+  // Jura Trace ships one Community release. The Professional and Enterprise
+  // entries are reserved enum values kept for config compatibility; the UI
+  // shows only the Community description.
 
   const TIER_INFO: Record<LicenceTier, TierInfo> = {
     community: {
@@ -361,7 +358,7 @@
       tier: 'professional',
       name: 'Professional',
       codename: 'Stratum',
-      description: 'Individual commercial licence. Adds report customisation (your name, organisation, case reference), full methodology versioning, comparative analysis, MONITOR Layer 2 (reverse image search), extended audit log retention (24 months), and best-effort email support. Conformant C2PA signing is planned, with no release date yet.',
+      description: 'Reserved. Not offered.',
       badgeClass: 'bg-lapis/15 border border-lapis/30',
       badgeTextClass: 'text-lapis dark:text-lapis-light',
     },
@@ -369,7 +366,7 @@
       tier: 'enterprise',
       name: 'Enterprise',
       codename: 'Bedrock',
-      description: 'Unlimited-seat commercial licence. Adds silent installer with MDM/ADMX templates, central TOML configuration, bulk C2PA watched-folder signing, custom RAG knowledge base, auto-update policy control, compliance documentation pack, priority access to generator detection updates, and a quarterly check-in call.',
+      description: 'Reserved. Not offered.',
       badgeClass: 'bg-amber/15 border border-amber/30',
       badgeTextClass: 'text-amber-dark dark:text-amber-light',
     },
@@ -1446,13 +1443,8 @@
       Community Interest Company structure guarantees a free Community release in perpetuity.
     </p>
 
-    <!-- v1.0 Community-only — see project_v1_community_only_launch.md (2026-05-09)
-         + project_v102_pro_launch.md (2026-05-10). The tier selector + duplicate
-         current-tier badge are hidden until the v1.0.2 Pro tier ships (October 2026,
-         JTV-170-176). LicenceTier enum, TIER_INFO record, handleTierChange +
-         tierChanging state, and currentTierInfo derived state are retained in source
-         for that unhide. The Community block below is the only tier surface visible
-         in v1.0. Pro-tier forward-promise copy intentionally removed for launch. -->
+    <!-- One Community release. The tier selector is hidden; the reserved
+         LicenceTier values stay in source for config compatibility. -->
     <div class="flex flex-col gap-3 max-w-xl rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4">
       <div class="flex items-center gap-2">
         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-malachite text-white dark:bg-malachite-light dark:text-obsidian">
@@ -1462,15 +1454,6 @@
           The full Jura Trace application. Free under AGPL-3.0-or-later.
         </span>
       </div>
-      <p class="text-xs muted-help leading-relaxed">
-        Need to embed Jura Trace in your own product without an AGPL licence, or bespoke
-        engineering, training, custom RAG knowledge bases, MDM packaging, or documentation?
-        Contact
-        <a
-          href="mailto:consultancy@juralabs.org"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >consultancy@juralabs.org</a>.
-      </p>
     </div>
 
     {#if tierFeedback !== null}

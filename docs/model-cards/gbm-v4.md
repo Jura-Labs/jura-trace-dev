@@ -109,7 +109,8 @@ generator names are withheld from public documentation (commit `773411b5`).
 
 **Gaps.** The corpus is not published, and how each part was collected and
 under what licence or consent is not yet written up publicly. This card
-makes no claim either way. The training metadata records no augmentation
+makes no claim either way. The scripts that collected the corpus are not in the public source; the
+scripts that train and evaluate the model from a local copy are in `scripts/`. The training metadata records no augmentation
 for platform forwarding or file formats; those were added for the UnivFD
 probe.
 
@@ -135,7 +136,7 @@ Two different measurements exist, and they are not equally strong.
    The files do not record which images were used.
 
 There is no held-out test set for GBM v4. None of the 2026 generators has
-been measured (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+been measured.
 
 ### 6.2 Third-party evaluation
 
@@ -220,7 +221,7 @@ documentation team is most likely to submit.
   archived.
 - **Next step.** Measure v4 on 2026 generators, recent phone photographs
   and the golden set before any retrain, and publish the results here
-  (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+ .
   A held-out test set for this model is needed so that its false positive
   rate can be stated out of sample.
 

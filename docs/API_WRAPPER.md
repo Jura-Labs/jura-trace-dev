@@ -883,8 +883,6 @@ console.log(body.data.overallTrust, body.degraded);
 
 ## Related documents
 
-- [`docs/design/v1.2.0-headless-api-and-cli.md`](design/v1.2.0-headless-api-and-cli.md): the v1.2.0 design for the headless binary, the API corrections and the CLI
-- [`backlog/BL-API-001-the-headless-api-is-documented-and-does-not-exist.md`](../backlog/BL-API-001-the-headless-api-is-documented-and-does-not-exist.md): why this document was rewritten
 - [`src-tauri/src/api/`](../src-tauri/src/api/): the server; `routes.rs` for the handlers, `error.rs` for error codes
 - [`src-tauri/src/verify/types.rs`](../src-tauri/src/verify/types.rs): `VerificationResult`, `Provenance` and `MethodologyRecord`
 - [`src-tauri/tests/api_integration.rs`](../src-tauri/tests/api_integration.rs): integration tests against the router
