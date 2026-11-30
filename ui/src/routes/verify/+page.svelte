@@ -2781,6 +2781,21 @@
                banner (<5 detectors); "you can run more" is covered by the on-demand
                discoverability hint. A real partial-run signal needs a backend
                expected-vs-ran-for-this-file comparison, not a count against 13. -->
+          {:else if result.verdict?.ceilingApplied === 'credentialRejected' || result.verdict?.ceilingApplied === 'credentialPartlyUnsigned'}
+            <!-- v1.3.0 A5: the file's own Content Credentials failed, so the
+                 verdict is capped at Moderate / Review whatever the forensic
+                 scores (decided 30 Nov 2026). -->
+            <div role="status" aria-live="polite" data-testid="credential-cap-note" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
+              {#if result.verdict?.ceilingApplied === 'credentialPartlyUnsigned'}
+                <strong>Content Credentials do not cover the whole file.</strong>
+                Part of this file is outside the credential's signature, so that part could have
+                been changed without the credential showing it.
+              {:else}
+                <strong>Content Credentials failed.</strong>
+                This file's Content Credentials did not pass validation, so they cannot vouch for it.
+              {/if}
+              The score is high, but the verdict is capped at Moderate / Review whatever the other checks found.
+            </div>
           {:else if rawTrustLevel === 'high' && !hasPositiveAuthenticitySignal()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
               <strong>No positive provenance signal.</strong>

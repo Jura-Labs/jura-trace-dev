@@ -22,6 +22,16 @@ Checks that did not finish are reported:
   `--require-complete` such a result now exits 8, as any degraded result
   does.
 
+A failed Content Credential caps the verdict:
+
+- When a file's own Content Credentials fail validation, or leave part of
+  the file outside their signature, the verdict is capped at Moderate /
+  Review (`uncertain`) whatever the other checks found, and the result says
+  why. Until now such a file could still reach High Trust on its forensic
+  scores. Two new `ceilingApplied` values, `credentialRejected` and
+  `credentialPartlyUnsigned` `[schema]`. Files with no credentials, or with
+  valid ones from a signer not on the trust list, are not affected.
+
 User group:
 
 - Using Jura Trace in your organisation? Join the user group and tell us

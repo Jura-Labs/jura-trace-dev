@@ -499,6 +499,8 @@ export type VerdictBand = 'trusted' | 'uncertain' | 'untrusted' | 'inconclusive'
 export type VerdictCeiling =
   | 'insufficientSignal'
   | 'noPositiveAuthenticitySignal'
+  | 'credentialRejected'
+  | 'credentialPartlyUnsigned'
   | 'deepfakeInconclusive'
   | 'deepfakeSynthetic';
 
