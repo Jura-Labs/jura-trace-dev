@@ -12,9 +12,3 @@ if not os.environ.get("JURA_MODELS_DIR"):
         _meipass_models = os.path.join(sys._MEIPASS, "models")
         if os.path.isdir(_meipass_models):
             os.environ["JURA_MODELS_DIR"] = _meipass_models
-
-# Knowledge base directory: always inside _MEIPASS (bundled via spec datas).
-if not os.environ.get("JURA_KB_DIR") and hasattr(sys, "_MEIPASS"):
-    _kb_candidate = os.path.join(sys._MEIPASS, "knowledge_base")
-    if os.path.isdir(_kb_candidate):
-        os.environ["JURA_KB_DIR"] = _kb_candidate

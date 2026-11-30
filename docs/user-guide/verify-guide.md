@@ -206,12 +206,6 @@ The final video deepfake score combines the per-frame results with the temporal 
 
 For audio files and the audio tracks in video files, Jura Trace reports codec, sample rate, channel configuration, and bitrate. Audio deepfake detection (voice cloning, AI speech synthesis) is planned for a future release.
 
-### Transcription
-
-If Ollama is running, Jura Trace can transcribe the spoken content of audio and video files using the faster-whisper model (a local speech recognition system). The transcript appears in a panel on the results page. If you have claim-checking enabled, the transcript is automatically fed into the RAG claim checker (see [Forensic signals](#forensic-signals)).
-
-The transcription model downloads automatically on first use (approximately 500 MB). Once downloaded, transcription runs entirely offline.
-
 ---
 
 ## Document verification

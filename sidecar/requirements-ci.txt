@@ -17,7 +17,6 @@
 #
 # Heavy optional dependencies excluded here (and from requirements.txt):
 #   open-clip-torch (~2 GB PyTorch stack) — moved to requirements-build.txt
-#   faster-whisper / ctranslate2         — v1.0 deferred (JTV-138)
 #   invisible-watermark                  — v1.1; see jura-sidecar.spec comment
 #
 # All excluded packages are lazy-loaded at runtime and degrade gracefully.

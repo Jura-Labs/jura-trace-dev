@@ -52,8 +52,6 @@ interface MockVerificationResult {
   videoDeepfakeResult: any;
   videoFramesResult: any;
   transcriptionResult: any;
-  claimCheckResult: any;
-  ragClaimResult: any;
   aiGenerator: any;
   inputQuality: any;
   detectorsRun: string[];
@@ -88,8 +86,6 @@ function baseResult(): MockVerificationResult {
     videoDeepfakeResult: null,
     videoFramesResult: null,
     transcriptionResult: null,
-    claimCheckResult: null,
-    ragClaimResult: null,
     aiGenerator: null,
     inputQuality: null,
     detectorsRun: [],

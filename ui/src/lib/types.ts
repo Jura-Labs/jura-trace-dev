@@ -324,7 +324,6 @@ export interface SidecarCapabilities {
   deepfake: boolean;
   jpegGhost: boolean;
   npr: boolean;
-  rag: boolean;
   watermark: boolean;
   clipDetect: boolean;
   videoMetadata: boolean;
@@ -340,8 +339,6 @@ export interface SidecarHealth {
   version: string;
   service: string;
   capabilities: SidecarCapabilities;
-  ollama: string | null;
-  ollamaModels?: string[] | null;
 }
 
 /**
@@ -395,21 +392,6 @@ export interface ClipDetectionResult {
       `modelVersion` and `thresholdBasis`); the two are validated on
       different corpora and should not be conflated. */
   verdictThresholds?: VerdictThresholds | null;
-}
-
-/** RAG claim verification source reference */
-export interface ClaimSource {
-  title: string;
-  excerpt: string;
-  relevance: number;
-}
-
-/** RAG claim verification result */
-export interface RagClaimResult {
-  verdict: ClaimVerdict;
-  confidence: number;
-  explanation: string;
-  sources: ClaimSource[];
 }
 
 /** Solar position calculation result from the NOAA algorithm. */
@@ -545,8 +527,7 @@ export interface VerificationResult {
   deepfakeScore?: number;
   c2paValid?: boolean;
   metadataFlags: string[];
-  claimVerdict?: ClaimVerdict;
-  ragClaimResult?: RagClaimResult;
+  claimVerdict?: string | null;
   overallTrust: number;
   exifAnalysis?: ExifAnalysis;
   /** Raw EXIF/image metadata fields (Make, Model, DateTime, GPS, etc.). */
@@ -568,10 +549,6 @@ export interface VerificationResult {
   watermarkExtractResult?: WatermarkExtractResult | null;
   videoDeepfakeResult?: VideoDeepfakeResult | null;
   transcriptionResult?: TranscriptionResult | null;
-  claimCheckResult?: ClaimCheckResult | null;
-  /** AI-generated natural-language description via Ollama LLaVA. Only present
-   * for image content when Ollama is running with llava:7b pulled. */
-  aiDescription?: string | null;
   /** EXIF thumbnail vs main image consistency check (images only). */
   thumbnailCheck?: ThumbnailCheck | null;
   /**
@@ -931,34 +908,6 @@ export const SEVERITY_CONFIG: Record<Severity, { label: string; textClass: strin
   critical: { label: 'Critical', textClass: 'text-cinnabar-dark dark:text-cinnabar-light', bgClass: 'bg-cinnabar/20' },
 };
 
-/** Claim verdict from RAG verification */
-/**
- * Knowledge base retrieval match status.
- *
- * This type intentionally retains the legacy name `ClaimVerdict` for
- * backwards compatibility with older sidecar builds and existing code,
- * but the underlying tool is NOT a fact-checker — see the model card at
- * /help/model-cards#kb-retrieval. The status values were renamed from
- * "supported / disputed / unverified / mixed" in April 2026 to reflect
- * that the tool reports retrieval coverage, not factual verdicts.
- *
- * Legacy values are retained in the union so that older analyses still
- * render correctly when loaded from the SQLite database or imported
- * from v0.9 case exports.
- */
-export type ClaimVerdict =
-  // New vocabulary (v0.9.0 post-April 2026)
-  | 'consistent_with_kb'
-  | 'inconsistent_with_kb'
-  | 'insufficient_context_in_kb'
-  | 'mixed_kb_match'
-  | 'unavailable'
-  // Legacy vocabulary (pre-April 2026 — retained for backwards compatibility)
-  | 'supported'
-  | 'disputed'
-  | 'unverified'
-  | 'mixed';
-
 /** Application statistics for the dashboard */
 export interface AppStats {
   totalAssets: number;
@@ -1301,23 +1250,6 @@ export interface TranscriptionResult {
   modelSize: string;
   success: boolean;
   message: string;
-}
-
-/** A single claim verdict from the RAG claim checker */
-export interface ClaimCheckVerdict {
-  claim: string;
-  verdict: string;
-  explanation: string;
-  confidence: number;
-}
-
-/** RAG claim verification result from the sidecar */
-export interface ClaimCheckResult {
-  overallVerdict: string;
-  claims: ClaimCheckVerdict[];
-  modelUsed: string;
-  methodology: string;
-  summary: string;
 }
 
 // ── Video / Audio types ───────────────────────────────────────────

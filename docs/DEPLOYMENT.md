@@ -23,13 +23,11 @@ Jura Trace is a local-first desktop application for content verification and pro
 4. [Database Location](#database-location)
 5. [Analysis Engine (Python ML Sidecar)](#analysis-engine-python-ml-sidecar)
 6. [Sidecar Authentication](#sidecar-authentication)
-7. [Optional: Speech Transcription](#optional-speech-transcription)
-8. [Optional: Ollama LLM Integration](#optional-ollama-llm-integration)
-9. [Optional: FFmpeg](#optional-ffmpeg)
-10. [Network Configuration](#network-configuration)
-11. [Institutional Deployment](#institutional-deployment)
-12. [Data Storage](#data-storage)
-13. [Troubleshooting](#troubleshooting)
+7. [Optional: FFmpeg](#optional-ffmpeg)
+8. [Network Configuration](#network-configuration)
+9. [Institutional Deployment](#institutional-deployment)
+10. [Data Storage](#data-storage)
+11. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -39,10 +37,9 @@ Jura Trace is a local-first desktop application for content verification and pro
 |------------------|------------------------------------------|--------------------------------------|
 | Operating system | macOS 13.0+, Windows 10+ (64-bit), Ubuntu 22.04+ / Fedora 38+ | macOS 14+, Windows 11, Ubuntu 24.04+ |
 | Architecture     | x86-64 or Apple Silicon (ARM64)          | Apple Silicon M1 or later            |
-| RAM              | 4 GB                                     | 8 GB (required for video deepfake analysis and Ollama) |
+| RAM              | 4 GB                                     | 8 GB                                 |
 | Disk (app)       | 500 MB                                   | 500 MB                               |
-| Disk (ML models) | — (optional)                             | 2 GB (Whisper base ~1.5 GB + CLIP ~350 MB) |
-| Disk (Ollama)    | — (optional)                             | 10 GB (LLaVA ~4.7 GB + Qwen2.5 ~4.4 GB) |
+| Disk (ML models) | — (optional)                             | 350 MB (CLIP)                        |
 
 ### Platform notes
 
@@ -200,11 +197,9 @@ On first launch, the **Setup Wizard** runs automatically. It checks for optional
 
 1. **Sidecar health** — verifies the bundled ML sidecar started correctly.
 2. **FFmpeg** — checks whether FFmpeg is available on your PATH. Video and audio features require it.
-3. **Whisper model** — offers to download the speech transcription model (~1.5 GB base) for audio/video transcript analysis.
-4. **Ollama** — checks whether Ollama is running on port 11434. Provides a download link if not installed.
-5. **Ready** — summarises available capabilities.
+3. **Ready** — summarises available capabilities.
 
-All five steps are optional — you can skip any of them and proceed. Skipped capabilities are indicated in the Settings page and can be configured later.
+All three steps are optional — you can skip any of them and proceed. Skipped capabilities are indicated in the Settings page and can be configured later.
 
 After the wizard, Jura Trace creates a local SQLite database in your platform's application data directory (see [Database Location](#database-location)) and navigates to the **Protect** tab.
 
@@ -299,7 +294,6 @@ uvicorn main:app --host 127.0.0.1 --port 8200 --reload
 | Feature                        | Dependency                        | Approximate size |
 |--------------------------------|-----------------------------------|-----------------|
 | Video/audio metadata           | FFmpeg + ffprobe                  | ~100 MB         |
-| Speech transcription           | faster-whisper (base model)       | ~1.5 GB         |
 | CLIP zero-shot AI detection    | open_clip ViT-B/32 (lazy-loaded)  | ~350 MB         |
 
 CLIP loads on first use and is ~350 MB. If unavailable, the CLIP detector is skipped gracefully — all other detectors continue to run.
@@ -334,74 +328,6 @@ The Tauri application reads the same environment variable at launch and uses tha
 **Recommendation**: For institutional deployments, set `JURA_SIDECAR_KEY` explicitly in your environment configuration so the key is consistent across restarts.
 
 **Development builds**: In development mode, the sidecar accepts requests with an empty key by default. No configuration is needed.
-
----
-
-## Optional: Speech Transcription
-
-Audio and video transcription is provided by `faster-whisper`. Transcription feeds directly into the RAG claim checker when Ollama is running, allowing Jura Trace to verify spoken claims in video and audio files against contextual knowledge.
-
-Transcription runs entirely on-device. No audio data leaves the machine.
-
-### Automatic download
-
-The Whisper model (~1.5 GB for the base model) downloads automatically on first use with a video or audio file. The Setup Wizard prompts you to pre-download it if preferred.
-
-### Manual pre-download
-
-To pre-download the model before first use:
-
-```bash
-python -c "from faster_whisper import WhisperModel; WhisperModel('base')"
-```
-
-This caches the model to `~/.cache/huggingface/hub/` (or the equivalent HuggingFace cache directory on your platform).
-
-### Graceful degradation
-
-If `faster-whisper` is unavailable or the model has not yet downloaded, the verify pipeline completes without transcription. No errors are raised. The transcript panel in the verify results will be absent.
-
----
-
-## Optional: Ollama LLM Integration
-
-Ollama provides two optional capabilities within Jura Trace:
-
-- **LLaVA** — rich natural-language descriptions of images (Tier 3 auto-catalogue).
-- **Qwen2.5** — RAG claim verification. Cross-references spoken or written claims in media against Jura Trace's knowledge base of forensic methodology, digital rights, and cultural heritage guidance.
-
-Both capabilities are fully optional. All core verification features work without Ollama.
-
-### Installation
-
-1. Download and install Ollama from https://ollama.com.
-2. Pull the required models:
-
-```bash
-ollama pull llava:7b      # image descriptions and text extraction (~4.7 GB)
-ollama pull qwen2.5:7b    # RAG claim verification (~4.4 GB)
-```
-
-3. Ensure Ollama is running before launching Jura Trace:
-
-```bash
-ollama serve   # if not already running as a background service
-```
-
-Jura Trace connects to Ollama on `localhost:11434` — no additional configuration is required.
-
-### Resource requirements
-
-| Model       | Disk  | RAM (approximate) |
-|-------------|-------|-------------------|
-| llava:7b    | 4.7 GB | 6–8 GB            |
-| qwen2.5:7b  | 4.4 GB | 6–8 GB            |
-
-8 GB RAM is the practical minimum for running either model. Running both simultaneously requires 16 GB or a machine with unified memory (Apple Silicon M2 Pro or equivalent).
-
-### Network behaviour
-
-Ollama operates entirely locally. No data is sent to Anthropic, Ollama, or any external service. The connection is `http://127.0.0.1:11434` — loopback only.
 
 ---
 
@@ -469,9 +395,8 @@ Jura Trace is designed for fully offline operation. No internet connection is re
 |-------|--------------------------|----------|--------------------------------------------|
 | 1420  | SvelteKit dev server     | Dev only | Not present in production builds           |
 | 8200  | Python ML sidecar        | Optional | Loopback only (`127.0.0.1`) — not exposed to the network |
-| 11434 | Ollama LLM runtime       | Optional | Loopback only — default Ollama port        |
 
-All three ports listen on `127.0.0.1` only. None are bound to `0.0.0.0`. No inbound connections from the network are accepted.
+Both ports listen on `127.0.0.1` only. None are bound to `0.0.0.0`. No inbound connections from the network are accepted.
 
 ### Outbound connections
 
@@ -479,8 +404,6 @@ All three ports listen on `127.0.0.1` only. None are bound to `0.0.0.0`. No inbo
 |--------------------------------------------------------------------------|----------------------------|-----------------------|
 | `https://juralabs.org/api/updates/<os>-<arch>-<bundle>/<version>` (from v1.3.0; `latest.json` up to v1.2.0) | Auto-update check | Standard network mode turns the automatic check off |
 | `https://github.com/Jura-Labs/jura-trace/releases/latest/download/latest.json` | Auto-update check, fallback | As above |
-| `https://ollama.com` (Ollama install only)                               | Model download             | One-time, manual only |
-| `https://huggingface.co` (first use only)                                | Whisper model download     | One-time, automatic   |
 
 The auto-updater asks juralabs.org once a day at startup, and when the user presses Check for Updates. From v1.3.0 the web address carries the operating system, architecture, install type (`app`, `msi`, `nsis`, `appimage` or `deb`) and the running version, which is how a `.deb` install is offered a `.deb` and how the service counts installs per version. It transmits nothing else: no device identifier, no usage data, no file content. Standard network mode in Settings turns the automatic check off.
 
@@ -562,8 +485,6 @@ All data is stored locally on the user's machine. The application stores no data
 | Asset database              | See [Database Location](#database-location)                   |
 | Application configuration   | `<app-data-dir>/config.json`                                  |
 | CLIP model                  | `<app-data-dir>/models/`                                      |
-| Ollama models               | `~/.ollama/models/`                                           |
-| Whisper model cache         | `~/.cache/huggingface/hub/` (or platform equivalent)          |
 
 ### Database contents
 
@@ -649,39 +570,6 @@ Since the Option C port-collision fix (May 2026) the sidecar binds an OS-assigne
    - If you see "command not found", the installation did not complete or the PATH was not updated.
 2. Restart Jura Trace after installing or updating FFmpeg. The Setup Wizard re-checks availability on launch.
 3. On macOS, if you installed via Homebrew and Jura Trace still does not detect it, verify that `/usr/local/bin` (Intel) or `/opt/homebrew/bin` (Apple Silicon) is in your shell's PATH.
-
----
-
-### Ollama not responding
-
-**Symptom**: RAG claim verification and Tier 3 image descriptions are unavailable.
-
-1. Check whether Ollama is running:
-   ```bash
-   ollama list
-   ```
-   If this returns an error, Ollama is not running.
-2. Start Ollama:
-   ```bash
-   ollama serve
-   ```
-3. Verify the required models are downloaded:
-   ```bash
-   ollama list
-   # Should show llava:7b and qwen2.5:7b
-   ```
-4. Confirm Ollama is listening on port 11434:
-   ```bash
-   curl http://127.0.0.1:11434/
-   ```
-
----
-
-### Transcription model downloading slowly
-
-The Whisper base model is approximately 1.5 GB. Download time depends on your connection. Progress is shown in the Setup Wizard and in the verify panel on first use with audio or video.
-
-Once downloaded, the model is cached locally and does not download again. Subsequent transcription runs are fast.
 
 ---
 

@@ -2,10 +2,10 @@
   import { onMount, onDestroy } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-  import { getVersion, checkSidecarHealth, getSidecarStartupStatus, onSidecarStatusChanged, getDbPath, setDbPath, getLicenceTier, setLicenceTier, getAiDescriptionEnabled, setAiDescriptionEnabled, getPowerSaverMode, setPowerSaverMode, createApiKey, listApiKeys, revokeApiKey, getSigningMode, setSigningMode, getConformantCertInfo, importConformantCertificate, clearConformantCert, getNetworkMode, setNetworkMode, getSigningTimestampChoice, setSigningTimestampChoice, clearAssetLibrary } from '$lib/api';
+  import { getVersion, checkSidecarHealth, getSidecarStartupStatus, onSidecarStatusChanged, getDbPath, setDbPath, getLicenceTier, setLicenceTier, getPowerSaverMode, setPowerSaverMode, createApiKey, listApiKeys, revokeApiKey, getSigningMode, setSigningMode, getConformantCertInfo, importConformantCertificate, clearConformantCert, getNetworkMode, setNetworkMode, getSigningTimestampChoice, setSigningTimestampChoice, clearAssetLibrary } from '$lib/api';
   import type { ApiKeyInfo, CreateKeyResult } from '$lib/api';
   import type { ConformantCertificateInfo, LicenceTier, NetworkMode, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, TierInfo } from '$lib/types';
-  import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_API_KEYS, V1_SHOW_AI_DESCRIPTION, V1_SHOW_READ_TEXT } from '$lib/featureFlags';
+  import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_API_KEYS } from '$lib/featureFlags';
   import { checkForUpdate as runCheckForUpdate, type UpdateStatus } from '$lib/updater';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
@@ -16,36 +16,9 @@
     NEWSLETTER_BUTTON_LABEL,
     openNewsletterSignup,
   } from '$lib/newsletter';
-  import {
-    type DeploymentProfile,
-    MAX_PROFILES,
-    loadProfiles,
-    saveProfile,
-    deleteProfile,
-    applyProfile,
-    generateProfileId,
-    validateProfileName,
-    formatProfileDate,
-  } from '$lib/stores/profile';
 
-  // ── Persistence keys ────────────────────────────────────────────
-  const KEY_OLLAMA_URL    = 'jura-ollama-url';
-  const KEY_VISION_MODEL  = 'jura-vision-model';
-  const KEY_TEXT_MODEL    = 'jura-text-model';
-
-  // ── Defaults ────────────────────────────────────────────────────
-  const DEFAULT_OLLAMA_URL   = 'http://localhost:11434';
-  const DEFAULT_VISION_MODEL = 'llava:7b';
-  const DEFAULT_TEXT_MODEL   = 'qwen2.5:7b-instruct';
-
-  // ── Settings state ──────────────────────────────────────────────
-  let ollamaUrl    = $state(DEFAULT_OLLAMA_URL);
-  let visionModel  = $state(DEFAULT_VISION_MODEL);
-  let textModel    = $state(DEFAULT_TEXT_MODEL);
   let appVersion   = $state('0.2.0-dev');
 
-  let saved        = $state(false);
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   // ── Service health ────────────────────────────────────────────
   let sidecarHealth = $state<SidecarHealth | null>(null);
@@ -84,9 +57,6 @@
     'videoDeepfake',
     'transcription',
     'audioDeepfake',
-    // Knowledge Base Retrieval (RAG claim checker) deferred from v1.0
-    // on 2026-05-17 pending corpus expansion and formal accuracy evaluation.
-    'rag',
     // Watermark embed/extract deferred from v1.0 on 2026-05-21 alongside
     // V1_SHOW_WATERMARK. Removing the capability chip avoids the "ready
     // but unreachable" confusion users hit when they saw a green chip
@@ -95,10 +65,6 @@
   ]);
 
   const sidecarOnline = $derived(sidecarHealth?.status === 'ok');
-  const ollamaOnline = $derived(
-    sidecarHealth?.ollama != null &&
-    sidecarHealth.ollama !== 'unavailable'
-  );
 
   async function refreshHealth() {
     healthLoading = true;
@@ -276,94 +242,7 @@
     }
   }
 
-  // ── Deployment profiles state ─────────────────────────────────
-  let profiles = $state<DeploymentProfile[]>([]);
-
-  // Save-as-profile form
-  let showSaveForm    = $state(false);
-  let newProfileName  = $state('');
-  let nameError       = $state<string | null>(null);
-
-  // Per-profile delete confirmation: stores the id pending deletion, or null
-  let pendingDeleteId = $state<string | null>(null);
-
-  // Feedback after loading a profile
-  let loadedProfileId = $state<string | null>(null);
-  let loadTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const atProfileLimit = $derived(profiles.length >= MAX_PROFILES);
-
-  function reloadProfiles() {
-    profiles = loadProfiles();
-  }
-
-  function handleSaveProfile() {
-    const error = validateProfileName(newProfileName);
-    if (error) {
-      nameError = error;
-      return;
-    }
-    nameError = null;
-
-    const profile: DeploymentProfile = {
-      id: generateProfileId(),
-      name: newProfileName.trim(),
-      ollamaUrl,
-      visionModel,
-      textModel,
-      defaultVerifyMode: 'standard',
-      createdAt: new Date().toISOString(),
-    };
-    saveProfile(profile);
-    reloadProfiles();
-    newProfileName = '';
-    showSaveForm = false;
-  }
-
-  function handleCancelSave() {
-    showSaveForm = false;
-    newProfileName = '';
-    nameError = null;
-  }
-
-  function handleLoadProfile(profile: DeploymentProfile) {
-    applyProfile(profile);
-    // Update reactive state to match loaded values
-    ollamaUrl   = profile.ollamaUrl;
-    visionModel = profile.visionModel;
-    textModel   = profile.textModel;
-
-    // Brief visual confirmation
-    loadedProfileId = profile.id;
-    if (loadTimer !== null) clearTimeout(loadTimer);
-    loadTimer = setTimeout(() => { loadedProfileId = null; }, 2500);
-  }
-
-  function handleRequestDelete(id: string) {
-    pendingDeleteId = id;
-  }
-
-  function handleConfirmDelete() {
-    if (pendingDeleteId === null) return;
-    deleteProfile(pendingDeleteId);
-    pendingDeleteId = null;
-    reloadProfiles();
-  }
-
-  function handleCancelDelete() {
-    pendingDeleteId = null;
-  }
-
-  function handleNameInput(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    newProfileName = input.value;
-    if (nameError) nameError = validateProfileName(newProfileName);
-  }
-
   onMount(async () => {
-    ollamaUrl   = localStorage.getItem(KEY_OLLAMA_URL)   ?? DEFAULT_OLLAMA_URL;
-    visionModel = localStorage.getItem(KEY_VISION_MODEL) ?? DEFAULT_VISION_MODEL;
-    textModel   = localStorage.getItem(KEY_TEXT_MODEL)   ?? DEFAULT_TEXT_MODEL;
     appVersion  = await getVersion();
     sidecarHealth = await checkSidecarHealth();
 
@@ -400,10 +279,8 @@
         sidecarConnectingTick += 1;
       }
     }, 1000);
-    reloadProfiles();
     currentDbPath = await getDbPath();
     currentTier = await getLicenceTier();
-    aiDescPref = await getAiDescriptionEnabled();
     powerSaverMode = await getPowerSaverMode();
     await loadApiKeys();
     // Load signing mode + conformant cert (BYOC)
@@ -442,17 +319,6 @@
     localStorage.removeItem('jura-setup-complete');
     // Navigate to root layout where the wizard is mounted
     window.location.href = '/';
-  }
-
-  function saveSettings() {
-    localStorage.setItem(KEY_OLLAMA_URL,   ollamaUrl);
-    localStorage.setItem(KEY_VISION_MODEL, visionModel);
-    localStorage.setItem(KEY_TEXT_MODEL,   textModel);
-
-    // Show confirmation briefly
-    saved = true;
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { saved = false; }, 2500);
   }
 
   // ── Auto-updater ──────────────────────────────────────────────────────
@@ -532,244 +398,6 @@
       tierChanging = false;
       if (tierFeedbackTimer !== null) clearTimeout(tierFeedbackTimer);
       tierFeedbackTimer = setTimeout(() => { tierFeedback = null; }, 5000);
-    }
-  }
-
-  // ── AI image description preference ────────────────────────────────────
-  // LLaVA-backed image descriptions run as the final stage of verify on
-  // image content. They depend on Ollama being installed and reachable, and
-  // add 5–30 seconds to every image verify. Gated behind an explicit user
-  // opt-in so verify stays fast by default. The tri-state value distinguishes
-  // "never decided" (null) from "explicitly off" (false).
-  let aiDescPref = $state<boolean | null>(null);
-  let aiDescChanging = $state(false);
-  let aiDescFeedback = $state<{ ok: boolean; message: string } | null>(null);
-  let aiDescFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
-
-  /** Effective state shown in the UI: undecided defaults to "off". */
-  const aiDescActive = $derived(aiDescPref === true);
-
-  /** True when Ollama appears reachable from the sidecar health check. */
-  const ollamaDetected = $derived(
-    sidecarHealth?.ollama != null && sidecarHealth.ollama.length > 0,
-  );
-
-  // ── JTV-132: Ollama install + model download (2026-05-02) ──────────────
-  // Bundling Ollama in v1.0 was ruled out by the four-agent evaluation
-  // (rag-ollama-engineer + persona-testing): ROOTED port-conflict, 8GB-RAM
-  // exclusion of pilot personas (Tom IT-manager, Aisha DRRF), 1Mbps-bandwidth
-  // exclusion of field deployment, and Apple notarisation incompatibility
-  // with re-signing third-party binaries are hard blockers. The optional
-  // path therefore needs frictionless install UX in Settings — moved here
-  // from the SetupWizard 2026-05-02 (commit cb87998) so first launch is not
-  // gated on a 9 GB model decision.
-  function detectPlatform(): 'mac' | 'windows' | 'linux' {
-    if (typeof navigator === 'undefined') return 'linux';
-    const p = navigator.userAgent.toLowerCase();
-    if (p.includes('win')) return 'windows';
-    if (p.includes('mac')) return 'mac';
-    return 'linux';
-  }
-  const platform = detectPlatform();
-
-  let ollamaInstalling = $state(false);
-  let ollamaInstallError = $state<string | null>(null);
-  let pullingModel = $state<string | null>(null);
-  let pullProgress = $state<string | null>(null);
-  let pullPercent = $state<number | null>(null);
-  let pullError = $state<string | null>(null);
-
-  /** Model presence flags driven by the live `/health` ollamaModels list. */
-  const ollamaModelsList = $derived(sidecarHealth?.ollamaModels ?? []);
-  const llavaInstalled = $derived(ollamaModelsList.some((m) => m.startsWith('llava')));
-  const qwenInstalled = $derived(ollamaModelsList.some((m) => m.startsWith('qwen2.5')));
-
-  /**
-   * Three-state Ollama summary for the Service Status card.
-   * 'not-installed' — no Ollama process reachable on configured URL
-   * 'installed-no-models' — reachable, but neither llava nor qwen2.5 are pulled
-   * 'partial' — one model present, one missing
-   * 'ready' — both models present
-   */
-  const ollamaState = $derived<'not-installed' | 'installed-no-models' | 'partial' | 'ready'>(
-    !ollamaOnline
-      ? 'not-installed'
-      : llavaInstalled && qwenInstalled
-        ? 'ready'
-        : !llavaInstalled && !qwenInstalled
-          ? 'installed-no-models'
-          : 'partial',
-  );
-
-  /**
-   * Attempt to install Ollama via the platform package manager.
-   * macOS: brew (arm64 first, then Intel fallback).
-   * Windows: winget Ollama.Ollama.
-   * Linux: opens the official curl install instructions in a browser.
-   *
-   * Mirrors the FFmpeg auto-install pattern that previously lived in
-   * SetupWizard.svelte (removed in commit cb87998). Reuses the shell
-   * capability scopes already declared in src-tauri/capabilities/default.json.
-   */
-  async function installOllama() {
-    ollamaInstalling = true;
-    ollamaInstallError = null;
-    try {
-      if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
-        throw new Error('Auto-install is only available in the desktop application.');
-      }
-      const { Command } = await import('@tauri-apps/plugin-shell');
-
-      if (platform === 'windows') {
-        try {
-          const probe = await Command.create('winget-version').execute();
-          if (probe.code !== 0) throw new Error('winget not found');
-        } catch {
-          throw new Error(
-            'winget is not available on this machine. Open ollama.com to download the installer manually.',
-          );
-        }
-        // The shell capability allow-list pins this command to the exact
-        // ['install', 'Ollama.Ollama', '--accept-package-agreements',
-        // '--accept-source-agreements', '--silent'] argv. Tauri rejects
-        // any deviation at the capability layer.
-        const r = await Command.create('winget-install-ollama').execute();
-        if (r.code !== 0) {
-          const detail = r.stderr?.trim() || `Exit code ${r.code}`;
-          throw new Error(`winget install failed: ${detail}`);
-        }
-      } else if (platform === 'mac') {
-        async function tryBrew(arch: 'arm' | 'intel') {
-          try {
-            const probe = await Command.create(`brew-${arch}-version`).execute();
-            if (probe.code !== 0) return { ok: false as const, stderr: probe.stderr?.trim() };
-            const r = await Command.create(`brew-${arch}-install`, ['ollama']).execute();
-            if (r.code !== 0) return { ok: false as const, stderr: r.stderr?.trim() || `Exit code ${r.code}` };
-            return { ok: true as const };
-          } catch (e) {
-            return { ok: false as const, err: e };
-          }
-        }
-        let outcome = await tryBrew('arm');
-        if (!outcome.ok) outcome = await tryBrew('intel');
-        if (!outcome.ok) {
-          throw new Error(
-            'Homebrew not reachable at /opt/homebrew/bin/brew or /usr/local/bin/brew. ' +
-            'Install Homebrew from brew.sh, or download Ollama from ollama.com.',
-          );
-        }
-      } else {
-        // Linux: no package-manager auto-install path — open the official
-        // curl-install one-liner in the user's browser.
-        const { open } = await import('@tauri-apps/plugin-shell');
-        await open('https://ollama.com/download/linux');
-      }
-      // Re-check health so the green checkmark appears immediately on success.
-      await refreshHealth();
-    } catch (e) {
-      ollamaInstallError = e instanceof Error ? e.message : String(e);
-    } finally {
-      ollamaInstalling = false;
-    }
-  }
-
-  /** Open ollama.com in the user's default browser (manual-install fallback). */
-  async function openOllamaDownload() {
-    try {
-      if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-        const { open } = await import('@tauri-apps/plugin-shell');
-        await open('https://ollama.com');
-      } else {
-        window.open('https://ollama.com', '_blank', 'noopener,noreferrer');
-      }
-    } catch {
-      window.open('https://ollama.com', '_blank', 'noopener,noreferrer');
-    }
-  }
-
-  /**
-   * Stream a model pull through Rust's IPC proxy (Option C port-collision fix,
-   * 2026-05-12).  Previously this used `fetch('http://127.0.0.1:8200/ollama/pull')`
-   * directly, which required CSP `connect-src` to whitelist the fixed sidecar
-   * port.  After switching to dynamic ephemeral port allocation we no longer
-   * have a fixed port to whitelist, so the frontend never speaks HTTP to the
-   * sidecar — instead Rust opens the SSE stream and re-emits Tauri events
-   * (`ollama-pull-progress` / `ollama-pull-complete` / `ollama-pull-error`).
-   */
-  async function pullOllamaModel(modelName: string) {
-    pullingModel = modelName;
-    pullError = null;
-    pullProgress = 'Connecting…';
-    pullPercent = null;
-
-    const unlisteners: UnlistenFn[] = [];
-    try {
-      unlisteners.push(
-        await listen<{ status?: string; completed?: number; total?: number; percent?: number }>(
-          'ollama-pull-progress',
-          (event) => {
-            const data = event.payload;
-            if (data.status === 'success') {
-              pullProgress = 'Complete';
-              pullPercent = 100;
-              return;
-            }
-            if (typeof data.percent === 'number') {
-              pullPercent = data.percent;
-            }
-            if (typeof data.completed === 'number' && typeof data.total === 'number' && data.total > 0) {
-              const mb = (data.completed / 1_000_000).toFixed(0);
-              const totalMb = (data.total / 1_000_000).toFixed(0);
-              pullProgress = `${data.status || 'Downloading'} — ${mb} / ${totalMb} MB`;
-            } else if (data.status) {
-              pullProgress = data.status;
-            }
-          },
-        ),
-      );
-      unlisteners.push(
-        await listen<{ message: string }>('ollama-pull-error', (event) => {
-          pullError = `Failed to download ${modelName}: ${event.payload.message}`;
-        }),
-      );
-
-      await invoke('pull_ollama_model', { modelName });
-      await refreshHealth();
-    } catch (e) {
-      pullError = `Failed to download ${modelName}: ${e instanceof Error ? e.message : String(e)}`;
-    } finally {
-      for (const off of unlisteners) {
-        try { off(); } catch { /* ignore */ }
-      }
-      pullingModel = null;
-      pullProgress = null;
-      pullPercent = null;
-    }
-  }
-
-  async function handleAiDescToggle(event: Event) {
-    const checkbox = event.currentTarget as HTMLInputElement;
-    const next = checkbox.checked;
-    aiDescChanging = true;
-    aiDescFeedback = null;
-    try {
-      await setAiDescriptionEnabled(next);
-      aiDescPref = next;
-      aiDescFeedback = {
-        ok: true,
-        message: next
-          ? 'AI image descriptions enabled. Verify will take longer on images.'
-          : 'AI image descriptions disabled. Verify will run faster.',
-      };
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      aiDescFeedback = { ok: false, message: `Failed to update preference: ${msg}` };
-      // Roll the checkbox back to the last known state so the UI stays honest.
-      checkbox.checked = aiDescActive;
-    } finally {
-      aiDescChanging = false;
-      if (aiDescFeedbackTimer !== null) clearTimeout(aiDescFeedbackTimer);
-      aiDescFeedbackTimer = setTimeout(() => { aiDescFeedback = null; }, 5000);
     }
   }
 
@@ -1182,296 +810,6 @@
 <div class="space-y-6">
   <h1 class="text-2xl font-heading text-text-light dark:text-quartz">Settings</h1>
 
-  <!-- Ollama Configuration — hidden in v1.0 (no LLM-dependent feature ships).
-       Re-enable in v1.0.1 alongside the V1_SHOW_AI_DESCRIPTION flag flip,
-       when a single multimodal+text model replaces the LLaVA + Qwen2.5 pair. -->
-  {#if V1_SHOW_AI_DESCRIPTION || V1_SHOW_READ_TEXT}
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="ollama-heading"
-  >
-    <h2 id="ollama-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-4">AI Assistant (Ollama)</h2>
-    <div class="space-y-4">
-
-      <div>
-        <label for="ollama-url" class="block text-sm font-medium text-text-light dark:text-quartz mb-1">
-          Ollama URL
-        </label>
-        <input
-          id="ollama-url"
-          type="url"
-          bind:value={ollamaUrl}
-          class="w-full max-w-md px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-          placeholder={DEFAULT_OLLAMA_URL}
-          autocomplete="off"
-          spellcheck={false}
-        />
-        <p class="text-xs muted-help mt-1">
-          Ollama runs an AI model locally on your computer for one optional feature in v1.0:
-          reading text visible in images such as screenshots or memes. This is not required,
-          Jura Trace works fully without Ollama.
-        </p>
-      </div>
-
-      <div>
-        <label for="vision-model" class="block text-sm font-medium text-text-light dark:text-quartz mb-1">
-          Image description model
-        </label>
-        <input
-          id="vision-model"
-          type="text"
-          bind:value={visionModel}
-          class="w-full max-w-md px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-          placeholder={DEFAULT_VISION_MODEL}
-          autocomplete="off"
-          spellcheck={false}
-        />
-        <p class="text-xs muted-help mt-1">
-          Used for image description and visual analysis
-        </p>
-      </div>
-
-      <!-- Knowledge Base Retrieval (claim check + RAG) deferred from v1.0
-           (2026-05-17). The Ollama text-model picker for claim verification
-           is hidden until the feature returns with a maturity-evaluated
-           corpus. The textModel state + DEFAULT_TEXT_MODEL constant are
-           retained so the binding contract with saved settings is unchanged. -->
-
-      <!-- Save row -->
-      <div class="flex items-center gap-4 pt-2">
-        <button
-          onclick={saveSettings}
-          class="px-5 py-2.5 min-h-[44px] bg-lapis hover:bg-lapis-dark dark:hover:bg-lapis-light text-white text-sm font-medium rounded transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-        >
-          Save Settings
-        </button>
-
-        {#if saved}
-          <p
-            class="text-sm text-malachite-dark dark:text-malachite-light motion-safe:animate-fade-in"
-            role="status"
-            aria-live="polite"
-          >
-            Settings saved.
-          </p>
-        {/if}
-      </div>
-
-    </div>
-  </section>
-  {/if}
-
-  <!-- Deployment Profiles. v1.0 gate: Profiles only capture AI settings
-       (Ollama URL + vision/text models). With AI deferred to v1.0.1, there
-       is nothing meaningful for a profile to store. Reappears naturally
-       when either AI surface flag flips true. -->
-  {#if V1_SHOW_AI_DESCRIPTION || V1_SHOW_READ_TEXT}
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="profiles-heading"
-  >
-    <div class="flex items-center justify-between mb-4">
-      <div>
-        <h2 id="profiles-heading" class="text-lg font-heading text-text-light dark:text-quartz">Deployment Profiles</h2>
-        <p class="text-xs muted-help mt-0.5">
-          Save your current AI settings as a named profile so you can quickly switch between different configurations.
-        </p>
-      </div>
-
-      {#if !showSaveForm}
-        <button
-          onclick={() => { showSaveForm = true; }}
-          disabled={atProfileLimit}
-          aria-describedby={atProfileLimit ? 'profile-limit-notice' : undefined}
-          class="shrink-0 ml-4 px-4 py-2 text-sm font-medium rounded border transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
-                 {atProfileLimit
-                   ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                   : 'border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis'}"
-        >
-          Save current settings as profile
-        </button>
-      {/if}
-    </div>
-
-    <!-- Max profiles warning -->
-    {#if atProfileLimit}
-      <p
-        id="profile-limit-notice"
-        class="text-xs text-amber-dark dark:text-amber-light mb-4 px-3 py-2 rounded border border-amber/20 bg-amber/5"
-        role="note"
-      >
-        Maximum of {MAX_PROFILES} profiles reached. Delete an existing profile to save a new one.
-      </p>
-    {/if}
-
-    <!-- Inline save form -->
-    {#if showSaveForm}
-      <div
-        class="mb-4 p-4 rounded-lg border border-lapis/30 bg-gray-50 dark:bg-obsidian/40"
-        role="region"
-        aria-label="Save profile form"
-      >
-        <p class="text-sm font-medium text-text-light dark:text-quartz mb-3">Save current settings as profile</p>
-        <div class="flex flex-col gap-2 max-w-sm">
-          <label for="new-profile-name" class="text-sm text-quartz sr-only">
-            Profile name
-          </label>
-          <input
-            id="new-profile-name"
-            type="text"
-            value={newProfileName}
-            oninput={handleNameInput}
-            maxlength={50}
-            placeholder="e.g. Local development"
-            autocomplete="off"
-            spellcheck={false}
-            aria-required="true"
-            aria-invalid={nameError !== null}
-            aria-describedby={nameError ? 'profile-name-error' : 'profile-name-hint'}
-            class="px-3 py-2 rounded border text-sm bg-white dark:bg-obsidian text-text-light dark:text-quartz transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent
-                   {nameError ? 'border-cinnabar' : 'border-border-light dark:border-border-dark'}"
-          />
-          {#if nameError}
-            <p id="profile-name-error" class="text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">
-              {nameError}
-            </p>
-          {:else}
-            <p id="profile-name-hint" class="text-xs muted-help">
-              1–50 characters. Captures current Ollama URL, vision model, and text model.
-            </p>
-          {/if}
-          <div class="flex gap-2 mt-1">
-            <button
-              onclick={handleSaveProfile}
-              class="px-4 py-1.5 text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-light transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-            >
-              Confirm
-            </button>
-            <button
-              onclick={handleCancelSave}
-              class="px-4 py-1.5 text-sm font-medium rounded border border-graphite-light text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Profile list -->
-    {#if profiles.length === 0}
-      <p class="text-sm text-flint-dark dark:text-flint-light py-4 text-center border border-dashed border-border-light dark:border-border-dark rounded-lg">
-        No profiles saved yet.
-      </p>
-    {:else}
-      <ul
-        class="space-y-2"
-        aria-label="Saved deployment profiles"
-        role="list"
-      >
-        {#each profiles as profile (profile.id)}
-          <li
-            class="rounded-lg border transition-colors
-                   {pendingDeleteId === profile.id
-                     ? 'border-cinnabar/30 bg-cinnabar/5'
-                     : loadedProfileId === profile.id
-                       ? 'border-malachite/30 bg-malachite/5'
-                       : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 hover:border-lapis/30'}"
-          >
-            <!-- Profile row -->
-            <div class="flex items-center justify-between gap-3 px-4 py-3">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-text-light dark:text-quartz truncate">{profile.name}</p>
-                <p class="text-xs muted-help mt-0.5 truncate">
-                  Created {formatProfileDate(profile.createdAt)}
-                  &mdash; {profile.ollamaUrl}
-                </p>
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0">
-                {#if loadedProfileId === profile.id}
-                  <span
-                    class="text-xs text-malachite-light"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    Loaded
-                  </span>
-                {:else}
-                  <button
-                    onclick={() => handleLoadProfile(profile)}
-                    aria-label="Load profile {profile.name}"
-                    class="px-3 py-1.5 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-                  >
-                    Load
-                  </button>
-                {/if}
-
-                {#if pendingDeleteId !== profile.id}
-                  <button
-                    onclick={() => handleRequestDelete(profile.id)}
-                    aria-label="Delete profile {profile.name}"
-                    class="px-3 py-1.5 text-xs font-medium rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light hover:bg-cinnabar/10 hover:border-cinnabar/60 transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-                  >
-                    Delete
-                  </button>
-                {/if}
-              </div>
-            </div>
-
-            <!-- Inline delete confirmation -->
-            {#if pendingDeleteId === profile.id}
-              <div
-                class="flex items-center gap-3 px-4 pb-3"
-                role="region"
-                aria-label="Confirm deletion of {profile.name}"
-              >
-                <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light flex-1">
-                  Delete "{profile.name}"? This cannot be undone.
-                </p>
-                <button
-                  onclick={handleConfirmDelete}
-                  aria-label="Confirm deletion of {profile.name}"
-                  class="px-3 py-1.5 text-xs font-medium rounded bg-cinnabar text-white hover:bg-cinnabar-light transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-                >
-                  Delete
-                </button>
-                <button
-                  onclick={handleCancelDelete}
-                  class="px-3 py-1.5 text-xs font-medium rounded border border-graphite-light text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
-                >
-                  Cancel
-                </button>
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    <!-- Live region for screen reader announcements -->
-    <div aria-live="polite" aria-atomic="true" class="sr-only">
-      {#if loadedProfileId !== null}
-        {(() => {
-          const p = profiles.find((x) => x.id === loadedProfileId);
-          return p ? `Profile "${p.name}" loaded.` : '';
-        })()}
-      {/if}
-    </div>
-  </section>
-  {/if}
-
   <!-- Service Status -->
   <section
     class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
@@ -1503,11 +841,7 @@
       </button>
     </div>
 
-    <!-- Grid collapses to single column when the Ollama card is gated out
-         (v1.0), so the Analysis Engine card spans full width instead of
-         leaving an empty second column. Reverts to two columns when either
-         AI surface flag flips true in v1.0.1. -->
-    <div class="grid grid-cols-1 {(V1_SHOW_AI_DESCRIPTION || V1_SHOW_READ_TEXT) ? 'md:grid-cols-2' : ''} gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <!-- Analysis Engine card -->
       <!-- JTV-184 Phase 1 — three-state badge (NotPresent / Connecting / Ready)
            driven by the sidecar startup snapshot. The legacy binary
@@ -1568,9 +902,7 @@
                   ? 'CLIP ONNX models missing or onnxruntime unavailable. UnivFD v10onnx probe and zero-shot AI cross-check are both offline. GBM v4 base classifier still runs but recall on diffusion models is degraded.'
                   : ''}
               >
-                {cap === 'clipDetect' ? 'AI cross-check (CLIP)'
-                  : cap === 'rag' ? 'Knowledge base'
-                  : cap}
+                {cap === 'clipDetect' ? 'AI cross-check (CLIP)' : cap}
               </span>
             {/each}
           </div>
@@ -1605,153 +937,6 @@
           </div>
         {/if}
       </div>
-
-      <!-- Ollama card — JTV-132: three-state status + one-click install + model download.
-           v1.0 gate: hidden when no AI surface is enabled. Re-exposes naturally in v1.0.1
-           when V1_SHOW_AI_DESCRIPTION (or V1_SHOW_READ_TEXT) flips true. -->
-      {#if V1_SHOW_AI_DESCRIPTION || V1_SHOW_READ_TEXT}
-      <div class="rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-sm font-medium text-text-light dark:text-quartz">Ollama <span class="text-xs font-normal text-flint-dark dark:text-flint-light">(optional)</span></span>
-          <span
-            class="text-xs px-2 py-0.5 rounded-full
-                   {ollamaState === 'ready'
-                     ? 'bg-malachite/15 text-malachite-light border border-malachite/20'
-                     : ollamaState === 'partial' || ollamaState === 'installed-no-models'
-                       ? 'bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30'
-                       : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light'}"
-            aria-live="polite"
-          >
-            {ollamaState === 'ready'
-              ? 'Ready'
-              : ollamaState === 'partial'
-                ? 'Models incomplete'
-                : ollamaState === 'installed-no-models'
-                  ? 'Installed: no models'
-                  : 'Not installed'}
-          </span>
-        </div>
-
-        <p class="text-xs muted-help leading-relaxed mb-3">
-          Reserved for future AI enrichment (a single multimodal+text model for image
-          descriptions and claim verification). Not used by any current feature. Core verification,
-          forensic analysis, and AI deepfake detection all work without Ollama.
-          {#if ollamaUrl !== DEFAULT_OLLAMA_URL}
-            <span class="block mt-1">URL: <code class="font-mono text-[11px]">{ollamaUrl}</code></span>
-          {/if}
-        </p>
-
-        {#if ollamaState === 'not-installed'}
-          <!-- Install path -->
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            {#if platform === 'windows' || platform === 'mac'}
-              <button
-                onclick={installOllama}
-                disabled={ollamaInstalling || healthLoading}
-                class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium
-                       bg-lapis hover:bg-lapis-dark text-white transition-colors duration-150
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
-                       disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Install Ollama automatically using {platform === 'windows' ? 'winget' : 'Homebrew'}"
-              >
-                {#if ollamaInstalling}
-                  <svg class="w-3.5 h-3.5 motion-safe:animate-spin" fill="none" viewBox="0 0 16 16" aria-hidden="true">
-                    <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="2" stroke-dasharray="14 14" />
-                  </svg>
-                  Installing…
-                {:else}
-                  Install Ollama automatically
-                {/if}
-              </button>
-            {/if}
-            <button
-              onclick={openOllamaDownload}
-              class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium
-                     border border-lapis/40 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
-            >
-              {platform === 'linux' ? 'View install instructions' : 'Download from ollama.com'}
-            </button>
-            <button
-              onclick={refreshHealth}
-              disabled={healthLoading}
-              class="min-h-[36px] px-3 py-1.5 rounded-md text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
-                     disabled:opacity-50"
-            >
-              {healthLoading ? 'Checking…' : 'Re-check'}
-            </button>
-          </div>
-
-          {#if ollamaInstallError}
-            <div role="alert" class="rounded-md px-3 py-2 mb-2 bg-cinnabar/10 border border-cinnabar/25 text-xs text-cinnabar-dark dark:text-cinnabar-light">
-              {ollamaInstallError}
-            </div>
-          {/if}
-
-          <p class="text-[11px] muted-help leading-relaxed">
-            <a
-              href="/help/ollama"
-              class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-            >Read the Ollama install guide →</a>
-          </p>
-
-        {:else}
-          <!-- Reachable: show model checklist + pull buttons -->
-          <ul class="space-y-2 mb-2" aria-label="Ollama models">
-            {#each [{ name: 'llava:7b', label: 'Image descriptions', size: '~4.7 GB', installed: llavaInstalled }, { name: 'qwen2.5:7b-instruct', label: 'Claim verification', size: '~4.4 GB', installed: qwenInstalled }] as model (model.name)}
-              <li class="flex items-center gap-3 rounded px-3 py-2 border {model.installed ? 'bg-malachite/5 border-malachite/20' : 'bg-gray-100 dark:bg-graphite-light/30 border-border-light dark:border-border-dark'}">
-                <span class="flex-shrink-0 w-2 h-2 rounded-full {model.installed ? 'bg-malachite-light' : 'bg-flint-light'}" aria-hidden="true"></span>
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-medium {model.installed ? 'text-malachite-dark dark:text-malachite-light' : 'text-text-light dark:text-quartz'}">
-                    <code class="font-mono">{model.name}</code>
-                    <span class="ml-1.5 font-normal muted-help">{model.size}</span>
-                  </p>
-                  <p class="text-[11px] muted-help mt-0.5">
-                    {model.installed
-                      ? `${model.label}: ready`
-                      : pullingModel === model.name
-                        ? (pullProgress ?? 'Downloading…') + (pullPercent !== null ? ` (${pullPercent}%)` : '')
-                        : `${model.label}: not downloaded`}
-                  </p>
-                  {#if pullingModel === model.name && pullPercent !== null}
-                    <div class="mt-1 h-1 rounded-full overflow-hidden bg-lapis/15" role="progressbar" aria-valuenow={pullPercent} aria-valuemin={0} aria-valuemax={100}>
-                      <div class="h-full bg-lapis-light transition-all duration-300" style="width: {pullPercent}%;"></div>
-                    </div>
-                  {/if}
-                </div>
-                {#if !model.installed && pullingModel !== model.name}
-                  <button
-                    onclick={() => pullOllamaModel(model.name)}
-                    disabled={pullingModel !== null}
-                    class="min-h-[32px] px-2.5 py-1 rounded text-xs font-medium border border-lapis/40 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
-                           disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Download {model.name} ({model.size})"
-                  >
-                    Download
-                  </button>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-
-          {#if pullError}
-            <div role="alert" class="rounded-md px-3 py-2 bg-cinnabar/10 border border-cinnabar/25 text-xs text-cinnabar-dark dark:text-cinnabar-light">
-              {pullError}
-            </div>
-          {/if}
-
-          <p class="text-[11px] muted-help leading-relaxed">
-            If you also use ROOTED these models are shared, so you only need to download them once.
-            <a
-              href="/help/ollama"
-              class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-            >Install guide →</a>
-          </p>
-        {/if}
-      </div>
-      {/if}
     </div>
   </section>
 
@@ -2230,7 +1415,7 @@
       <ContextualHelpLink href="/help/settings#setup-wizard" label="Learn about the setup wizard" />
     </div>
     <p class="text-xs muted-help mb-4">
-      Re-run the first-launch setup wizard to check the Analysis Engine, FFmpeg, and Ollama configuration.
+      Re-run the first-launch setup wizard to check the Analysis Engine and FFmpeg.
       Useful after reinstalling or upgrading Jura Trace.
     </p>
 
@@ -2285,8 +1470,7 @@
     {/if}
   </section>
 
-  <!-- Analysis preferences — AI image descriptions toggle hidden in v1.0
-       (V1_SHOW_AI_DESCRIPTION=false). Power-saver toggle stays. -->
+  <!-- Analysis preferences -->
   <section
     class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
     aria-labelledby="analysis-heading"
@@ -2298,70 +1482,8 @@
       Control which optional analysis stages run during verify. Turning stages off makes verify faster.
     </p>
 
-    {#if V1_SHOW_AI_DESCRIPTION}
-    <div class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
-      <div class="min-w-0 flex-1">
-        <label for="ai-desc-toggle" class="block text-sm font-medium text-text-light dark:text-quartz">
-          AI image descriptions
-        </label>
-        <p class="text-xs muted-help mt-1 leading-relaxed">
-          Uses Ollama LLaVA to generate a plain-English description of each verified image.
-          Adds roughly 5–30 seconds per image. Requires Ollama with a vision model installed.
-        </p>
-        <p class="text-xs mt-2">
-          {#if ollamaDetected}
-            <span class="text-malachite-dark dark:text-malachite-light">Ollama detected</span>
-            {#if sidecarHealth?.ollama}<span class="muted-help"> (version {sidecarHealth.ollama})</span>{/if}
-          {:else}
-            <span class="muted-help">
-              Ollama not detected. Enabling this has no effect until Ollama is installed and a vision model (e.g. <code class="font-mono text-[11px]">llava</code>) is pulled.
-            </span>
-          {/if}
-        </p>
-        {#if aiDescPref === null}
-          <p class="text-xs muted-help mt-2 italic">
-            Not yet set, currently off. Enable to opt in.
-          </p>
-        {/if}
-      </div>
-      <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-        <input
-          id="ai-desc-toggle"
-          type="checkbox"
-          class="sr-only peer"
-          checked={aiDescActive}
-          disabled={aiDescChanging}
-          onchange={handleAiDescToggle}
-          aria-describedby="ai-desc-hint"
-        />
-        <span
-          class="w-11 h-6 bg-gray-300 dark:bg-flint/40 rounded-full peer peer-checked:bg-lapis dark:peer-checked:bg-lapis-light
-                 peer-focus-visible:ring-2 peer-focus-visible:ring-lapis peer-focus-visible:ring-offset-2
-                 dark:peer-focus-visible:ring-offset-graphite
-                 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed
-                 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full
-                 after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-5"
-          aria-hidden="true"
-        ></span>
-      </label>
-    </div>
-    {/if}
-
-    {#if aiDescFeedback !== null && V1_SHOW_AI_DESCRIPTION}
-      <p
-        class="mt-3 text-sm px-3 py-2 rounded border
-               {aiDescFeedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                 : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-        role="status"
-        aria-live="polite"
-      >
-        {aiDescFeedback.message}
-      </p>
-    {/if}
-
     <!-- Power-saver mode -->
-    <div class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 mt-4">
+    <div class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
       <div class="min-w-0 flex-1">
         <label for="power-saver-toggle" class="block text-sm font-medium text-text-light dark:text-quartz">
           Power-saver mode

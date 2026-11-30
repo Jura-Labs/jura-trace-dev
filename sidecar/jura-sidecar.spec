@@ -14,16 +14,13 @@
 # Build artefacts: build/jura-sidecar/
 #
 # Distribution model (as of Sprint 18):
-#   - The frozen binary is a "core" build: torch / open_clip / faster-whisper
+#   - The frozen binary is a "core" build: torch / open_clip
 #     are EXCLUDED. CLIP detection reports model_available=False (graceful
-#     degradation). Transcription reports unavailable.
+#     degradation).
 #   - Model files (deepfake_classifier.joblib, univfd_probe.joblib) are NOT
 #     bundled inside the binary. Ship them alongside it in a models/ directory
 #     and set JURA_MODELS_DIR to that path — or rely on the Rust sidecar
 #     launcher to set the env var via the runtime hook below.
-#   - knowledge_base/*.txt IS bundled via datas so the TF-IDF RAG index works
-#     inside the frozen binary. The runtime hook sets JURA_KB_DIR to
-#     sys._MEIPASS/knowledge_base so knowledge_retriever.py finds the files.
 #   - FFmpeg / ffprobe are system dependencies — not bundled. The platform
 #     installer must ensure they are present. The health endpoint correctly
 #     reports their unavailability when absent.
@@ -185,14 +182,6 @@ except Exception:
 # d, b, h = collect_all("imwatermark")
 # datas += d; binaries += b; hiddenimports += h
 
-# ── Bundle knowledge_base text files ─────────────────────────────────────────
-# knowledge_retriever.py resolves knowledge_base/ relative to __file__. In a
-# frozen binary __file__ points into _MEIPASS, so we bundle the .txt files
-# there and set JURA_KB_DIR in the runtime hook below.
-_kb_dir = _spec_dir / "knowledge_base"
-if _kb_dir.exists():
-    datas += [(str(f), "knowledge_base") for f in sorted(_kb_dir.glob("*.txt"))]
-
 # ── Hidden imports ────────────────────────────────────────────────────────────
 # Anything that is imported at runtime via a string, getattr, or inside an
 # 'if TYPE_CHECKING' block that PyInstaller cannot resolve statically.
@@ -229,10 +218,6 @@ hiddenimports += [
     # imagehash — used by noise/ELA services for perceptual hash comparisons
     "imagehash",
 
-    # httpx transport — used by claim_checker when calling Ollama
-    "httpx._transports.default",
-    "httpx._transports.async_",
-
     # pydantic-settings env-var loading
     "pydantic_settings.env_settings",
 
@@ -261,10 +246,6 @@ hiddenimports += [
     # imported via `import regex as re` which static analysers sometimes miss.
     "regex",
     "app.services.watermark",
-    "app.services.claim_checker",
-    "app.services.knowledge_retriever",
-    "app.services.transcription",
-    "app.services.describe_image",
     "app.services.video_metadata",
     "app.services.audio_metadata",
     "app.services.video_frames",
@@ -301,8 +282,6 @@ hiddenimports += [
 #     CLIP BPE tokeniser at sidecar/app/services/clip_tokenizer.py replaces
 #     open_clip's tokeniser. timm / transformers were never used at runtime
 #     (transformers was an audio-deepfake Stage-2 candidate now deferred).
-#   - faster_whisper / ctranslate2: JTV-138 (2 May 2026) — transcription
-#     dropped from v1.0; restored under JTV-139 v1.0.x.
 #   - tkinter / _tkinter: no GUI needed in a headless daemon sidecar.
 #   - trio: anyio alternative backend; uvicorn uses asyncio.
 #   - mypy: pydantic ships a mypy plugin that is never imported at runtime.
@@ -313,8 +292,6 @@ excludes = [
     "open_clip",
     "timm",
     "transformers",
-    "faster_whisper",
-    "ctranslate2",
     "tkinter",
     "_tkinter",
     "trio",
@@ -338,10 +315,6 @@ excludes = [
 #     binary are found. The Rust sidecar launcher (sidecar.rs) may override
 #     this via the environment if the models live elsewhere.
 #
-#   JURA_KB_DIR — absolute path to knowledge_base/*.txt files.
-#     Set to sys._MEIPASS/knowledge_base so the TF-IDF index finds the .txt
-#     files bundled inside the frozen binary via the datas list above.
-#
 # This hook is written to a temporary file that PyInstaller injects at startup.
 import tempfile
 import os as _os
@@ -362,11 +335,6 @@ if not os.environ.get("JURA_MODELS_DIR"):
         if os.path.isdir(_meipass_models):
             os.environ["JURA_MODELS_DIR"] = _meipass_models
 
-# Knowledge base directory: always inside _MEIPASS (bundled via spec datas).
-if not os.environ.get("JURA_KB_DIR") and hasattr(sys, "_MEIPASS"):
-    _kb_candidate = os.path.join(sys._MEIPASS, "knowledge_base")
-    if os.path.isdir(_kb_candidate):
-        os.environ["JURA_KB_DIR"] = _kb_candidate
 '''
 
 _hook_file = _os.path.join(_os.path.dirname(_os.path.abspath(SPEC)), "pyi_rthook_jura.py")  # noqa: F821

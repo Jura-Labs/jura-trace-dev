@@ -256,8 +256,7 @@ def main(argv: list[str]) -> int:
 
     try:
         # 240s: the frozen --onedir sidecar's cold start can exceed 90s on a
-        # developer machine where /health enumerates a running Ollama (model
-        # listing is a blocking round-trip) and CLIP ONNX weights load lazily.
+        # loaded developer machine, and CLIP ONNX weights load lazily.
         # In a clean CI runner it binds in well under a minute, but the launch
         # build runs locally (see CLAUDE.md), so the ceiling must tolerate the
         # loaded-machine case.

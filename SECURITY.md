@@ -27,7 +27,6 @@ Out of scope:
 - Detection accuracy disagreements (a detector giving a verdict you disagree with is a calibration discussion, not a vulnerability; see `docs/methodology` and open a normal issue)
 - Issues requiring physical access to an unlocked machine
 - Vulnerabilities in third-party dependencies with no demonstrated impact on Jura Trace (though heads-up reports are welcome)
-- The optional Ollama runtime, which is installed and operated separately
 
 ## Design Notes for Researchers
 

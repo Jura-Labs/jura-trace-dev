@@ -39,7 +39,6 @@
 |---|---|
 | Image and document analysis | Nothing — works immediately |
 | Video and audio analysis | `brew install ffmpeg` |
-| AI-assisted descriptions | Ollama — download from ollama.com |
 
 Full documentation: click **Help** inside the app.
 

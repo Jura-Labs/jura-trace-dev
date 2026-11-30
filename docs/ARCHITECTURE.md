@@ -41,17 +41,12 @@
 │         Python ML Sidecar — bound to 127.0.0.1 loopback only        │
 │         Port assigned by the OS at each launch (Option C, May 2026) │
 │                                                                      │
-│  ┌─────────────────┐  ┌──────────────────┐  ┌────────────────────┐ │
-│  │  Image          │  │  Deepfake        │  │  Knowledge         │ │
-│  │  Forensics      │  │  Detector        │  │  Retrieval         │ │
-│  │  (ELA, noise,   │  │  (GBM v4 +       │  │  (claim context,   │ │
-│  │   copy-move…)   │  │   UnivFD probe)  │  │   no verdicts)     │ │
-│  └─────────────────┘  └──────────────────┘  └────────────────────┘ │
-└────────────────────────────┬────────────────────────────────────────┘
-                             │
-┌────────────────────────────▼────────────────────────────────────────┐
-│              Ollama (Port 11434) — Optional Enhancement               │
-│         LLaVA (Tier 3 descriptions)  |  Qwen2.5 (text/claims)      │
+│  ┌─────────────────┐  ┌──────────────────┐                         │
+│  │  Image          │  │  Deepfake        │                         │
+│  │  Forensics      │  │  Detector        │                         │
+│  │  (ELA, noise,   │  │  (GBM v4 +       │                         │
+│  │   copy-move…)   │  │   UnivFD probe)  │                         │
+│  └─────────────────┘  └──────────────────┘                         │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -135,13 +130,10 @@ Investigator aids and contextual signals. None of these feed the trust score.
 | `platform_fingerprint` | Pillow | Identify which social platform (WhatsApp, Telegram, Facebook, Instagram, X, Signal, WeChat) re-processed an image via compression signatures and metadata stripping |
 | `content_type` | OpenCV, Pillow | Heuristic classifier distinguishing screenshots and scanned documents from camera photographs |
 
-### Knowledge retrieval and description (optional, Ollama-backed)
+### Support
 
 | Service | Dependencies | Purpose |
 |---------|-------------|---------|
-| `claim_checker` | httpx | Knowledge-base retrieval as an investigative aid; matches analyst-entered text against a local reference corpus. Not a fact-checker, produces no truth verdicts |
-| `knowledge_retriever` | scikit-learn | TF-IDF paragraph index over the local `knowledge_base/` directory with cosine-similarity retrieval |
-| `describe_image` | httpx | Natural-language image description via local Ollama LLaVA (Tier 3, optional) |
 | `clip_tokenizer` | NumPy | Vendored numpy-only CLIP BPE tokeniser so the sidecar does not need torch |
 
 ### Video, audio, and watermark (not in the v1.0 verify scope)
@@ -156,7 +148,6 @@ Video deepfake and all audio analysis ship in v1.0.1; watermarking is feature-fl
 | `audio_metadata` | ffprobe (optional) | Audio stream metadata (codec, sample rate, channels, duration, bitrate) |
 | `audio_deepfake` | NumPy | Two-stage ensemble detector for AI-generated speech and voice cloning (Sprint 35 skeleton) |
 | `enf_analysis` | SciPy, NumPy | Electrical Network Frequency (mains hum) analysis for temporal and geographic provenance |
-| `transcription` | faster-whisper (optional) | Speech transcription from audio and video files |
 | `watermark` | OpenCV, invisible-watermark | Invisible DWT-DCT-SVD watermark embed and extract |
 
 ## Detector Lineup (v1.0)
@@ -178,8 +169,8 @@ Primary registry of all imported files.
 | content_type | TEXT | image/document/video/audio/3d |
 | mime_type | TEXT | MIME type |
 | file_size | INTEGER | Bytes |
-| ai_description | TEXT | AI-generated description (Tier 3 Ollama, optional) |
-| ai_tags | TEXT | JSON array of tags (Tier 2 CLIP or Tier 3 Ollama) |
+| ai_description | TEXT | Unused, kept for schema compatibility |
+| ai_tags | TEXT | JSON array of tags (Tier 2 CLIP) |
 | c2pa_signed | BOOLEAN | Whether C2PA manifest embedded |
 | watermarked | BOOLEAN | Whether invisible watermark applied |
 | collection_id | TEXT | Optional grouping |
@@ -239,13 +230,12 @@ File Drop → Format Router → [Image|Document|Video|Audio|3D] Pipeline
                         Metadata   Catalogue   Hash
                         Extract    (tiered)    Compute
                         (Tier 1)       │          │
-                            │    ┌─────┴─────┐    │
-                            │    ▼           ▼    │
-                            │  CLIP tags   Ollama │
-                            │  (Tier 2)  describe │
-                            │  optional  (Tier 3) │
-                            │    │       optional  │
-                            ▼    ▼           ▼    ▼
+                            │          ▼          │
+                            │      CLIP tags      │
+                            │      (Tier 2)       │
+                            │      optional       │
+                            │          │          │
+                            ▼          ▼          ▼
                         C2PA Sign  Watermark   Store
                             │         │       Fingerprint
                             └─────────┼──────────┘
@@ -289,7 +279,7 @@ Input (file drop / URL) → Format Router
 
 ## Security Model
 
-- **No network calls** except to localhost (Ollama, sidecar)
+- **No network calls** except to localhost (sidecar)
 - **No telemetry** or analytics
 - **No accounts** or authentication
 - **No cloud storage** — all data in local SQLite + filesystem

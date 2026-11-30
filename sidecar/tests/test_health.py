@@ -33,16 +33,3 @@ async def test_health_response_structure():
     assert "capabilities" in data
     assert data["capabilities"]["ela"] is True
     assert data["capabilities"]["deepfake"] is True
-    # rag is dynamic — True when Ollama is reachable, False otherwise
-    assert isinstance(data["capabilities"]["rag"], bool)
-
-
-@pytest.mark.asyncio
-async def test_health_ollama_field():
-    """Health response should include Ollama status."""
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/health")
-    data = response.json()
-    # Ollama likely unavailable in test environment
-    assert data["ollama"] in ("available", "unavailable")

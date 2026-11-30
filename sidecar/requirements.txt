@@ -76,9 +76,6 @@ regex==2026.9.29
 # CLIP / torch: moved to requirements-build.txt — not needed at runtime.
 # The production binary loads CLIP via onnxruntime (see onnxruntime pin above).
 
-# Audio/video transcription (optional — graceful degradation if absent)
-# faster-whisper>=1.0.0
-
 # Security floors for transitive dependencies. Nothing here imports them
 # directly; requirements.lock pins the real versions, all above these floors.
 # They stop a scanner that resolves this file on its own (OSV-Scanner, and so

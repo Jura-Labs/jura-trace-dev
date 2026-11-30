@@ -367,7 +367,7 @@ def _load_audio(
 
     # FFmpeg fallback: convert any audio format to 16-bit PCM WAV in a temp
     # file, then read with scipy. FFmpeg is already a runtime dependency for
-    # the audio_metadata service and faster-whisper transcription. This path
+    # the audio_metadata service. This path
     # handles MP3, FLAC, OGG, AAC, M4A, OPUS, AIFF — everything FFmpeg can
     # decode — without adding librosa as a dependency.
     import shutil

@@ -17,7 +17,7 @@
 //! mode it is sent only if the user said yes when asked, and signing is
 //! refused until they have answered.
 //!
-//! Localhost calls (Ollama on port 11434, Python sidecar on port 8200, the
+//! Localhost calls (Python sidecar on port 8200, the
 //! local REST API on port 8300) are **not** outbound network traffic and are
 //! therefore always permitted regardless of mode.
 //!

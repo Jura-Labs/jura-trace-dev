@@ -10,7 +10,6 @@ from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 
 from app.config import settings
 from app.models.schemas import (
-    ClaimCheckResponse,
     ClipDetectionResponse,
     ColourTemperatureResponse,
     CopyMoveResponse,
@@ -18,7 +17,6 @@ from app.models.schemas import (
     DeepfakeResponse,
     ElaResponse,
     FourierAnalysisResponse,
-    ImageDescribeResponse,
     JpegGhostResponse,
     NoiseAnalysisResponse,
     NprResponse,
@@ -29,11 +27,6 @@ from app.models.schemas import (
     WatermarkEmbedResponse,
     WatermarkExtractResponse,
 )
-from app.services.describe_image import describe_image as _describe_image
-from app.services.describe_image import (
-    extract_text_from_image as _extract_text_from_image,
-)
-from app.services.claim_checker import check_claims as _check_claims
 from app.services.clip_detector import (
     get_last_used_ts,
     perform_clip_detection,
@@ -417,96 +410,6 @@ async def detect_clip(
         return perform_clip_detection(image_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/claim-check", response_model=ClaimCheckResponse)
-async def claim_check(
-    claims_text: str = Query(..., description="Text containing claims to verify"),
-    context: str = Query(
-        default="",
-        description="Optional context (EXIF description, C2PA assertions, etc.)",
-    ),
-) -> ClaimCheckResponse:
-    """
-    Verify claims associated with an image using a local Ollama LLM.
-
-    Accepts free-form text containing one or more claims (separated by newlines
-    or sentence boundaries) and optional supporting context such as EXIF
-    descriptions or C2PA assertion data.
-
-    Returns a structured verdict for each claim
-    (supported / disputed / unverified) plus an aggregated overall verdict.
-
-    Requires Ollama to be running locally with a compatible model pulled.
-    If Ollama is unavailable, returns ``overall_verdict="unavailable"`` —
-    the endpoint always responds with HTTP 200 so the frontend can display
-    a graceful degradation message.
-
-    This is AI-assisted analysis. Results are indicative, not conclusive.
-    """
-    return await _check_claims(
-        claims_text=claims_text,
-        context=context,
-        ollama_base_url=settings.ollama_base_url,
-        model=settings.llm_model,
-    )
-
-
-@router.post("/describe", response_model=ImageDescribeResponse)
-async def describe_image(
-    file: UploadFile = File(...),
-) -> ImageDescribeResponse:
-    """
-    Generate a natural-language description of an uploaded image using LLaVA.
-
-    Sends the image to a local Ollama instance running the ``llava:7b``
-    multimodal model.  The description is a 2-4 sentence summary of the
-    image content, composition, and notable features.
-
-    This endpoint always returns HTTP 200.  When Ollama is unavailable or
-    the LLaVA model is not pulled, ``success`` is ``False`` and
-    ``description`` is ``null`` — the caller should degrade gracefully.
-
-    Requires Ollama to be running locally with ``llava:7b`` pulled:
-        ollama pull llava:7b
-    """
-    image_bytes = await _read_and_validate(file)
-
-    return await _describe_image(
-        image_bytes=image_bytes,
-        ollama_base_url=settings.ollama_base_url,
-        model="llava:7b",
-    )
-
-
-@router.post("/extract-text", response_model=ImageDescribeResponse)
-async def extract_text(
-    file: UploadFile = File(...),
-) -> ImageDescribeResponse:
-    """
-    Extract and transcribe all visible text from an uploaded image using LLaVA.
-
-    Sends the image to a local Ollama instance running the ``llava:7b``
-    multimodal model with a text-extraction-specific prompt.  Suitable for
-    screenshots, memes, social media posts, and scanned document images.
-
-    The response reuses the :class:`ImageDescribeResponse` schema: the
-    ``description`` field contains the transcribed text.
-
-    This endpoint always returns HTTP 200.  When Ollama is unavailable or
-    the LLaVA model is not pulled, ``success`` is ``False`` and
-    ``description`` is ``null`` — the caller should degrade gracefully.
-
-    Requires Ollama to be running locally with ``llava:7b`` pulled:
-        ollama pull llava:7b
-    """
-    image_bytes = await _read_and_validate(file)
-
-    return await _extract_text_from_image(
-        image_bytes=image_bytes,
-        ollama_base_url=settings.ollama_base_url,
-        model="llava:7b",
-    )
 
 
 @router.post("/watermark/embed", response_model=WatermarkEmbedResponse)

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
 
   // Letters that have at least one entry — used to render the jump bar.
-  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T', 'V', 'W']);
+  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'P', 'S', 'T', 'V', 'W']);
 
   // All 26 letters rendered in the bar; inactive ones are dimmed and non-interactive.
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -522,33 +522,6 @@
     </dl>
   </section>
 
-  <!-- ══════════ O ══════════ -->
-  <section aria-labelledby="letter-O">
-    <h2
-      id="letter-O"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
-    >O</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
-    <dl class="space-y-5">
-
-      <div>
-        <dt
-          id="term-ollama"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Ollama</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A local large language model runtime used optionally by Jura Trace. Ollama-backed
-          features (AI image descriptions, Read Text extraction via LLaVA) are not part of
-          the current release and are switched off. Jura Trace currently ships forensic and
-          C2PA analysis only and does not require an Ollama install. When Ollama features are
-          re-enabled all inference will run entirely on your device, so no data leaves
-          your machine.
-        </dd>
-      </div>
-
-    </dl>
-  </section>
-
   <!-- ══════════ P ══════════ -->
   <section aria-labelledby="letter-P">
     <h2
@@ -585,31 +558,6 @@
           media. C2PA provenance manifests are the primary provenance mechanism in Jura Trace,
           providing a tamper-evident chain from original capture through every subsequent
           edit.
-        </dd>
-      </div>
-
-    </dl>
-  </section>
-
-  <!-- ══════════ R ══════════ -->
-  <section aria-labelledby="letter-R">
-    <h2
-      id="letter-R"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
-    >R</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
-    <dl class="space-y-5">
-
-      <div>
-        <dt
-          id="term-rag"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >RAG <span class="font-normal muted-help">(Retrieval-Augmented Generation)</span></dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A technique that combines a large language model with a searchable knowledge base
-          to verify factual claims. The RAG-based Knowledge Base Retrieval feature is
-          not available in this release, pending corpus expansion and formal accuracy
-          evaluation.
         </dd>
       </div>
 

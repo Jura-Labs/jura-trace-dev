@@ -193,12 +193,6 @@ pub struct VerificationResult {
     pub video_deepfake_result: Option<sidecar::VideoDeepfakeResult>,
     /// Speech transcription result for audio/video content types.
     pub transcription_result: Option<sidecar::TranscriptionResult>,
-    /// RAG claim check result (fed by transcription text or other claims).
-    pub claim_check_result: Option<sidecar::ClaimCheckResult>,
-    /// AI-generated natural-language description via Ollama LLaVA.
-    /// Only populated for image content in standard/deep modes when
-    /// Ollama is running with a LLaVA model pulled.  `None` when unavailable.
-    pub ai_description: Option<String>,
     /// Comparison between the EXIF-embedded thumbnail and the full image.
     /// `None` for non-image content types.
     pub thumbnail_check: Option<ThumbnailCheck>,
@@ -348,8 +342,6 @@ mod tests {
             audio_metadata: None,
             video_deepfake_result: None,
             transcription_result: None,
-            claim_check_result: None,
-            ai_description: None,
             thumbnail_check: None,
             dct_analysis_result: None,
             fourier_analysis_result: None,

@@ -499,7 +499,6 @@ fn serve(args: ServeArgs) -> i32 {
         sidecar_process: None,
         classifier_model_hash: hash_of("deepfake_classifier.joblib"),
         univfd_probe_model_hash: hash_of("univfd_probe.joblib"),
-        ai_description_enabled: config.ai_description_enabled,
         scheduler_handle: None,
         last_heatmap_session: None,
         last_sidecar_request_ts: Arc::new(AtomicU64::new(now)),

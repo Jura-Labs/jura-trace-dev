@@ -98,24 +98,6 @@ If you do not have Homebrew: https://brew.sh
 
 ---
 
-## Optional: Ollama for AI-assisted features
-
-RAG claim verification and Tier 3 image descriptions use Ollama running locally on
-port 11434. These are optional enhancements — the core verification pipeline does not
-require them.
-
-1. Download Ollama from https://ollama.com and install it.
-2. Pull the required models:
-
-```bash
-ollama pull qwen2.5      # for claim verification (~4 GB)
-ollama pull llava        # for image description (~4 GB)
-```
-
-3. Ollama must be running before you open Jura Trace for these features to activate.
-
----
-
 ## Troubleshooting
 
 ### "Jura Trace is damaged and can't be opened"

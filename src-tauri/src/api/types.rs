@@ -18,16 +18,6 @@ pub struct VerifyUrlRequest {
     pub mode: Option<String>,
 }
 
-/// Request body for `POST /api/v1/claims/check`.
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct ClaimCheckRequest {
-    /// The claim text to verify against the knowledge base.
-    #[schema(example = "The photograph was taken in 2023.")]
-    pub claim: String,
-    /// Optional surrounding context to include with the claim.
-    pub context: Option<String>,
-}
-
 /// Wrapper applied to all successful API responses.
 ///
 /// `degraded = true` signals that some detectors were unavailable (sidecar

@@ -293,8 +293,7 @@ export async function checkSidecarHealth(): Promise<SidecarHealth | null> {
       status: 'mock',
       version: '0.2.0-dev',
       service: 'jura-sidecar',
-      capabilities: { ela: true, noise: true, copyMove: true, deepfake: true, jpegGhost: true, npr: true, rag: false, watermark: true, clipDetect: false, videoMetadata: false, audioMetadata: false, videoFrames: false, videoDeepfake: false, transcription: false },
-      ollama: null,
+      capabilities: { ela: true, noise: true, copyMove: true, deepfake: true, jpegGhost: true, npr: true, watermark: true, clipDetect: false, videoMetadata: false, audioMetadata: false, videoFrames: false, videoDeepfake: false, transcription: false },
     };
   } catch {
     return null;
@@ -965,36 +964,6 @@ export async function setLicenceTier(tier: LicenceTier): Promise<void> {
   return invoke<void>('set_licence_tier', { tier });
 }
 
-/**
- * Get the user's AI image description preference.
- *
- * Returns:
- *   - `true`  — explicitly enabled
- *   - `false` — explicitly disabled
- *   - `null`  — not yet decided (treated as disabled by the verify pipeline
- *               until the user makes a choice via Settings)
- */
-export async function getAiDescriptionEnabled(): Promise<boolean | null> {
-  try {
-    return await invoke<boolean | null>('get_ai_description_enabled');
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Persist the user's AI image description preference.
- *
- * AI descriptions via Ollama LLaVA add 5–30 seconds to each image verify,
- * so this is gated behind an explicit user opt-in.
- *
- * @param enabled  `true` to enable, `false` to disable, `null` to clear the
- *                 preference back to "not set".
- */
-export async function setAiDescriptionEnabled(enabled: boolean | null): Promise<void> {
-  return invoke<void>('set_ai_description_enabled', { enabled });
-}
-
 // ── Power-saver mode ─────────────────────────────────────────────────
 
 /**
@@ -1054,27 +1023,6 @@ export async function listApiKeys(): Promise<ApiKeyInfo[]> {
 /** Revoke an API key by ID. */
 export async function revokeApiKey(keyId: string): Promise<void> {
   return invoke<void>('revoke_api_key', { keyId });
-}
-
-// ── Text Extraction ─────────────────────────────────────────────────
-
-/**
- * Extract and transcribe all visible text from an image using LLaVA via Ollama.
- *
- * Suitable for screenshots, memes, social media posts, and scanned documents.
- * Only available when Ollama is running and llava:7b is pulled.
- *
- * Returns the transcribed text string, or null if Ollama is unavailable or
- * no text could be extracted.
- *
- * @param filePath  Absolute path to the image file to read text from.
- */
-export async function extractTextFromImage(filePath: string): Promise<string | null> {
-  try {
-    return await invoke<string>('extract_text_from_image', { filePath });
-  } catch {
-    return null;
-  }
 }
 
 // ── Video Deepfake Analysis ─────────────────────────────────────────

@@ -55,8 +55,6 @@ Jura Trace is a native desktop application built on the Tauri v2 framework (Rust
     │       ├── Local SQLite Database
     │       │
     │       └── Python ML Sidecar (127.0.0.1, OS-assigned ephemeral port)
-    │               │
-    │               └── Ollama LLM Runtime (localhost:11434) — optional
     │
     └── [No external network traffic for core functionality]
 ```
@@ -70,11 +68,10 @@ Jura Trace is a native desktop application built on the Tauri v2 framework (Rust
 | Core engine | Rust (c2pa-rs, rusqlite, image_hasher) | C2PA signing/verification, perceptual hashing, EXIF analysis, metadata extraction |
 | ML sidecar | Python 3.13, FastAPI | 12 automatic forensic detectors plus 3 on-demand investigation tools — image forensics, deepfake detection, watermark operations |
 | Database | SQLite | Local storage of asset metadata, analysis results, audit log |
-| LLM runtime | Ollama (optional) | Local language model for content descriptions and claim verification |
 
 ### Network exposure
 
-The Python ML sidecar binds to a **dynamically-assigned ephemeral port** on the `127.0.0.1` loopback interface only — the Tauri Rust shell allocates a free port via `bind("127.0.0.1:0")` at each launch and passes it to the sidecar binary (Option C port-collision fix, May 2026). It is not accessible from other machines on the network. The Ollama runtime, if installed, binds to `127.0.0.1:11434` on the same loopback basis. Neither service is exposed as a network service reachable from outside the device.
+The Python ML sidecar binds to a **dynamically-assigned ephemeral port** on the `127.0.0.1` loopback interface only — the Tauri Rust shell allocates a free port via `bind("127.0.0.1:0")` at each launch and passes it to the sidecar binary (Option C port-collision fix, May 2026). It is not accessible from other machines on the network. It is not exposed as a network service reachable from outside the device.
 
 ---
 
@@ -101,7 +98,7 @@ All 12 automatic forensic detectors plus 3 on-demand investigation tools run loc
 
 **3 on-demand investigation tools (do not contribute to trust score)**: NPR (neighbouring pixel relationships), shadow consistency, splice boundary.
 
-Supporting non-detector services run alongside: perceptual fingerprinting, audio metadata extraction, video metadata extraction, video frame extraction, audio transcription via faster-whisper, and RAG claim verification.
+Supporting non-detector services run alongside: perceptual fingerprinting, audio metadata extraction, video metadata extraction, and video frame extraction.
 
 ### C2PA signing
 
@@ -110,10 +107,6 @@ C2PA (Coalition for Content Provenance and Authenticity) signing operations are 
 ### Watermark embedding
 
 Frequency-domain watermarking (DWT-DCT-SVD) is computed entirely on-device. The watermark payload (typically an institution identifier as a 128-bit UUID) is never transmitted externally.
-
-### AI inference (optional)
-
-When Ollama is installed and running, Jura Trace may call it on `localhost:11434` for content description (LLaVA model) and claim verification (Qwen2.5 model). Ollama runs entirely on-device. No data is sent to any cloud inference service.
 
 ---
 
@@ -170,7 +163,7 @@ On shared workstations, each user should operate under a separate OS account. Th
 
 ### Loopback-only communication
 
-All communication between the Tauri application and the Python sidecar occurs over the `127.0.0.1` loopback interface on the ephemeral port assigned at launch. This traffic never leaves the device. The same applies to Ollama communication on `127.0.0.1:11434`.
+All communication between the Tauri application and the Python sidecar occurs over the `127.0.0.1` loopback interface on the ephemeral port assigned at launch. This traffic never leaves the device.
 
 ### No external calls for core functionality
 
@@ -182,8 +175,6 @@ The following operations involve no external network traffic whatsoever:
 - Perceptual fingerprinting
 - EXIF metadata extraction and anomaly detection
 - Audio and video metadata extraction
-- Speech transcription
-- RAG claim verification (when using local Ollama)
 - Database operations
 - Report generation (PDF and ZIP)
 
@@ -374,10 +365,8 @@ The following table summarises the major third-party components included in Jura
 | Pillow | 10.x | HPND | Image format handling |
 | scikit-learn | 1.x | BSD-3-Clause | GBM deepfake classifier |
 | imwatermark | 0.x | MIT | Python watermark embed/extract |
-| faster-whisper | 1.x | MIT | On-device speech transcription |
 | open_clip | 2.x | MIT | CLIP zero-shot AI/authentic classification (optional) |
 | FFmpeg / ffprobe | 6.x | LGPL-2.1+ | Video and audio metadata extraction (optional) |
-| Ollama | 0.x | MIT | Local LLM runtime (optional) |
 
 All dependencies are audited in CI. The full dependency manifest is available in `src-tauri/Cargo.toml` (Rust) and `sidecar/requirements.lock` (Python).
 
@@ -400,8 +389,6 @@ A DPIA (Data Protection Impact Assessment) template is included in the Enterpris
 ### EU AI Act
 
 Jura Trace detects AI-generated content but does not itself generate AI content. The application is therefore not subject to the provider obligations under the EU AI Act applicable to general-purpose AI models or high-risk AI systems.
-
-The optional Ollama integration (LLaVA and Qwen2.5 models) runs locally. Juralabs does not operate these models as a service; the user operates them on their own device. Article 50 transparency obligations (disclosure that content is AI-generated) apply to the organisation using these features to generate content descriptions, not to Jura Trace as a tool.
 
 Organisations using Jura Trace verification reports in automated decision-making processes should assess their obligations under Article 14 (human oversight) of the EU AI Act. The application explicitly supports human oversight through its visual inspection checklist and signal agreement dashboard.
 

@@ -552,9 +552,8 @@
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Air-gapped operation supported.</strong>
-        Jura Trace can operate on a machine with no network connectivity. Optional features
-        that require external models (Ollama AI descriptions) degrade gracefully; the
-        core analysis pipeline functions without them.
+        Jura Trace can operate on a machine with no network connectivity. The
+        core analysis pipeline needs no external model or service.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">

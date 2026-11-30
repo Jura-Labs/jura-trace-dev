@@ -2161,51 +2161,6 @@ fn run_splice_boundary_on_demand(
     Ok(result)
 }
 
-/// Extract and transcribe all visible text from an image using Ollama LLaVA.
-///
-/// Sends the image at `file_path` to the sidecar's `/forensics/extract-text`
-/// endpoint, which calls LLaVA with a text-extraction-specific prompt.
-/// Returns the transcribed text as a plain string on success.
-///
-/// Returns `Err` when:
-///   - `file_path` contains a null byte or cannot be canonicalised
-///   - The ML sidecar is not available
-///   - Ollama is not running or LLaVA is not pulled (the sidecar reports this
-///     as `success=false`; the Tauri command surfaces it as `Err`)
-///
-/// Security: the same null-byte and canonicalisation checks applied to other
-/// path-based commands are applied here to prevent path traversal attacks and
-/// path existence oracle attacks via error messages.
-#[tauri::command]
-fn extract_text_from_image(
-    file_path: String,
-    state: State<'_, Arc<Mutex<AppState>>>,
-) -> Result<String, AppError> {
-    if file_path.contains('\0') {
-        return Err(AppError::Validation("Invalid file path".into()));
-    }
-    let path = std::path::PathBuf::from(&file_path)
-        .canonicalize()
-        .map_err(|_| AppError::Validation("File not found or inaccessible".into()))?;
-
-    let app = state
-        .lock()
-        .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    if !app.sidecar.is_available() {
-        return Err(AppError::Sidecar("ML sidecar is not available".into()));
-    }
-
-    let result = app.sidecar.extract_text(&path).map_err(AppError::Sidecar)?;
-
-    if result.success {
-        result
-            .description
-            .ok_or_else(|| AppError::Sidecar("Text extraction returned no content".into()))
-    } else {
-        Err(AppError::Sidecar(result.message))
-    }
-}
-
 /// Warning about existing metadata before C2PA signing.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2712,51 +2667,6 @@ fn set_licence_tier(
     app.licence_tier = tier;
 
     log::info!("Licence tier updated to {tier:?}");
-    Ok(())
-}
-
-// ===== AI Image Description Preference =====
-
-/// Return the user's AI image description preference.
-///
-/// `None` means the user has not yet made a choice — the frontend should
-/// treat this as "auto" and surface a recommendation (enable if Ollama and
-/// LLaVA are detected by the sidecar health check). `Some(true)` / `Some(false)`
-/// are explicit user preferences honoured by the verify pipeline.
-#[tauri::command]
-fn get_ai_description_enabled(
-    state: State<'_, Arc<Mutex<AppState>>>,
-) -> Result<Option<bool>, AppError> {
-    let app = state
-        .lock()
-        .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    Ok(app.ai_description_enabled)
-}
-
-/// Persist the user's AI image description preference to `config.json` and
-/// update the live `AppState`. Passing `null` from the frontend clears the
-/// preference back to "not set".
-#[tauri::command]
-fn set_ai_description_enabled(
-    app_handle: tauri::AppHandle,
-    state: State<'_, Arc<Mutex<AppState>>>,
-    enabled: Option<bool>,
-) -> Result<(), AppError> {
-    let data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    let mut config = read_app_config(&data_dir);
-    config.ai_description_enabled = enabled;
-    write_app_config(&data_dir, &config).map_err(AppError::FileSystem)?;
-
-    let mut app = state
-        .lock()
-        .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    app.ai_description_enabled = enabled;
-
-    log::info!("AI image description preference updated to {enabled:?}");
     Ok(())
 }
 
@@ -4144,134 +4054,6 @@ fn delete_annotation(
         .map_err(|e| AppError::Database(e.to_string()).log())
 }
 
-/// Stream a model pull through the sidecar's `/ollama/pull` proxy.
-///
-/// **Option C port-collision fix (2026-05-12)**: previously the settings page
-/// hit `http://127.0.0.1:8200/ollama/pull` directly via `fetch()`.  After
-/// switching to dynamic ephemeral port allocation we cannot whitelist a fixed
-/// port in CSP, and we cannot have the frontend discover the port and contact
-/// the sidecar directly without weakening CSP unacceptably.  Instead, this
-/// Rust IPC command proxies the SSE stream and re-emits progress as Tauri
-/// events so the frontend never speaks HTTP to the sidecar.
-///
-/// Events emitted on the AppHandle:
-///   - `ollama-pull-progress`  payload `{ status, completed?, total?, percent? }`
-///   - `ollama-pull-complete`  payload `{ ok: true }` on success
-///   - `ollama-pull-error`     payload `{ message }` on failure (also returned via `Err`)
-///
-/// The function returns when the stream ends or errors.  Long-running pulls
-/// (several minutes for large models) are supported — the timeout is 1 hour
-/// to match the sidecar's `_PULL_TIMEOUT_SECONDS` default.
-#[tauri::command]
-async fn pull_ollama_model(
-    app: tauri::AppHandle,
-    state: State<'_, Arc<Mutex<AppState>>>,
-    model_name: String,
-) -> Result<(), AppError> {
-    // Defence-in-depth on frontend-supplied model name (security audit
-    // 2026-05-16 NEW-HIGH-3). The string is proxied verbatim to the sidecar's
-    // Ollama pull endpoint; cap length and restrict to characters used by
-    // Ollama registry paths (alphanumerics + `:`, `/`, `.`, `-`, `_`).
-    const MAX_MODEL_NAME_LEN: usize = 256;
-    let trimmed = model_name.trim();
-    if trimmed.is_empty() || trimmed.len() > MAX_MODEL_NAME_LEN {
-        return Err(AppError::Validation(
-            "Model name must be 1-256 characters".into(),
-        ));
-    }
-    if !trimmed
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '/' | '.' | '-' | '_'))
-    {
-        return Err(AppError::Validation(
-            "Model name may contain only letters, digits, and : / . - _".into(),
-        ));
-    }
-    let model_name = trimmed.to_string();
-
-    // Snapshot both port and api_key in a single lock acquisition. Reading
-    // the api_key off SidecarClient (which captured it at setup time) rather
-    // than std::env::var at call time avoids the env-var-as-secret-store
-    // pattern flagged by security audit 2026-05-16 NEW-MED-3 / JTV-185
-    // (env vars leak via /proc/self/environ on Linux and via inherited env
-    // to any child process spawned post-setup).
-    let (port, api_key) = {
-        let guard = state
-            .lock()
-            .map_err(|_| AppError::Internal("State lock failed".into()))?;
-        (guard.sidecar_port, guard.sidecar.api_key().to_string())
-    };
-
-    let url = format!("http://127.0.0.1:{port}/ollama/pull");
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(3600))
-        .build()
-        .map_err(|e| AppError::Sidecar(format!("reqwest client build failed: {e}")))?;
-
-    let mut req = client
-        .post(&url)
-        .json(&serde_json::json!({ "name": model_name, "stream": true }));
-    if !api_key.is_empty() {
-        req = req.header("X-Jura-API-Key", &api_key);
-    }
-
-    let resp = req.send().await.map_err(|e| {
-        let msg = format!("Failed to reach sidecar Ollama proxy: {e}");
-        let _ = app.emit("ollama-pull-error", serde_json::json!({ "message": msg }));
-        AppError::Sidecar(msg)
-    })?;
-
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        let msg = format!("Sidecar Ollama proxy returned {status}: {body}");
-        let _ = app.emit("ollama-pull-error", serde_json::json!({ "message": msg }));
-        return Err(AppError::Sidecar(msg));
-    }
-
-    let mut response = resp;
-    let mut buffer = String::new();
-    loop {
-        let chunk = response.chunk().await.map_err(|e| {
-            let msg = format!("Stream read failed: {e}");
-            let _ = app.emit("ollama-pull-error", serde_json::json!({ "message": msg }));
-            AppError::Sidecar(msg)
-        })?;
-        let Some(bytes) = chunk else { break };
-        buffer.push_str(&String::from_utf8_lossy(&bytes));
-
-        // Process complete SSE lines.  Sidecar emits `data: {json}\n\n` framing.
-        while let Some(newline_idx) = buffer.find('\n') {
-            let line = buffer[..newline_idx].trim().to_string();
-            buffer = buffer[newline_idx + 1..].to_string();
-            if let Some(json_text) = line.strip_prefix("data: ") {
-                match serde_json::from_str::<serde_json::Value>(json_text) {
-                    Ok(payload) => {
-                        // Compute percent if completed + total are present
-                        let mut enriched = payload.clone();
-                        if let (Some(c), Some(t)) = (
-                            payload.get("completed").and_then(|v| v.as_u64()),
-                            payload.get("total").and_then(|v| v.as_u64()),
-                        ) {
-                            if t > 0 {
-                                let pct = ((c as f64 / t as f64) * 100.0).round() as u64;
-                                enriched["percent"] = serde_json::json!(pct);
-                            }
-                        }
-                        let _ = app.emit("ollama-pull-progress", enriched);
-                    }
-                    Err(_) => {
-                        // Non-JSON SSE comment / heartbeat — ignore
-                    }
-                }
-            }
-        }
-    }
-
-    let _ = app.emit("ollama-pull-complete", serde_json::json!({ "ok": true }));
-    Ok(())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Initialise logging before anything else.  We do a best-effort resolve of
@@ -4320,15 +4102,6 @@ pub fn run() {
             let startup_config = read_app_config(&data_dir);
             let licence_tier = startup_config.licence_tier;
             log::info!("Licence tier: {licence_tier:?}");
-            let ai_description_enabled = startup_config.ai_description_enabled;
-            log::info!(
-                "AI image description preference: {}",
-                match ai_description_enabled {
-                    Some(true) => "enabled",
-                    Some(false) => "disabled",
-                    None => "not set (defaults off until user opts in)",
-                }
-            );
 
             let database = db::Database::open(&db_path).expect("failed to open database");
 
@@ -4611,7 +4384,6 @@ pub fn run() {
                 sidecar_process: sidecar_child,
                 classifier_model_hash: classifier_hash,
                 univfd_probe_model_hash: univfd_probe_hash,
-                ai_description_enabled,
                 scheduler_handle: None,
                 last_heatmap_session: None,
                 last_sidecar_request_ts: Arc::clone(&last_sidecar_request_ts),
@@ -4870,7 +4642,6 @@ pub fn run() {
             run_npr_on_demand,
             run_shadow_consistency_on_demand,
             run_splice_boundary_on_demand,
-            extract_text_from_image,
             get_db_path,
             set_db_path,
             backup_database,
@@ -4879,8 +4650,6 @@ pub fn run() {
             import_assets_csv,
             get_licence_tier,
             set_licence_tier,
-            get_ai_description_enabled,
-            set_ai_description_enabled,
             get_skip_wizard,
             calculate_sun_position,
             estimate_shadow_time,
@@ -4904,7 +4673,6 @@ pub fn run() {
             fetch_weather_context,
             get_power_saver_mode,
             set_power_saver_mode,
-            pull_ollama_model,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Jura Trace")

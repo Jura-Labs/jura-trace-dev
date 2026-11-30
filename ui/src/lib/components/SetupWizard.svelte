@@ -12,13 +12,10 @@
 
   // ── Constants ──────────────────────────────────────────────────────
   // JTV-138 (2026-05-02): wizard reduced from 5 steps to 2 after the
-  // video/audio scope drop. Speech transcription, FFmpeg install, and
-  // Local AI (Ollama) prompts have been moved out of first-launch:
+  // video/audio scope drop. Speech transcription and FFmpeg install
+  // prompts have been moved out of first-launch:
   //   • Video/Audio + Speech Transcription — out of v1.0 entirely
   //     (re-add gated under JTV-139 with calibration matrix)
-  //   • Local AI / Ollama — moved to Settings under JTV-132 so the
-  //     install flow can be deferred to a moment of intent rather than
-  //     blocking first launch (Aisha-bandwidth + Tom-RAM personas).
   const TOTAL_STEPS = 2;
   const HEALTH_TIMEOUT_MS = 3000;
 
@@ -383,15 +380,6 @@
             </li>
 
           </ul>
-
-          <!-- Optional Ollama hint — points to Settings rather than prompting an
-               install during first launch. JTV-132 will land the in-app
-               install flow. -->
-          <p class="text-xs text-flint-light leading-relaxed mb-6">
-            Optional: install Ollama from <strong class="text-quartz">Settings</strong>
-            to enable AI image descriptions and claim verification. Core verification
-            and forensic analysis run without it.
-          </p>
 
           <!-- Primary CTA -->
           <button
