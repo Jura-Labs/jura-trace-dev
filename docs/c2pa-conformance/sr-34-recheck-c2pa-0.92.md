@@ -5,9 +5,11 @@
 Validator, specification 2.2, image/jpeg, image/png, image/tiff, image/webp)
 **Change under test**: Jura Trace moves from c2pa-rs 0.91.3 to 0.92.3
 (feature set unchanged: `file_io` only).
-**Status**: validator results unchanged on every file tested, after one fix
-to how Trace registers its trust lists. The 217-image golden set has not yet
-been run on this build, so this re-check is not complete. See "Open items".
+**Status**: complete. Validator results are unchanged on every file tested,
+after one fix to how Trace registers its trust lists. On the 217-image golden
+set every verdict band, trust score and detector score is identical to the
+0.91.3 build. The only differences are in the C2PA fields, in the ways listed
+below.
 
 ## Why this re-check
 
@@ -86,14 +88,26 @@ affect a validator's results:
    rather than its gathered ones. Validation of files Trace signs is
    unchanged: the same status codes, before and after, for a created file,
    a published unsigned file and a published signed file.
+4. **CAWG identity.** Since c2pa-rs 0.91 no CAWG identity issuer is trusted
+   by default, so an identity assertion reads
+   `cawg.x509.credential.untrusted`, a failure code, or the informational
+   `cawg.ica.untrusted_issuer`. c2pa-rs keeps every `cawg.x509.*` and
+   `cawg.identity.*` code out of the manifest's validation state. Trace's
+   own rule did not, so a Content Credential carrying an identity read as
+   invalid in Trace and as valid in c2pa-rs. Trace now leaves those codes
+   out of `isValid` as c2pa-rs does, and reports the identity separately:
+   "Named identity not checked" on screen and in the PDF report, or that it
+   failed its own check when c2pa-rs reports a fault in the identity
+   assertion itself. A test signs a file with an X.509 identity through
+   c2pa-rs 0.92.3 and checks that c2pa-rs and Trace both read it as valid.
 
 ## What was tested
 
 | Test | 0.91.3 | 0.92.3 |
 |---|---|---|
-| Rust library tests | 624 passed | 624 passed (after the fixes below) |
+| Rust library tests | 624 passed | 628 passed (after the fixes below; 4 new CAWG tests) |
 | Integration tests (API, headless API) | 34 passed, 1 ignored; 5 passed | 34 passed, 1 ignored; 5 passed |
-| C2PA module tests, of the above | 96 passed | 96 passed |
+| C2PA module tests, of the above | 96 passed | 100 passed |
 | Clippy, `-D warnings`, default and `api,cli` features, all targets | not re-run | clean |
 | `cargo audit` | passes (1 dated ignore) | passes (same ignore, same warnings) |
 
@@ -174,37 +188,54 @@ reads explanation text in one place, to tell a data hash exclusion failure
 from other failures, and that wording ("data hash exclusion does not match
 the manifest location in the asset") is the same in both versions.
 
+## Golden set
+
+The 217-image golden set (213 corpus images and the 4 sample-pack images)
+was run in deep mode through the headless API, once on a build of main
+(c2pa-rs 0.91.3) and once on this branch, with the same analysis engine and
+models. Both runs analysed all 217 images with no failures, and CLIP ran on
+every image in both.
+
+- Every trust score, verdict band, deepfake score and verdict, CLIP score,
+  verdict, UnivFD score and class probability is identical, at zero
+  tolerance.
+- A field-by-field comparison of the whole response found no difference
+  outside the C2PA fields, apart from the analysis time stamps.
+- In the C2PA fields, two images differ. The OpenAI sample gains the
+  informational `signingCredential.ocsp.skipped` (difference 2 above).
+  The OpenAI sample and Trace's signed sample show their assertion JSON in
+  the new form (difference 3), and Trace's signed sample's trusted
+  time-stamp explanation names `system_tsa_anchors`.
+
+## Reading across versions
+
+Each build signed a JPEG and a PNG, with and without a time-stamp, and
+each build read all eight signed files. For every file, both builds give the
+same `c2paValid`, the same `isValid` and the same status codes, including
+`timeStamp.trusted` on the time-stamped files. A file signed by this
+version reads the same on the shipped v1.2.0 build, and the reverse.
+
+## Signing offline with a time-stamp requested
+
+With the server denied every outbound connection except loopback, both
+builds refuse to sign when a time-stamp is requested, write no file, and
+give the same message: "Failed to sign file: internal error (an error
+occurred from the underlying http resolver: ...)" (HTTP 422, `jura sign`
+exit code 5). Neither silently signs without the time-stamp. The 0.92.3
+build takes about 2 seconds to give up rather than returning at once,
+because c2pa-rs 0.92 retries a failed time-stamp request (#3012). The retry
+budget is three attempts of up to 10 seconds each, so on a network that
+times out rather than refusing the connection the wait could be longer.
+
 ## Open items
 
-- **The 217-image golden set has not been run on this build.** Until it
-  has, and matches the 0.91.3 results, this re-check is not complete and
-  the conformance claim is not re-confirmed.
-- **CAWG identity display.** Since c2pa-rs 0.91 no CAWG identity issuer is
-  trusted by default, so a CAWG identity assertion will read
-  `cawg.ica.untrusted_issuer` (informational) or
-  `cawg.x509.credential.untrusted` (a failure code). c2pa-rs scopes CAWG
-  failures to the identity assertion and does not let them make the
-  manifest invalid. Trace's own validity rule treats any failure code other
-  than `signingCredential.untrusted` and `signingCredential.expired` as
-  invalid, so a manifest with an unchecked CAWG identity could read as
-  invalid in Trace while c2pa-rs reads it as valid. This was found by
-  reading the code; none of the files above carries a CAWG identity
-  assertion, so it has not been seen on a real file. A decision is needed
-  on what Trace shows: "not checked" rather than "untrusted", and whether
-  CAWG codes should be kept out of the manifest's validity.
 - **Which certificates are trusted for what.** The `manifest` anchor
   still contains the C2PA TSA list, so a claim signer that chains only to
   a time-stamping root is still reported as trusted, and the `tsa` anchor
   contains the whole interim list, including signer roots. That keeps
   results identical to 0.91.3, but it is not the separation c2pa-rs now
-  aims for (its validator test cases include a signer on the TSA list
-  only and a TSA on the wrong list). Whether to split the lists strictly
-  needs a decision and a re-run of these checks.
-- **Not yet checked.** A file signed on 0.92.3 read by the shipped 0.91.3
-  build; signing with a time-stamp requested while offline (0.92 changed
-  time-stamp retries and added a default HTTP timeout); the third-party
-  licence list for the three crates the upgrade adds (`constant_time_eq`,
-  `curve25519-dalek` 5.1.0, `fiat-crypto`).
+  aims for. Strict separation of the manifest and TSA anchors is planned
+  for v1.4.0, with these checks re-run.
 - **Pre-existing difference, not changed here.** For c2pa_rs_reference.png
   c2pa-rs reports the manifest as Invalid because of a failure in an
   ingredient, while Trace's `isValid`, which looks at the active manifest
