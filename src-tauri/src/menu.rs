@@ -22,6 +22,7 @@
 //! | `check-updates`   | `menu:check-updates`   | *(none)*             |
 //! | `send-feedback`   | `menu:show-feedback`   | *(none)*             |
 //! | `search-help`     | `menu:search-help`     | *(none)*             |
+//! | `join-user-group` | `menu:join-user-group` | *(none)*             |
 //! | `zoom-in`         | `menu:zoom`            | `"in"`               |
 //! | `zoom-out`        | `menu:zoom`            | `"out"`              |
 //! | `zoom-reset`      | `menu:zoom`            | `"reset"`            |
@@ -175,6 +176,11 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
         // Help submenu (macOS: no About here — it lives in the App submenu)
         let send_feedback =
             MenuItemBuilder::with_id("send-feedback", "Send Feedback\u{2026}").build(app)?;
+        // v1.3 user group invitation (W48-17). The frontend opens the page in
+        // the OS browser; the URL is a single constant in ui/src/lib/userGroup.ts.
+        let join_user_group =
+            MenuItemBuilder::with_id("join-user-group", "Join the User Group\u{2026}")
+                .build(app)?;
         let search_help = MenuItemBuilder::with_id("search-help", "Search Help\u{2026}")
             .accelerator("CmdOrCtrl+Shift+F")
             .build(app)?;
@@ -183,6 +189,7 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
             .item(&search_help)
             .separator()
             .item(&send_feedback)
+            .item(&join_user_group)
             .build()?;
 
         let menu = MenuBuilder::new(app)
@@ -250,6 +257,11 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
             MenuItemBuilder::with_id("check-updates", "Check for Updates\u{2026}").build(app)?;
         let send_feedback =
             MenuItemBuilder::with_id("send-feedback", "Send Feedback\u{2026}").build(app)?;
+        // v1.3 user group invitation (W48-17). The frontend opens the page in
+        // the OS browser; the URL is a single constant in ui/src/lib/userGroup.ts.
+        let join_user_group =
+            MenuItemBuilder::with_id("join-user-group", "Join the User Group\u{2026}")
+                .build(app)?;
         let search_help = MenuItemBuilder::with_id("search-help", "Search Help\u{2026}")
             .accelerator("CmdOrCtrl+Shift+F")
             .build(app)?;
@@ -259,6 +271,7 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
             .separator()
             .item(&check_updates)
             .item(&send_feedback)
+            .item(&join_user_group)
             .separator()
             .item(&about)
             .build()?;
@@ -309,6 +322,9 @@ pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, event: tauri::menu::Men
         }
         "search-help" => {
             let _ = app.emit("menu:search-help", ());
+        }
+        "join-user-group" => {
+            let _ = app.emit("menu:join-user-group", ());
         }
         // ── View — text-size zoom ─────────────────────────────────────────────
         "zoom-in" => {

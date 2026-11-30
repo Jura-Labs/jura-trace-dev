@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+User group:
+
+- Using Jura Trace in your organisation? Join the user group and tell us
+  how you use it: <https://juralabs.org/jura-trace/users>.
+- A "What's new" screen shows this invitation once, after updating to
+  v1.3.0 or on first run of a new install, and the Help menu has a "Join
+  the User Group…" item with the same link. Either one opens the page in your browser.
+
 Ollama is dropped:
 
 - Jura Trace no longer talks to Ollama, and nothing in it needs a language
