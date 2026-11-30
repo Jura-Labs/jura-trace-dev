@@ -83,6 +83,25 @@ Content Credentials (BL-C2PA-004):
   `unsignedBytes`: the bytes its data hash leaves unsigned beyond the
   manifest store, present only when that is more than container overhead.
 
+C2PA library (BL-C2PA-003, SR-34):
+
+- Trace now uses c2pa-rs 0.92.3 (was 0.91.3). 0.92 removes every API
+  deprecated in 0.91; Trace called none of them.
+- c2pa-rs now checks a time-stamp only against time-stamping trust
+  anchors. Trace passed its trust lists as one set of signer anchors, so
+  on 0.92 every time-stamp would have read `timeStamp.untrusted`, and a
+  photo from a Google Pixel, whose signing certificate is short-lived and
+  has usually expired, would have read as invalid. Trace now also passes
+  the C2PA time-stamping list and the interim trust list's anchors as
+  time-stamping anchors. Validation results on the C2PA test vectors, the
+  conformance evidence files and the sample images are unchanged, apart
+  from three changes c2pa-rs made on purpose (see
+  `docs/c2pa-conformance/sr-34-recheck-c2pa-0.92.md`).
+- Published mode still writes `c2pa.opened` then `c2pa.published` in one
+  actions assertion. Trace's actions assertion is now marked as one Trace
+  makes itself, so it is listed among the claim's created assertions
+  rather than its gathered ones.
+
 Downloads:
 
 - Each file the release workflow builds now carries a signed build

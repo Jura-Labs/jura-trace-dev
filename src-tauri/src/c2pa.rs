@@ -570,9 +570,16 @@ pub fn sign_file(
         );
     }
 
+    // `created: true` marks this as an assertion Jura Trace itself makes, so
+    // it is written to the claim's created assertions. c2pa-rs 0.92 puts an
+    // unmarked actions assertion among the gathered assertions and, under the
+    // Edit intent, synthesises a second, created actions assertion just for
+    // `c2pa.opened`. Marked, the `c2pa.opened` that intent adds goes in front
+    // of our own action in this one assertion, as it did on 0.91.
     let assertions = vec![
         serde_json::json!({
             "label": "c2pa.actions",
+            "created": true,
             "data": {
                 "actions": [action_obj]
             }
@@ -1471,6 +1478,17 @@ fn concatenated_trust_bundle() -> String {
     .join("\n")
 }
 
+/// The anchors a time-stamp may chain to: the C2PA TSA trust list, plus the
+/// legacy interim trust list, whose anchors include the DigiCert, GlobalSign,
+/// SSL.com and Microsoft time-stamping roots.  Jura Trace's own signatures are
+/// time-stamped by `timestamp.digicert.com`, which chains to the interim
+/// list, not to the C2PA TSA list.  The claim-signing list and the
+/// end-entity `ITL-allowed` certificates are deliberately left out: they
+/// name signers, not time-stamping authorities.
+fn tsa_trust_bundle() -> String {
+    [C2PA_TSA_TRUST_LIST_PEM, ITL_ANCHORS_PEM].join("\n")
+}
+
 /// The parsed trust settings, built once for the whole process.
 ///
 /// Until c2pa-rs 0.90 these settings lived in *thread-local* storage, so every
@@ -1482,23 +1500,35 @@ fn concatenated_trust_bundle() -> String {
 /// entry point below constructs its `Context` from them.  There is no longer a
 /// per-thread precondition to forget.
 ///
-/// The bundle is registered as one `manifest` anchor under the URI
-/// `system_anchors`.  That is exactly what c2pa-rs 0.91 makes of the legacy
-/// `trust.trust_anchors` string this code used to set (0.91 deprecates it and
-/// 0.92 removes it), so moving to `trust.anchors` changes no result.
+/// The whole bundle is registered as one `manifest` anchor under the URI
+/// `system_anchors`.  That is what c2pa-rs 0.91 made of the legacy
+/// `trust.trust_anchors` string this code used to set, so claim signers are
+/// checked against exactly the set they were checked against before.
+///
+/// The time-stamping anchors ([`tsa_trust_bundle`]) are registered a second
+/// time, as a `tsa` anchor under `system_tsa_anchors`.  From c2pa-rs 0.92
+/// (and 0.91.9 on the stable line) a time-stamp is checked against `tsa`
+/// anchors only, even when none are configured, and a `manifest` anchor can
+/// no longer vouch for one.  Without this entry every time-stamp reads
+/// `timeStamp.untrusted`, and a signer whose certificate has since expired
+/// (Google Pixel's short-lived certificates) drops from valid to invalid.
+/// Found by the SR-34 re-check on the move to 0.92.3;
+/// `google_pixel_asset_chains_to_trusted_ca` pins it.
 ///
 /// `trust.trust_config` is set to c2pa-rs's own default EKU list.  0.90
 /// applied that list by default.  0.91 builds the store's trust policy with
 /// `clear()`, which drops it, and only adds EKUs back from `trust_config`.
 /// Without this, every signer whose certificate relies on one of those EKUs
 /// fails with `signingCredential.invalid` ("certificate missing required
-/// EKU"), which is what happened to OpenAI's Content Credentials.
+/// EKU"), which is what happened to OpenAI's Content Credentials.  0.92 keeps
+/// the built-in list by default and treats `trust_config` as additive, so
+/// the setting is now redundant there; it is kept so the result does not
+/// depend on that default.
 ///
-/// Do not split the TSA list out under its own `tsa` kind without
-/// re-running the C2PA test vectors in `docs/c2pa-conformance/test-vectors`.
-/// It changes which set a chain is reported as matching, and c2pa-rs
-/// de-duplicates anchors through a `HashSet`, so the order the sets are
-/// searched in is not under our control.
+/// Do not remove the TSA list from the `manifest` bundle, or change which
+/// certificates are in the `tsa` entry, without re-running the C2PA test
+/// vectors in `docs/c2pa-conformance/test-vectors`.  Either changes which
+/// signers and time-stamps chain to a trusted root.
 ///
 /// TOML multi-line *literal* strings (triple single quotes) are used so no
 /// escape processing is applied to the PEM content.
@@ -1508,6 +1538,7 @@ fn trust_settings() -> Result<&'static c2pa::Settings, String> {
     SETTINGS
         .get_or_init(|| {
             let bundle = concatenated_trust_bundle();
+            let tsa_bundle = tsa_trust_bundle();
             let toml = format!(
                 "[trust]\n\
                  trust_config = '''\n{VALID_EKU_OIDS}\n'''\n\
@@ -1515,7 +1546,12 @@ fn trust_settings() -> Result<&'static c2pa::Settings, String> {
                  [[trust.anchors]]\n\
                  trust_kind = \"manifest\"\n\
                  trust_uri = \"system_anchors\"\n\
-                 trust_anchors = '''\n{bundle}\n'''\n"
+                 trust_anchors = '''\n{bundle}\n'''\n\
+                 \n\
+                 [[trust.anchors]]\n\
+                 trust_kind = \"tsa\"\n\
+                 trust_uri = \"system_tsa_anchors\"\n\
+                 trust_anchors = '''\n{tsa_bundle}\n'''\n"
             );
             c2pa::Settings::new()
                 .with_toml(&toml)
@@ -4979,30 +5015,56 @@ mod tests {
             .anchors
             .as_deref()
             .expect("trust.anchors must be populated on the context");
-        assert_eq!(list.len(), 1, "the bundle should be one anchor");
-        assert_eq!(list[0].trust_kind, c2pa::settings::TrustListKind::Manifest);
-        let anchors = list[0].trust_anchors.as_str();
-        let cert_count = anchors.matches("-----BEGIN CERTIFICATE-----").count();
+        assert_eq!(list.len(), 2, "one manifest anchor and one tsa anchor");
+        let count = |pem: &str| pem.matches("-----BEGIN CERTIFICATE-----").count();
+
+        // c2pa-rs does not keep the order the entries were declared in.
+        let of_kind = |kind: c2pa::settings::TrustListKind| {
+            list.iter()
+                .find(|a| a.trust_kind == kind)
+                .map(|a| a.trust_anchors.as_str())
+                .expect("anchor of that kind")
+        };
+
+        let anchors = of_kind(c2pa::settings::TrustListKind::Manifest);
         assert_eq!(
-            cert_count, 175,
-            "context should carry all 175 vendored certs, got {cert_count}"
+            count(anchors),
+            175,
+            "manifest anchor should carry all 175 vendored certs"
         );
         assert!(anchors.contains("Google C2PA Root CA G3"));
+
+        // c2pa-rs 0.92 checks time-stamps against `tsa` anchors only.
+        let tsa = of_kind(c2pa::settings::TrustListKind::TSA);
+        assert_eq!(
+            count(tsa),
+            count(C2PA_TSA_TRUST_LIST_PEM) + count(ITL_ANCHORS_PEM),
+            "tsa anchor should carry the C2PA TSA list and the interim anchors"
+        );
+        assert!(tsa.contains("Google C2PA Pixel Time-Stamping ICA G3"));
     }
 
-    /// The move from the deprecated `trust.trust_anchors` string to
-    /// `trust.anchors` must not change what c2pa-rs trusts. Parse the bundle
-    /// both ways and require the resulting anchor lists to be identical. When
-    /// 0.92 removes the legacy key this test will fail, and should then be
-    /// deleted rather than fixed.
+    /// Claim signers must be checked against exactly the set they were
+    /// checked against before the `tsa` anchor was added: the manifest
+    /// anchor must equal what c2pa-rs makes of the whole bundle passed as
+    /// the legacy `trust.trust_anchors` string, which is what Trace set
+    /// until v1.2.0. If a later c2pa-rs stops accepting that key, compare
+    /// against the bundle text directly instead.
     #[test]
-    fn trust_anchors_match_the_legacy_setting() {
+    fn manifest_anchor_matches_the_legacy_setting() {
         let bundle = concatenated_trust_bundle();
         let legacy = c2pa::Settings::new()
             .with_toml(&format!("[trust]\ntrust_anchors = '''\n{bundle}\n'''\n"))
             .expect("legacy settings parse");
         let current = trust_settings().expect("current settings parse");
-        assert_eq!(legacy.trust.anchors, current.trust.anchors);
+        let legacy = legacy.trust.anchors.expect("legacy anchors");
+        let current = current.trust.anchors.as_deref().expect("current anchors");
+        assert_eq!(legacy.len(), 1);
+        let manifest: Vec<_> = current
+            .iter()
+            .filter(|a| a.trust_kind == c2pa::settings::TrustListKind::Manifest)
+            .collect();
+        assert_eq!(manifest, [&legacy[0]]);
     }
 
     /// OpenAI's Content Credentials must read as valid. This is the vector
