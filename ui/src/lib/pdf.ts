@@ -23,6 +23,7 @@ import {
 //   cargo run --bin gen-detectors -- <repo-root>
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
+import { failedDetectorsNote } from './failedDetectors';
 import type { ContentCategory } from './generated/expectedDetectors';
 
 /**
@@ -571,15 +572,30 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   const expectedIdsForNotice = expectedDetectors(result.mode, result.contentType);
   const expectedCount = expectedIdsForNotice.length;
   const actualCount = result.detectorsRun?.length ?? 0;
-  const isPartialAnalysis = expectedCount > 0 && actualCount < expectedCount;
+  const failedNote = failedDetectorsNote(result.failedDetectors);
+  const isPartialAnalysis =
+    (expectedCount > 0 && actualCount < expectedCount) || failedNote !== null;
   const noticeModeLabel =
     (result.mode ?? 'standard') === 'archival' || (result.mode ?? 'standard') === 'deep'
       ? 'Deep' : 'Standard';
 
   if (isPartialAnalysis) {
-    checkPage(30);
+    const partialMsg =
+      (actualCount < expectedCount
+        ? `This analysis ran ${actualCount} of ${expectedCount} expected detectors for ` +
+          `${result.contentType} content in ${noticeModeLabel} mode. ` +
+          'The report is provisional — detectors marked "Not run in this analysis" did ' +
+          'not contribute. Re-run with full Analysis Engine availability before ' +
+          'treating any verdict as definitive evidence.'
+        : 'The report is provisional. Re-run with full Analysis Engine availability ' +
+          'before treating any verdict as definitive evidence.') +
+      (failedNote ? ` ${failedNote}` : '');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    const msgLines = doc.splitTextToSize(partialMsg, CONTENT_WIDTH - 6);
+    const bannerH = Math.max(26, 12 + msgLines.length * 3.6);
+    checkPage(bannerH + 4);
     const bannerY = y;
-    const bannerH = 26;
     doc.setFillColor(252, 232, 232);    // light cinnabar tint
     doc.setDrawColor(160, 60, 50);      // cinnabar border
     doc.setLineWidth(0.6);
@@ -593,13 +609,6 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(70, 25, 25);
-    const partialMsg =
-      `This analysis ran ${actualCount} of ${expectedCount} expected detectors for ` +
-      `${result.contentType} content in ${noticeModeLabel} mode. ` +
-      'The report is provisional — detectors marked "Not run in this analysis" did ' +
-      'not contribute. Re-run with full Analysis Engine availability before ' +
-      'treating any verdict as definitive evidence.';
-    const msgLines = doc.splitTextToSize(partialMsg, CONTENT_WIDTH - 6);
     doc.text(msgLines, MARGIN + 3, bannerY + 11);
 
     doc.setTextColor(0);

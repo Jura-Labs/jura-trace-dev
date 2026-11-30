@@ -22,6 +22,7 @@
     BatchItem, BatchItemStatus, NetworkMode, CatalogueMatch,
   } from '$lib/types';
   import { createBlobTracker } from '$lib/blob';
+  import { failedDetectorsNote } from '$lib/failedDetectors';
   import {
     buildFpPayload,
     openFpMailto,
@@ -2797,6 +2798,14 @@
               through a messaging app re-compresses the image and strips its metadata, which weakens or
               removes the signals these checks rely on. Where you can, verify the original file.
             </div>
+          {/if}
+
+          {#if failedDetectorsNote(result.failedDetectors)}
+            <!-- A5: checks that were asked for but did not finish. Information,
+                 not a warning colour (BL-UX-005). -->
+            <p class="text-xs text-obsidian/80 dark:text-quartz/80" data-testid="failed-detectors-note">
+              {failedDetectorsNote(result.failedDetectors)}
+            </p>
           {/if}
 
           <!-- Breakdown row -->
