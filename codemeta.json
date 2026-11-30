@@ -54,9 +54,9 @@
     "url": "https://juralabs.org"
   },
   "copyrightHolder": {
-    "@type": "Person",
-    "@id": "https://orcid.org/0009-0005-9478-484X",
-    "name": "Paul Griffiths"
+    "@type": "Organization",
+    "name": "Jura Labs Community Interest Company",
+    "url": "https://juralabs.org"
   },
   "sameAs": [
     "https://www.wikidata.org/wiki/Q141880620"
