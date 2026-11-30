@@ -17,7 +17,7 @@ updater plugin. Required for the application to function.
 
 Lets the frontend open external URLs in the user's default browser via
 `@tauri-apps/plugin-shell`'s `open()` function. Used by the Help pages and
-the Settings → Ollama "manual download" links.
+other external links.
 
 Scope: URLs only — file paths are not accepted by `open()`. The
 `shell:allow-execute` permission below is the one to audit for path /
@@ -30,10 +30,6 @@ no more `args: true` wildcards. Each entry pins exact argv shape:
 
 | Name | Cmd | Purpose | Args |
 |---|---|---|---|
-| `brew-arm-version` / `brew-intel-version` | `/opt/homebrew/bin/brew` or `/usr/local/bin/brew` | Ollama install probe — checks Homebrew is present before attempting `brew install ollama` | `["--version"]` |
-| `brew-arm-install` / `brew-intel-install` | same | Ollama install via Homebrew | `["install", <formula validator>]` |
-| `winget-version` | `winget` | Ollama install probe on Windows | `["--version"]` |
-| `winget-install-ollama` | `winget` | Ollama install on Windows | exact 5-arg argv pinned in the capability |
 | `open` | `open` | Reveal-in-Finder on macOS | `["-R", <path validator>]` |
 | `xdg-open` | `xdg-open` | Reveal directory on Linux | `[<path validator>]` |
 | `explorer` | `explorer` | Reveal-in-Explorer on Windows | `["/select,", <path validator>]` |
@@ -41,9 +37,6 @@ no more `args: true` wildcards. Each entry pins exact argv shape:
 Path validator `^[/A-Za-z].+$` rejects leading hyphens — blocks the
 flag-confusion class where an attacker-controlled "path" could be
 interpreted as a CLI flag by `open` / `xdg-open` / `explorer`.
-
-Formula validator `^[a-z][a-z0-9._-]{0,63}$` matches Homebrew formula
-naming convention (lowercase + dot/underscore/hyphen, ≤64 chars).
 
 ## `dialog:allow-open` + `dialog:allow-save`
 

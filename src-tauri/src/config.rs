@@ -33,11 +33,6 @@ pub(crate) struct AppConfig {
     /// Defaults to `false` so existing installs are unaffected.
     #[serde(default)]
     pub(crate) skip_setup_wizard: bool,
-    /// User preference for AI image descriptions (Ollama LLaVA).
-    /// See `AppState::ai_description_enabled` for semantics. Stored as a
-    /// tri-state so we can distinguish "never set" from "explicitly off".
-    #[serde(default)]
-    pub(crate) ai_description_enabled: Option<bool>,
     /// Power-saver mode: terminate the sidecar after 5 minutes of inactivity
     /// to free ~300–500 MB of RAM. Default `false` — opt-in only.
     #[serde(default)]

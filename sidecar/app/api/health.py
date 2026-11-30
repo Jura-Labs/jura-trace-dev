@@ -13,16 +13,14 @@ Two endpoints are provided:
 
 * ``GET /health`` — full capability JSON consumed by the frontend. Reads
   the CLIP availability flag cached by the lifespan (no per-request lazy
-  import). Probes Ollama with a 2 s timeout. v1.0 (JTV-138, 2 May 2026)
+  import). v1.0 (JTV-138, 2 May 2026)
   reports the audio/video capability fields as ``False`` because the Rust
   pipeline gates those code paths off; the fields stay in the schema for
   v1.0.x re-add (JTV-139).
 """
 
-import httpx
 from fastapi import APIRouter, Request, Response
 
-from app.config import settings
 from app.models.schemas import CapabilitiesResponse, HealthResponse
 
 router = APIRouter()
@@ -35,8 +33,7 @@ async def health_ready(request: Request) -> Response:
 
     Returns 200 once :pyfunc:`lifespan` has finished warmup and set
     ``application.state.ready = True``. Returns 503 otherwise. Importantly,
-    this handler does **not** import service modules or touch the Ollama
-    base URL — it must be O(1) so the Rust poller's exponential back-off
+    this handler does **not** import service modules; it must be O(1) so the Rust poller's exponential back-off
     sees real success/failure transitions instead of CLIP-import latency.
     """
     if getattr(request.app.state, "ready", False):
@@ -46,39 +43,12 @@ async def health_ready(request: Request) -> Response:
 
 @router.get("/health", response_model=HealthResponse)
 async def health(request: Request) -> HealthResponse:
-    """Health check with capability declaration and Ollama connectivity."""
-    ollama_status: str | None = None
-    ollama_models: list[str] | None = None
-
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            resp = await client.get(f"{settings.ollama_base_url}/api/tags")
-            if resp.status_code == 200:
-                ollama_status = "available"
-                try:
-                    data = resp.json()
-                    ollama_models = [
-                        m["name"] for m in data.get("models", []) if "name" in m
-                    ]
-                except Exception:
-                    ollama_models = []
-            else:
-                ollama_status = "unavailable"
-    except Exception:
-        ollama_status = "unavailable"
-
+    """Health check with capability declaration."""
     # JTV-142 fix 3 (2026-05-02): read the CLIP probe result cached during
     # FastAPI lifespan warmup instead of re-running _ensure_model() on every
     # health probe. Avoids a per-request scikit-image / sklearn cold import
     # from _MEIPASS that previously stalled the Rust startup poller.
     clip_available = bool(getattr(request.app.state, "clip_available", False))
-
-    # Knowledge Base Retrieval (RAG claim checker) deferred from v1.0
-    # on 2026-05-17 pending corpus expansion and formal accuracy evaluation.
-    # The Python service code remains for re-enablement in a future release;
-    # the capability flag is forced to false so the desktop UI hides the
-    # claims card and the REST API does not advertise the feature.
-    rag_available = False
 
     # JTV-138 (2026-05-02): the Rust pipeline gates the video and audio
     # sidecar groups off, so even where ffprobe is on PATH those endpoints
@@ -112,7 +82,6 @@ async def health(request: Request) -> HealthResponse:
             # callers (CLI, Tauri command, REST API) reflect the bundle state.
             watermark=False,
             clip_detect=clip_available,
-            rag=rag_available,
             # JTV-138 v1.0 drop — these stay False until JTV-139 re-add.
             video_metadata=False,
             audio_metadata=False,
@@ -120,6 +89,4 @@ async def health(request: Request) -> HealthResponse:
             video_deepfake=False,
             transcription=False,
         ),
-        ollama=ollama_status,
-        ollama_models=ollama_models,
     )

@@ -107,19 +107,6 @@ pub struct AppState {
     /// (JTV-181) so the v1.0.1 `jura` CLI and external reproducibility tooling
     /// can pin the exact CLIP ensemble used to produce a given result.
     pub univfd_probe_model_hash: Option<String>,
-    /// User preference for AI image descriptions via Ollama LLaVA.
-    ///
-    /// - `Some(true)`  — explicitly enabled by the user
-    /// - `Some(false)` — explicitly disabled by the user
-    /// - `None`        — not yet decided; treated as disabled at verify time
-    ///   to protect perf until the user opts in via Settings. The setup wizard
-    ///   and Settings page are expected to resolve this to an explicit value.
-    ///
-    /// This feature adds 5–30 s per image verify when active and depends on
-    /// Ollama + LLaVA being installed. Gated here so users who care about
-    /// verify speed can turn it off, while users who want rich descriptions
-    /// can keep it on.
-    pub ai_description_enabled: Option<bool>,
     /// Handle for the background URL watchlist scheduler (Monitor tab, paid tiers).
     ///
     /// `None` before the scheduler has been started.  Used in the
@@ -152,7 +139,7 @@ pub struct AppState {
     /// startup via `pick_ephemeral_port()` so a stale sidecar from a previous
     /// launch / CI runner / unrelated process holding port 8200 cannot
     /// prevent the new app from starting. All HTTP clients (the readiness
-    /// poller, `SidecarClient`, the Ollama-pull IPC proxy) construct their
+    /// poller, `SidecarClient`) construct their
     /// URLs from this port. Stable across the lifetime of the process —
     /// power-saver respawns reuse the same port.
     pub sidecar_port: u16,

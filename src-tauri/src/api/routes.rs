@@ -27,8 +27,8 @@ use crate::{fingerprint, format_router, AppState};
 use super::{
     error::ApiError,
     types::{
-        ApiResponse, ClaimCheckRequest, CreateKeyRequest, CreateKeyResponse, FingerprintEntry,
-        FingerprintResponse, HealthResponse, ReadyResponse, StatsResponse, VerifyUrlRequest,
+        ApiResponse, CreateKeyRequest, CreateKeyResponse, FingerprintEntry, FingerprintResponse,
+        HealthResponse, ReadyResponse, StatsResponse, VerifyUrlRequest,
     },
 };
 
@@ -913,53 +913,6 @@ pub async fn protect_watermark_extract(
         "Invisible watermark extraction is not available in this release. \
          See the project release notes for the roadmap.",
     ))
-}
-
-// ── Claims ───────────────────────────────────────────────────────────────────
-
-/// `POST /api/v1/claims/check` — check a factual claim against the knowledge base.
-///
-/// Requires Ollama to be running with the Qwen2.5 model pulled. Returns a
-/// degraded response if Ollama is unavailable.
-#[utoipa::path(
-    post,
-    path = "/api/v1/claims/check",
-    tag = "Claims",
-    operation_id = "claimsCheck",
-    summary = "Verify a factual claim",
-    description = "Check a claim against the RAG knowledge base using Ollama/Qwen2.5. \
-                   Returns 503 when Ollama is unavailable.",
-    request_body(content = ClaimCheckRequest, content_type = "application/json"),
-    responses(
-        (status = 200, description = "Claim verification result"),
-        (status = 401, description = "Unauthorized"),
-        (status = 429, description = "Rate limit exceeded"),
-        (status = 503, description = "Ollama/Qwen2.5 unavailable"),
-    )
-)]
-pub async fn claims_check(
-    State(state): State<SharedState>,
-    Json(body): Json<ClaimCheckRequest>,
-) -> Result<Json<ApiResponse<crate::sidecar::ClaimCheckResult>>, ApiError> {
-    let claim_text = if let Some(ctx) = body.context {
-        format!("{}\n\nClaim: {}", ctx, body.claim)
-    } else {
-        body.claim
-    };
-
-    let result = tokio::task::spawn_blocking(move || {
-        let guard = state
-            .lock()
-            .map_err(|_| ApiError::internal("State lock poisoned"))?;
-        guard
-            .sidecar
-            .check_claim(&claim_text)
-            .map_err(|e| ApiError::service_unavailable(e.to_string()))
-    })
-    .await
-    .map_err(|_| ApiError::internal("Claim check task panicked"))??;
-
-    Ok(Json(ApiResponse::ok(result)))
 }
 
 // ── Stats ────────────────────────────────────────────────────────────────────

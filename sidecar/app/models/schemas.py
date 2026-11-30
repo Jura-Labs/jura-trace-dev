@@ -154,45 +154,6 @@ class ClipDetectionResponse(BaseModel):
     verdict_thresholds: VerdictThresholds | None = None
 
 
-class ClaimVerdict(BaseModel):
-    """A single knowledge-base retrieval match result.
-
-    Despite the class name (retained for backwards-compatible JSON field
-    order), this is NOT a verdict about the truth or falsity of a claim.
-    It reports whether the analyst-entered text is consistent with the
-    retrieved passages from a small preliminary reference corpus. See
-    the model card at /help/model-cards#kb-retrieval for scope.
-    """
-
-    claim: str
-    # One of: "consistent_with_kb", "inconsistent_with_kb",
-    # "insufficient_context_in_kb", "unavailable".
-    # Legacy builds may still produce "supported" / "disputed" /
-    # "unverified" — callers should treat these as aliases for
-    # consistent / inconsistent / insufficient respectively.
-    verdict: str
-    explanation: str
-    confidence: float  # 0.0–1.0 — retrieval-match certainty, NOT factual certainty
-
-
-class ClaimCheckResponse(BaseModel):
-    """Knowledge base retrieval match result (preliminary investigative aid).
-
-    This is NOT a fact-checking tool. It reports whether analyst-entered
-    text is consistent with a small preliminary reference corpus. Results
-    must not be cited as authority for the truth or falsity of any claim.
-    See the model card at /help/model-cards#kb-retrieval.
-    """
-
-    # One of: "consistent_with_kb", "inconsistent_with_kb",
-    # "insufficient_context_in_kb", "mixed_kb_match", "unavailable".
-    overall_verdict: str
-    claims: list[ClaimVerdict]
-    model_used: str
-    methodology: str
-    summary: str
-
-
 class ElaRegion(BaseModel):
     """A single grid cell from segmented ELA analysis."""
 
@@ -419,15 +380,6 @@ class TranscriptionResponse(BaseModel):
     message: str
 
 
-class ImageDescribeResponse(BaseModel):
-    """AI-generated natural-language description of an image via Ollama LLaVA."""
-
-    description: str | None = None
-    model_used: str
-    success: bool
-    message: str
-
-
 class CapabilitiesResponse(BaseModel):
     """Sidecar capability flags."""
 
@@ -443,7 +395,6 @@ class CapabilitiesResponse(BaseModel):
     splice_boundary: bool = True
     watermark: bool = True
     clip_detect: bool = False
-    rag: bool = False
     video_metadata: bool = False
     audio_metadata: bool = False
     video_frames: bool = False
@@ -554,5 +505,3 @@ class HealthResponse(BaseModel):
     version: str
     service: str
     capabilities: CapabilitiesResponse
-    ollama: str | None = None
-    ollama_models: list[str] | None = None

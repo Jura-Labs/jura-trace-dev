@@ -29,8 +29,6 @@ pub struct Capabilities {
     pub copy_move: bool,
     #[serde(default)]
     pub deepfake: bool,
-    #[serde(default)]
-    pub rag: bool,
     #[serde(default, alias = "jpeg_ghost")]
     pub jpeg_ghost: bool,
     #[serde(default)]
@@ -67,15 +65,6 @@ pub struct SidecarHealth {
     pub version: String,
     pub service: String,
     pub capabilities: Capabilities,
-    pub ollama: Option<String>,
-    /// Names of models present in the local Ollama instance. The Python
-    /// sidecar emits this as snake-case `ollama_models`; the alias lets
-    /// serde deserialise either form. Re-serialised to the frontend as
-    /// `ollamaModels` per the struct-level `rename_all = "camelCase"`.
-    /// Required by JTV-132 — Settings → Service Status reads this list
-    /// to decide which model rows to mark as installed.
-    #[serde(default, alias = "ollama_models")]
-    pub ollama_models: Option<Vec<String>>,
 }
 
 /// Error Level Analysis result from the sidecar.
@@ -638,10 +627,10 @@ pub struct TranscriptionSegment {
     pub text: String,
 }
 
-/// Audio/video speech transcription result from the sidecar.
+/// Audio/video speech transcription result.
 ///
-/// Uses faster-whisper for CPU-based speech-to-text. Gracefully degrades
-/// when the model is not installed (success=false, message explains why).
+/// No sidecar service produces this today; the field on the verification
+/// result stays `null` until audio and video analysis return (JTV-139).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TranscriptionResult {
@@ -696,43 +685,6 @@ pub struct AudioDeepfakeResult {
     /// Wall-clock time for the full ensemble call in milliseconds.
     #[serde(default, alias = "processing_time_ms")]
     pub processing_time_ms: Option<f64>,
-}
-
-/// A single claim verdict from the RAG claim checker.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClaimVerdict {
-    pub claim: String,
-    pub verdict: String,
-    pub explanation: String,
-    pub confidence: f64,
-}
-
-/// RAG claim verification result from the sidecar.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClaimCheckResult {
-    #[serde(alias = "overall_verdict")]
-    pub overall_verdict: String,
-    pub claims: Vec<ClaimVerdict>,
-    #[serde(alias = "model_used")]
-    pub model_used: String,
-    pub methodology: String,
-    pub summary: String,
-}
-
-/// AI-generated natural-language description of an image via Ollama LLaVA.
-///
-/// `success` is false when Ollama is unavailable or the model is not pulled —
-/// callers should treat `description = None` as a graceful no-op.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ImageDescribeResult {
-    pub description: Option<String>,
-    #[serde(alias = "model_used")]
-    pub model_used: String,
-    pub success: bool,
-    pub message: String,
 }
 
 /// Content-type classification result from the sidecar.
@@ -914,7 +866,7 @@ pub struct SidecarClient {
     file_cache: std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf, Vec<u8>)>>>,
     /// The per-session sidecar API key (the value of `JURA_SIDECAR_KEY` at
     /// the moment this client was constructed). Stored here so async Tauri
-    /// commands (e.g. `pull_ollama_model`) that build their own reqwest
+    /// commands that build their own reqwest
     /// client with a longer timeout can attach the auth header without
     /// re-reading the process environment at call time (security audit
     /// 2026-05-16 NEW-MED-3 / JTV-185).
@@ -960,7 +912,7 @@ impl SidecarClient {
     /// The per-session sidecar API key as passed to `new()`. Returns an
     /// empty string when sidecar authentication is disabled. Used by async
     /// Tauri commands that need to attach `X-Jura-API-Key` to a separate
-    /// reqwest client (e.g. `pull_ollama_model`'s long-timeout client).
+    /// reqwest client.
     pub fn api_key(&self) -> &str {
         &self.api_key
     }
@@ -1006,14 +958,11 @@ impl SidecarClient {
     /// exactly the bug this fixes.
     ///
     /// 2026-09-23 (BL-PERF-001): probes `/health/ready`, not `/health`. The
-    /// full `/health` handler asks Ollama at 127.0.0.1:11434 for its models
-    /// with a 2 s timeout on every call. On Windows a refused loopback
-    /// connection is not refused immediately, so with no Ollama running,
-    /// which is most machines, every `/health` took 2.15 s (measured on
-    /// windows-latest, run 35863691889), and this function is called once
-    /// per verification and by every sidecar-backed command. The "<100 ms"
-    /// above held on macOS only. `/health/ready` is constant time, touches
-    /// neither Ollama nor any model, and returns 200 exactly when warmup is
+    /// full `/health` handler once probed a local model server with a 2 s
+    /// timeout on every call, which on Windows made every `/health` take
+    /// 2.15 s (measured on windows-latest, run 35863691889). That probe is
+    /// gone, but `/health/ready` stays the right question: it is constant
+    /// time, touches no model, and returns 200 exactly when warmup is
     /// done, which is the question this function answers. Callers that need
     /// the capability detail use [`Self::check_health`].
     pub fn is_available(&self) -> bool {
@@ -1659,88 +1608,6 @@ impl SidecarClient {
             .map_err(|e| format!("Failed to parse audio deepfake response: {e}"))
     }
 
-    /// Check claims against the RAG knowledge base via the sidecar.
-    ///
-    /// Sends claims text as a query parameter to `POST /forensics/claim-check`.
-    /// Returns a `ClaimCheckResult` with per-claim verdicts.
-    pub fn check_claim(&self, claims_text: &str) -> Result<ClaimCheckResult, String> {
-        let resp = self
-            .client
-            .post(format!("{}/forensics/claim-check", self.base_url))
-            .query(&[("claims_text", claims_text)])
-            .timeout(Duration::from_secs(60))
-            .send()
-            .map_err(|e| format!("Sidecar claim check request failed: {e}"))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().unwrap_or_default();
-            return Err(format!("Sidecar claim check returned {status}: {body}"));
-        }
-
-        resp.json::<ClaimCheckResult>()
-            .map_err(|e| format!("Failed to parse claim check response: {e}"))
-    }
-
-    /// Request an AI-generated description of an image from Ollama LLaVA.
-    ///
-    /// Sends the file as a multipart upload to `POST /forensics/describe`.
-    /// Uses a 90-second timeout because LLaVA inference on CPU can be slow.
-    ///
-    /// Returns an [`ImageDescribeResult`] — `success=false` when Ollama is
-    /// unavailable or the model is not pulled, so callers can degrade
-    /// gracefully without treating this as an error.
-    pub fn describe_image(&self, image_path: &Path) -> Result<ImageDescribeResult, String> {
-        let form = self.build_image_form(image_path)?;
-
-        let resp = self
-            .client
-            .post(format!("{}/forensics/describe", self.base_url))
-            .multipart(form)
-            .timeout(Duration::from_secs(90))
-            .send()
-            .map_err(|e| format!("Sidecar describe request failed: {e}"))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().unwrap_or_default();
-            return Err(format!("Sidecar describe returned {status}: {body}"));
-        }
-
-        resp.json::<ImageDescribeResult>()
-            .map_err(|e| format!("Failed to parse describe response: {e}"))
-    }
-
-    /// Extract and transcribe all visible text from an image via Ollama LLaVA.
-    ///
-    /// Sends the file as a multipart upload to `POST /forensics/extract-text`.
-    /// Uses the same 90-second timeout as `describe_image` — LLaVA inference
-    /// on CPU with a text-extraction prompt can be similarly slow.
-    ///
-    /// Returns an [`ImageDescribeResult`] whose `description` field contains
-    /// the transcribed text.  `success=false` indicates Ollama is unavailable
-    /// or the model is not pulled — callers should degrade gracefully.
-    pub fn extract_text(&self, image_path: &Path) -> Result<ImageDescribeResult, String> {
-        let form = self.build_image_form(image_path)?;
-
-        let resp = self
-            .client
-            .post(format!("{}/forensics/extract-text", self.base_url))
-            .multipart(form)
-            .timeout(Duration::from_secs(90))
-            .send()
-            .map_err(|e| format!("Sidecar extract-text request failed: {e}"))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().unwrap_or_default();
-            return Err(format!("Sidecar extract-text returned {status}: {body}"));
-        }
-
-        resp.json::<ImageDescribeResult>()
-            .map_err(|e| format!("Failed to parse extract-text response: {e}"))
-    }
-
     /// Build a multipart form with an image file.
     ///
     /// Checks the internal file cache first — if the path matches, uses
@@ -1914,8 +1781,7 @@ mod tests {
     }
 
     /// BL-PERF-001: availability must be asked of `/health/ready`, which is
-    /// constant time. The full `/health` waits up to 2 s on Ollama, and on
-    /// Windows it does wait. This server answers 200 only on `/health/ready`
+    /// constant time. This server answers 200 only on `/health/ready`
     /// and 500 on anything else, so probing the wrong endpoint fails.
     #[test]
     fn test_is_available_probes_health_ready() {
@@ -1954,14 +1820,12 @@ mod tests {
             "status": "ok",
             "version": "0.2.0",
             "service": "jura-sidecar",
-            "capabilities": { "ela": true, "deepfake": false, "rag": false },
-            "ollama": "unavailable"
+            "capabilities": { "ela": true, "deepfake": false }
         }"#;
         let health: SidecarHealth = serde_json::from_str(json).unwrap();
         assert_eq!(health.status, "ok");
         assert!(health.capabilities.ela);
         assert!(!health.capabilities.deepfake);
-        assert_eq!(health.ollama, Some("unavailable".to_string()));
     }
 
     #[test]
@@ -2286,8 +2150,7 @@ mod tests {
             "ela": true,
             "noise": true,
             "copy_move": true,
-            "deepfake": false,
-            "rag": false
+            "deepfake": false
         }"#;
         let caps: Capabilities = serde_json::from_str(json).unwrap();
         assert!(caps.ela);
@@ -2994,7 +2857,7 @@ mod tests {
 
     #[test]
     fn test_transcription_result_failure() {
-        // Sidecar returns success=false when faster-whisper is not installed
+        // A failed transcription carries success=false and a message
         let json = r#"{
             "text": "",
             "segments": [],
@@ -3003,7 +2866,7 @@ mod tests {
             "duration": null,
             "model_size": "base",
             "success": false,
-            "message": "Transcription unavailable: faster-whisper is not installed."
+            "message": "Transcription unavailable."
         }"#;
         let result: TranscriptionResult = serde_json::from_str(json).unwrap();
         assert!(!result.success);
@@ -3012,61 +2875,7 @@ mod tests {
         assert_eq!(result.language, None);
         assert_eq!(result.language_probability, None);
         assert_eq!(result.duration, None);
-        assert!(result.message.contains("faster-whisper"));
-    }
-
-    #[test]
-    fn test_claim_check_result_deserialise_snake_case() {
-        // New-vocabulary fixture. The claim checker was reframed from a
-        // fact-checker to a knowledge-base retrieval aid in April 2026
-        // (see tech-debt audit decisions memory). The Rust side treats
-        // these strings as opaque and only checks round-tripping.
-        let json = r#"{
-            "overall_verdict": "consistent_with_kb",
-            "claims": [
-                {
-                    "claim": "The photograph was taken in Edinburgh.",
-                    "verdict": "consistent_with_kb",
-                    "explanation": "Retrieved passages describe Edinburgh landmarks consistent with the image.",
-                    "confidence": 0.85
-                }
-            ],
-            "model_used": "qwen2.5:7b-instruct",
-            "methodology": "Knowledge base retrieval match against local preliminary corpus",
-            "summary": "Analysed 1 claim. 1 consistent with reference material."
-        }"#;
-        let result: ClaimCheckResult = serde_json::from_str(json).unwrap();
-        assert_eq!(result.overall_verdict, "consistent_with_kb");
-        assert_eq!(result.claims.len(), 1);
-        assert_eq!(result.claims[0].verdict, "consistent_with_kb");
-        assert!((result.claims[0].confidence - 0.85).abs() < 0.001);
-        assert_eq!(result.model_used, "qwen2.5:7b-instruct");
-        assert!(!result.summary.is_empty());
-    }
-
-    #[test]
-    fn test_claim_check_result_deserialise_legacy_vocabulary() {
-        // Backwards-compatibility: older sidecar builds may still emit
-        // "supported" / "disputed" / "unverified". The Rust deserialiser
-        // treats verdict/overall_verdict as opaque strings, so the old
-        // tokens must still round-trip without error — they're aliases.
-        let json = r#"{
-            "overall_verdict": "supported",
-            "claims": [
-                {
-                    "claim": "Legacy build test.",
-                    "verdict": "supported",
-                    "explanation": "Legacy token round-trip check.",
-                    "confidence": 0.75
-                }
-            ],
-            "model_used": "qwen2.5:7b-instruct",
-            "methodology": "Legacy RAG fixture",
-            "summary": "Legacy summary."
-        }"#;
-        let result: ClaimCheckResult = serde_json::from_str(json).unwrap();
-        assert_eq!(result.overall_verdict, "supported");
-        assert_eq!(result.claims[0].verdict, "supported");
+        assert!(result.message.contains("unavailable"));
     }
 
     // ── AudioDeepfakeResult ───────────────────────────────────────────────────

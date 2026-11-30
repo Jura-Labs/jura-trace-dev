@@ -70,7 +70,6 @@ use rate_limit::RateLimiter;
             types::HealthResponse,
             types::ReadyResponse,
             types::VerifyUrlRequest,
-            types::ClaimCheckRequest,
             types::CreateKeyRequest,
             types::CreateKeyResponse,
             types::StatsResponse,
@@ -88,7 +87,6 @@ use rate_limit::RateLimiter;
         routes::verify_url,
         routes::protect_sign,
         routes::protect_fingerprint,
-        routes::claims_check,
         routes::get_stats,
         routes::create_api_key,
         routes::list_api_keys_handler,
@@ -99,7 +97,6 @@ use rate_limit::RateLimiter;
         (name = "System", description = "Server health and statistics"),
         (name = "Verify", description = "Content verification endpoints"),
         (name = "Protect", description = "Content protection and signing"),
-        (name = "Claims", description = "Factual claim verification"),
         (name = "Auth", description = "API key management"),
     )
 )]
@@ -248,7 +245,6 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
         .route("/v1/verify/batch", post(routes::verify_batch))
         .route("/v1/protect/sign", post(routes::protect_sign))
         .route("/v1/protect/fingerprint", post(routes::protect_fingerprint))
-        .route("/v1/claims/check", post(routes::claims_check))
         .route("/v1/stats", get(routes::get_stats))
         .route("/v1/auth/keys", post(routes::create_api_key))
         .route("/v1/auth/keys", get(routes::list_api_keys_handler))

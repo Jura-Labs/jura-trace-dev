@@ -889,14 +889,13 @@ pub fn verify_content_inner(
     //
     // The AppState mutex is re-acquired exactly once at the end for the DB
     // write (insert_verification + log_action).
-    let (sidecar, ai_desc_enabled, classifier_hash_snap, univfd_hash_snap) = {
+    let (sidecar, classifier_hash_snap, univfd_hash_snap) = {
         let app = state.lock().map_err(|e| {
             log::error!("AppState mutex poisoned in verify pipeline: {e}");
             AppError::Internal("Failed to acquire application state".to_string())
         })?;
         (
             app.sidecar.clone(),
-            app.ai_description_enabled,
             app.classifier_model_hash.clone(),
             app.univfd_probe_model_hash.clone(),
         )
@@ -1280,75 +1279,6 @@ pub fn verify_content_inner(
         } else {
             (None, transcription_result)
         };
-
-    // ── RAG claim check ───────────────────────────────────────────────────
-    // If we have a transcription, use it for RAG claim checking via the sidecar.
-    // This feeds the spoken content into the knowledge-base-backed claim verifier.
-    let claim_check_result = if let Some(ref transcript) = transcription_result {
-        if !transcript.text.is_empty() && sidecar_available {
-            let t_claim = std::time::Instant::now();
-            let result = match sidecar.check_claim(&transcript.text) {
-                Ok(claim_result) => {
-                    log::info!(
-                        "Claim check: verdict={}, claims={}",
-                        claim_result.overall_verdict,
-                        claim_result.claims.len()
-                    );
-                    Some(claim_result)
-                }
-                Err(e) => {
-                    log::warn!("Sidecar claim check failed: {e}");
-                    None
-                }
-            };
-            log::info!("PERF: RAG claim check took {:?}", t_claim.elapsed());
-            result
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
-    // ── Tier 3: AI image description via Ollama LLaVA (optional) ─────────
-    // Only for image content in non-quick modes, and only when the user has
-    // explicitly opted in via Settings. This call is serial (adds 5–30 s on
-    // typical hardware) so it is gated behind `AppState::ai_description_enabled`
-    // — see that field's doc comment for the tri-state semantics. If Ollama
-    // is unavailable the sidecar returns None and the pipeline continues.
-    let ai_desc_allowed = matches!(ai_desc_enabled, Some(true));
-    let ai_description: Option<String> = if is_image && sidecar_available && ai_desc_allowed {
-        let t_describe = std::time::Instant::now();
-        let desc_path = path.to_path_buf();
-        let desc_client = sidecar.clone();
-        let describe_out =
-            std::thread::spawn(move || desc_client.describe_image(&desc_path)).join();
-        log::info!("PERF: AI image description took {:?}", t_describe.elapsed());
-        match describe_out {
-            Ok(Ok(r)) if r.success => {
-                log::info!(
-                    "AI description: {} chars via {}",
-                    r.description.as_deref().map(|s| s.len()).unwrap_or(0),
-                    r.model_used
-                );
-                r.description
-            }
-            Ok(Ok(r)) => {
-                log::debug!("AI description unavailable: {}", r.message);
-                None
-            }
-            Ok(Err(e)) => {
-                log::debug!("Sidecar describe failed: {e}");
-                None
-            }
-            Err(_) => {
-                log::warn!("AI description thread panicked");
-                None
-            }
-        }
-    } else {
-        None
-    };
 
     // Build metadata flags from findings
     let mut metadata_flags: Vec<String> = exif_analysis
@@ -1737,8 +1667,6 @@ pub fn verify_content_inner(
         audio_metadata,
         video_deepfake_result,
         transcription_result,
-        claim_check_result,
-        ai_description,
         thumbnail_check,
         dct_analysis_result,
         fourier_analysis_result,
