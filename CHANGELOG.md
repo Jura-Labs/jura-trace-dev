@@ -101,6 +101,18 @@ C2PA library (BL-C2PA-003, SR-34):
   actions assertion. Trace's actions assertion is now marked as one Trace
   makes itself, so it is listed among the claim's created assertions
   rather than its gathered ones.
+- A CAWG identity assertion (who the signer says they are) no longer makes
+  a Content Credential read as invalid. Jura Trace holds no list of trusted
+  identity issuers, so it cannot check the identity, and c2pa-rs keeps
+  identity results out of the manifest's own validity. Trace now does the
+  same. The validation summary, on screen and in the PDF report, says
+  "Named identity not checked" instead of counting the identity as a
+  failure. If the identity assertion fails its own check, for example its
+  signature does not match, the summary says so.
+- `[schema]` A manifest in a verification result has a new optional
+  `cawgIdentity` (`status`: `notChecked` or `failed`, `assertionCount`,
+  `codes`), present only when the manifest carries a CAWG identity
+  assertion. See `docs/API_WRAPPER.md`.
 
 Downloads:
 

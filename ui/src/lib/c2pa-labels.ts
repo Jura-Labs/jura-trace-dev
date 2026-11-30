@@ -127,6 +127,17 @@ export function dataIntegrityState(
   return 'not-checked';
 }
 
+/**
+ * CAWG identity assertions: who the signer says they are. Jura Trace holds
+ * no list of trusted identity issuers, so it cannot check the identity and
+ * says so. "Untrusted" alone would read as a fault in the file.
+ */
+export const CAWG_IDENTITY_TEXT: Record<'notChecked' | 'failed', string> = {
+  notChecked:
+    'Named identity not checked: Jura Trace has no list of trusted identity issuers',
+  failed: 'Named identity failed its own check: its signature or format is not valid',
+};
+
 /** Table 4 row 1 — manifest tampered or inaccessible. */
 export const C2PA_STATUS_INVALID = 'Content Credential unavailable or invalid';
 

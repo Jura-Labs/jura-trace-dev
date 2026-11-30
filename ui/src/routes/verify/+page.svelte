@@ -34,6 +34,7 @@
     C2PA_STATUS_INVALID,
     DATA_INTEGRITY_TEXT,
     dataIntegrityState,
+    CAWG_IDENTITY_TEXT,
     C2PA_STATUS_INVALID_SHORT,
     C2PA_STATUS_VALID_AT_SIGNING,
     C2PA_MSG_VALID_AT_SIGNING_DETAIL,
@@ -3897,6 +3898,13 @@
                                           <div class="flex items-center gap-2 text-xs">
                                             <span class="w-4 text-center text-malachite-dark dark:text-malachite-light">{'\u2713'}</span>
                                             <span class="text-obsidian dark:text-quartz">Timestamp verified</span>
+                                          </div>
+                                        {/if}
+                                        {#if sm.cawgIdentity}
+                                          {@const idFailed = sm.cawgIdentity.status === 'failed'}
+                                          <div class="flex items-center gap-2 text-xs">
+                                            <span class="w-4 text-center {idFailed ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}">{idFailed ? '\u2717' : '\u2014'}</span>
+                                            <span class="text-obsidian dark:text-quartz">{CAWG_IDENTITY_TEXT[sm.cawgIdentity.status]}</span>
                                           </div>
                                         {/if}
                                         <!-- Certificate-expired disclosure (informational, L3 only).

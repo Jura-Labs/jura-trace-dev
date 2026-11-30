@@ -14,6 +14,7 @@ import {
   C2PA_UNKNOWN_ACTION_LABEL,
   C2PA_STATUS_INVALID,
   DATA_INTEGRITY_TEXT,
+  CAWG_IDENTITY_TEXT,
   dataIntegrityState,
 } from './c2pa-labels';
 // ── Single source of truth for the expected-detector matrix ──────────────
@@ -783,6 +784,14 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       );
       if (tsValid) {
         summaryLine('[OK]', ...OK, 'Timestamp verified');
+      }
+      if (m.cawgIdentity) {
+        const failed = m.cawgIdentity.status === 'failed';
+        summaryLine(
+          failed ? '[FAIL]' : '[-]',
+          ...(failed ? FAIL : INFO),
+          CAWG_IDENTITY_TEXT[m.cawgIdentity.status],
+        );
       }
     }
 
