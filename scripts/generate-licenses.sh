@@ -23,7 +23,7 @@ cd "$REPO_ROOT"
 
 echo "==> Rust (cargo-about)"
 if ! command -v cargo-about >/dev/null 2>&1; then
-  cargo install --locked cargo-about
+  cargo install --locked cargo-about --features cli
 fi
 {
   echo ""

@@ -1037,7 +1037,23 @@ export interface ManifestInfo {
    *  with optional rationale from the matching c2pa.redacted action entry).
    *  Per C2PA UX Rec v1.4 §6 redaction details must be shown at L3. */
   redactions?: RedactionRecord[];
+  /** CAWG identity assertions on this manifest. Absent when there are none.
+   *  Jura Trace holds no list of trusted identity issuers, so an identity is
+   *  "notChecked", never "untrusted"; "failed" means the identity assertion
+   *  failed its own check. Never affects `isValid`. */
+  cawgIdentity?: CawgIdentity;
 }
+
+/** What Jura Trace found about a manifest's CAWG identity assertions. */
+export interface CawgIdentity {
+  status: CawgIdentityStatus;
+  /** Number of `cawg.identity` assertions on the manifest. */
+  assertionCount: number;
+  /** The `cawg.*` status codes c2pa-rs reported. */
+  codes?: string[];
+}
+
+export type CawgIdentityStatus = 'notChecked' | 'failed';
 
 /** A single redaction recorded on a C2PA manifest. */
 export interface RedactionRecord {

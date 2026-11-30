@@ -483,6 +483,23 @@ are omitted when absent.
 | `inputSha256` | string or null | SHA-256 of the bytes analysed |
 | `provenance` | object | What produced this result; see below |
 
+### `c2paManifest.cawgIdentity`
+
+**(v1.3.0)** Present on a manifest (the active one, or one in `c2paChain`)
+only when it carries a CAWG identity assertion, which names the person or
+organisation behind the content.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | string | `notChecked`: Jura Trace holds no list of trusted identity issuers, so it cannot say whether the named identity is who it claims to be. `failed`: the identity assertion failed its own check, for example its signature does not match |
+| `assertionCount` | number | How many identity assertions the manifest carries |
+| `codes` | string[] | The `cawg.*` status codes c2pa-rs reported; omitted when there are none |
+
+An identity never changes the manifest's `isValid` or the result's
+`c2paValid`. This matches c2pa-rs, which keeps CAWG identity results out of
+the manifest's validation state. Up to v1.2.0 an unchecked identity could make
+`isValid` false.
+
 ### `verdict`
 
 In v1.1.0 the band the app shows beside the score is computed in the

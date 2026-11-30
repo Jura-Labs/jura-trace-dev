@@ -8,6 +8,10 @@ rust-version = "1.96"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/Jura-Labs/jura-trace-dev"
 homepage = "https://juralabs.org"
+# Never published to crates.io. It also makes about.toml's
+# `private = { ignore = true }` leave this crate out of the third-party
+# licence list; without it `cargo about` rejects our own AGPL licence.
+publish = false
 # With the introduction of the `gen-detectors` codegen binary (commit
 # 485856a), `cargo run` without a `--bin` flag can no longer pick a
 # default. Pin it to the main Tauri binary so `cargo tauri dev`,
@@ -92,7 +96,9 @@ kamadak-exif = "0.5"
 image = "0.25"
 
 # C2PA provenance manifests (Phase 1, Weeks 7-8)
-c2pa = { version = "0.91", features = ["file_io"] }
+# 0.92 removed every API deprecated in 0.91. Move between minor versions by
+# hand and re-run the SR-34 re-check (docs/c2pa-conformance/).
+c2pa = { version = "0.92.3", features = ["file_io"] }
 
 # Certificate generation for C2PA signing.
 # x509-parser feature enables CertificateParams::from_ca_cert_pem, required for

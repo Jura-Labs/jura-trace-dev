@@ -8,7 +8,15 @@
  * "Tool: [object Object]" in the Content Credentials panel.
  */
 import { describe, expect, it } from 'vitest';
-import { formatSoftwareAgent } from './c2pa-labels';
+import { CAWG_IDENTITY_TEXT, formatSoftwareAgent } from './c2pa-labels';
+
+describe('CAWG_IDENTITY_TEXT', () => {
+  it('says an unchecked identity is not checked, never untrusted', () => {
+    expect(CAWG_IDENTITY_TEXT.notChecked).toMatch(/^Named identity not checked/);
+    expect(CAWG_IDENTITY_TEXT.notChecked.toLowerCase()).not.toContain('untrusted');
+    expect(CAWG_IDENTITY_TEXT.failed).toMatch(/failed/);
+  });
+});
 
 describe('formatSoftwareAgent', () => {
   it('renders the object form Jura Trace itself signs with', () => {

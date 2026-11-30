@@ -135,6 +135,37 @@ pub struct ManifestInfo {
     /// L3 with a rationale when available.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redactions: Vec<RedactionRecord>,
+    /// CAWG identity assertions on this manifest, and whether Trace could
+    /// check them. `None` when there are none. Trace configures no list of
+    /// trusted identity issuers, so an identity is reported as not checked,
+    /// never as untrusted, and it never makes the manifest invalid: c2pa-rs
+    /// scopes these results to the identity assertion, and so does
+    /// `is_valid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cawg_identity: Option<CawgIdentity>,
+}
+
+/// What Trace found about a manifest's CAWG identity assertions.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CawgIdentity {
+    pub status: CawgIdentityStatus,
+    /// Number of `cawg.identity` assertions on the manifest.
+    pub assertion_count: usize,
+    /// Every `cawg.*` status code c2pa-rs reported, de-duplicated.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub codes: Vec<String>,
+}
+
+/// The state of a manifest's CAWG identity assertions.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CawgIdentityStatus {
+    /// Present, but nobody Trace trusts vouched for who it names.
+    NotChecked,
+    /// c2pa-rs reported a failure in the identity assertion itself, such as
+    /// a signature that does not match.
+    Failed,
 }
 
 /// A single redaction recorded on a C2PA manifest.
@@ -570,9 +601,16 @@ pub fn sign_file(
         );
     }
 
+    // `created: true` marks this as an assertion Jura Trace itself makes, so
+    // it is written to the claim's created assertions. c2pa-rs 0.92 puts an
+    // unmarked actions assertion among the gathered assertions and, under the
+    // Edit intent, synthesises a second, created actions assertion just for
+    // `c2pa.opened`. Marked, the `c2pa.opened` that intent adds goes in front
+    // of our own action in this one assertion, as it did on 0.91.
     let assertions = vec![
         serde_json::json!({
             "label": "c2pa.actions",
+            "created": true,
             "data": {
                 "actions": [action_obj]
             }
@@ -666,6 +704,11 @@ pub fn sign_file(
 /// valid claim signature. Short-lived signing certs (e.g. Google Pixel Camera) rely on
 /// this — the trusted timestamp proves the signature was issued while the cert was still
 /// in its original validity window.
+///
+/// CAWG identity assertion failures (`cawg.x509.*`, `cawg.identity.*`) are
+/// left out, as c2pa-rs leaves them out of its own validation state: they
+/// concern the identity assertion, not the manifest. Trace reports them
+/// separately in [`ManifestInfo::cawg_identity`].
 fn derive_validity(json: &serde_json::Value) -> (bool, bool) {
     let active_results = json
         .get("validation_results")
@@ -681,7 +724,10 @@ fn derive_validity(json: &serde_json::Value) -> (bool, bool) {
             })
             .unwrap_or_default()
     };
-    let failure_codes = codes_of("failure");
+    let failure_codes: Vec<String> = codes_of("failure")
+        .into_iter()
+        .filter(|c| !is_cawg_identity_code(c))
+        .collect();
     let success_codes = codes_of("success");
 
     let only_cert_soft_failures = !failure_codes.is_empty()
@@ -812,7 +858,10 @@ fn derive_validity_from_delta(delta: &serde_json::Value) -> (bool, bool) {
             })
             .unwrap_or_default()
     };
-    let failure_codes = codes_of("failure");
+    let failure_codes: Vec<String> = codes_of("failure")
+        .into_iter()
+        .filter(|c| !is_cawg_identity_code(c))
+        .collect();
     let success_codes = codes_of("success");
 
     let only_cert_soft_failures = !failure_codes.is_empty()
@@ -1186,6 +1235,61 @@ fn build_content_summary(manifest: &serde_json::Value) -> Option<String> {
     }
 }
 
+/// True for the status codes of a CAWG identity assertion that c2pa-rs keeps
+/// out of the manifest's validation state (`is_tolerated_manifest_failure_code`
+/// in c2pa-rs): every `cawg.x509.*` and `cawg.identity.*` code.
+fn is_cawg_identity_code(code: &str) -> bool {
+    code.starts_with("cawg.x509.") || code.starts_with("cawg.identity.")
+}
+
+/// CAWG status codes that only say no trusted issuer vouched for the
+/// identity. Trace configures no CAWG trust list, so these mean the
+/// identity was not checked, not that anything is wrong with it.
+const CAWG_UNCHECKED_CODES: [&str; 2] = [
+    "cawg.x509.credential.untrusted",
+    "cawg.ica.untrusted_issuer",
+];
+
+/// What Trace can say about a manifest's CAWG identity assertions.
+///
+/// `None` when the manifest has no `cawg.identity` assertion. Otherwise
+/// `NotChecked`, because Trace has no list of trusted identity issuers, or
+/// `Failed` when c2pa-rs reports a CAWG failure other than an untrusted
+/// issuer (for example the identity signature does not match).
+fn cawg_identity_status(
+    assertions: &[AssertionInfo],
+    checks: &[ValidationCheck],
+) -> Option<CawgIdentity> {
+    let count = assertions
+        .iter()
+        .filter(|a| a.label.starts_with("cawg.identity"))
+        .count();
+    if count == 0 {
+        return None;
+    }
+    let mut codes: Vec<String> = checks
+        .iter()
+        .filter(|c| c.code.starts_with("cawg."))
+        .map(|c| c.code.clone())
+        .collect();
+    codes.sort();
+    codes.dedup();
+    let failed = checks.iter().any(|c| {
+        c.outcome == "fail"
+            && c.code.starts_with("cawg.")
+            && !CAWG_UNCHECKED_CODES.contains(&c.code.as_str())
+    });
+    Some(CawgIdentity {
+        status: if failed {
+            CawgIdentityStatus::Failed
+        } else {
+            CawgIdentityStatus::NotChecked
+        },
+        assertion_count: count,
+        codes,
+    })
+}
+
 // ===== Reading =====
 
 /// Extract a `ManifestInfo` from one manifest object within the full c2pa-rs JSON.
@@ -1293,6 +1397,7 @@ fn extract_manifest_info(
     // Detect update manifest + redactions.
     let is_update_manifest = detect_update_manifest(manifest);
     let redactions = extract_redactions(manifest);
+    let cawg_identity = cawg_identity_status(&assertions, &validation_checks);
 
     ManifestInfo {
         title,
@@ -1320,6 +1425,7 @@ fn extract_manifest_info(
         content_summary,
         is_update_manifest,
         redactions,
+        cawg_identity,
     }
 }
 
@@ -1471,6 +1577,17 @@ fn concatenated_trust_bundle() -> String {
     .join("\n")
 }
 
+/// The anchors a time-stamp may chain to: the C2PA TSA trust list, plus the
+/// legacy interim trust list, whose anchors include the DigiCert, GlobalSign,
+/// SSL.com and Microsoft time-stamping roots.  Jura Trace's own signatures are
+/// time-stamped by `timestamp.digicert.com`, which chains to the interim
+/// list, not to the C2PA TSA list.  The claim-signing list and the
+/// end-entity `ITL-allowed` certificates are deliberately left out: they
+/// name signers, not time-stamping authorities.
+fn tsa_trust_bundle() -> String {
+    [C2PA_TSA_TRUST_LIST_PEM, ITL_ANCHORS_PEM].join("\n")
+}
+
 /// The parsed trust settings, built once for the whole process.
 ///
 /// Until c2pa-rs 0.90 these settings lived in *thread-local* storage, so every
@@ -1482,23 +1599,35 @@ fn concatenated_trust_bundle() -> String {
 /// entry point below constructs its `Context` from them.  There is no longer a
 /// per-thread precondition to forget.
 ///
-/// The bundle is registered as one `manifest` anchor under the URI
-/// `system_anchors`.  That is exactly what c2pa-rs 0.91 makes of the legacy
-/// `trust.trust_anchors` string this code used to set (0.91 deprecates it and
-/// 0.92 removes it), so moving to `trust.anchors` changes no result.
+/// The whole bundle is registered as one `manifest` anchor under the URI
+/// `system_anchors`.  That is what c2pa-rs 0.91 made of the legacy
+/// `trust.trust_anchors` string this code used to set, so claim signers are
+/// checked against exactly the set they were checked against before.
+///
+/// The time-stamping anchors ([`tsa_trust_bundle`]) are registered a second
+/// time, as a `tsa` anchor under `system_tsa_anchors`.  From c2pa-rs 0.92
+/// (and 0.91.9 on the stable line) a time-stamp is checked against `tsa`
+/// anchors only, even when none are configured, and a `manifest` anchor can
+/// no longer vouch for one.  Without this entry every time-stamp reads
+/// `timeStamp.untrusted`, and a signer whose certificate has since expired
+/// (Google Pixel's short-lived certificates) drops from valid to invalid.
+/// Found by the SR-34 re-check on the move to 0.92.3;
+/// `google_pixel_asset_chains_to_trusted_ca` pins it.
 ///
 /// `trust.trust_config` is set to c2pa-rs's own default EKU list.  0.90
 /// applied that list by default.  0.91 builds the store's trust policy with
 /// `clear()`, which drops it, and only adds EKUs back from `trust_config`.
 /// Without this, every signer whose certificate relies on one of those EKUs
 /// fails with `signingCredential.invalid` ("certificate missing required
-/// EKU"), which is what happened to OpenAI's Content Credentials.
+/// EKU"), which is what happened to OpenAI's Content Credentials.  0.92 keeps
+/// the built-in list by default and treats `trust_config` as additive, so
+/// the setting is now redundant there; it is kept so the result does not
+/// depend on that default.
 ///
-/// Do not split the TSA list out under its own `tsa` kind without
-/// re-running the C2PA test vectors in `docs/c2pa-conformance/test-vectors`.
-/// It changes which set a chain is reported as matching, and c2pa-rs
-/// de-duplicates anchors through a `HashSet`, so the order the sets are
-/// searched in is not under our control.
+/// Do not remove the TSA list from the `manifest` bundle, or change which
+/// certificates are in the `tsa` entry, without re-running the C2PA test
+/// vectors in `docs/c2pa-conformance/test-vectors`.  Either changes which
+/// signers and time-stamps chain to a trusted root.
 ///
 /// TOML multi-line *literal* strings (triple single quotes) are used so no
 /// escape processing is applied to the PEM content.
@@ -1508,6 +1637,7 @@ fn trust_settings() -> Result<&'static c2pa::Settings, String> {
     SETTINGS
         .get_or_init(|| {
             let bundle = concatenated_trust_bundle();
+            let tsa_bundle = tsa_trust_bundle();
             let toml = format!(
                 "[trust]\n\
                  trust_config = '''\n{VALID_EKU_OIDS}\n'''\n\
@@ -1515,7 +1645,12 @@ fn trust_settings() -> Result<&'static c2pa::Settings, String> {
                  [[trust.anchors]]\n\
                  trust_kind = \"manifest\"\n\
                  trust_uri = \"system_anchors\"\n\
-                 trust_anchors = '''\n{bundle}\n'''\n"
+                 trust_anchors = '''\n{bundle}\n'''\n\
+                 \n\
+                 [[trust.anchors]]\n\
+                 trust_kind = \"tsa\"\n\
+                 trust_uri = \"system_tsa_anchors\"\n\
+                 trust_anchors = '''\n{tsa_bundle}\n'''\n"
             );
             c2pa::Settings::new()
                 .with_toml(&toml)
@@ -2880,6 +3015,7 @@ mod tests {
             content_summary: None,
             is_update_manifest: false,
             redactions: vec![],
+            cawg_identity: None,
         };
         let json = serde_json::to_string(&info).unwrap();
         assert!(json.contains("\"isValid\""));
@@ -3186,6 +3322,7 @@ mod tests {
             content_summary: None,
             is_update_manifest: false,
             redactions: vec![],
+            cawg_identity: None,
         }
     }
 
@@ -4692,6 +4829,7 @@ mod tests {
             content_summary: None,
             is_update_manifest: false,
             redactions: vec![],
+            cawg_identity: None,
         };
         let json = serde_json::to_string(&info).unwrap();
         assert!(
@@ -4729,6 +4867,7 @@ mod tests {
             content_summary: None,
             is_update_manifest: false,
             redactions: vec![],
+            cawg_identity: None,
         };
         let json = serde_json::to_string(&info).unwrap();
         assert!(
@@ -4763,6 +4902,7 @@ mod tests {
                 content_summary: None,
                 is_update_manifest: false,
                 redactions: vec![],
+                cawg_identity: None,
             },
             ingredients: vec![],
             manifest_count: 1,
@@ -4919,6 +5059,7 @@ mod tests {
                 target: "self#jumbf=/c2pa/x/c2pa.assertions/c2pa.training-mining".to_string(),
                 reason: Some("Rights-holder request.".to_string()),
             }],
+            cawg_identity: None,
         };
         let json = serde_json::to_string(&info).unwrap();
         assert!(json.contains("\"isUpdateManifest\":true"));
@@ -4979,30 +5120,56 @@ mod tests {
             .anchors
             .as_deref()
             .expect("trust.anchors must be populated on the context");
-        assert_eq!(list.len(), 1, "the bundle should be one anchor");
-        assert_eq!(list[0].trust_kind, c2pa::settings::TrustListKind::Manifest);
-        let anchors = list[0].trust_anchors.as_str();
-        let cert_count = anchors.matches("-----BEGIN CERTIFICATE-----").count();
+        assert_eq!(list.len(), 2, "one manifest anchor and one tsa anchor");
+        let count = |pem: &str| pem.matches("-----BEGIN CERTIFICATE-----").count();
+
+        // c2pa-rs does not keep the order the entries were declared in.
+        let of_kind = |kind: c2pa::settings::TrustListKind| {
+            list.iter()
+                .find(|a| a.trust_kind == kind)
+                .map(|a| a.trust_anchors.as_str())
+                .expect("anchor of that kind")
+        };
+
+        let anchors = of_kind(c2pa::settings::TrustListKind::Manifest);
         assert_eq!(
-            cert_count, 175,
-            "context should carry all 175 vendored certs, got {cert_count}"
+            count(anchors),
+            175,
+            "manifest anchor should carry all 175 vendored certs"
         );
         assert!(anchors.contains("Google C2PA Root CA G3"));
+
+        // c2pa-rs 0.92 checks time-stamps against `tsa` anchors only.
+        let tsa = of_kind(c2pa::settings::TrustListKind::TSA);
+        assert_eq!(
+            count(tsa),
+            count(C2PA_TSA_TRUST_LIST_PEM) + count(ITL_ANCHORS_PEM),
+            "tsa anchor should carry the C2PA TSA list and the interim anchors"
+        );
+        assert!(tsa.contains("Google C2PA Pixel Time-Stamping ICA G3"));
     }
 
-    /// The move from the deprecated `trust.trust_anchors` string to
-    /// `trust.anchors` must not change what c2pa-rs trusts. Parse the bundle
-    /// both ways and require the resulting anchor lists to be identical. When
-    /// 0.92 removes the legacy key this test will fail, and should then be
-    /// deleted rather than fixed.
+    /// Claim signers must be checked against exactly the set they were
+    /// checked against before the `tsa` anchor was added: the manifest
+    /// anchor must equal what c2pa-rs makes of the whole bundle passed as
+    /// the legacy `trust.trust_anchors` string, which is what Trace set
+    /// until v1.2.0. If a later c2pa-rs stops accepting that key, compare
+    /// against the bundle text directly instead.
     #[test]
-    fn trust_anchors_match_the_legacy_setting() {
+    fn manifest_anchor_matches_the_legacy_setting() {
         let bundle = concatenated_trust_bundle();
         let legacy = c2pa::Settings::new()
             .with_toml(&format!("[trust]\ntrust_anchors = '''\n{bundle}\n'''\n"))
             .expect("legacy settings parse");
         let current = trust_settings().expect("current settings parse");
-        assert_eq!(legacy.trust.anchors, current.trust.anchors);
+        let legacy = legacy.trust.anchors.expect("legacy anchors");
+        let current = current.trust.anchors.as_deref().expect("current anchors");
+        assert_eq!(legacy.len(), 1);
+        let manifest: Vec<_> = current
+            .iter()
+            .filter(|a| a.trust_kind == c2pa::settings::TrustListKind::Manifest)
+            .collect();
+        assert_eq!(manifest, [&legacy[0]]);
     }
 
     /// OpenAI's Content Credentials must read as valid. This is the vector
@@ -5278,5 +5445,191 @@ mod tests {
             read >= 6,
             "expected the six signed test vectors, read {read}"
         );
+    }
+
+    /// Sign a small JPEG with a CAWG X.509 identity assertion, using Trace's
+    /// own self-signed certificate for both the claim and the identity.
+    fn sign_with_cawg_identity(dir: &Path) -> PathBuf {
+        let (cert, key) = ensure_certificate(dir).expect("cert");
+        let src = dir.join("src.jpg");
+        image::RgbImage::from_fn(64, 64, |x, y| image::Rgb([x as u8, y as u8, 3]))
+            .save(&src)
+            .expect("save");
+        let out = dir.join("cawg.jpg");
+        let definition = serde_json::json!({
+            "claim_generator_info": [{ "name": "cawg fixture", "version": "0" }],
+            "title": "cawg.jpg",
+            "assertions": [{
+                "label": "c2pa.actions",
+                "created": true,
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture"
+                }] }
+            }]
+        });
+        let claim_signer =
+            c2pa::create_signer::from_keys(&cert, &key, c2pa::SigningAlg::Es256, None)
+                .expect("claim signer");
+        let identity_signer =
+            c2pa::create_signer::from_keys(&cert, &key, c2pa::SigningAlg::Es256, None)
+                .expect("identity signer");
+        let signer = c2pa::create_signer::from_x509_identity(
+            claim_signer,
+            identity_signer,
+            &["c2pa.actions"],
+            &[],
+        );
+        let mut builder = c2pa::Builder::from_context(trust_context().expect("context"))
+            .with_definition(definition.to_string())
+            .expect("definition");
+        builder
+            .sign_file(&*signer, &src, &out)
+            .expect("sign with identity");
+        out
+    }
+
+    /// A CAWG identity that no trusted issuer vouches for must not make the
+    /// manifest invalid (c2pa-rs scopes it to the identity assertion), and
+    /// must be reported as not checked rather than untrusted.
+    #[test]
+    fn cawg_identity_is_not_checked_and_does_not_invalidate() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let path = sign_with_cawg_identity(tmp.path());
+        let reader = open_reader(&path).unwrap().unwrap();
+        let m = read_manifest(&path, false).unwrap().unwrap();
+        let codes: Vec<_> = m
+            .validation_checks
+            .iter()
+            .map(|c| format!("{} {}", c.code, c.outcome))
+            .collect();
+        assert!(
+            m.assertions
+                .iter()
+                .any(|a| a.label.starts_with("cawg.identity")),
+            "fixture must carry an identity assertion"
+        );
+        assert!(
+            m.validation_checks
+                .iter()
+                .any(|c| c.code.starts_with("cawg.x509.") && c.outcome == "fail"),
+            "c2pa-rs should report the identity as a CAWG failure; got {codes:?}"
+        );
+        assert_eq!(
+            reader.validation_state(),
+            c2pa::ValidationState::Valid,
+            "c2pa-rs keeps CAWG failures out of the manifest state"
+        );
+        assert!(m.is_valid, "Trace must agree with c2pa-rs; got {codes:?}");
+        let identity = m.cawg_identity.expect("cawg_identity must be set");
+        assert_eq!(
+            identity.status,
+            CawgIdentityStatus::NotChecked,
+            "got {codes:?}"
+        );
+        assert_eq!(identity.assertion_count, 1);
+        assert!(identity
+            .codes
+            .contains(&"cawg.x509.credential.untrusted".to_string()));
+    }
+
+    /// A manifest without an identity assertion has no `cawg_identity`.
+    #[test]
+    fn no_cawg_identity_without_the_assertion() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let (cert, key) = ensure_certificate(tmp.path()).expect("cert");
+        let src = tmp.path().join("src.jpg");
+        image::RgbImage::from_fn(32, 32, |x, y| image::Rgb([x as u8, y as u8, 1]))
+            .save(&src)
+            .expect("save");
+        let out = tmp.path().join("signed.jpg");
+        let m = sign_file(
+            &src,
+            &out,
+            "Tester",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign");
+        assert_eq!(m.cawg_identity, None);
+    }
+
+    /// `derive_validity` ignores CAWG identity failures but nothing else.
+    #[test]
+    fn validity_ignores_cawg_identity_failures_only() {
+        let with = |failures: &[&str]| {
+            let failure: Vec<_> = failures
+                .iter()
+                .map(|c| serde_json::json!({ "code": c }))
+                .collect();
+            serde_json::json!({
+                "validation_results": { "activeManifest": {
+                    "success": [{ "code": "claimSignature.validated" }],
+                    "failure": failure
+                } }
+            })
+        };
+        assert_eq!(
+            derive_validity(&with(&["cawg.x509.credential.untrusted"])),
+            (true, false)
+        );
+        assert_eq!(
+            derive_validity(&with(&[
+                "signingCredential.untrusted",
+                "cawg.x509.signature.mismatch",
+                "cawg.identity.cbor.invalid"
+            ])),
+            (true, false)
+        );
+        assert_eq!(
+            derive_validity(&with(&[
+                "cawg.x509.credential.untrusted",
+                "assertion.dataHash.mismatch"
+            ])),
+            (false, false)
+        );
+        // Not a CAWG identity prefix: still a failure.
+        assert_eq!(derive_validity(&with(&["cawg.other"])), (false, false));
+        let delta = serde_json::json!({
+            "failure": [{ "code": "cawg.x509.credential.untrusted" }]
+        });
+        assert_eq!(derive_validity_from_delta(&delta), (true, false));
+    }
+
+    /// Only an untrusted issuer reads as not checked. Any other CAWG
+    /// failure is a fault in the identity assertion itself.
+    #[test]
+    fn cawg_identity_status_from_codes() {
+        let assertions = vec![AssertionInfo {
+            label: "cawg.identity".into(),
+            value: String::new(),
+        }];
+        let check = |code: &str, outcome: &str| ValidationCheck {
+            code: code.into(),
+            outcome: outcome.into(),
+            explanation: None,
+        };
+        let not_checked = cawg_identity_status(
+            &assertions,
+            &[
+                check("cawg.x509.credential.untrusted", "fail"),
+                check("cawg.ica.untrusted_issuer", "info"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(not_checked.status, CawgIdentityStatus::NotChecked);
+        let failed = cawg_identity_status(
+            &assertions,
+            &[
+                check("cawg.x509.credential.untrusted", "fail"),
+                check("cawg.x509.signature.mismatch", "fail"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(failed.status, CawgIdentityStatus::Failed);
+        assert_eq!(cawg_identity_status(&[], &[]), None);
     }
 }
