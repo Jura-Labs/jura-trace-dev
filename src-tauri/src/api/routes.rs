@@ -382,17 +382,8 @@ pub async fn verify_file(
     .map_err(|_| ApiError::internal("Verification task panicked"))?
     .map_err(ApiError::from)?;
 
-    // Only treat missing ELA/deepfake as "degraded" for image content. For
-    // documents, video, audio, and other non-image formats these detectors are
-    // never expected, so their absence is the correct outcome, not a signal
-    // that the pipeline was degraded (Finding 5).
-    let is_image_content = result.content_type == "image";
-    let degraded = is_image_content
-        && result.ela_result.is_none()
-        && result.deepfake_result.is_none()
-        && result.mode != "quick";
-
-    Ok(Json(if degraded {
+    // One rule for every route: `VerificationResult::is_degraded` (A5).
+    Ok(Json(if result.is_degraded() {
         ApiResponse::degraded(result)
     } else {
         ApiResponse::ok(result)
@@ -430,14 +421,8 @@ pub async fn verify_url(
             .map_err(|_| ApiError::internal("Verification task panicked"))?
             .map_err(ApiError::from)?;
 
-    // Same content-aware degraded gate as the upload route (Finding 5).
-    let is_image_content = result.content_type == "image";
-    let degraded = is_image_content
-        && result.ela_result.is_none()
-        && result.deepfake_result.is_none()
-        && result.mode != "quick";
-
-    Ok(Json(if degraded {
+    // Same rule as the upload route.
+    Ok(Json(if result.is_degraded() {
         ApiResponse::degraded(result)
     } else {
         ApiResponse::ok(result)
@@ -1248,8 +1233,7 @@ pub async fn verify_batch(
 
             match result {
                 Ok(r) => {
-                    let degraded =
-                        r.ela_result.is_none() && r.deepfake_result.is_none() && r.mode != "quick";
+                    let degraded = r.is_degraded();
                     let value = serde_json::to_value(&r).ok();
                     BatchVerifyItem {
                         filename,

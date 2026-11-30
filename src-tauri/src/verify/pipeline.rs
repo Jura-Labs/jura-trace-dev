@@ -43,7 +43,8 @@ pub(crate) fn compute_file_sha256(path: &std::path::Path) -> Option<String> {
 /// invoking this function and clearing the cache afterwards.
 ///
 /// Returns `(ela_score, ela_result, deepfake_score, deepfake_result,
-///           watermark_extract_result, clip_result)`.
+///           watermark_extract_result, clip_result, failed)`, where `failed`
+/// names the detectors that errored, timed out or panicked.
 #[allow(clippy::type_complexity)]
 pub(crate) fn run_standard_sidecar_group(
     path: &std::path::Path,
@@ -58,6 +59,7 @@ pub(crate) fn run_standard_sidecar_group(
     Option<sidecar::DeepfakeResult>,
     Option<sidecar::WatermarkExtractResult>,
     Option<sidecar::ClipDetectionResult>,
+    Vec<&'static str>,
 ) {
     let t_standard = std::time::Instant::now();
 
@@ -109,66 +111,41 @@ pub(crate) fn run_standard_sidecar_group(
         t_standard.elapsed()
     );
 
-    let (ela_score, ela_result) = match ela_out {
-        Ok(Ok(r)) => {
-            let score = r.score;
-            (Some(score), Some(r))
-        }
-        Ok(Err(e)) => {
-            log::warn!("Sidecar ELA failed: {e}");
-            (None, None)
-        }
-        Err(_) => {
-            log::warn!("Sidecar ELA thread panicked");
-            (None, None)
-        }
+    // A5: detectors that errored or timed out are named, not dropped.
+    // ELA on a codec it is not calibrated for is discarded by the caller
+    // anyway, and watermark extraction is switched off in this build, so
+    // neither counts as a failure here.
+    let mut failed: Vec<&'static str> = Vec::new();
+    let mut not_reported: Vec<&'static str> = Vec::new();
+    let ela_expected = format_router::should_run_ela(mime);
+    let (ela_score, ela_result) = {
+        let r = detector_outcome(
+            "ela",
+            ela_out,
+            if ela_expected {
+                &mut failed
+            } else {
+                &mut not_reported
+            },
+        );
+        (r.as_ref().map(|r| r.score), r)
     };
-    let (deepfake_score, deepfake_result) = match df_out {
-        Ok(Ok(r)) => {
-            let score = r.score;
-            (Some(score), Some(r))
-        }
-        Ok(Err(e)) => {
-            log::warn!("Sidecar deepfake detection failed: {e}");
-            (None, None)
-        }
-        Err(_) => {
-            log::warn!("Sidecar deepfake thread panicked");
-            (None, None)
-        }
+    let (deepfake_score, deepfake_result) = {
+        let r = detector_outcome("deepfake", df_out, &mut failed);
+        (r.as_ref().map(|r| r.score), r)
     };
-    let watermark_extract_result = match wm_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar watermark extraction failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar watermark extract thread panicked");
-            None
-        }
-    };
+    let watermark_extract_result = detector_outcome("watermark", wm_out, &mut not_reported);
     // CLIP detection — gracefully degrade if the optional model is missing.
     // The endpoint always returns HTTP 200 with model_available=false in
     // that case, so a parse error here means something else went wrong.
-    let clip_result = match clip_out {
-        Ok(Ok(r)) => {
-            if r.model_available {
-                Some(r)
-            } else {
-                log::info!("CLIP detection: model not installed (graceful skip)");
-                None
-            }
-        }
-        Ok(Err(e)) => {
-            log::warn!("Sidecar CLIP detection failed: {e}");
+    let clip_result = detector_outcome("clip", clip_out, &mut failed).and_then(|r| {
+        if r.model_available {
+            Some(r)
+        } else {
+            log::info!("CLIP detection: model not installed (graceful skip)");
             None
         }
-        Err(_) => {
-            log::warn!("Sidecar CLIP thread panicked");
-            None
-        }
-    };
+    });
 
     (
         ela_score,
@@ -177,6 +154,7 @@ pub(crate) fn run_standard_sidecar_group(
         deepfake_result,
         watermark_extract_result,
         clip_result,
+        failed,
     )
 }
 
@@ -193,7 +171,8 @@ pub(crate) fn run_standard_sidecar_group(
 /// Returns `(noise_score, noise_result, copy_move_score, copy_move_result, npr_result,
 ///           jpeg_ghost_result, segmented_ela_result, shadow_consistency_result,
 ///           colour_temperature_result, splice_boundary_result,
-///           dct_analysis_result, fourier_analysis_result)`.
+///           dct_analysis_result, fourier_analysis_result, failed)`, where
+/// `failed` names the detectors that errored, timed out or panicked.
 #[allow(clippy::type_complexity)]
 pub(crate) fn run_deep_sidecar_group(
     path: &std::path::Path,
@@ -211,6 +190,7 @@ pub(crate) fn run_deep_sidecar_group(
     Option<sidecar::SpliceBoundaryResult>,
     Option<sidecar::DctAnalysisResult>,
     Option<sidecar::FourierAnalysisResult>,
+    Vec<&'static str>,
 ) {
     let t_deep = std::time::Instant::now();
 
@@ -300,83 +280,20 @@ pub(crate) fn run_deep_sidecar_group(
         t_deep.elapsed()
     );
 
-    let (noise_score, noise_result) = match noise_out {
-        Ok(Ok(r)) => (Some(r.score), Some(r)),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar noise analysis failed: {e}");
-            (None, None)
-        }
-        Err(_) => {
-            log::warn!("Sidecar noise thread panicked");
-            (None, None)
-        }
+    let mut failed: Vec<&'static str> = Vec::new();
+    let (noise_score, noise_result) = {
+        let r = detector_outcome("noise", noise_out, &mut failed);
+        (r.as_ref().map(|r| r.score), r)
     };
-    let (copy_move_score, copy_move_result) = match cm_out {
-        Ok(Ok(r)) => (Some(r.score), Some(r)),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar copy-move detection failed: {e}");
-            (None, None)
-        }
-        Err(_) => {
-            log::warn!("Sidecar copy-move thread panicked");
-            (None, None)
-        }
+    let (copy_move_score, copy_move_result) = {
+        let r = detector_outcome("copy_move", cm_out, &mut failed);
+        (r.as_ref().map(|r| r.score), r)
     };
-    let jpeg_ghost_result = match jg_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar JPEG ghost detection failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar JPEG ghost thread panicked");
-            None
-        }
-    };
-    let segmented_ela_result = match seg_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar segmented ELA analysis failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar segmented ELA thread panicked");
-            None
-        }
-    };
-    let colour_temperature_result = match ct_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar colour temperature analysis failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar colour temperature thread panicked");
-            None
-        }
-    };
-    let dct_analysis_result = match dct_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar DCT analysis failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar DCT analysis thread panicked");
-            None
-        }
-    };
-    let fourier_analysis_result = match fourier_out {
-        Ok(Ok(r)) => Some(r),
-        Ok(Err(e)) => {
-            log::warn!("Sidecar Fourier analysis failed: {e}");
-            None
-        }
-        Err(_) => {
-            log::warn!("Sidecar Fourier analysis thread panicked");
-            None
-        }
-    };
+    let jpeg_ghost_result = detector_outcome("jpeg_ghost", jg_out, &mut failed);
+    let segmented_ela_result = detector_outcome("segmented_ela", seg_out, &mut failed);
+    let colour_temperature_result = detector_outcome("colour_temperature", ct_out, &mut failed);
+    let dct_analysis_result = detector_outcome("dct", dct_out, &mut failed);
+    let fourier_analysis_result = detector_outcome("fourier", fourier_out, &mut failed);
 
     // NPR, shadow consistency, and splice boundary no longer auto-run
     // in the deep group — see doc comment above. The Option fields remain
@@ -399,7 +316,33 @@ pub(crate) fn run_deep_sidecar_group(
         splice_boundary_result,
         dct_analysis_result,
         fourier_analysis_result,
+        failed,
     )
+}
+
+/// Unwrap one sidecar detector's thread result (A5).
+///
+/// A detector that errored (a timeout included) or whose thread panicked is
+/// logged and its id is pushed onto `failed`, so the result can say it was
+/// not checked instead of silently scoring without it.
+pub(crate) fn detector_outcome<T>(
+    id: &'static str,
+    out: std::thread::Result<Result<T, String>>,
+    failed: &mut Vec<&'static str>,
+) -> Option<T> {
+    match out {
+        Ok(Ok(r)) => Some(r),
+        Ok(Err(e)) => {
+            log::warn!("Sidecar detector {id} failed: {e}");
+            failed.push(id);
+            None
+        }
+        Err(_) => {
+            log::warn!("Sidecar detector {id} thread panicked");
+            failed.push(id);
+            None
+        }
+    }
 }
 
 /// Build an `AnomalyFinding` when the EXIF thumbnail does not match the full
@@ -1024,6 +967,7 @@ pub fn verify_content_inner(
         deepfake_result,
         watermark_extract_result,
         clip_result,
+        failed_standard,
     ) = if sidecar_up {
         run_standard_sidecar_group(
             &path,
@@ -1033,7 +977,7 @@ pub fn verify_content_inner(
             camera_authenticity_bonus,
         )
     } else {
-        (None, None, None, None, None, None)
+        (None, None, None, None, None, None, Vec::new())
     };
 
     // Codec-aware gating: ELA is JPEG-DCT-specific. On PNG / WebP / AVIF /
@@ -1072,13 +1016,31 @@ pub fn verify_content_inner(
         splice_boundary_result,
         dct_analysis_result,
         fourier_analysis_result,
+        failed_deep,
     ) = if sidecar_up && is_deep {
         run_deep_sidecar_group(&path, &sidecar)
     } else {
         (
-            None, None, None, None, None, None, None, None, None, None, None, None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Vec::new(),
         )
     };
+    let failed_detectors: Vec<String> = failed_standard
+        .into_iter()
+        .chain(failed_deep)
+        .map(String::from)
+        .collect();
 
     // PERF: release the cached file bytes — image sidecar calls are done.
     sidecar.clear_file_cache();
@@ -1679,6 +1641,7 @@ pub fn verify_content_inner(
         filename_analysis: filename_analysis_result,
         pdf_provenance: pdf_provenance_result,
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
+        failed_detectors,
     })
 }
 
@@ -2261,41 +2224,58 @@ mod tests {
         }
     }
 
-    /// Verify that the API degraded heuristic is FALSE for non-image content
-    /// even in standard/deep mode with no ELA or deepfake results (Finding 5).
+    use crate::verify::types::degraded_rule;
+
+    /// Non-image content is never degraded just because ELA and the deepfake
+    /// classifier did not run: they are not expected for it (Finding 5).
     #[test]
-    fn api_degraded_flag_is_false_for_non_image_content() {
-        // Simulate the routes.rs degraded computation for document/video/audio.
-        let non_image_content_types = ["document", "video", "audio", "unknown"];
-        for ct in &non_image_content_types {
-            let is_image_content = *ct == "image";
-            let ela_result_is_none = true;
-            let deepfake_result_is_none = true;
-            let mode_is_not_quick = true; // "standard" or "deep"
-            let degraded = is_image_content
-                && ela_result_is_none
-                && deepfake_result_is_none
-                && mode_is_not_quick;
-            assert!(
-                !degraded,
-                "degraded must be false for content_type='{ct}' (ELA/deepfake never expected)"
-            );
+    fn degraded_is_false_for_non_image_content_without_core_detectors() {
+        for ct in ["document", "video", "audio", "unknown"] {
+            for mode in ["standard", "deep"] {
+                assert!(
+                    !degraded_rule(ct, mode, false, false, &[]),
+                    "content_type={ct} mode={mode}"
+                );
+            }
         }
     }
 
-    /// Verify that the API degraded heuristic IS true for image content in
-    /// standard/deep mode when ELA and deepfake are both absent (sidecar down).
+    /// Image content with neither core detector in standard or deep mode is
+    /// degraded (the sidecar was down). Quick mode never asks for them.
     #[test]
-    fn api_degraded_flag_is_true_for_image_with_no_sidecar_results() {
-        let is_image_content = true;
-        let ela_result_is_none = true;
-        let deepfake_result_is_none = true;
-        let mode = "standard";
-        let degraded =
-            is_image_content && ela_result_is_none && deepfake_result_is_none && mode != "quick";
-        assert!(
-            degraded,
-            "degraded must be true for image content when sidecar is down in standard mode"
+    fn degraded_is_true_for_image_without_core_detectors() {
+        assert!(degraded_rule("image", "standard", false, false, &[]));
+        assert!(degraded_rule("image", "deep", false, false, &[]));
+        assert!(!degraded_rule("image", "quick", false, false, &[]));
+        assert!(!degraded_rule("image", "deep", true, true, &[]));
+    }
+
+    /// A5: one detector timing out while the rest return is degraded. This
+    /// is the case that used to say `degraded: false` (segmented ELA and DCT
+    /// lost to the sidecar timeout on a loaded machine, 30 Nov 2026).
+    #[test]
+    fn degraded_is_true_when_any_detector_failed() {
+        let failed = vec!["segmented_ela".to_string(), "dct".to_string()];
+        assert!(degraded_rule("image", "deep", true, true, &failed));
+        // Also for non-image content: a detector that was asked for and
+        // did not return is a gap whatever the content type.
+        assert!(degraded_rule("document", "deep", false, false, &failed));
+    }
+
+    /// A5: a timeout or error is named; a panic is named; a success is not.
+    #[test]
+    fn detector_outcome_names_failures_and_keeps_successes() {
+        let mut failed = Vec::new();
+        let timed_out: std::thread::Result<Result<u8, String>> =
+            Ok(Err("error sending request: operation timed out".to_string()));
+        assert_eq!(detector_outcome("dct", timed_out, &mut failed), None);
+        let panicked: std::thread::Result<Result<u8, String>> = Err(Box::new("boom"));
+        assert_eq!(
+            detector_outcome("segmented_ela", panicked, &mut failed),
+            None
         );
+        let ok: std::thread::Result<Result<u8, String>> = Ok(Ok(7));
+        assert_eq!(detector_outcome("noise", ok, &mut failed), Some(7));
+        assert_eq!(failed, vec!["dct", "segmented_ela"]);
     }
 }

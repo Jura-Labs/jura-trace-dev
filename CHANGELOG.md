@@ -8,6 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Checks that did not finish are reported:
+
+- When a detector errors or times out, the result now names it in a new
+  `failedDetectors` list, the API marks the response `degraded`, and the
+  app and the PDF report say it was not checked. Until now a timed-out
+  detector was left out silently: the score was computed without it and
+  the response still said `degraded: false`. `[schema]`, additive.
+- `degraded` follows one rule on every route. A non-image item in a batch
+  is no longer reported as degraded just because ELA and the deepfake
+  classifier were not run on it.
+- The `jura` CLI prints a "not checked" line naming them. With
+  `--require-complete` such a result now exits 8, as any degraded result
+  does.
+
 User group:
 
 - Using Jura Trace in your organisation? Join the user group and tell us

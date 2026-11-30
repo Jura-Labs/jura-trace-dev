@@ -121,6 +121,17 @@ pub fn text(label: &str, body: &Value) -> String {
     if body.get("degraded").and_then(Value::as_bool) == Some(true) {
         line("degraded", "some analysis services were unavailable".into());
     }
+    let failed: Vec<&str> = data
+        .get("failedDetectors")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    if !failed.is_empty() {
+        line(
+            "not checked",
+            format!("{} (did not finish)", failed.join(", ")),
+        );
+    }
     out
 }
 
@@ -201,6 +212,24 @@ mod tests {
         assert_eq!(
             exit(judge(&body(Some("trusted"), false), None, true)),
             Exit::Success
+        );
+    }
+
+    #[test]
+    fn text_names_detectors_that_did_not_finish() {
+        let b = json!({
+            "data": {
+                "overallTrust": 0.5,
+                "verdict": { "band": "uncertain", "score": 0.5, "ceilingApplied": null },
+                "failedDetectors": ["segmented_ela", "dct"]
+            },
+            "apiVersion": "1.0", "degraded": true
+        });
+        let t = text("scan.jpg", &b);
+        assert!(t.contains("degraded"), "{t}");
+        assert!(
+            t.contains("not checked  segmented_ela, dct (did not finish)"),
+            "{t}"
         );
     }
 

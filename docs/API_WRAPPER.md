@@ -227,17 +227,29 @@ Successful responses from every endpoint except `health` and
 
 ### What `degraded` means
 
-On `POST /api/v1/verify` and `POST /api/v1/verify/url`, `degraded` is `true`
-when **all** of these hold: the content is an image, the mode is not
-`quick`, and neither the ELA nor the deepfake classifier produced a result.
-In practice that means the sidecar was not available. A degraded response is
-still `200` with real results from the detectors that did run, chiefly EXIF
-and C2PA, and its `overallTrust` is computed from those.
+On `POST /api/v1/verify`, `POST /api/v1/verify/url` and each item of
+`POST /api/v1/verify/batch`, `degraded` is `true` when either holds:
 
-On `POST /api/v1/verify/batch` the flag is per item, and the rule omits the
-image check, so a non-image file in a batch is reported as degraded even
-though those detectors were never expected to run. Treat a batch item's
-`degraded` as meaningful for images only.
+- the content is an image, the mode is not `quick`, and neither the ELA nor
+  the deepfake classifier produced a result. In practice that means the
+  sidecar was not available;
+- a detector that was asked for errored or timed out. Since v1.3.0 the
+  result names it in `data.failedDetectors`.
+
+A degraded response is still `200` with real results from the detectors that
+did run, and its `overallTrust` and `verdict` are computed from those alone.
+A detector in `failedDetectors` was not checked; its absence says nothing
+about the file.
+
+`failedDetectors` uses the `detectorsRun` ids, plus `dct` and `fourier`,
+which run in deep mode but are not listed in `detectorsRun`. It is an empty
+list when everything that was asked for came back. A codec the detector is
+not calibrated for (ELA on a non-JPEG) and an optional model that is not
+installed are not failures.
+
+Before v1.3.0 the batch rule left out the image check, so a non-image batch
+item could be reported as degraded. All three routes now use the same
+rule.
 
 ---
 

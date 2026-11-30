@@ -256,6 +256,49 @@ pub struct VerificationResult {
     /// when the user has triggered them. Keep in sync with the frontend
     /// renderer detector-ID list in `ui/src/lib/pdf.ts`.
     pub detectors_run: Vec<String>,
+    /// Detectors that were expected to run but errored, timed out or
+    /// panicked (v1.3.0 A5). They are not in `detectors_run`, the score and
+    /// band were computed without them, and the API marks the response
+    /// `degraded`. Uses the `detectors_run` vocabulary plus `dct` and
+    /// `fourier`, which run in deep mode but have no `detectors_run` id.
+    /// Empty when everything that was asked for came back. `default` so
+    /// results stored before v1.3.0 still load.
+    #[serde(default)]
+    pub failed_detectors: Vec<String>,
+}
+
+/// The API's `degraded` rule, in one place (v1.3.0 A5).
+///
+/// True when either holds:
+/// - image content, not `quick` mode, and neither ELA nor the deepfake
+///   classifier produced a result (in practice, the sidecar was down);
+/// - any detector that was asked for errored or timed out
+///   (`failed_detectors` is not empty).
+///
+/// Non-image content never trips the first rule, because ELA and the
+/// deepfake classifier are not expected for it.
+pub fn degraded_rule(
+    content_type: &str,
+    mode: &str,
+    has_ela: bool,
+    has_deepfake: bool,
+    failed_detectors: &[String],
+) -> bool {
+    let core_missing = content_type == "image" && mode != "quick" && !has_ela && !has_deepfake;
+    core_missing || !failed_detectors.is_empty()
+}
+
+impl VerificationResult {
+    /// See [`degraded_rule`].
+    pub fn is_degraded(&self) -> bool {
+        degraded_rule(
+            &self.content_type,
+            &self.mode,
+            self.ela_result.is_some(),
+            self.deepfake_result.is_some(),
+            &self.failed_detectors,
+        )
+    }
 }
 
 /// Result of comparing the EXIF-embedded thumbnail against the full image.
@@ -354,6 +397,7 @@ mod tests {
             filename_analysis: None,
             pdf_provenance: None,
             detectors_run: Vec::new(),
+            failed_detectors: Vec::new(),
         };
         let json = serde_json::to_string(&result).unwrap();
         assert!(

@@ -600,6 +600,12 @@ export interface VerificationResult {
    */
   detectorsRun?: string[];
   /**
+   * Detectors that were asked for but errored or timed out (v1.3.0 A5).
+   * The score and band were computed without them. Absent on results from
+   * before v1.3.0.
+   */
+  failedDetectors?: string[];
+  /**
    * Filename provenance heuristics. Populated for all content types.
    * Signals: camera naming convention, screenshot, AI generator, web download,
    * edited file copy, or unknown.
