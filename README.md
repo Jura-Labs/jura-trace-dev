@@ -154,7 +154,7 @@ and the command line" covers the same ground.
 
 **AI training:** the copyright holder asks that this source not be used as training data for ML/AI systems without written permission. That is a request, not a licence term; the licence is plain AGPL-3.0-or-later with nothing added. See [`TRAINING.md`](TRAINING.md) and [`NOTICE`](NOTICE).
 
-Copyright © 2025-2026 Paul Griffiths, published by Jura Labs CIC under perpetual royalty-free licence.
+Copyright © 2025-2026 Paul Griffiths, published by Jura Labs CIC.
 
 ## On the use of Generative AI in this codebase
 
