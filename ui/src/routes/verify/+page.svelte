@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { V1_SHOW_READ_TEXT, V1_SHOW_AI_DESCRIPTION, V1_SHOW_WATERMARK } from '$lib/featureFlags';
+  import { V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import {
     SUPPORTED_EXTENSIONS,
     SUPPORTED_FORMATS_LABEL,
@@ -10,7 +10,7 @@
   import {
     verifyFile, verifyUrl, checkSidecarHealth, markFalsePositive, exportVerificationRecord,
     parseAppError, getLicenceTier, getVersion,
-    openBatchFileDialog, extractTextFromImage,
+    openBatchFileDialog,
     getNetworkMode, getPowerSaverMode,
     runNprOnDemand, runShadowConsistencyOnDemand, runSpliceBoundaryOnDemand,
     findCatalogueMatches,
@@ -107,7 +107,7 @@
   let fpClipboardCopied = $state(false);
 
   // Forensic question card expand state
-  let openCard = $state<'provenance' | 'integrity' | 'ai' | 'claims' | null>(null);
+  let openCard = $state<'provenance' | 'integrity' | 'ai' | null>(null);
 
   // Raw scores toggle (persisted to localStorage)
   let showRawScores = $state(false);
@@ -121,17 +121,6 @@
   // (the "investigate further" drill-in). Hides the batch list and reveals a
   // "back to results" control on the result view.
   let batchDrilldownActive = $state(false);
-
-  // Read Text (Ollama LLaVA)
-  let extractingText = $state(false);
-  let extractedText = $state<string | null>(null);
-  let extractTextError = $state<string | null>(null);
-
-  // Knowledge Base Retrieval (claim check + RAG + transcription) deferred
-  // from v1.0 (2026-05-17) pending corpus expansion and formal accuracy
-  // evaluation. The "What does it claim?" card is hidden behind this flag.
-  // Re-enable when the feature returns with a maturity-evaluated corpus.
-  const SHOW_CLAIMS_CARD = false;
 
   // Video analysis — index of the frame whose detail accordion is expanded.
   let expandedFrameIndex = $state<number | null>(null);
@@ -1077,10 +1066,6 @@
     return 'AI checks ran with mixed or inconclusive results. Inspect the per-detector evidence below.';
   });
 
-  const hasClaimsData = $derived(
-    result != null && (result.transcriptionResult != null || result.claimCheckResult != null)
-  );
-
   // Count of findings per card
   const provenanceFindings = $derived(
     !result ? 0 : [
@@ -1576,7 +1561,6 @@
     loading = false; cancelled = false;
     openCard = null; showImageOverlay = false;
     previewUrl = null;
-    extractedText = null; extractTextError = null;
   }
 
   // ── Export helpers ────────────────────────────────────────────────
@@ -1723,7 +1707,7 @@
   }
 
   // ── Signal dot scroll ─────────────────────────────────────────────
-  function jumpToCard(cardId: 'provenance' | 'integrity' | 'ai' | 'claims') {
+  function jumpToCard(cardId: 'provenance' | 'integrity' | 'ai') {
     openCard = cardId;
     requestAnimationFrame(() => {
       const el = document.getElementById(`card-${cardId}`);
@@ -1911,29 +1895,6 @@
     a.download = `jura-batch-results-${dateStr}.csv`;
     a.click();
     URL.revokeObjectURL(dlUrl);
-  }
-
-  // ── Read Text (Ollama LLaVA) ───────────────────────────────────────
-  async function handleExtractText() {
-    if (!filePath || extractingText) return;
-    extractingText = true;
-    extractedText = null;
-    extractTextError = null;
-    try {
-      const text = await extractTextFromImage(filePath);
-      if (text) {
-        extractedText = text;
-      } else {
-        // JTV-132 (2026-05-02): passive copy, not warning. Ollama is optional
-        // enrichment for v1.0 — this feature only fails when the user has
-        // partially configured it. Point them to Settings rather than alarm.
-        extractTextError = 'Optional feature — install Ollama and the llava:7b model from Settings to enable this.';
-      }
-    } catch {
-      extractTextError = 'Optional feature — Ollama appears offline. See Settings to install it.';
-    } finally {
-      extractingText = false;
-    }
   }
 </script>
 
@@ -5095,133 +5056,7 @@
           </div>
         {/if}
       </div>
-
-      <!-- Card 4: What does it claim?
-           Hidden in v1.0 — Knowledge Base Retrieval deferred (see
-           SHOW_CLAIMS_CARD flag in <script>). Returns when the feature
-           ships with a maturity-evaluated corpus. -->
-      {#if SHOW_CLAIMS_CARD}
-      <div
-        id="card-claims"
-        class="bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
-               {openCard === 'claims' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}
-               focus-within:border-lapis/25"
-      >
-        <button
-          class="w-full flex items-center gap-3 px-5 py-4 text-left min-h-[56px] hover:bg-white/[0.02] transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light rounded-xl"
-          aria-expanded={openCard === 'claims'}
-          aria-controls="card-claims-body"
-          onclick={() => openCard = openCard === 'claims' ? null : 'claims'}
-        >
-          <svg
-            class="w-4 h-4 text-flint-dark dark:text-flint-light flex-shrink-0 motion-safe:transition-transform motion-safe:duration-200 {openCard === 'claims' ? 'rotate-90' : ''}"
-            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-            aria-hidden="true"
-          ><path d="M9 5l7 7-7 7"/></svg>
-
-          <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">What does it claim?</span>
-
-          <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
-            {hasClaimsData ? 'Audio / video only' : 'Not applicable'}
-          </span>
-        </button>
-
-        {#if openCard === 'claims'}
-          <div id="card-claims-body" class="border-t border-border-light dark:border-border-dark/60 px-5 py-4">
-            {#if result.transcriptionResult}
-              <div class="mb-4">
-                <h3 class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Transcription</h3>
-                <p class="text-sm text-obsidian dark:text-quartz leading-relaxed">{result.transcriptionResult.text}</p>
-              </div>
-            {/if}
-
-            {#if result.claimCheckResult}
-              <div>
-                <h3 class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Claim Check</h3>
-                <p class="text-sm text-obsidian dark:text-quartz">{result.claimCheckResult.overallVerdict}</p>
-                {#if result.claimCheckResult.summary}
-                  <p class="text-xs text-flint-dark dark:text-flint-light mt-1">{result.claimCheckResult.summary}</p>
-                {/if}
-              </div>
-            {/if}
-
-            {#if result.ragClaimResult}
-              <div>
-                <h3 class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">RAG Claim Verification</h3>
-                <p class="text-sm text-obsidian dark:text-quartz leading-relaxed">{result.ragClaimResult.explanation}</p>
-              </div>
-            {/if}
-
-            {#if !hasClaimsData}
-              <p class="text-sm text-flint-dark dark:text-flint-light">
-                Transcription and claim checking are only applicable to audio and video files.
-                For images, use the EXIF and Content Credentials sections above to assess provenance claims.
-              </p>
-            {/if}
-          </div>
-        {/if}
-      </div>
-      {/if}
     </section>
-
-    <!-- ── AI Description (Ollama LLaVA) ────────────────────────────── -->
-    {#if V1_SHOW_AI_DESCRIPTION && result.aiDescription}
-      <section
-        class="mb-4 bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-5"
-        aria-labelledby="v2-ai-desc-heading"
-      >
-        <h2 id="v2-ai-desc-heading" class="font-serif text-base text-obsidian dark:text-quartz mb-2">AI Image Description</h2>
-        <p class="text-sm text-obsidian dark:text-quartz leading-relaxed italic break-words whitespace-pre-wrap">"{result.aiDescription}"</p>
-        <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">Generated by LLaVA 7B via Ollama. This is an AI-generated description and is not a verified fact.</p>
-      </section>
-    {/if}
-
-    <!-- ── Read Text (Ollama LLaVA) ──────────────────────────────────── -->
-    {#if V1_SHOW_READ_TEXT && result.contentType === 'image' && filePath && sidecarHealth?.ollama !== null}
-      <section
-        class="mb-4 bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-5"
-        aria-labelledby="v2-read-text-heading"
-      >
-        <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
-          <h2 id="v2-read-text-heading" class="font-serif text-base text-obsidian dark:text-quartz">Read Text</h2>
-          <button
-            type="button"
-            onclick={handleExtractText}
-            disabled={extractingText}
-            aria-busy={extractingText}
-            class="inline-flex items-center gap-2 text-xs px-3 py-2 min-h-[44px] rounded border border-lapis/40 text-lapis dark:text-lapis-light
-                   hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-          >
-            {#if extractingText}
-              <svg class="w-3.5 h-3.5 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-              </svg>
-              Reading text…
-            {:else}
-              Read Text (Ollama)
-            {/if}
-          </button>
-        </div>
-        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-3">
-          Transcribe all visible text in this image using LLaVA. Useful for screenshots, social media posts, and document images.
-        </p>
-        {#if extractTextError}
-          <div role="alert" aria-live="assertive" class="rounded border border-cinnabar/30 bg-cinnabar/10 px-4 py-3 text-xs text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
-            {extractTextError}
-          </div>
-        {/if}
-        {#if extractedText}
-          <div role="status" aria-live="polite" class="rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/50 px-4 py-3">
-            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Extracted Text</p>
-            <pre class="text-sm text-obsidian dark:text-quartz whitespace-pre-wrap font-mono leading-relaxed">{extractedText}</pre>
-            <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">Extracted by LLaVA 7B via Ollama. Review carefully, AI models can misread text in low-resolution or heavily compressed images.</p>
-          </div>
-        {/if}
-      </section>
-    {/if}
 
     <!-- ── Signal Agreement Table ────────────────────────────────────── -->
     <section class="mb-4" aria-label="Signal agreement across all detectors">

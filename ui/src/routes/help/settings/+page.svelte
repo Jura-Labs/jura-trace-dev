@@ -402,18 +402,7 @@
 
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
       <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Step 3: Speech Transcription
-      </p>
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Checks whether a Whisper transcription model is available. Whisper will enable audio
-        and video transcription in a future release. These features are not available in
-        this release. This step is informational only; no download is required for v1.0.
-      </p>
-    </div>
-
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
-      <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Step 4: Ready
+        Step 3: Ready
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Summarises the results of all checks. Green items are ready. Items with warnings

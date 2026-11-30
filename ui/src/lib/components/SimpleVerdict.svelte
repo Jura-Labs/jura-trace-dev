@@ -50,7 +50,6 @@
     if (result.watermarkExtractResult) count++;
     if (result.videoDeepfakeResult) count++;
     if (result.transcriptionResult) count++;
-    if (result.claimCheckResult || result.ragClaimResult) count++;
     if (result.thumbnailCheck) count++;
     return count;
   });

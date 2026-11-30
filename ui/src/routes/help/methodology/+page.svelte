@@ -375,12 +375,6 @@
         entry remains in the reference below for transparency with an
         "Under evaluation" tag.
 
-      Knowledge base retrieval aid (Claim Checker, formerly RAG):
-        Deferred from v1.0 on 2026-05-17 pending corpus expansion and
-        formal accuracy evaluation. The Python service code remains
-        for re-enablement; the sidecar capability flag rag is false
-        in v1.0 builds.
-
       On-demand investigation tools (NOT in trust scoring):
         NPR — demoted S28-3 (April 2026)
         Shadow Consistency — demoted April 2026

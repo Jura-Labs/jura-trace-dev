@@ -147,15 +147,6 @@ test.describe('Page smoke tests', () => {
       await page.goto('/settings');
       await expect(page.locator('h1')).toHaveText('Settings');
     });
-
-    test('Ollama section hidden in v1.0', async ({ page }) => {
-      // The whole AI Assistant (Ollama) section is feature-gated off in
-      // v1.0 (V1_SHOW_AI_DESCRIPTION and V1_SHOW_READ_TEXT both false).
-      // Flip this back to a visibility + heading-text assertion when the
-      // flags flip in v1.0.1.
-      await page.goto('/settings');
-      await expect(page.locator('#ollama-heading')).toHaveCount(0);
-    });
   });
 
   test.describe('Help: Signing Modes (/help/bedrock-signing)', () => {

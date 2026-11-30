@@ -84,8 +84,7 @@ export interface OpenNewsletterDeps {
 /**
  * Open the newsletter signup page in the user's default browser.
  *
- * Mirrors how Settings opens ollama.com: tauri-plugin-shell `open` inside
- * the desktop app, `window.open` otherwise or if the shell call fails.
+ * Uses tauri-plugin-shell `open` inside the desktop app, `window.open` otherwise or if the shell call fails.
  */
 export async function openNewsletterSignup(deps?: OpenNewsletterDeps): Promise<void> {
   const d = deps ?? defaultOpenDeps();

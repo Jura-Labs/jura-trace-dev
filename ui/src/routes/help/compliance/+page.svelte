@@ -101,13 +101,12 @@
     <div
       class="rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4 mb-4 font-mono text-xs muted-help leading-relaxed"
       role="img"
-      aria-label="Architecture diagram: User Device contains the Tauri application, local SQLite database, Analysis Engine on a loopback ephemeral port assigned at launch, and optional Ollama on localhost port 11434. No external network traffic for core functionality."
+      aria-label="Architecture diagram: User Device contains the Tauri application, local SQLite database, Analysis Engine on a loopback ephemeral port assigned at launch. No external network traffic for core functionality."
     >
       <p>[User Device]</p>
       <p class="ml-4">├── Tauri App (Rust + SvelteKit)</p>
       <p class="ml-8">├── Local SQLite Database</p>
       <p class="ml-8">└── Analysis Engine (127.0.0.1, OS-assigned ephemeral port)</p>
-      <p class="ml-12">└── Ollama LLM Runtime (127.0.0.1:11434, optional)</p>
       <p class="ml-4">└── [No external network traffic for core functionality]</p>
     </div>
 
@@ -379,12 +378,6 @@
       Jura Trace <em>detects</em> AI-generated content but does not itself generate AI content.
       The application is not subject to the provider obligations under the EU AI Act applicable
       to general-purpose AI models or high-risk AI systems.
-    </p>
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      The optional Ollama integration (LLaVA and Qwen2.5 models) runs entirely on-device.
-      Juralabs does not operate these models as a service. Article 50 transparency obligations
-      (disclosure that content is AI-generated) apply to organisations using these features
-      to generate content descriptions, not to Jura Trace as a tool.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       Organisations using verification reports in automated decision-making should assess their

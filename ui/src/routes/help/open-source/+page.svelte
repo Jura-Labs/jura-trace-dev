@@ -41,7 +41,7 @@
     {
       title: 'Python ML sidecar',
       blurb:
-        'Only the frozen ONNX/CI build ships. The heavyweight stack (torch, transformers, faster-whisper, open_clip runtime) is excluded and not distributed.',
+        'Only the frozen ONNX/CI build ships. The heavyweight stack (torch, transformers, open_clip runtime) is excluded and not distributed.',
       items: [
         ['FastAPI, Starlette, Pydantic, Uvicorn', 'MIT / BSD', 'Service layer'],
         ['NumPy, SciPy, scikit-learn, scikit-image', 'BSD-3-Clause', 'Numerics and forensics'],

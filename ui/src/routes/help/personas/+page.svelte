@@ -846,7 +846,7 @@
     <li>Batch processing for large evidence sets</li>
     <li>Local-first architecture: no content is transmitted externally under any circumstances</li>
     <li>ZIP case export bundling all forensic outputs</li>
-    <li>Full offline operation: Ollama and FFmpeg are optional enhancements only</li>
+    <li>Full offline operation: FFmpeg is an optional enhancement only</li>
   </ul>
 
   <!-- Tips callout -->
@@ -869,8 +869,6 @@
       <li>
         For field deployment without internet connectivity: Jura Trace operates fully
         offline. All core forensic analysis runs on-device without any network connection.
-        Ollama (AI descriptions, not in the current release) is an optional enhancement not
-        required for image forensics.
       </li>
       <li>
         Sign evidence as early as possible in the chain of custody. The C2PA timestamp
