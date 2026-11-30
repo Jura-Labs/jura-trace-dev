@@ -6,8 +6,10 @@
   import SetupWizard from '$lib/components/SetupWizard.svelte';
   import LogoMark from '$lib/components/LogoMark.svelte';
   import FeedbackPanel from '$lib/components/FeedbackPanel.svelte';
+  import WhatsNewDialog from '$lib/components/WhatsNewDialog.svelte';
   import { getSkipWizard, getVersion, checkSidecarHealth } from '$lib/api';
   import { DONATE_URL, DONATE_FOOTER_LABEL } from '$lib/donate';
+  import { shouldShowWhatsNew, markWhatsNewSeen, openUserGroupPage } from '$lib/userGroup';
 
   let { children } = $props();
 
@@ -16,6 +18,11 @@
   let showSetupWizard = $state(false);
   let showFeedback = $state(false);
   let showSidecarReminder = $state(false);
+  // "What's new" screen for v1.3 (W48-17). Pending is decided once in
+  // onMount; the screen itself waits until onboarding and the setup wizard
+  // (which reopens after an update) are out of the way.
+  let whatsNewPending = $state(false);
+  const showWhatsNew = $derived(whatsNewPending && !showOnboarding && !showSetupWizard);
   let sidecarReminderDismissed = $state(false);
   let mobileMenuOpen = $state(false);
   let currentPath = $state('/');
@@ -79,7 +86,16 @@
     menuUnlisteners = [];
   });
 
+  // Record "seen" as soon as the screen is actually on screen, so it is shown
+  // once even if the app is closed without pressing a button. Local only.
+  $effect(() => {
+    if (showWhatsNew) markWhatsNewSeen(localStorage);
+  });
+
   onMount(async () => {
+    // Read before anything below can set it: an existing install, not a fresh one.
+    const wasOnboardedAtLaunch = localStorage.getItem('jura-onboarded') !== null;
+
     const stored = localStorage.getItem('jura-dark-mode');
     // Treat absence or 'true' as dark (dark-first default)
     darkMode = stored === null ? true : stored === 'true';
@@ -97,8 +113,10 @@
 
     currentPath = window.location.pathname;
 
+    let reportedVersion: string | null = null;
     try {
-      appVersion = await getVersion();
+      reportedVersion = await getVersion();
+      appVersion = reportedVersion;
     } catch {
       // Browser dev mode — keep the default.
     }
@@ -165,6 +183,16 @@
       showSetupWizard = true;
     }
 
+    // Decided only now, after the onboarding and setup-wizard flags are set:
+    // an update reopens the wizard, and the screen (and its "seen" flag)
+    // must wait until the wizard is closed, not flash up during the awaits
+    // above.
+    whatsNewPending = shouldShowWhatsNew({
+      wasOnboardedAtLaunch,
+      appVersion: reportedVersion,
+      storage: localStorage,
+    });
+
     // Sidecar offline reminder: if setup is complete but the sidecar is
     // not running, show a non-blocking banner so the user knows forensic
     // analysis is unavailable — unless they've permanently dismissed it.
@@ -228,6 +256,14 @@
         }),
       );
 
+      // menu:join-user-group — open the user group page in the OS browser.
+      // The URL lives in $lib/userGroup; nothing is sent by the app.
+      menuUnlisteners.push(
+        await listen('menu:join-user-group', () => {
+          void openUserGroupPage();
+        }),
+      );
+
       // menu:search-help — navigate to help with search focus flag
       menuUnlisteners.push(
         await listen('menu:search-help', () => {
@@ -247,6 +283,9 @@
 
   function completeOnboarding() {
     localStorage.setItem('jura-onboarded', 'true');
+    // A fresh install does not get the "What's new" screen on a later
+    // launch; the invitation stays in the Help menu.
+    markWhatsNewSeen(localStorage);
     showOnboarding = false;
     // Show the setup wizard unless the user has already completed it
     if (!localStorage.getItem('jura-setup-complete')) {
@@ -270,6 +309,15 @@
     // Clear setup-complete so the wizard re-opens
     localStorage.removeItem('jura-setup-complete');
     showSetupWizard = true;
+  }
+
+  function closeWhatsNew() {
+    whatsNewPending = false;
+  }
+
+  function joinUserGroupFromWhatsNew() {
+    whatsNewPending = false;
+    void openUserGroupPage();
   }
 
   function handleSidecarNotNow() {
@@ -627,6 +675,10 @@
 
 {#if showSetupWizard}
   <SetupWizard onComplete={completeSetup} />
+{/if}
+
+{#if showWhatsNew}
+  <WhatsNewDialog onClose={closeWhatsNew} onJoin={joinUserGroupFromWhatsNew} />
 {/if}
 
 {#if showFeedback}
