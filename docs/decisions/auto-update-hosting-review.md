@@ -212,7 +212,7 @@ One exception: the Tauri updater pubkey is baked into `tauri.conf.json`
 at build time. If the minisign keypair is rotated after an installer is
 published, that installer can no longer verify future update manifests
 signed with the new key. This is the rc.25 situation documented in memory
-`project_tauri_updater_key_rotation.md`. It is not triggered by hosting
+an internal decision note. It is not triggered by hosting
 changes.
 
 ---

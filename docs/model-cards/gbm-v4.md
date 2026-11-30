@@ -135,7 +135,7 @@ Two different measurements exist, and they are not equally strong.
    The files do not record which images were used.
 
 There is no held-out test set for GBM v4. None of the 2026 generators has
-been measured (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+been measured.
 
 ### 6.2 Third-party evaluation
 
@@ -220,7 +220,7 @@ documentation team is most likely to submit.
   archived.
 - **Next step.** Measure v4 on 2026 generators, recent phone photographs
   and the golden set before any retrain, and publish the results here
-  (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+ .
   A held-out test set for this model is needed so that its false positive
   rate can be stated out of sample.
 

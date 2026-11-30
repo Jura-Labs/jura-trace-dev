@@ -332,7 +332,7 @@ A prior audit identified 3 critical and 6 high findings, all of which were remed
 
 The Sprint 19 audit confirmed that all Sprint 14 findings remain remediated with no regression.
 
-The full Sprint 19 audit report is available at `/docs/security-pen-test-s19.md`.
+Security issues are reported and tracked as described in SECURITY.md.
 
 ---
 

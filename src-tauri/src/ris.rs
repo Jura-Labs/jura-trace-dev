@@ -11,10 +11,10 @@
 //! the v1.0 build path.
 //!
 //! It is retained on `main` because (a) the security-auditor threat
-//! model and design (project_jtv98_ris_design.md) are sound and worth
+//! model and design (an internal decision note) are sound and worth
 //! preserving as the v1.1 starting point, and (b) end-to-end validation
 //! against live Google Vision was completed 2026-05-04
-//! (project_jtv98_e2e_validated.md) and that work should not be lost.
+//! (an internal decision note) and that work should not be lost.
 //!
 //! When v1.1 picks this up: add `mod ris;` to lib.rs, add `#[tauri::
 //! command]` wrappers, build the Settings key-entry UI and the
@@ -24,7 +24,7 @@
 //! `keyring`-crate wrappers for the OS-native key store. NO HTTP / no
 //! provider integration here — that lives in Stages 1 + 2.
 //!
-//! # Locked design (project_jtv98_ris_design.md)
+//! # Locked design (an internal decision note)
 //! - Service name `org.juralabs.trace`; account = provider name.
 //! - Provider whitelist `["tineye", "google_vision"]`. Exact equality.
 //! - NEVER log key values. Log only `"RIS key set for provider: {provider}"`.
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn cap_constants_consistent_with_design_memo() {
-        // project_jtv98_ris_design.md locked these. Changing them needs a
+        // an internal decision note locked these. Changing them needs a
         // PM review, not just a code edit.
         assert_eq!(DEFAULT_DAILY_CAP, 50);
         assert_eq!(MAX_DAILY_CAP, 500);

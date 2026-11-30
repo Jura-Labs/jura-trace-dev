@@ -178,7 +178,7 @@ for this card from `models/univfd_v10onnx_split.json`; it is not in the
 training metadata.
 
 The test set is also drawn from the same generators as training. None of the
-generators released in 2026 has been measured (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+generators released in 2026 has been measured.
 
 ### 6.2 Third-party evaluation
 
@@ -236,8 +236,7 @@ smallest are not meaningful rates.
 - **Generators newer than the training data.** The training families are
   2025 or earlier. Accuracy on 2026 generators is unknown, and published
   2026 studies of this kind of detector report large drops
-  (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`;
-  Ren et al., section 6.2).
+  (Ren et al., section 6.2).
 - **Uncertain results.** Many authentic and AI images land between the
   thresholds. That is by design, and the app says Uncertain rather than
   guessing.
@@ -253,8 +252,7 @@ smallest are not meaningful rates.
   documents, but that suppression did not run from April 2026 until a fix in
   v1.2.0 (15 October 2026); with it, 22 of the 217 golden-set images moved,
   all authentic screenshots or documents
-  (`backlog/BL-SILENT-002-content-type-suppression-has-never-run.md`;
-  `docs/calibration/golden-verdicts-oct2026/README.md`).
+  (`docs/calibration/golden-verdicts-oct2026/README.md`).
 - **Non-photographic content.** Paintings, digital illustrations and
   stylised artwork can be scored as AI-generated. Wikimedia art and
   illustrations were removed from the training corpus because of this
@@ -315,7 +313,7 @@ groups.
   (`docs/calibration/gbm-v5-v11-archive-jun2026.md`).
 - **Next step.** Measure v10onnx on 2026 generators and on recent phone
   photographs before any retrain; a new model ships only if it passes the
-  gates (`backlog/BL-DET-001-the-ai-detectors-have-never-seen-a-2026-generator.md`).
+  gates.
   Results will be published in this card, including poor ones.
 - **Regression gates for v10onnx.** False positive ceiling 5.12%, recall
   floor 94.70%, AUC floor 0.9883, all passed
@@ -330,10 +328,9 @@ groups.
   the verdict pipeline (README, "On the use of Generative AI in this
   codebase"). How generative AI is used in developing Jura Trace:
   [GENAI_USE_POLICY.md](../../GENAI_USE_POLICY.md).
-- Known open issues with the published figures:
-  `backlog/BL-CLAIM-005-the-in-app-model-card-shows-the-previous-models-figures.md`
-  and
-  `backlog/BL-CLAIM-006-the-detection-figures-we-publish-are-out-of-date-and-out-of-context.md`.
+- Known open issues with the published figures: the in-app model card
+  showed the previous model's figures, and the published detection figures
+  are out of date and lack context. Both are being corrected.
 - Terms. **False positive rate**: share of authentic images scored as
   AI-generated. **Recall**: share of AI-generated images scored as
   AI-generated. **AUC-ROC**: how well the score ranks AI images above

@@ -146,7 +146,7 @@ describe('fp-report helpers', () => {
 
     it('keeps URI length under the 500-byte threshold for mail-client compatibility', () => {
       const uri = buildFpMailtoUri(payload);
-      // Locked design (project_fp_report_v1_locked.md): under 500 bytes so
+      // Locked design (an internal decision note): under 500 bytes so
       // older Outlook builds don't truncate the URI silently.
       expect(uri.length).toBeLessThan(500);
     });

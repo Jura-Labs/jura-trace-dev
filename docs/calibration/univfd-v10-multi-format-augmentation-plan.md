@@ -1,6 +1,6 @@
 # UnivFD v10 Multi-Format Augmentation Retrain — Execution Plan
 
-**Authored**: 2026-05-11 by ml-data-scientist agent (full plan in agent-memory; this is the canonical execution doc).
+**Authored**: 2026-05-11 by ml-data-scientist agent (this is the canonical execution doc).
 **Decided**: 2026-05-11 by Paul Griffiths — full retrain committed, willing to accept v1.0 launch slip if necessary.
 **Trigger incident**: tester re-encoded a known-AI JPEG into PNG; verdict flipped from "Low Trust 35%" to "High Trust 70%". Safety cap (`Moderate ceiling without positive authenticity signal`) landed 2026-05-11 as emergency mitigation. This plan is the underlying-capability fix.
 
@@ -162,7 +162,7 @@ Documented audit trail for legal/compliance side: "we knew about the GBM gap, we
 - Multiple formats <0.80: rebalance augmentation or consider dropping a format.
 
 **Gate 4 (15 Jun hard cut-off)** — integration complete or deferred:
-- All gates pass + sidecar tests pass: promote to production. Update CLAUDE.md, `tauri.conf.json` bundles (per `project_models_dual_path_p0.md` — use the `src-tauri/models/` path), tag rc.25 with v10.
+- All gates pass + sidecar tests pass: promote to production. Update CLAUDE.md, `tauri.conf.json` bundles (per an internal decision note — use the `src-tauri/models/` path), tag rc.25 with v10.
 - Any gate failed or integration incomplete: ship v1.0 with safety cap only. File "UnivFD v10 multi-format" as tracked v1.0.1 item.
 
 ## Methodology paper
@@ -189,9 +189,4 @@ Documented audit trail for legal/compliance side: "we knew about the GBM gap, we
 
 ## Cross-references
 
-- Memory `project_v1_live_release.md` — 22 June 2026 launch target (may flex pursuant to this retrain)
-- Memory `project_competitor_landscape_may2026.md` — competitor positioning (UnivFD v10 closes a known gap)
-- Memory `project_splice_benchmark_licensing.md` — CASIA rejected; commercial-cleared corpora only; self-generated benchmark images are unambiguously cleared
-- Memory `project_models_dual_path_p0.md` — corpus on external USB; `tauri.conf.json` bundles `src-tauri/models/` not canonical `models/`
-- Memory `project_detection_improvement.md` — FP-reduction history
 - CLAUDE.md — current model state (GBM v4 + UnivFD v9)

@@ -7,7 +7,6 @@ author: ml-data-scientist
 related:
   - src-tauri/src/verify/trust.rs::compute_trust
   - sidecar/app/services/jpeg_ghost.py
-  - docs/fp-analysis-report.md
 ---
 
 # JPEG Ghost 0.5× Weight Validation — S28-FU9

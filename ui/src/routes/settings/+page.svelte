@@ -475,7 +475,7 @@
   }
 
   // ── Licence Tier ──────────────────────────────────────────────────────────
-  // v1.0 Community-only — see project_v1_community_only_launch.md (2026-05-09).
+  // v1.0 Community-only — see an internal decision note (2026-05-09).
   // The TIER_INFO record + handleTierChange / setLicenceTier IPC + tierChanging /
   // tierFeedback state are retained in source for the v1.1 Pro-tier unhide; the
   // UI only surfaces the Community description in the rendered "Your Plan"
@@ -2261,8 +2261,8 @@
       Community Interest Company structure guarantees a free Community release in perpetuity.
     </p>
 
-    <!-- v1.0 Community-only — see project_v1_community_only_launch.md (2026-05-09)
-         + project_v102_pro_launch.md (2026-05-10). The tier selector + duplicate
+    <!-- v1.0 Community-only — see an internal decision note (2026-05-09)
+         + an internal decision note (2026-05-10). The tier selector + duplicate
          current-tier badge are hidden until the v1.0.2 Pro tier ships (October 2026,
          JTV-170-176). LicenceTier enum, TIER_INFO record, handleTierChange +
          tierChanging state, and currentTierInfo derived state are retained in source

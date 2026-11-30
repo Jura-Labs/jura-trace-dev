@@ -1081,7 +1081,7 @@ def _perform_deepfake_detection_impl(
             # Widened from lossless-only on 2026-05-13 — the v10onnx
             # UnivFD retrain already covers PNG/TIFF/WebP/HEIC, but the
             # GBM remains JPEG-trained until v5; symmetric coverage is
-            # the safer interim. See project_v10_retrain_committed.md.
+            # the safer interim. See an internal decision note.
             if codec_class != "jpeg" and classifier_score < 0.3:
                 logger.info(
                     "GBM v4 score %.4f floored to 0.30 (codec_class=%s)",
