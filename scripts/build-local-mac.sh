@@ -376,6 +376,10 @@ done
 cp models/clip-vit-b32-vision.onnx models/clip-vit-b32-vision.onnx.data src-tauri/models/
 cp models/clip-vit-b32-text-prompts.npy models/clip-vit-b32-text-prompts.json src-tauri/models/
 rm -f src-tauri/models/clip-vit-b32-text.onnx src-tauri/models/clip-vit-b32-text.onnx.data
+# TrustMark-Q weights (B1): fetched from Adobe's host into the bundled
+# directory and checked against scripts/trustmark-model-sha256.manifest.
+scripts/fetch-trustmark-models.sh src-tauri/models \
+  || die "TrustMark weights could not be fetched or do not match scripts/trustmark-model-sha256.manifest."
 ok "Model files: $(ls src-tauri/models/ | tr '\n' ' ')"
 
 # ── Pre-bundle assertion: no stray model files may ship ───────────────
