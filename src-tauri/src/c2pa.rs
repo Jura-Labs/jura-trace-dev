@@ -707,6 +707,60 @@ impl HowMade {
     }
 }
 
+/// An invisible watermark the signed pixels already carry, written into the
+/// manifest as a `c2pa.soft-binding` assertion with a `c2pa.watermarked`
+/// action (B1 phase 4; Paul, 1 December 2026). The caller vouches that the
+/// file being signed is the marked copy: `crate::watermark` finds the binding
+/// by the file's hash in the watermark register.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoftBindingValue {
+    /// Algorithm name from the C2PA soft-binding algorithm list.
+    pub alg: String,
+    /// The value, in the algorithm's own format, written as a CBOR byte string.
+    pub value: Vec<u8>,
+}
+
+/// The watermark action. C2PA 2.2 names it `c2pa.watermarked`; 2.3 renamed it
+/// `c2pa.watermarked.bound`. Trace's manifests follow 2.2, where its
+/// conformance record is, so the 2.2 name stays until the claim moves on.
+pub const WATERMARKED_ACTION: &str = "c2pa.watermarked";
+
+/// The values of every soft-binding block for `alg` in a manifest's
+/// assertions. Byte strings come back from the reader either as an array of
+/// numbers or as a json_b64 `b64'...'` string; both are accepted.
+#[allow(dead_code)] // the verify-side match uses it next
+pub fn soft_binding_values(info: &ManifestInfo, alg: &str) -> Vec<Vec<u8>> {
+    use ::base64::Engine;
+    let bytes_of = |v: &serde_json::Value| -> Option<Vec<u8>> {
+        match v {
+            serde_json::Value::Array(items) => items
+                .iter()
+                .map(|i| i.as_u64().and_then(|n| u8::try_from(n).ok()))
+                .collect(),
+            serde_json::Value::String(s) => {
+                let inner = s.strip_prefix("b64'")?.strip_suffix('\'')?;
+                ::base64::engine::general_purpose::STANDARD
+                    .decode(inner)
+                    .ok()
+            }
+            _ => None,
+        }
+    };
+    info.assertions
+        .iter()
+        .filter(|a| a.label == "c2pa.soft-binding" || a.label.starts_with("c2pa.soft-binding__"))
+        .filter_map(|a| serde_json::from_str::<serde_json::Value>(&a.value).ok())
+        .filter(|d| d.get("alg").and_then(|v| v.as_str()) == Some(alg))
+        .flat_map(|d| {
+            d.get("blocks")
+                .and_then(|b| b.as_array())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .filter_map(|block| block.get("value").and_then(bytes_of))
+        .collect()
+}
+
 /// Sign a file with a C2PA provenance manifest.
 ///
 /// Creates a new file at `output` with an embedded C2PA manifest containing
@@ -739,6 +793,7 @@ pub fn sign_file(
         license,
         action,
         Some(&HowMade::new(SourceKind::Capture, None)),
+        None,
         cert,
         key,
         tsa_url,
@@ -748,6 +803,9 @@ pub fn sign_file(
 /// [`sign_file`], with the signer's statement of how the content was made.
 /// Required for [`SignAction::Created`]; ignored for `Published`, where the
 /// source is described by the parent ingredient.
+///
+/// `soft_binding` is the watermark the source already carries, if any (see
+/// [`SoftBindingValue`]).
 #[allow(clippy::too_many_arguments)]
 pub fn sign_file_how(
     source: &Path,
@@ -756,6 +814,7 @@ pub fn sign_file_how(
     license: Option<&str>,
     action: SignAction,
     how_made: Option<&HowMade>,
+    soft_binding: Option<&SoftBindingValue>,
     cert: &[u8],
     key: &[u8],
     tsa_url: Option<&str>,
@@ -835,7 +894,7 @@ pub fn sign_file_how(
         .map(|name| serde_json::json!({ "name": name }));
     let mut action_obj = serde_json::json!({
         "action": action.label(),
-        "softwareAgent": ai_agent.unwrap_or(software_agent_map),
+        "softwareAgent": ai_agent.unwrap_or_else(|| software_agent_map.clone()),
         "parameters": {
             "name": creator_name
         }
@@ -851,12 +910,21 @@ pub fn sign_file_how(
     // Edit intent, synthesises a second, created actions assertion just for
     // `c2pa.opened`. Marked, the `c2pa.opened` that intent adds goes in front
     // of our own action in this one assertion, as it did on 0.91.
-    let assertions = vec![
+    let mut actions = vec![action_obj];
+    if soft_binding.is_some() {
+        // Trace added the mark, so Trace is the agent here even when an AI
+        // tool made the picture.
+        actions.push(serde_json::json!({
+            "action": WATERMARKED_ACTION,
+            "softwareAgent": software_agent_map,
+        }));
+    }
+    let mut assertions = vec![
         serde_json::json!({
             "label": "c2pa.actions",
             "created": true,
             "data": {
-                "actions": [action_obj]
+                "actions": actions
             }
         }),
         serde_json::json!({
@@ -872,6 +940,27 @@ pub fn sign_file_how(
             }
         }),
     ];
+    // The soft binding, created by Trace like the actions assertion. The
+    // value goes in as a json_b64 marker so c2pa-rs writes a CBOR byte
+    // string, as the schema requires. The scope is empty: the mark covers the
+    // whole image.
+    if let Some(sb) = soft_binding {
+        use ::base64::Engine;
+        assertions.push(serde_json::json!({
+            "label": "c2pa.soft-binding",
+            "created": true,
+            "data": {
+                "alg": sb.alg,
+                "blocks": [{
+                    "scope": {},
+                    "value": format!(
+                        "b64'{}'",
+                        ::base64::engine::general_purpose::STANDARD.encode(&sb.value)
+                    ),
+                }],
+            }
+        }));
+    }
 
     let manifest_def = serde_json::json!({
         "claim_generator": claim_generator,
@@ -3234,6 +3323,7 @@ pub fn sign_file_with_active_mode(
     license: Option<&str>,
     action: SignAction,
     how_made: Option<&HowMade>,
+    soft_binding: Option<&SoftBindingValue>,
     data_dir: &Path,
     tsa_url: Option<&str>,
 ) -> Result<ManifestInfo, String> {
@@ -3248,6 +3338,7 @@ pub fn sign_file_with_active_mode(
                 license,
                 action,
                 how_made,
+                soft_binding,
                 &cert,
                 &key,
                 tsa_url,
@@ -3295,6 +3386,7 @@ pub fn sign_file_with_active_mode(
                 license,
                 action,
                 how_made,
+                soft_binding,
                 &cert,
                 &key,
                 tsa_url,
@@ -3814,11 +3906,111 @@ mod tests {
             None,
             SignAction::Created,
             Some(&HowMade::new(SourceKind::Capture, None)),
+            None,
             &cert,
             &key,
             None,
         )
         .unwrap()
+    }
+
+    fn sign_with_binding(binding: Option<&SoftBindingValue>) -> (ManifestInfo, Vec<u8>) {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("in.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8 * 3, y as u8 * 5, 90]))
+            .save(&src)
+            .unwrap();
+        let out = dir.path().join("out.jpg");
+        let (cert, key) = ensure_certificate(dir.path()).unwrap();
+        let info = sign_file_how(
+            &src,
+            &out,
+            "Someone",
+            None,
+            SignAction::Created,
+            Some(&HowMade::new(SourceKind::AiGenerated, Some("Some Model"))),
+            binding,
+            &cert,
+            &key,
+            None,
+        )
+        .unwrap();
+        (info, std::fs::read(&out).unwrap())
+    }
+
+    fn trustmark_binding() -> SoftBindingValue {
+        SoftBindingValue {
+            alg: "com.adobe.trustmark.Q".into(),
+            value: format!("1*{}", "01".repeat(30) + "1").into_bytes(),
+        }
+    }
+
+    #[test]
+    fn soft_binding_is_written_with_the_watermark_action() {
+        let binding = trustmark_binding();
+        let (info, bytes) = sign_with_binding(Some(&binding));
+        let failures: Vec<_> = info
+            .validation_checks
+            .iter()
+            .filter(|c| c.outcome == "fail")
+            .map(|c| c.code.clone())
+            .collect();
+        assert!(
+            failures.iter().all(|c| c == "signingCredential.untrusted"),
+            "{failures:?}"
+        );
+        assert!(info.is_valid);
+        assert!(
+            info.validation_checks.iter().any(|c| c.outcome == "pass"),
+            "full validation ran"
+        );
+        assert_eq!(
+            soft_binding_values(&info, "com.adobe.trustmark.Q"),
+            vec![binding.value.clone()]
+        );
+        assert!(soft_binding_values(&info, "other.alg").is_empty());
+
+        let actions = info
+            .assertions
+            .iter()
+            .find(|a| a.label.starts_with("c2pa.actions"))
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&actions.value).unwrap();
+        let names: Vec<_> = v["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["action"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(names, ["c2pa.created", WATERMARKED_ACTION]);
+        // The AI tool made the picture; Trace added the mark.
+        assert_eq!(v["actions"][0]["softwareAgent"]["name"], "Some Model");
+        assert_eq!(v["actions"][1]["softwareAgent"]["name"], "Jura Trace");
+
+        // The value is a CBOR byte string (major type 2, one length byte,
+        // 0x58 0x3f for 63 bytes) and not an array of numbers: the exact
+        // bytes appear in the file after that header.
+        let mut needle = vec![0x58, 63];
+        needle.extend_from_slice(&binding.value);
+        assert!(
+            bytes.windows(needle.len()).any(|w| w == needle.as_slice()),
+            "soft-binding value is not a CBOR byte string"
+        );
+    }
+
+    #[test]
+    fn no_binding_means_no_watermark_claim() {
+        let (info, _) = sign_with_binding(None);
+        assert!(info
+            .assertions
+            .iter()
+            .all(|a| !a.label.starts_with("c2pa.soft-binding")));
+        let actions = info
+            .assertions
+            .iter()
+            .find(|a| a.label.starts_with("c2pa.actions"))
+            .unwrap();
+        assert!(!actions.value.contains(WATERMARKED_ACTION));
     }
 
     fn signed_how(how: HowMade) -> ManifestInfo {
@@ -3836,6 +4028,7 @@ mod tests {
             Some("All Rights Reserved"),
             SignAction::Created,
             Some(&how),
+            None,
             &cert,
             &key,
             None,
@@ -5129,6 +5322,7 @@ mod tests {
             Some("CC BY 4.0"),
             SignAction::Created,
             Some(&HowMade::new(SourceKind::Capture, None)),
+            None,
             &data_dir,
             Some(TSA_URL),
         )
@@ -5161,6 +5355,7 @@ mod tests {
             None,
             SignAction::Created,
             Some(&HowMade::new(SourceKind::Capture, None)),
+            None,
             &data_dir,
             Some(TSA_URL),
         )

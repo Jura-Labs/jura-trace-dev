@@ -638,6 +638,10 @@ pub async fn protect_sign(
             .parent()
             .unwrap_or_else(|| std::path::Path::new("."))
             .to_path_buf();
+        // An upload that is byte for byte a marked copy this install made
+        // gets the watermark into its credentials, as in the app.
+        let watermark = crate::watermark::binding_for_file(&guard.db, &src_path)
+            .map_err(|e| ApiError::internal(format!("Watermark register lookup failed: {e:?}")))?;
         drop(guard); // release lock before CPU-heavy signing
 
         // BL-CLAIM-004 option 3. The API cannot ask a person, so in Standard
@@ -685,7 +689,7 @@ pub async fn protect_sign(
         // callers can declare
         // publication rather than authorship. Tracked alongside Generator-
         // track audit item #9 follow-up.
-        crate::c2pa::sign_file_how(
+        let info = crate::c2pa::sign_file_how(
             &src_path,
             &out_path,
             &creator_name,
@@ -695,11 +699,21 @@ pub async fn protect_sign(
                 kind: made_with,
                 model,
             }),
+            watermark.as_ref().map(|(_, b)| b),
             &cert_bytes,
             &key_bytes,
             tsa_url,
         )
         .map_err(|e| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "C2pa", e))?;
+        if let Some((entry, _)) = &watermark {
+            match state.lock() {
+                Ok(guard) => crate::watermark::keep_credentials(&guard.db, &entry.mark_id, &info),
+                Err(_) => log::error!(
+                    "State lock poisoned; credentials not kept for {}",
+                    entry.mark_id
+                ),
+            }
+        }
 
         let result = std::fs::read(&out_path)
             .map_err(|e| ApiError::internal(format!("Failed to read signed output: {e}")));

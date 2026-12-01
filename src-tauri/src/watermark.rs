@@ -22,8 +22,12 @@
 //! - **Output.** A JPEG stays a JPEG; other formats come back as PNG and
 //!   the caller says so.
 //!
+//! - **Signing.** When the file being signed is a marked copy in the
+//!   register (found by its SHA-256), the manifest gets a `c2pa.soft-binding`
+//!   assertion and a `c2pa.watermarked` action ([`binding_for_file`]).
+//!
 //! Nothing here reports a watermark as found. A read gives a candidate;
-//! matching it against the credentials or the register is phase 4.
+//! matching it against the credentials or the register is the verify side.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -37,6 +41,12 @@ pub const MIN_SIDE_PX: u32 = 256;
 
 /// Bits of data a TrustMark-Q BCH_5 packet carries.
 pub const MARK_ID_BITS: u32 = 61;
+
+/// Prefix of the soft-binding value: TrustMark's schema number for BCH_5.
+const SOFT_BINDING_SCHEMA_PREFIX: &str = "1*";
+
+/// Longest side of the thumbnail kept in the register, in pixels.
+const THUMBNAIL_MAX_PX: u32 = 256;
 
 /// A 61-bit watermark ID. Stored as 16 lowercase hex characters, sent to the
 /// sidecar as 61 characters of `0` and `1`, most significant bit first.
@@ -63,12 +73,30 @@ impl MarkId {
     }
 
     /// Parse 61 characters of 0 and 1. Anything else is `None`.
-    #[allow(dead_code)] // used by the phase 4 match
     pub fn from_bits(bits: &str) -> Option<Self> {
         if bits.len() != MARK_ID_BITS as usize || !bits.bytes().all(|b| b == b'0' || b == b'1') {
             return None;
         }
         u64::from_str_radix(bits, 2).ok().map(MarkId)
+    }
+
+    /// The soft-binding value written into the manifest: the UTF-8 text
+    /// `1*` followed by the 61 bits. This follows Adobe's `<schema>*<bits>`
+    /// convention, where 1 is BCH_5 in TrustMark's schema table (Paul,
+    /// 1 December 2026). No Adobe example shows BCH_5, so the register keeps
+    /// the ID itself and this form is derived from it.
+    pub fn soft_binding_value(self) -> Vec<u8> {
+        format!("{SOFT_BINDING_SCHEMA_PREFIX}{}", self.to_bits()).into_bytes()
+    }
+
+    /// Parse a soft-binding value. Only the exact form
+    /// [`MarkId::soft_binding_value`] writes is accepted.
+    #[allow(dead_code)] // used by the verify-side match
+    pub fn from_soft_binding_value(value: &[u8]) -> Option<Self> {
+        std::str::from_utf8(value)
+            .ok()?
+            .strip_prefix(SOFT_BINDING_SCHEMA_PREFIX)
+            .and_then(Self::from_bits)
     }
 
     /// The stored form: 16 lowercase hex characters.
@@ -279,7 +307,11 @@ pub fn watermark_asset(
         credentials_json: None,
         signed_at: None,
     };
-    if let Err(e) = db.register_watermark(&entry) {
+    let thumbnail = make_thumbnail(&marked);
+    if thumbnail.is_none() {
+        log::warn!("No register thumbnail for asset {asset_id}");
+    }
+    if let Err(e) = db.register_watermark(&entry, thumbnail.as_deref()) {
         let _ = std::fs::remove_file(&output);
         return Err(e.into());
     }
@@ -313,20 +345,83 @@ pub fn watermark_asset(
     })
 }
 
-/// After signing a marked asset, keep a copy of its credentials in the
+/// A small JPEG of the marked copy for the register, at most
+/// [`THUMBNAIL_MAX_PX`] on its longer side. Built from decoded pixels, so no
+/// EXIF or other metadata is kept. `None` when the image cannot be decoded.
+fn make_thumbnail(image_bytes: &[u8]) -> Option<Vec<u8>> {
+    let img = image::load_from_memory(image_bytes).ok()?;
+    let thumb = img.thumbnail(THUMBNAIL_MAX_PX, THUMBNAIL_MAX_PX).to_rgb8();
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
+        .encode_image(&thumb)
+        .ok()?;
+    Some(out.into_inner())
+}
+
+/// The register entry and soft binding for a file about to be signed, when
+/// it is a marked copy this install made. Found by the SHA-256 of the exact
+/// bytes, so a mark is only written into credentials that cover the pixels
+/// it was embedded in: a marked copy that was edited or re-saved since no
+/// longer matches, and is signed without the binding.
+pub fn binding_for_file(
+    db: &crate::db::Database,
+    path: &Path,
+) -> Result<
+    Option<(
+        crate::db::WatermarkRegisterEntry,
+        crate::c2pa::SoftBindingValue,
+    )>,
+    crate::error::AppError,
+> {
+    let bytes = std::fs::read(path)
+        .map_err(|_| crate::error::AppError::FileSystem("Source file not readable".into()))?;
+    binding_for_bytes(db, &bytes)
+}
+
+/// [`binding_for_file`] for bytes already in memory (the REST sign route).
+pub fn binding_for_bytes(
+    db: &crate::db::Database,
+    bytes: &[u8],
+) -> Result<
+    Option<(
+        crate::db::WatermarkRegisterEntry,
+        crate::c2pa::SoftBindingValue,
+    )>,
+    crate::error::AppError,
+> {
+    use sha2::{Digest, Sha256};
+    let sha: String = Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let Some(entry) = db.find_watermark_by_marked_sha256(&sha)? else {
+        return Ok(None);
+    };
+    let Some(id) = MarkId::from_hex(&entry.mark_id) else {
+        log::error!("Register entry with a malformed ID; signing without the binding");
+        return Ok(None);
+    };
+    let binding = crate::c2pa::SoftBindingValue {
+        alg: entry.algorithm.clone(),
+        value: id.soft_binding_value(),
+    };
+    Ok(Some((entry, binding)))
+}
+
+/// After signing a marked copy, keep a copy of its credentials in the
 /// register. Failures are logged, not raised: the file is signed either way.
 pub fn keep_credentials(
     db: &crate::db::Database,
-    asset_id: &str,
+    mark_id: &str,
     manifest: &crate::c2pa::ManifestInfo,
 ) {
     match serde_json::to_string(manifest) {
-        Ok(json) => {
-            if let Err(e) = db.attach_watermark_credentials(asset_id, &json) {
-                log::error!("Could not keep credentials in the register for {asset_id}: {e}");
-            }
-        }
-        Err(e) => log::error!("Could not serialise credentials for {asset_id}: {e}"),
+        Ok(json) => match db.attach_watermark_credentials(mark_id, &json) {
+            Ok(0) => log::error!("Mark {mark_id} vanished from the register before signing ended"),
+            Ok(_) => {}
+            Err(e) => log::error!("Could not keep credentials in the register for {mark_id}: {e}"),
+        },
+        Err(e) => log::error!("Could not serialise credentials for {mark_id}: {e}"),
     }
 }
 
@@ -436,6 +531,48 @@ mod tests {
     }
 
     #[test]
+    fn soft_binding_value_is_schema_star_bits() {
+        let id = MarkId::from_bits(&format!("1{}1", "0".repeat(59))).unwrap();
+        let v = id.soft_binding_value();
+        assert_eq!(v.len(), 63);
+        assert_eq!(&v[..2], b"1*");
+        assert_eq!(&v[2..], id.to_bits().as_bytes());
+        assert_eq!(MarkId::from_soft_binding_value(&v), Some(id));
+    }
+
+    #[test]
+    fn only_the_exact_value_form_parses() {
+        let bits = MarkId::random().to_bits();
+        for bad in [
+            bits.clone(),                // no prefix
+            format!("2*{bits}"),         // another schema
+            format!("1*{}", &bits[1..]), // 60 bits
+            format!("1*{bits}0"),        // 62 bits
+            format!("1*{bits} "),        // trailing space
+            format!(" 1*{bits}"),        // leading space
+        ] {
+            assert_eq!(
+                MarkId::from_soft_binding_value(bad.as_bytes()),
+                None,
+                "{bad}"
+            );
+        }
+        assert_eq!(MarkId::from_soft_binding_value(&[0xff, 0xfe]), None);
+    }
+
+    #[test]
+    fn thumbnail_is_small_and_has_no_exif() {
+        let img = image::RgbImage::from_fn(800, 400, |x, y| image::Rgb([x as u8, y as u8, 7]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let thumb = make_thumbnail(png.get_ref()).unwrap();
+        let t = image::load_from_memory(&thumb).unwrap();
+        assert_eq!((t.width(), t.height()), (256, 128));
+        assert!(!thumb.windows(4).any(|w| w == b"Exif"));
+        assert_eq!(make_thumbnail(b"not an image"), None);
+    }
+
+    #[test]
     fn random_ids_differ() {
         let a: std::collections::HashSet<_> = (0..1000).map(|_| MarkId::random()).collect();
         assert_eq!(a.len(), 1000);
@@ -500,11 +637,21 @@ mod tests {
         // A second mark is refused.
         assert!(watermark_asset(&db, &sidecar, "a1").is_err());
 
+        // The register has a thumbnail of the marked copy.
+        let thumb = db.get_watermark_thumbnail(&res.mark_id).unwrap().unwrap();
+        let t = image::load_from_memory(&thumb).unwrap();
+        assert!(t.width().max(t.height()) <= THUMBNAIL_MAX_PX);
+
         // Sign the marked copy, as sign_asset does, and keep the credentials.
+        let marked_path = std::path::Path::new(&res.output_path);
+        let (found, binding) = binding_for_file(&db, marked_path).unwrap().unwrap();
+        assert_eq!(found.mark_id, res.mark_id);
+        // The original is not a marked copy.
+        assert!(binding_for_file(&db, &photo).unwrap().is_none());
         let (cert, key) = crate::c2pa::ensure_certificate(dir.path()).unwrap();
         let signed = dir.path().join("photo_wm_signed.jpg");
         let info = crate::c2pa::sign_file_how(
-            std::path::Path::new(&res.output_path),
+            marked_path,
             &signed,
             "Test",
             None,
@@ -513,12 +660,20 @@ mod tests {
                 crate::c2pa::SourceKind::Capture,
                 None,
             )),
+            Some(&binding),
             &cert,
             &key,
             None,
         )
         .unwrap();
-        keep_credentials(&db, "a1", &info);
+        keep_credentials(&db, &res.mark_id, &info);
+        // The manifest carries the mark the pixels carry.
+        let values = crate::c2pa::soft_binding_values(&info, SOFT_BINDING_ALG);
+        assert_eq!(values.len(), 1);
+        assert_eq!(
+            MarkId::from_soft_binding_value(&values[0]),
+            MarkId::from_hex(&res.mark_id)
+        );
         let entry = db.get_watermark_entry(&res.mark_id).unwrap().unwrap();
         assert!(entry.credentials_json.unwrap().contains("Test"));
         // The signature covers the marked pixels: the mark reads back from the

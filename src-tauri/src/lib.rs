@@ -1119,6 +1119,16 @@ fn sign_asset(
         }
     };
 
+    // A marked copy this install made gets the watermark into its
+    // credentials. Found by the file's hash, not the asset flag, so the
+    // binding is written only when these exact bytes carry the mark.
+    let watermark = watermark::binding_for_file(&app.db, &source)?;
+    if asset.watermarked && watermark.is_none() {
+        log::warn!(
+            "Asset {asset_id} is marked but its file is not the registered copy; signing without the watermark binding"
+        );
+    }
+
     let manifest_info = c2pa::sign_file_with_active_mode(
         &source,
         &output,
@@ -1126,6 +1136,7 @@ fn sign_asset(
         license.as_deref(),
         sign_action,
         how_made.as_ref(),
+        watermark.as_ref().map(|(_, b)| b),
         &data_dir,
         tsa_url,
     )
@@ -1146,8 +1157,8 @@ fn sign_asset(
     // A marked copy keeps a copy of its credentials in the watermark
     // register, so the mark can be traced back here even if the credentials
     // are later stripped from the file.
-    if asset.watermarked {
-        watermark::keep_credentials(&app.db, &asset_id, &manifest_info);
+    if let Some((entry, _)) = &watermark {
+        watermark::keep_credentials(&app.db, &entry.mark_id, &manifest_info);
     }
 
     // c2pa-rs version sourced from the crate's own VERSION constant so

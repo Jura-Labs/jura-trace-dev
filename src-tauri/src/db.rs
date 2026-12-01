@@ -9,7 +9,7 @@
 //! false-positive reports, API keys, and a hash-chained audit log whose
 //! integrity is checked by [`Database::verify_audit_chain`].
 
-use rusqlite::{params, Connection, Result as SqliteResult};
+use rusqlite::{params, Connection, OptionalExtension, Result as SqliteResult};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -48,7 +48,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 8;
+    const SCHEMA_VERSION: i32 = 9;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -215,6 +215,21 @@ impl Database {
             )?;
             conn.pragma_update(None, "user_version", 8)?;
             log::info!("Database migrated to schema version 8 (watermark register)");
+        }
+
+        // v9: a small thumbnail of each marked copy (B1 phase 4; Paul,
+        // 1 December 2026). The register's file hashes cannot tell that an ID
+        // was copied onto a different picture, so a register match is shown
+        // beside this thumbnail for a person to compare. Also an index on the
+        // marked copy's hash, which signing looks up.
+        if current_version < 9 {
+            conn.execute_batch(
+                "ALTER TABLE watermark_register ADD COLUMN thumbnail_jpeg BLOB;
+                CREATE INDEX IF NOT EXISTS idx_watermark_register_marked
+                    ON watermark_register(marked_sha256);",
+            )?;
+            conn.pragma_update(None, "user_version", 9)?;
+            log::info!("Database migrated to schema version 9 (watermark thumbnails)");
         }
 
         Ok(())
@@ -664,7 +679,11 @@ impl Database {
     /// Record a mark this install made and point the asset at the marked
     /// copy, in one transaction, so the register and the asset never
     /// disagree.
-    pub fn register_watermark(&self, entry: &WatermarkRegisterEntry) -> SqliteResult<()> {
+    pub fn register_watermark(
+        &self,
+        entry: &WatermarkRegisterEntry,
+        thumbnail_jpeg: Option<&[u8]>,
+    ) -> SqliteResult<()> {
         let mut conn = self
             .conn
             .lock()
@@ -673,8 +692,8 @@ impl Database {
         tx.execute(
             "INSERT INTO watermark_register
                 (mark_id, asset_id, source_sha256, marked_sha256, marked_path,
-                 algorithm, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                 algorithm, created_at, thumbnail_jpeg)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 entry.mark_id,
                 entry.asset_id,
@@ -683,6 +702,7 @@ impl Database {
                 entry.marked_path,
                 entry.algorithm,
                 entry.created_at,
+                thumbnail_jpeg,
             ],
         )?;
         tx.execute(
@@ -692,11 +712,11 @@ impl Database {
         tx.commit()
     }
 
-    /// Keep a copy of the credentials signed into a marked copy. Called after
-    /// signing an asset that carries a mark; a no-op when it has none.
+    /// Keep a copy of the credentials signed into a marked copy. Returns the
+    /// rows changed: 0 when the ID is not in the register.
     pub fn attach_watermark_credentials(
         &self,
-        asset_id: &str,
+        mark_id: &str,
         credentials_json: &str,
     ) -> SqliteResult<usize> {
         let conn = self
@@ -706,8 +726,8 @@ impl Database {
         conn.execute(
             "UPDATE watermark_register
                 SET credentials_json = ?1, signed_at = ?2
-              WHERE asset_id = ?3",
-            params![credentials_json, chrono::Utc::now().to_rfc3339(), asset_id],
+              WHERE mark_id = ?3",
+            params![credentials_json, chrono::Utc::now().to_rfc3339(), mark_id],
         )
     }
 
@@ -716,16 +736,36 @@ impl Database {
         &self,
         mark_id: &str,
     ) -> SqliteResult<Option<WatermarkRegisterEntry>> {
+        self.watermark_entry_where("mark_id", mark_id)
+    }
+
+    /// The register entry whose marked copy has this SHA-256 (lowercase
+    /// hex). Signing uses it to tell whether the file it signs is a marked
+    /// copy this install made.
+    pub fn find_watermark_by_marked_sha256(
+        &self,
+        sha256: &str,
+    ) -> SqliteResult<Option<WatermarkRegisterEntry>> {
+        self.watermark_entry_where("marked_sha256", sha256)
+    }
+
+    fn watermark_entry_where(
+        &self,
+        column: &'static str,
+        value: &str,
+    ) -> SqliteResult<Option<WatermarkRegisterEntry>> {
+        debug_assert!(matches!(column, "mark_id" | "marked_sha256"));
         let conn = self
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare(&format!(
             "SELECT mark_id, asset_id, source_sha256, marked_sha256, marked_path,
                     algorithm, created_at, credentials_json, signed_at
-               FROM watermark_register WHERE mark_id = ?1",
-        )?;
-        let mut rows = stmt.query_map(params![mark_id], |row| {
+               FROM watermark_register WHERE {column} = ?1
+               ORDER BY created_at DESC LIMIT 1"
+        ))?;
+        let mut rows = stmt.query_map(params![value], |row| {
             Ok(WatermarkRegisterEntry {
                 mark_id: row.get(0)?,
                 asset_id: row.get(1)?,
@@ -739,6 +779,21 @@ impl Database {
             })
         })?;
         rows.next().transpose()
+    }
+
+    /// The thumbnail kept for a mark, JPEG bytes, if any.
+    pub fn get_watermark_thumbnail(&self, mark_id: &str) -> SqliteResult<Option<Vec<u8>>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT thumbnail_jpeg FROM watermark_register WHERE mark_id = ?1",
+            params![mark_id],
+            |row| row.get::<_, Option<Vec<u8>>>(0),
+        )
+        .optional()
+        .map(Option::flatten)
     }
 
     /// Mark an asset as watermarked and update its stored file path to the
@@ -4271,19 +4326,42 @@ mod tests {
             signed_at: None,
         };
         assert!(!db.watermark_id_exists(&entry.mark_id).unwrap());
-        db.register_watermark(&entry).unwrap();
+        db.register_watermark(&entry, Some(b"jpeg")).unwrap();
         assert!(db.watermark_id_exists(&entry.mark_id).unwrap());
+        assert_eq!(
+            db.find_watermark_by_marked_sha256("m").unwrap(),
+            Some(entry.clone())
+        );
+        assert_eq!(db.find_watermark_by_marked_sha256("s").unwrap(), None);
+        assert_eq!(
+            db.get_watermark_thumbnail(&entry.mark_id)
+                .unwrap()
+                .as_deref(),
+            Some(&b"jpeg"[..])
+        );
+        assert_eq!(
+            db.get_watermark_thumbnail("ffffffffffffffff").unwrap(),
+            None
+        );
         assert_eq!(
             db.get_watermark_entry(&entry.mark_id).unwrap(),
             Some(entry.clone())
         );
         // The same ID twice is refused.
-        assert!(db.register_watermark(&entry).is_err());
-        assert_eq!(db.attach_watermark_credentials("a1", "{}").unwrap(), 1);
+        assert!(db.register_watermark(&entry, None).is_err());
+        assert_eq!(
+            db.attach_watermark_credentials(&entry.mark_id, "{}")
+                .unwrap(),
+            1
+        );
         let got = db.get_watermark_entry(&entry.mark_id).unwrap().unwrap();
         assert_eq!(got.credentials_json.as_deref(), Some("{}"));
         assert!(got.signed_at.is_some());
-        assert_eq!(db.attach_watermark_credentials("other", "{}").unwrap(), 0);
+        assert_eq!(
+            db.attach_watermark_credentials("ffffffffffffffff", "{}")
+                .unwrap(),
+            0
+        );
         assert_eq!(db.get_watermark_entry("ffffffffffffffff").unwrap(), None);
     }
 }
