@@ -58,6 +58,7 @@
         ['CLIP ViT-B/32 (OpenCLIP)', 'MIT', 'open_clip; checkpoint laion2b_s34b_b79k — credit LAION'],
         ['BPE vocabulary', 'MIT', 'OpenAI / OpenCLIP'],
         ['UnivFD detection method', 'Cited', 'Ojha, Li & Lee, CVPR 2023'],
+        ['TrustMark variant Q weights', 'MIT', 'Adobe; invisible watermark'],
         ['GBM classifier + UnivFD probe weights', 'AGPL-3.0-or-later', 'First-party (Jura Labs CIC)'],
       ],
     },
