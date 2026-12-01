@@ -14,7 +14,7 @@ use super::types::{
 };
 use crate::error::AppError;
 use crate::verify::input_quality::assess_input_quality;
-use crate::verify::trust::{compute_trust, document_trust};
+use crate::verify::trust::{compute_trust_with_caps, document_trust};
 use crate::verify::verdict::{compute_verdict, VerdictInputs};
 use crate::AppState;
 use crate::{c2pa, exif_anomaly, filename_analysis, fingerprint, format_router, heatmap};
@@ -1360,10 +1360,13 @@ pub fn verify_content_inner(
             (deepfake_score, deepfake_confidence, deepfake_verdict)
         };
 
-    let overall_trust = if !is_image && !is_video && !is_audio {
-        document_trust(c2pa_valid, ai_declared_by_c2pa || ai_declared_by_xmp)
+    let (overall_trust, score_caps) = if !is_image && !is_video && !is_audio {
+        (
+            document_trust(c2pa_valid, ai_declared_by_c2pa || ai_declared_by_xmp),
+            Vec::new(),
+        )
     } else {
-        compute_trust(
+        compute_trust_with_caps(
             ela_score,
             noise_score,
             copy_move_score,
@@ -1642,6 +1645,7 @@ pub fn verify_content_inner(
         pdf_provenance: pdf_provenance_result,
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
+        score_caps,
     })
 }
 

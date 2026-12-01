@@ -24,6 +24,7 @@ import {
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
+import { NO_CREDENTIALS_NOTE, scoreCapLines } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 
 /**
@@ -556,6 +557,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   if (result.aiGenerator) {
     row('AI Generator', result.aiGenerator);
   }
+  // v1.3.0 A5 (BL-UX-007): say why a capped score is not higher.
+  for (const line of scoreCapLines(result.scoreCaps)) {
+    paragraph(line);
+  }
 
   y += SECTION_GAP;
 
@@ -963,7 +968,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     }
 
   } else {
-    paragraph('No C2PA provenance manifest found in this file.');
+    paragraph(`No C2PA provenance manifest found in this file. ${NO_CREDENTIALS_NOTE}`);
   }
   y += SECTION_GAP;
 

@@ -315,7 +315,7 @@ test.describe('AI card — verdict sentence', () => {
     const sentence = page.locator('[data-testid="ai-verdict-sentence"]');
     await expect(sentence).toBeVisible();
     await expect(sentence).toContainText(
-      /Both AI checks identified characteristics consistent with AI-generated content/,
+      /Both AI checks found patterns often seen in AI images\. This is a statistical signal, not proof\./,
     );
   });
 
@@ -810,8 +810,11 @@ test.describe('Headline verdict — AI detection suppressed', () => {
     await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Moderate Trust\./);
   });
 
-  test('a synthetic deepfake verdict still reads Low Trust when not suppressed', async ({ page }) => {
+  // v1.3.0 A5: the headline follows the band even when the AI checks say
+  // synthetic, so it agrees with the "Review" badge. It used to read
+  // "Low Trust" here.
+  test('a synthetic deepfake verdict in the uncertain band reads Uncertain', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(true));
-    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Low Trust\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Uncertain\./);
   });
 });

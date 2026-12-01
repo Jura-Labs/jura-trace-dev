@@ -553,6 +553,30 @@ be `uncertain`, and a client that bands the number alone will disagree with
 the app on those files. A band is a summary of evidence for a person to
 weigh, not a finding that the content is genuine or false.
 
+### `scoreCaps`
+
+**(v1.3.0)** Caps that set `overallTrust`, each with the value (0.0 to 1.0)
+it held the score to. A cap is listed only when it is the reason the score
+is not higher; two caps at the same value are both listed. The list is
+empty when no cap changed the score, and for documents. Additive: results
+from earlier versions have no `scoreCaps`.
+
+```json
+"scoreCaps": [{ "kind": "lowResolution", "value": 0.55 }]
+```
+
+| `kind` | Value | Meaning |
+|---|---|---|
+| `lowResolution` | 0.55 | Under 1 megapixel, or under 768 px on the shorter side |
+| `deepfakeInconclusive` | 0.55 | The AI checks could not tell either way |
+| `deepfakeSynthetic` | 0.25, 0.35 or 0.45 | The AI checks found patterns often seen in AI images (high, medium or low confidence) |
+| `compositeEvidence` | 0.55 | Two regional checks both found signs of editing |
+| `selfDeclaredAi` | 0.25 | The file's own metadata or credentials say it was made with AI |
+| `selfDeclaredComposite` | 0.55 | The file's own metadata or credentials say parts of it were made or changed with AI |
+
+`scoreCaps` explains the score; `verdict.ceilingApplied` explains the band.
+They are separate: a capped score can still sit in its own band.
+
 ### Detector results
 
 Each detector that ran has its own object, otherwise `null`: `elaResult`,
