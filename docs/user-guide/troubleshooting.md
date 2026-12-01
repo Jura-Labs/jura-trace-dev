@@ -1,6 +1,6 @@
 ---
 title: "Jura Trace Troubleshooting"
-description: "Fixes for the most common first-run problems in Jura Trace, starting with the Analysis Engine offline banner."
+description: "Fixes for the most common first-run problems in Jura Trace, starting with a check that ran without the Analysis Engine."
 last-updated: 15 June 2026
 status: published
 ---
@@ -9,13 +9,15 @@ status: published
 
 Most first-run problems come down to the Analysis Engine not starting. Work through this page top to bottom.
 
-## "Analysis Engine offline"
+## "Your last check ran without the Analysis Engine"
+
+This banner, and a "Partial check only" note on the result, appear after a check that could not reach the Analysis Engine. Settings, Service Status, shows the engine as Offline.
 
 The Analysis Engine is a local helper process that runs the forensic and AI detectors. Jura Trace still works without it, but with fewer checks (C2PA and EXIF only). Here is how to bring it back online.
 
-**First, give it time.** On a cold start the engine can take 30 to 90 seconds to load its models, longer on older machines or with power-saver mode on. Wait, then run one verification. If the banner clears, nothing is wrong.
+**First, give it time.** On a cold start the engine can take 30 to 90 seconds to load its models, longer on older machines or with power-saver mode on. Wait, then check the file again. If the banner clears, nothing is wrong.
 
-**If it does not clear after two minutes:**
+**If the next check after two minutes still runs without it:**
 
 1. **Check it is not blocked by security software.**
    - *Windows*: Windows Defender or a third-party antivirus may quarantine the engine on first launch. Allow the Jura Trace helper process if prompted, then restart the app. See the [Windows install guide](../install-guides/quickstart-windows.md) for the exact Defender exclusion steps.

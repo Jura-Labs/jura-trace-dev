@@ -105,6 +105,9 @@ A first run you can finish in one screen:
   what the image teaches and links to the others. Practice checks are kept
   in history but left out of the dashboard statistics.
 - The setup wizard no longer reopens after every update.
+- The Analysis Engine reminder no longer appears five seconds after launch
+  while the engine is still starting. It appears only after a check ran
+  without the engine, and goes away once a check reaches it.
 
 User group:
 

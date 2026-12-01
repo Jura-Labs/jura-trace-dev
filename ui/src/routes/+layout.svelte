@@ -8,7 +8,8 @@
   import LogoMark from '$lib/components/LogoMark.svelte';
   import FeedbackPanel from '$lib/components/FeedbackPanel.svelte';
   import WhatsNewDialog from '$lib/components/WhatsNewDialog.svelte';
-  import { getSkipWizard, getVersion, checkSidecarHealth } from '$lib/api';
+  import { getSkipWizard, getVersion } from '$lib/api';
+  import { engineReminderVisible, hideEngineReminder, dismissEngineReminderForGood } from '$lib/engineReminder';
   import { DONATE_URL, DONATE_FOOTER_LABEL } from '$lib/donate';
   import { shouldShowWhatsNew, markWhatsNewSeen, openUserGroupPage } from '$lib/userGroup';
 
@@ -18,13 +19,11 @@
   let showOnboarding = $state(false);
   let showSetupWizard = $state(false);
   let showFeedback = $state(false);
-  let showSidecarReminder = $state(false);
   // "What's new" screen for v1.3 (W48-17). Pending is decided once in
   // onMount; the screen itself waits until onboarding and the setup wizard
   // (which reopens after an update) are out of the way.
   let whatsNewPending = $state(false);
   const showWhatsNew = $derived(whatsNewPending && !showOnboarding && !showSetupWizard);
-  let sidecarReminderDismissed = $state(false);
   let mobileMenuOpen = $state(false);
   let currentPath = $state('/');
   // Automatic update check (T1.2). Holds the version when one is found, so
@@ -178,27 +177,9 @@
       storage: localStorage,
     });
 
-    // Sidecar offline reminder: if setup is complete but the sidecar is
-    // not running, show a non-blocking banner so the user knows forensic
-    // analysis is unavailable — unless they've permanently dismissed it.
-    if (
-      !showOnboarding &&
-      !showSetupWizard &&
-      localStorage.getItem('jura-setup-complete') &&
-      localStorage.getItem('jura-sidecar-reminder-dismissed') !== 'true'
-    ) {
-      // Give the sidecar a moment to start (it auto-launches in production)
-      setTimeout(async () => {
-        try {
-          const health = await checkSidecarHealth();
-          if (!health || health.status !== 'ok') {
-            showSidecarReminder = true;
-          }
-        } catch {
-          showSidecarReminder = true;
-        }
-      }, 5000);
-    }
+    // The Analysis Engine reminder no longer runs on a timer here
+    // (BL-UX-006 step 4). It shows after a real check ran without the
+    // engine; see $lib/engineReminder.
 
     // ── Native OS menu event listeners ─────────────────────────────────────
     // Only wire up when running inside Tauri (browser dev mode has no menu).
@@ -293,10 +274,8 @@
   }
 
   function handleSidecarSetUp() {
-    showSidecarReminder = false;
-    // Clear setup-complete so the wizard re-opens
-    localStorage.removeItem('jura-setup-complete');
-    showSetupWizard = true;
+    hideEngineReminder();
+    void goto('/settings');
   }
 
   function closeWhatsNew() {
@@ -309,12 +288,11 @@
   }
 
   function handleSidecarNotNow() {
-    showSidecarReminder = false;
+    hideEngineReminder();
   }
 
   function handleSidecarDontRemind() {
-    localStorage.setItem('jura-sidecar-reminder-dismissed', 'true');
-    showSidecarReminder = false;
+    dismissEngineReminderForGood();
   }
 
   // ── Update notice (T1.2) ──────────────────────────────────────────────────
@@ -557,7 +535,7 @@
   {/if}
 
   <!-- Sidecar offline reminder banner -->
-  {#if showSidecarReminder}
+  {#if $engineReminderVisible}
     <div
       class="sticky bottom-0 z-30 border-t border-amber/30 bg-amber/10 dark:bg-amber/5"
       role="status"
@@ -566,11 +544,11 @@
       <div class="max-w-4xl mx-auto px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium text-text-light dark:text-quartz">
-            Analysis Engine is offline
+            Your last check ran without the Analysis Engine
           </p>
           <p class="text-xs muted-help mt-0.5">
-            Full forensic analysis (AI detection, noise analysis, copy-move detection) requires the Analysis Engine.
-            Core features like C2PA signing and EXIF metadata still work without it.
+            So the forensic and AI checks did not run, and the result rests on Content Credentials and metadata only.
+            Jura Trace starts the engine by itself. If this keeps happening, check its status in Settings.
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -579,7 +557,7 @@
             class="px-4 py-2 min-h-[44px] rounded text-xs font-medium bg-lapis text-white hover:bg-lapis-dark transition-colors
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
           >
-            Set up now
+            Check status
           </button>
           <button
             onclick={handleSidecarNotNow}
