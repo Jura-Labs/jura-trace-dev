@@ -357,3 +357,28 @@ class TestFiles:
         img = _inputs()["synthetic_200x200"]
         with pytest.raises(ValueError, match="too small"):
             self._files.embed_file(_file_bytes(img, "PNG"), ID)
+
+    def test_cmyk_and_grey_jpegs_come_back_as_rgb_jpegs_without_a_wrong_profile(self):
+        from PIL import ImageCms
+
+        files = self._files
+        srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        for mode in ("CMYK", "L"):
+            img = _big().convert(mode)
+            # An RGB profile on a non-RGB image cannot be applied; it must not
+            # be copied onto the RGB result either.
+            marked = files.embed_file(_file_bytes(img, "JPEG", quality=95, icc_profile=srgb), ID)
+            assert marked.format == "jpeg" and marked.converted is False, mode
+            out = Image.open(io.BytesIO(marked.data))
+            assert out.mode == "RGB", mode
+            assert out.info.get("icc_profile") is None, mode
+            assert files.read_file(marked.data).candidate.data == ID, mode
+
+    def test_mpo_counts_as_jpeg(self):
+        files = self._files
+        img = _big()
+        buf = io.BytesIO()
+        img.save(buf, format="MPO", save_all=True, append_images=[img.copy()], quality=95)
+        assert Image.open(io.BytesIO(buf.getvalue())).format == "MPO"
+        marked = files.embed_file(buf.getvalue(), ID)
+        assert marked.format == "jpeg" and marked.converted is False

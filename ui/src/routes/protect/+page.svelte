@@ -693,8 +693,9 @@
   function canWatermark(asset: Asset): boolean {
     if (asset.contentType !== 'image') return false;
     // Mark first, then sign: a signed file is not marked (new pixels would
-    // drop its credentials).
-    if (asset.c2paSigned || asset.watermarked) return false;
+    // drop its credentials). Already marked assets are filtered where the
+    // buttons are, so the panel can still show the result after marking.
+    if (asset.c2paSigned) return false;
     return ['image/jpeg', 'image/png', 'image/tiff', 'image/webp', 'image/bmp'].includes(asset.mimeType);
   }
 

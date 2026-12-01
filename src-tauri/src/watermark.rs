@@ -47,11 +47,13 @@ impl MarkId {
     const MASK: u64 = (1u64 << MARK_ID_BITS) - 1;
 
     /// A fresh random ID. `uuid` v4 draws its bytes from the operating
-    /// system's secure random generator (`getrandom`).
+    /// system's secure random generator (`getrandom`). Bytes 8 to 15 are
+    /// used: byte 6 holds the fixed version nibble, and the two fixed
+    /// variant bits at the top of byte 8 fall outside the 61-bit mask.
     pub fn random() -> Self {
         let bytes = uuid::Uuid::new_v4().into_bytes();
         let mut word = [0u8; 8];
-        word.copy_from_slice(&bytes[..8]);
+        word.copy_from_slice(&bytes[8..16]);
         MarkId(u64::from_be_bytes(word) & Self::MASK)
     }
 
@@ -243,6 +245,15 @@ mod tests {
         assert_eq!(MarkId::from_hex("2000000000000000"), None); // 62 bits
         assert_eq!(MarkId::from_hex("abc"), None);
         assert_eq!(MarkId::from_hex("zzzzzzzzzzzzzzzz"), None);
+    }
+
+    #[test]
+    fn every_one_of_the_61_bits_varies() {
+        let ids: Vec<u64> = (0..1000).map(|_| MarkId::random().0).collect();
+        let and = ids.iter().fold(MarkId::MASK, |a, v| a & v);
+        let or = ids.iter().fold(0, |a, v| a | v);
+        assert_eq!(and, 0, "a bit is always set");
+        assert_eq!(or, MarkId::MASK, "a bit is never set");
     }
 
     #[test]

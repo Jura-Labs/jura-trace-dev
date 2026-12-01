@@ -10,7 +10,9 @@ changes the picture or what Trace later says about it. So:
 - The image is turned upright (EXIF orientation applied) before marking, and
   the copy is written with no orientation tag. Reading does the same, so a
   copy that a later tool re-tags is still read the right way up.
-- The ICC colour profile is copied as it is.
+- The ICC colour profile is copied as it is for RGB images. A greyscale or
+  CMYK image becomes RGB, so it is converted through its profile to sRGB
+  and the copy is left untagged.
 - Transparency is kept: the mark goes into the colour channels and the alpha
   channel is put back unchanged.
 - EXIF is copied, minus the orientation tag. It was in the original already;
@@ -55,6 +57,19 @@ def _has_alpha(img: Image.Image) -> bool:
     )
 
 
+def _to_srgb(img: Image.Image, icc: bytes) -> Image.Image:
+    from PIL import ImageCms
+
+    target = "RGBA" if _has_alpha(img) else "RGB"
+    try:
+        src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+        return ImageCms.profileToProfile(
+            img, src, ImageCms.createProfile("sRGB"), outputMode=target
+        )
+    except Exception:  # noqa: BLE001 - a profile that does not fit the pixels
+        return img.convert(target)
+
+
 @dataclass(frozen=True)
 class MarkedFile:
     data: bytes
@@ -71,6 +86,12 @@ def embed_file(
     # Turn upright first: exif_transpose reads the orientation tag from the
     # same EXIF object we then edit.
     upright = ImageOps.exif_transpose(original)
+    if icc and upright.mode not in ("RGB", "RGBA"):
+        # The copy is RGB, so a greyscale or CMYK profile no longer fits.
+        # Convert through the profile to sRGB and write the copy untagged
+        # (untagged is read as sRGB); without a usable profile, drop it.
+        upright = _to_srgb(upright, icc)
+        icc = None
     if min(upright.size) < MIN_SIDE:
         raise ValueError(
             f"image is too small to mark: the shorter side must be at least {MIN_SIDE} px"
@@ -85,7 +106,9 @@ def embed_file(
     if alpha is not None:
         marked.putalpha(alpha)
 
-    out_format = "JPEG" if source_format == "JPEG" and alpha is None else "PNG"
+    # Phone photos often open as MPO (JPEG with a second picture): still JPEG.
+    is_jpeg = source_format in ("JPEG", "MPO")
+    out_format = "JPEG" if is_jpeg and alpha is None else "PNG"
     kwargs: dict = {}
     if icc:
         kwargs["icc_profile"] = icc
@@ -99,7 +122,7 @@ def embed_file(
     return MarkedFile(
         data=buf.getvalue(),
         format=out_format.lower(),
-        converted=out_format != source_format,
+        converted=out_format != ("JPEG" if is_jpeg else source_format),
     )
 
 
