@@ -1,0 +1,34 @@
+# Staying in control: decisions (1 December 2026)
+
+Paul's decisions on the two research notes in this folder,
+`control-identity-standards-2026-12.md` and `control-protect-design-2026-12.md`.
+
+## For v1.3.0
+
+1. Fix the false "AI-generated" result: Verify matched AI tool names as
+   substrings anywhere in a `c2pa.actions` assertion, including the signer's
+   name (`c2pa.rs` `detect_ai_from_assertions`), so "Influx Press" read as
+   Flux.
+2. Stop declaring every "created" file a camera capture: add "How this was
+   made" (human-made, edited with AI help, AI-generated) with an optional model
+   name, written as the IPTC digital source type and `softwareAgent`.
+3. Write the AI training permission under the current label,
+   `cawg.training-mining`, not `c2pa.training-mining` (removed in C2PA 2.0).
+4. Put the signing organisation's name in the per-install certificate instead
+   of "Jura Labs CIC".
+5. The TrustMark-Q watermark carries a random 61-bit ID per signed file, kept
+   in a local register with a copy of the credentials. Nothing identifying
+   goes in the mark.
+6. A valid C2PA credential from a signer that is not trusted no longer adds
+   to the score.
+
+## Later
+
+- Sharing (open, members only, private) as a stated intent beside licence and
+  AI use.
+- The evidence bundle: type, label and SHA-256 of supporting files, sealed
+  with the Verification Record's signature pattern, referenced by one hash in
+  the image's credentials.
+- Verified organisation identity through a CAWG identity assertion. **To be
+  reviewed again in more detail before any release plans it, to decide
+  whether it is still needed** (Paul, 1 December 2026).
