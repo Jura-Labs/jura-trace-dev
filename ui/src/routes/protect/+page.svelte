@@ -3405,6 +3405,12 @@
                             <span class="block text-[11px] italic">Credential appears as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in third-party validators. This is expected for Local Signing. The credential still proves the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
                           {/if}
                         </li>
+                        <li>Signer shown by other tools:
+                          <span class="text-text-light dark:text-quartz">{signingDisclosure?.signer_name ?? 'Jura Trace Local Signing'}</span>
+                          {#if !signingDisclosure?.organisation}
+                            <a href="/settings#signing-mode-heading" class="underline underline-offset-2 hover:no-underline">Set your organisation</a>
+                          {/if}
+                        </li>
                         <li>Producer: <span class="text-text-light dark:text-quartz">{creatorName.trim() || '(blank)'}</span></li>
                         <li>Action: <span class="text-text-light dark:text-quartz">c2pa.{selectedAction}</span>
                           ({selectedAction === 'created' ? 'you created this content' : 'you are publishing pre-existing content'})

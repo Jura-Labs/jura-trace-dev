@@ -51,6 +51,13 @@
       other tools needs a trust-list certificate. That option (Conformant Signing) is planned for a
       future release.
     </p>
+    <p class="mt-2">
+      <strong class="font-semibold text-text-light dark:text-quartz">The name other tools show.</strong>
+      Set your organisation in Settings, Signing Mode, and Jura Trace issues a new local
+      certificate that names it, so other tools show your organisation as the signer. The name is
+      your own statement: nobody has checked it. Until v1.3.0 every install's certificate named
+      Jura Labs CIC; an install keeps that certificate until you set a name.
+    </p>
   </div>
 
   <!-- ── Table of contents ────────────────────────────────────────────── -->
