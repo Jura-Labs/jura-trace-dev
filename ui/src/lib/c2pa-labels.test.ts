@@ -8,7 +8,12 @@
  * "Tool: [object Object]" in the Content Credentials panel.
  */
 import { describe, expect, it } from 'vitest';
-import { CAWG_IDENTITY_TEXT, formatSoftwareAgent } from './c2pa-labels';
+import {
+  CAWG_IDENTITY_TEXT,
+  formatSoftwareAgent,
+  isTrainingMiningLabel,
+  parseTrainingMiningEntries,
+} from './c2pa-labels';
 
 describe('CAWG_IDENTITY_TEXT', () => {
   it('says an unchecked identity is not checked, never untrusted', () => {
@@ -45,5 +50,37 @@ describe('formatSoftwareAgent', () => {
     const shown = formatSoftwareAgent({ name: 'Tool', version: '1', extra: { a: 1 } });
     expect(shown).toBe('Tool 1');
     expect(shown).not.toMatch(/\[object|\{/);
+  });
+});
+
+describe('training and data mining', () => {
+  it('reads the CAWG label and keys Jura Trace signs from v1.3.0', () => {
+    expect(isTrainingMiningLabel('cawg.training-mining')).toBe(true);
+    expect(
+      parseTrainingMiningEntries({
+        entries: { 'cawg.ai_training': { use: 'notAllowed' }, 'cawg.data_mining': { use: 'allowed' } },
+      }),
+    ).toEqual({ ai_training: 'notAllowed', data_mining: 'allowed' });
+  });
+
+  it('still reads the older c2pa label and keys', () => {
+    expect(isTrainingMiningLabel('c2pa.training-mining')).toBe(true);
+    expect(isTrainingMiningLabel('c2pa.training-mining.v2')).toBe(true);
+    expect(parseTrainingMiningEntries({ entries: { 'c2pa.ai_inference': { use: 'constrained' } } })).toEqual({
+      ai_inference: 'constrained',
+    });
+  });
+
+  it('prefers the cawg entry when both name the same kind', () => {
+    expect(
+      parseTrainingMiningEntries({
+        entries: { 'c2pa.ai_training': { use: 'allowed' }, 'cawg.ai_training': { use: 'notAllowed' } },
+      }),
+    ).toEqual({ ai_training: 'notAllowed' });
+  });
+
+  it('ignores other labels', () => {
+    expect(isTrainingMiningLabel('cawg.identity')).toBe(false);
+    expect(isTrainingMiningLabel('c2pa.actions')).toBe(false);
   });
 });

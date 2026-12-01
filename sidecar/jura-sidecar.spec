@@ -246,6 +246,12 @@ hiddenimports += [
     # imported via `import regex as re` which static analysers sometimes miss.
     "regex",
     "app.services.watermark",
+    # TrustMark-Q (B1): imported by app.api.forensics; listed explicitly so
+    # a lazy import later cannot drop it from the frozen build.
+    "app.services.trustmark",
+    "app.services.trustmark.bch",
+    "app.services.trustmark.codec",
+    "app.services.trustmark.payload",
     "app.services.video_metadata",
     "app.services.audio_metadata",
     "app.services.video_frames",

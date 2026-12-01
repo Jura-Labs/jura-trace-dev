@@ -1037,6 +1037,10 @@ fn sign_asset(
     // None defaults to `created` to preserve pre-2026-05-22 behaviour for any
     // caller that doesn't pass the new field.
     action: Option<String>,
+    // How the signer says the content was made, and the AI tool they name
+    // (v1.3.0). Required to sign as "created": Jura Trace no longer assumes
+    // a camera.
+    how_made: Option<c2pa::HowMade>,
     state: State<'_, Arc<Mutex<AppState>>>,
     app_handle: tauri::AppHandle,
 ) -> Result<Asset, AppError> {
@@ -1121,6 +1125,7 @@ fn sign_asset(
         &creator_name,
         license.as_deref(),
         sign_action,
+        how_made.as_ref(),
         &data_dir,
         tsa_url,
     )

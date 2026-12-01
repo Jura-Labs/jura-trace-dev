@@ -25,6 +25,7 @@
   import { failedDetectorsNote } from '$lib/failedDetectors';
   import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
   import { noteCheckResult, ranWithoutEngine } from '$lib/engineReminder';
+  import { AI_SOURCE_TERMS, sourceTypeLabel } from '$lib/howMade';
   import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
@@ -55,6 +56,7 @@
     c2paTrainingMiningPolicyLabel,
     formatSoftwareAgent,
     parseTrainingMiningEntries,
+    isTrainingMiningLabel,
   } from '$lib/c2pa-labels';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
   // EnhancedModeBanner removed — see comment near its previous mount point.
@@ -397,7 +399,15 @@
     if (!result) return false;
     const cameraBonus = result.exifAnalysis?.cameraAuthenticityBonus ?? 0;
     if (cameraBonus > 0.5) return true;
-    if (result.c2paValid === true && !c2paDigitalSourceType()) return true;
+    // A valid credential counts only from a signer on a C2PA trust list
+    // (Paul, 1 December 2026): a self-signed credential does not say who
+    // signed, and the signer chooses what it states.
+    if (
+      result.c2paValid === true &&
+      !c2paDeclaresAi() &&
+      (result.c2paManifest?.trustSource === 'c2pa-trust-list' ||
+        result.c2paManifest?.trustSource === 'interim-trust-list')
+    ) return true;
 
     // Soft tier: recognised camera Make + non-empty Model + no high-severity
     // EXIF finding. Both Make and Model must come through the EXIF block;
@@ -470,7 +480,7 @@
       ? basisLine({
           contentType: result.contentType,
           c2paValid: result.c2paValid,
-          credentialsDeclareAi: c2paDigitalSourceType() === 'Trained algorithmic media',
+          credentialsDeclareAi: c2paSourceStatement()?.term === 'trainedAlgorithmicMedia',
           insufficientSignal: insufficientSignal(),
           scoreCaps: result.scoreCaps,
         })
@@ -676,7 +686,7 @@
         raw: a.action,
         label: C2PA_ACTION_LABELS[a.action] ?? a.action,
         description: typeof a.description === 'string' ? a.description : null,
-        sourceType: typeof a.digitalSourceType === 'string' ? humaniseDigitalSourceType(a.digitalSourceType) : null,
+        sourceType: typeof a.digitalSourceType === 'string' ? sourceTypeLabel(a.digitalSourceType) : null,
         softwareAgent: formatSoftwareAgent(a.softwareAgent),
       }));
     } catch {
@@ -684,51 +694,34 @@
     }
   });
 
-  // Map digitalSourceType URIs to human-readable labels.
-  function humaniseDigitalSourceType(raw: string): string {
-    const MAP: Record<string, string> = {
-      'computationalCapture':                 'Computational capture',
-      'digitalCapture':                       'Digital capture',
-      'filmCapture':                          'Film capture',
-      'humanEdited':                          'Human edited',
-      'algorithmicMedia':                     'Algorithmic media',
-      'compositeCapture':                     'Composite capture',
-      'compositeWithTrainedAlgorithmicMedia': 'Composite with trained algorithmic media',
-      'trainedAlgorithmicMedia':              'Trained algorithmic media',
-    };
-    // Strip any URI prefix and look up the local name.
-    const localName = raw.replace(/^.*[/#]/, '');
-    return MAP[localName] ?? localName;
-  }
-
-  // Extract digitalSourceType from the c2pa.claim.v2 or stds.schema-org.CreativeWork
-  // assertion. Walks the full manifest chain (active first, then ingredients) so
-  // signals declared in the deepest ingredient (e.g. Gemini's pure-AI declaration
-  // when a downstream tool added a chyron-overlay edit) are surfaced. Mirrors the
-  // Rust-side chain walk landed in commit cc5cc75.
-  const c2paDigitalSourceType = $derived(() => {
+  // The source type a manifest states, as its IPTC local name
+  // (`digitalCapture` and so on), and the AI tool named on that action. Walks
+  // the full manifest chain (active first, then ingredients) so a declaration
+  // in the deepest ingredient (e.g. Gemini's pure-AI declaration under a
+  // downstream edit) is found. Mirrors the Rust-side chain walk (cc5cc75).
+  const c2paSourceStatement = $derived((): { term: string; tool: string | null } | null => {
     const chain = result?.c2paChain;
     const manifests = chain
       ? [chain.active, ...(chain.ingredients ?? [])]
       : (result?.c2paManifest ? [result.c2paManifest] : []);
+    const local = (raw: string) => raw.replace(/^.*[/#]/, '');
     for (const m of manifests) {
       for (const a of m?.assertions ?? []) {
         try {
           const parsed = JSON.parse(a.value);
-          // Direct top-level field (e.g. on schema-org or claim assertions)
           const directDst = parsed?.digitalSourceType ?? parsed?.schema_org?.digitalSourceType;
           if (directDst && typeof directDst === 'string') {
-            return humaniseDigitalSourceType(directDst);
+            return { term: local(directDst), tool: null };
           }
-          // Per-action field (c2pa.actions / c2pa.actions.v2 / v3): scan every
-          // action for digitalSourceType. Google Gemini's manifest puts the AI
-          // signal here, not at the top level.
           const actions = parsed?.actions;
           if (Array.isArray(actions)) {
             for (const action of actions) {
               const dst = action?.digitalSourceType;
               if (dst && typeof dst === 'string') {
-                return humaniseDigitalSourceType(dst);
+                const agent = action?.softwareAgent;
+                const tool =
+                  typeof agent === 'string' ? agent : typeof agent?.name === 'string' ? agent.name : null;
+                return { term: local(dst), tool };
               }
             }
           }
@@ -736,6 +729,26 @@
       }
     }
     return null;
+  });
+
+  // Plain words for each source type, matching the Protect choices (v1.3.0).
+  const c2paSourceLabel = $derived(() => {
+    const st = c2paSourceStatement();
+    return st ? sourceTypeLabel(st.term) : null;
+  });
+
+  // True only when the stated source type involves generative AI. Before
+  // v1.3.0 any stated source type counted, so a camera's own
+  // "digitalCapture" turned the Content Credentials dot amber.
+  const c2paDeclaresAi = $derived(() => {
+    const st = c2paSourceStatement();
+    return st ? AI_SOURCE_TERMS.has(st.term) : false;
+  });
+
+  // The AI tool the signer named, shown only alongside an AI declaration.
+  const c2paAiToolNamed = $derived(() => {
+    const st = c2paSourceStatement();
+    return st && AI_SOURCE_TERMS.has(st.term) ? st.tool : null;
   });
 
   // Extract the c2pa.training-mining policy from the active manifest if
@@ -750,9 +763,7 @@
     const active = chain?.active ?? result?.c2paManifest;
     if (!active) return null;
     for (const a of active.assertions ?? []) {
-      if (a.label !== 'c2pa.training-mining' && a.label !== 'c2pa.training-mining.v2') {
-        continue;
-      }
+      if (!isTrainingMiningLabel(a.label)) continue;
       try {
         const parsed = JSON.parse(a.value);
         return parseTrainingMiningEntries(parsed);
@@ -861,7 +872,7 @@
     if (result?.c2paValid === false) return 'suspicious';
     if (result?.c2paValid !== true) return 'not-run';
     // Valid manifest.  Check whether it discloses AI.
-    if (c2paDigitalSourceType()) return 'concern';
+    if (c2paDeclaresAi()) return 'concern';
     return 'pass';
   }
 
@@ -873,7 +884,7 @@
     );
     const exifSuspicious = exifHighFindings.length > 0;
 
-    const c2paAiType = c2paDigitalSourceType();
+    const c2paAiType = c2paDeclaresAi() ? c2paSourceLabel() : null;
     const c2paState = c2paDotState();
     const exifState = exifDotState();
 
@@ -3764,11 +3775,15 @@
                             </div>
                           {/if}
 
-                          <!-- Digital source type — per C2PA UX Rec v1.4 §4.4 -->
-                          {#if c2paDigitalSourceType()}
-                            <div>
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Digital source type</p>
-                              <p class="text-xs text-obsidian dark:text-quartz">{c2paDigitalSourceType()}</p>
+                          <!-- How it was made, as the signer states it (C2PA UX Rec v1.4 §4.4; v1.3.0 plain words) -->
+                          {#if c2paSourceLabel()}
+                            <div data-testid="c2pa-source-statement">
+                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">How it was made, as the signer states it</p>
+                              <p class="text-xs text-obsidian dark:text-quartz">{c2paSourceLabel()}</p>
+                              {#if c2paAiToolNamed()}
+                                <p class="text-xs text-obsidian dark:text-quartz">AI tool named by the signer: {c2paAiToolNamed()}</p>
+                              {/if}
+                              <p class="text-[11px] muted-help">The signer stated this when signing. Jura Trace does not check it.</p>
                             </div>
                           {/if}
 

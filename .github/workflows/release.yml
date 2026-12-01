@@ -853,6 +853,19 @@ jobs:
           # Clean up scratch directories.
           rm -rf onnx-download onnx-verify
 
+      # ── TrustMark-Q weights (B1, BL-WM-001) ───────────────────────────────
+      # Adobe's encoder_Q.onnx and decoder_Q.onnx (MIT; 64.7 MB together),
+      # fetched from Adobe's model host and checked against
+      # scripts/trustmark-model-sha256.manifest. A mismatch fails the build.
+      # They go to src-tauri/models/, the directory tauri.conf.json bundles
+      # ("models/*"), not the repo's models/ (the dual-path trap of May 2026).
+      - name: Fetch TrustMark weights into Tauri resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/fetch-trustmark-models.sh src-tauri/models
+          ls -l src-tauri/models/encoder_Q.onnx src-tauri/models/decoder_Q.onnx
+
       # ── Windows: sign the launcher and the onedir tree BEFORE bundling ───
       # Defender frequently quarantines unsigned PyInstaller binaries, and
       # launching unsigned code costs a full content scan where signed code
@@ -1452,6 +1465,41 @@ jobs:
             echo "An OLDER .sig or archive: a step changed the bytes after signing;"
             echo "re-sign, or rebuild the archive, after the last change."
             exit 1
+          fi
+
+      # ── TrustMark weights are inside what ships (B1) ─────────────────────
+      # Staging them is not enough: May 2026 shipped stale models because the
+      # bundler read a different directory. Check the files in the built
+      # .app (macOS) and .deb (Linux) against the manifest.
+      - name: Verify TrustMark weights are in the bundle (macOS and Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_dir="src-tauri/target/${{ matrix.target }}/release/bundle"
+          want="$(grep -v '^\s*#' scripts/trustmark-model-sha256.manifest | grep -v '^\s*$')"
+          sha() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+          check_dir() {
+            local dir="$1" problems=0
+            while read -r hash path; do
+              f="$dir/$(basename "$path")"
+              if [ ! -f "$f" ]; then echo "ERROR: $(basename "$path") missing from $dir"; problems=$((problems+1));
+              elif [ "$(sha "$f")" != "$hash" ]; then echo "ERROR: $(basename "$path") in $dir does not match the manifest"; problems=$((problems+1));
+              else echo "OK: $(basename "$path") in $dir"; fi
+            done <<< "$want"
+            return $problems
+          }
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            app="$(find "$bundle_dir/macos" -maxdepth 1 -name '*.app' | head -1)"
+            [ -n "$app" ] || { echo "ERROR: no .app in $bundle_dir/macos"; exit 1; }
+            check_dir "$app/Contents/Resources/models"
+          else
+            deb="$(find "$bundle_dir/deb" -maxdepth 1 -name '*.deb' | head -1)"
+            [ -n "$deb" ] || { echo "ERROR: no .deb in $bundle_dir/deb"; exit 1; }
+            x="$(mktemp -d)"; dpkg-deb -x "$deb" "$x"
+            models="$(find "$x" -type d -name models -path '*/lib/*' | head -1)"
+            [ -n "$models" ] || { echo "ERROR: no models directory inside $(basename "$deb")"; exit 1; }
+            check_dir "$models"
           fi
 
       # Upload macOS and Linux artefacts to juralabs/jura-trace via RELEASE_PAT.

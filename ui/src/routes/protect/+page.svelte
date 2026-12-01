@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
+  import HowMadeFields from '$lib/components/HowMadeFields.svelte';
+  import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
   import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import { focusTrap } from '$lib/actions/focusTrap';
@@ -227,6 +229,11 @@
   // c2pa.published). Defaults to 'created' to match pre-2026-05-22
   // behaviour for the most common authorship workflow.
   let selectedAction = $state<SignAction>('created');
+  // How this was made (v1.3.0). No default: the signer must choose.
+  let howKind = $state<SourceKind | null>(null);
+  let howTool = $state('');
+  let howOther = $state('');
+  const howReady = $derived(selectedAction !== 'created' || howKind !== null);
   let signing = $state(false);
   let metadataWarning = $state<MetadataSigningWarning | null>(null);
   let metadataWarningLoading = $state(false);
@@ -316,6 +323,10 @@
   // single-asset default and the most common batch workflow (an
   // institution stamping its own photo archive).
   let batchSelectedAction = $state<SignAction>('created');
+  let batchHowKind = $state<SourceKind | null>(null);
+  let batchHowTool = $state('');
+  let batchHowOther = $state('');
+  const batchHowReady = $derived(batchSelectedAction !== 'created' || batchHowKind !== null);
   let batchSignRunning = $state(false);
   let batchSignProgress = $state(0);
   let batchSignTotal = $state(0);
@@ -703,7 +714,7 @@
   }
 
   async function handleSign() {
-    if (!signingAssetId || !creatorName.trim()) return;
+    if (!signingAssetId || !creatorName.trim() || !howReady) return;
     try {
       if (!(await ensureTimestampChoice())) return;
     } catch (e) {
@@ -713,7 +724,13 @@
     signing = true;
     error = null;
     try {
-      const updated = await signAsset(signingAssetId, creatorName.trim(), selectedLicense, selectedAction);
+      const updated = await signAsset(
+        signingAssetId,
+        creatorName.trim(),
+        selectedLicense,
+        selectedAction,
+        selectedAction === 'created' && howKind ? toHowMade(howKind, howTool, howOther) : null,
+      );
       assets = assets.map(a => a.assetId === updated.assetId ? updated : a);
       selectedAsset = updated;
       signingAssetId = null;
@@ -976,7 +993,7 @@
   }
 
   async function handleBatchSign() {
-    if (!batchSignCreatorName.trim() || unsignedAssets.length === 0) return;
+    if (!batchSignCreatorName.trim() || unsignedAssets.length === 0 || !batchHowReady) return;
     try {
       if (!(await ensureTimestampChoice())) return;
     } catch (e) {
@@ -1003,7 +1020,15 @@
 
       const t0 = performance.now();
       try {
-        const updated = await signAsset(asset.assetId, batchSignCreatorName.trim(), batchSignLicense, batchSelectedAction);
+        const updated = await signAsset(
+          asset.assetId,
+          batchSignCreatorName.trim(),
+          batchSignLicense,
+          batchSelectedAction,
+          batchSelectedAction === 'created' && batchHowKind
+            ? toHowMade(batchHowKind, batchHowTool, batchHowOther)
+            : null,
+        );
         assets = assets.map(a => a.assetId === updated.assetId ? updated : a);
         if (selectedAsset?.assetId === updated.assetId) selectedAsset = updated;
         batchSignSuccessCount++;
@@ -1828,6 +1853,15 @@
                 </label>
               </div>
             </fieldset>
+            {#if batchSelectedAction === 'created'}
+              <HowMadeFields
+                idPrefix="batch-sign"
+                batch
+                bind:kind={batchHowKind}
+                bind:toolChoice={batchHowTool}
+                bind:otherTool={batchHowOther}
+              />
+            {/if}
 
             <!-- Pre-seal disclosure (Generator-track audit recommendation #10).
                  Mirrors the single-asset panel so batch signers get the same
@@ -1864,7 +1898,11 @@
                   {/if}
                 </li>
                 {#if batchSelectedAction === 'created'}
-                  <li>Source: digital camera capture (Iptc4xmpExt:DigitalSourceType)</li>
+                  <li>How it was made, as you state it: <span class="text-text-light dark:text-quartz">{sourceSummary(batchHowKind)}</span>
+                    {#if usesAi(batchHowKind) && toHowMade(batchHowKind!, batchHowTool, batchHowOther).model}
+                      (AI tool: {toHowMade(batchHowKind!, batchHowTool, batchHowOther).model})
+                    {/if}
+                  </li>
                 {:else}
                   <li>Source: described by each file's parent ingredient (preserved from any existing manifest)</li>
                 {/if}
@@ -1885,7 +1923,7 @@
                        disabled:opacity-50 disabled:cursor-not-allowed
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={handleBatchSign}
-                disabled={!batchSignCreatorName.trim() || unsignedAssets.length === 0}
+                disabled={!batchSignCreatorName.trim() || unsignedAssets.length === 0 || !batchHowReady}
                 aria-label="Begin adding credentials to {unsignedAssets.length} {unsignedAssets.length === 1 ? 'image' : 'images'} in {signingMode === 'conformant' ? 'Conformant' : 'Local'} signing mode"
               >
                 Begin Signing
@@ -3379,6 +3417,15 @@
                       </div>
                     </fieldset>
 
+                    {#if selectedAction === 'created'}
+                      <HowMadeFields
+                        idPrefix="sign"
+                        bind:kind={howKind}
+                        bind:toolChoice={howTool}
+                        bind:otherTool={howOther}
+                      />
+                    {/if}
+
                     <!-- Pre-seal disclosure (Generator-track audit recommendation
                          #10 of 11, 2026-05-22). Lists what will be permanently
                          embedded so the user can review before sealing. The
@@ -3426,7 +3473,11 @@
                           {/if}
                         </li>
                         {#if selectedAction === 'created'}
-                          <li>Source: digital camera capture (Iptc4xmpExt:DigitalSourceType)</li>
+                          <li>How it was made, as you state it: <span class="text-text-light dark:text-quartz">{sourceSummary(howKind)}</span>
+                            {#if usesAi(howKind) && toHowMade(howKind!, howTool, howOther).model}
+                              (AI tool: {toHowMade(howKind!, howTool, howOther).model})
+                            {/if}
+                          </li>
                         {:else}
                           <li>Source: described by the parent ingredient (preserved from the source file's existing manifest, if any)</li>
                         {/if}
@@ -3446,7 +3497,7 @@
                                disabled:opacity-50 disabled:cursor-not-allowed
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         onclick={handleSign}
-                        disabled={signing || !creatorName.trim()}
+                        disabled={signing || !creatorName.trim() || !howReady}
                       >
                         {signing ? 'Signing...' : 'Sign'}
                       </button>
