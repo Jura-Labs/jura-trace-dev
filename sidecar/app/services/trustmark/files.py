@@ -52,9 +52,7 @@ def _open(image_bytes: bytes) -> Image.Image:
 
 
 def _has_alpha(img: Image.Image) -> bool:
-    return "A" in img.getbands() or (
-        img.mode == "P" and "transparency" in img.info
-    )
+    return "A" in img.getbands() or (img.mode == "P" and "transparency" in img.info)
 
 
 def _to_srgb(img: Image.Image, icc: bytes) -> Image.Image:

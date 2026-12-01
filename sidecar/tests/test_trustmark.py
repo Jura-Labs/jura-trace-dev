@@ -317,7 +317,9 @@ class TestFiles:
         exif = Image.Exif()
         exif[0x0112] = 6
         stored = upright.transpose(Image.Transpose.ROTATE_90)
-        assert files.read_file(_file_bytes(stored, "PNG", exif=exif)).candidate.data == ID
+        assert (
+            files.read_file(_file_bytes(stored, "PNG", exif=exif)).candidate.data == ID
+        )
 
     def test_icc_profile_is_kept(self):
         from PIL import ImageCms
@@ -367,7 +369,9 @@ class TestFiles:
             img = _big().convert(mode)
             # An RGB profile on a non-RGB image cannot be applied; it must not
             # be copied onto the RGB result either.
-            marked = files.embed_file(_file_bytes(img, "JPEG", quality=95, icc_profile=srgb), ID)
+            marked = files.embed_file(
+                _file_bytes(img, "JPEG", quality=95, icc_profile=srgb), ID
+            )
             assert marked.format == "jpeg" and marked.converted is False, mode
             out = Image.open(io.BytesIO(marked.data))
             assert out.mode == "RGB", mode
@@ -378,7 +382,9 @@ class TestFiles:
         files = self._files
         img = _big()
         buf = io.BytesIO()
-        img.save(buf, format="MPO", save_all=True, append_images=[img.copy()], quality=95)
+        img.save(
+            buf, format="MPO", save_all=True, append_images=[img.copy()], quality=95
+        )
         assert Image.open(io.BytesIO(buf.getvalue())).format == "MPO"
         marked = files.embed_file(buf.getvalue(), ID)
         assert marked.format == "jpeg" and marked.converted is False
