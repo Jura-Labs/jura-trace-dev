@@ -1,0 +1,8 @@
+# TrustMark variant Q weights (Adobe, MIT licence: the README of
+# github.com/adobe/trustmark says the MIT licence covers the code and the
+# model files). Not committed: fetched by scripts/fetch-trustmark-models.sh
+# from Adobe's model host and checked against these hashes.
+#
+# To verify by hand, from the repo root:  sha256sum -c scripts/trustmark-model-sha256.manifest
+19b3d1b25836130ffd78775a8f61539f993375d1823ef0e59ba5b8dffb4f892d  models/encoder_Q.onnx
+ee3268f057c9dabef680e169302f5973d0589feea86189ed229a896cc3aa88df  models/decoder_Q.onnx

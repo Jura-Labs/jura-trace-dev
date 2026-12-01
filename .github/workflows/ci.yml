@@ -463,7 +463,25 @@ jobs:
       # Both signals matter and neither should hide the other. Tests first
       # means a vulnerability finding never costs us the test result; the
       # job still goes red on advisories, so nothing is weakened.
+      # TrustMark Q weights for tests/test_trustmark.py (B1). Fetched from
+      # Adobe's model host and checked against the committed SHA-256
+      # manifest; cached on that manifest. With
+      # JURA_REQUIRE_TRUSTMARK_MODELS=1 the image tests fail rather than
+      # skip if the weights are missing.
+      - name: Cache TrustMark weights
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            models/encoder_Q.onnx
+            models/decoder_Q.onnx
+          key: trustmark-q-${{ hashFiles('scripts/trustmark-model-sha256.manifest') }}
+
+      - name: Fetch TrustMark weights
+        run: scripts/fetch-trustmark-models.sh
+
       - name: Run pytest
+        env:
+          JURA_REQUIRE_TRUSTMARK_MODELS: "1"
         run: cd sidecar && python -m pytest tests/ -v
 
       # Audit installed packages for known CVEs. Audits the environment the
