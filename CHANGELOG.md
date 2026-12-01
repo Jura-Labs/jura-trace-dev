@@ -85,6 +85,18 @@ The help matches the code:
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
 
+A first run you can finish in one screen:
+
+- First launch is one screen instead of a three-slide welcome and a
+  two-step setup: what Jura Trace does, the choice to allow online features
+  or stay offline, and a "Try a sample image" button.
+- Four practice images ship with the app: an AI image with Content
+  Credentials, a re-saved photo, a camera photo, and the same photo signed
+  with Jura Trace. The button checks the AI image; each result explains
+  what the image teaches and links to the others. Practice checks are kept
+  in history but left out of the dashboard statistics.
+- The setup wizard no longer reopens after every update.
+
 User group:
 
 - Using Jura Trace in your organisation? Join the user group and tell us

@@ -264,6 +264,26 @@ export async function verifyFile(
   });
 }
 
+/** The practice images shipped with the app (BL-UX-006). */
+export const SAMPLE_IMAGES = [
+  'ai-generated-openai.png',
+  'resaved-uncertain.jpg',
+  'authentic.jpg',
+  'jura-trace-signed.jpg',
+] as const;
+export type SampleImage = (typeof SAMPLE_IMAGES)[number];
+
+/** Verify a bundled practice image. Recorded as a `sample` check, which the
+ *  dashboard statistics leave out. */
+export async function verifySample(name: SampleImage, mode: VerifyMode = 'deep'): Promise<VerificationResult> {
+  return invoke<VerificationResult>('verify_sample', { name, mode });
+}
+
+/** Where a bundled practice image is on disk, for the preview. */
+export async function getSampleImagePath(name: SampleImage): Promise<string> {
+  return invoke<string>('get_sample_image_path', { name });
+}
+
 /** Verify content from a URL. Downloads and analyses the content.
  *  mode='fast' runs EXIF + C2PA only; mode='deep' (default) runs full pipeline.
  */
