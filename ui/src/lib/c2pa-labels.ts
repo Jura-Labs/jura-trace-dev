@@ -187,18 +187,24 @@ export const C2PA_MSG_VALID_AT_SIGNING_DETAIL =
  */
 export const C2PA_STATUS_INVALID_SHORT = 'Invalid or unavailable';
 
-// ── Training-mining reason labels (C2PA Spec 2.1 §18.18) ───────────────────
+// ── Training and data mining labels ─────────────────────────────────────────
 //
-// Maps the four canonical c2pa.training-mining reason IDs to consumer-friendly
-// labels. UX Rec v1.4 §6 is the emerging-vocabulary anchor for AI / data-mining
-// opt-out display; spec 2.1 §18.18 defines the underlying assertion. Used by
-// the verify page to surface the policy a signed manifest carries.
+// The four entry kinds, keyed without their prefix. CAWG Training and Data
+// Mining 1.1 writes them as `cawg.<kind>` under `cawg.training-mining`, which
+// Jura Trace signs from v1.3.0. The older `c2pa.training-mining` with
+// `c2pa.<kind>` keys was removed in C2PA 2.0 but is still in files signed
+// earlier, by Trace and others, so both are read.
 export const C2PA_TRAINING_MINING_REASONS: Record<string, string> = {
-  'c2pa.ai_generative_training': 'Generative AI training',
-  'c2pa.ai_inference':           'AI inference',
-  'c2pa.ai_training':            'General AI training',
-  'c2pa.data_mining':            'Data mining',
+  ai_generative_training: 'Generative AI training',
+  ai_inference:           'AI inference',
+  ai_training:            'General AI training',
+  data_mining:            'Data mining',
 };
+
+/** True for a training and data mining assertion label, old or current. */
+export function isTrainingMiningLabel(label: string): boolean {
+  return /^(c2pa|cawg)\.training-mining(\.v\d+)?$/.test(label);
+}
 
 /** Human-readable label for a training-mining policy value. */
 export function c2paTrainingMiningPolicyLabel(value: string | undefined | null): string {
@@ -211,10 +217,11 @@ export function c2paTrainingMiningPolicyLabel(value: string | undefined | null):
 }
 
 /**
- * Extract the training-mining policy from a parsed c2pa.training-mining
- * assertion `data` object. Returns a map keyed by canonical reason ID with
- * the value `"allowed" | "notAllowed" | "constrained"`. Tolerates both the
- * `data.entries` and the bare-entries shape per spec 2.1 §18.18 examples.
+ * Extract the training and data mining policy from a parsed assertion `data`
+ * object. Returns a map keyed by entry kind (`ai_training` and so on) with
+ * the value `"allowed" | "notAllowed" | "constrained"`. Reads `cawg.` and
+ * `c2pa.` keys, and both the `data.entries` and the bare-entries shape. When
+ * both prefixes name the same kind, `cawg.` wins.
  */
 export function parseTrainingMiningEntries(
   data: unknown,
@@ -225,11 +232,16 @@ export function parseTrainingMiningEntries(
   if (!entries || typeof entries !== 'object') return null;
 
   const out: Record<string, string> = {};
-  for (const reason of Object.keys(C2PA_TRAINING_MINING_REASONS)) {
-    const entry = (entries as Record<string, unknown>)[reason];
-    if (entry && typeof entry === 'object' && 'use' in entry) {
-      const use = (entry as Record<string, unknown>).use;
-      if (typeof use === 'string') out[reason] = use;
+  for (const kind of Object.keys(C2PA_TRAINING_MINING_REASONS)) {
+    for (const prefix of ['cawg', 'c2pa']) {
+      const entry = (entries as Record<string, unknown>)[`${prefix}.${kind}`];
+      if (entry && typeof entry === 'object' && 'use' in entry) {
+        const use = (entry as Record<string, unknown>).use;
+        if (typeof use === 'string') {
+          out[kind] = use;
+          break;
+        }
+      }
     }
   }
   return Object.keys(out).length > 0 ? out : null;

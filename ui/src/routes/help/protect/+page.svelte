@@ -211,18 +211,23 @@
     <li class="flex gap-2">
       <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">AI training and data mining:</strong>
-      a <code class="font-mono text-xs">c2pa.training-mining</code> assertion declares whether
+      a <code class="font-mono text-xs">cawg.training-mining</code> assertion declares whether
       the four canonical uses (generative training, inference, training, data mining) are
       allowed. Default is "Not allowed" for every licence except CC0, which is a public-domain
       waiver and cannot legally prohibit training.</span>
     </li>
     <li class="flex gap-2">
       <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
-      <span><strong class="text-text-light dark:text-text-dark">Source type:</strong>
-      conditional on the action you chose. For
-      <code class="font-mono text-xs">c2pa.created</code>,
-      <code class="font-mono text-xs">Iptc4xmpExt:DigitalSourceType = digitalCapture</code>
-      is embedded (the IPTC vocabulary for a human-authored photograph). For
+      <span><strong class="text-text-light dark:text-text-dark">How it was made:</strong>
+      for <code class="font-mono text-xs">c2pa.created</code>, the Sign panel asks how
+      the content was made and writes your answer as the IPTC digital source type:
+      a camera or scanner (<code class="font-mono text-xs">digitalCapture</code>),
+      people using software (<code class="font-mono text-xs">digitalCreation</code>),
+      people with help from AI (<code class="font-mono text-xs">compositeWithTrainedAlgorithmicMedia</code>)
+      or made by AI (<code class="font-mono text-xs">trainedAlgorithmicMedia</code>). For the
+      two AI answers you can name the tool or model; it is written as the action's
+      software agent. Nothing is pre-selected, and this is your statement: Jura Trace
+      does not check it. For
       <code class="font-mono text-xs">c2pa.published</code>, no source-type is
       claimed by the publisher because the original capture is described by the
       parent ingredient instead.</span>

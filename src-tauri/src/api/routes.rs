@@ -436,6 +436,9 @@ pub async fn verify_url(
 /// Multipart fields:
 /// - `file` — binary content of the media file
 /// - `creator_name` — creator / rights holder name
+/// - `made_with` — how the signer says it was made: `capture`,
+///   `digital_creation`, `ai_assisted` or `ai_generated` (v1.3.0)
+/// - `model` (optional) — the AI tool or model, for the two AI answers
 /// - `license` (optional) — SPDX licence identifier
 /// - `timestamp` (optional) — `yes` or `no`: whether the signature should
 ///   carry a trusted timestamp, for a caller that cannot answer the question
@@ -454,8 +457,10 @@ pub async fn verify_url(
     request_body(
         content_type = "multipart/form-data",
         description = "Multipart form with 'file' (binary), 'creator_name' (string), \
-                       optional 'license' (SPDX identifier string) and optional 'timestamp' \
-                       ('yes' or 'no') fields"
+                       'made_with' ('capture', 'digital_creation', 'ai_assisted' or \
+                       'ai_generated'), optional 'model' (AI tool name, for the two AI \
+                       answers), optional 'license' (SPDX identifier string) and optional \
+                       'timestamp' ('yes' or 'no') fields"
     ),
     responses(
         (status = 200, description = "Signed file (application/octet-stream)"),
@@ -481,6 +486,8 @@ pub async fn protect_sign(
     let mut creator_name = String::new();
     let mut license: Option<String> = None;
     let mut timestamp: Option<bool> = None;
+    let mut made_with: Option<crate::c2pa::SourceKind> = None;
+    let mut model: Option<String> = None;
     let mut original_filename: Option<String> = None;
 
     while let Some(mut field) = multipart
@@ -561,6 +568,30 @@ pub async fn protect_sign(
                     }
                 });
             }
+            // How the signer says the content was made (v1.3.0). Required:
+            // C2PA 2.x needs a source type on the created action.
+            "made_with" => {
+                let text = field
+                    .text()
+                    .await
+                    .map_err(|e| ApiError::bad_request(format!("Failed to read made_with: {e}")))?;
+                made_with = Some(
+                    serde_json::from_value(serde_json::Value::String(text.trim().to_string()))
+                        .map_err(|_| {
+                            ApiError::invalid_parameter(format!(
+                                "'made_with' must be capture, digital_creation, ai_assisted or ai_generated, not '{}'",
+                                text.trim()
+                            ))
+                        })?,
+                );
+            }
+            "model" => {
+                let text = field
+                    .text()
+                    .await
+                    .map_err(|e| ApiError::bad_request(format!("Failed to read model: {e}")))?;
+                model = Some(text);
+            }
             _ => {}
         }
     }
@@ -570,6 +601,11 @@ pub async fn protect_sign(
     if creator_name.is_empty() {
         return Err(ApiError::missing_field("Missing 'creator_name' field"));
     }
+    let made_with = made_with.ok_or_else(|| {
+        ApiError::missing_field(
+            "Missing 'made_with' field: capture, digital_creation, ai_assisted or ai_generated",
+        )
+    })?;
 
     let filename_hint = original_filename.as_deref().unwrap_or("upload").to_string();
 
@@ -649,12 +685,16 @@ pub async fn protect_sign(
         // callers can declare
         // publication rather than authorship. Tracked alongside Generator-
         // track audit item #9 follow-up.
-        crate::c2pa::sign_file(
+        crate::c2pa::sign_file_how(
             &src_path,
             &out_path,
             &creator_name,
             license.as_deref(),
             crate::c2pa::SignAction::Created,
+            Some(&crate::c2pa::HowMade {
+                kind: made_with,
+                model,
+            }),
             &cert_bytes,
             &key_bytes,
             tsa_url,

@@ -378,6 +378,8 @@ local certificate (the per-install Sovereign mode), with the action
 |---|---|---|
 | `file` | yes | The file to sign |
 | `creator_name` | yes | Creator or rights holder |
+| `made_with` | yes | **(v1.3.0)** How the signer says the content was made: `capture` (camera or scanner, no AI), `digital_creation` (people using software, no AI), `ai_assisted` (people with help from AI) or `ai_generated`. Written as the IPTC digital source type. Before v1.3.0 the route always wrote `digitalCapture` |
+| `model` | no | **(v1.3.0)** The AI tool or model, for `ai_assisted` and `ai_generated`; ignored otherwise. Trimmed, at most 80 characters |
 | `license` | no | SPDX licence identifier |
 | `timestamp` | no | **(v1.2.0)** `yes` or `no`: whether the signature carries a trusted timestamp. Only needed in Standard network mode when nobody has chosen; it answers for this request and is not remembered. One that contradicts a choice already made is `400 InvalidParameter` |
 
@@ -388,7 +390,7 @@ filename="<name>_signed.<ext>"`.
 | Status | When |
 |---|---|
 | `200` | Signed file in the body |
-| `400` | Missing `file` or `creator_name`, or an empty file |
+| `400` | Missing `file`, `creator_name` or **(v1.3.0)** `made_with`, an empty file, or an unknown `made_with` value |
 | `409` | `TimestampChoiceRequired`: the app is in Standard network mode and nobody has yet chosen whether signatures should carry a trusted timestamp. The API cannot ask, so it refuses. Send `timestamp` (v1.2.0), sign once in the app, or set it in Settings, Network Access, then retry |
 | `422` | `C2pa`: the format cannot be signed or the certificate failed |
 
