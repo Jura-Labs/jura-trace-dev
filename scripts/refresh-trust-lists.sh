@@ -1,152 +1,118 @@
 #!/usr/bin/env bash
-# refresh-trust-lists.sh — Re-download the four C2PA trust list PEM bundles.
+# refresh-trust-lists.sh: compare or refresh the two live C2PA trust lists.
 #
 # Usage:
-#   ./scripts/refresh-trust-lists.sh
+#   ./scripts/refresh-trust-lists.sh           # refresh: install the upstream copies
+#   ./scripts/refresh-trust-lists.sh --check   # compare only; exit 1 if upstream differs
 #
-# Refreshes:
-#   src-tauri/trust-list/C2PA-TRUST-LIST.pem       (signing CAs — live list)
-#   src-tauri/trust-list/C2PA-TSA-TRUST-LIST.pem   (timestamp authorities — live list)
-#   src-tauri/trust-list/ITL-anchors.pem           (Interim Trust List — frozen Jan 2026)
-#   src-tauri/trust-list/ITL-allowed.pem           (ITL end-entity allowlist — frozen Jan 2026)
+# Live lists, compared and refreshed:
+#   src-tauri/trust-list/C2PA-TRUST-LIST.pem       signing CAs
+#   src-tauri/trust-list/C2PA-TSA-TRUST-LIST.pem   timestamp authorities
 #
-# The first two are live — new CAs are added when vendors complete the C2PA
-# Conformance Program.  Refresh on every minor release, or out-of-band if a
-# Validator conformance round flags a missing CA.
+# The Interim Trust List bundles (ITL-anchors.pem, ITL-allowed.pem) were
+# frozen in January 2026 and are left as they are (BL-C2PA-001). Content
+# signed before then still chains to them.
 #
-# The ITL bundles are frozen as of January 2026 and should not change, but we
-# still ship them because third-party assets signed before Jan 2026 continue
-# to chain to them.  They are re-fetched for completeness.
+# Both modes print the before and after counts and name every certificate
+# added or removed, by subject and SHA-256 fingerprint. A refresh also writes
+# today's date to src-tauri/trust-list/FETCHED (compiled into the app and
+# reported as `provenance.trustListFetched`) and to the README.
 #
-# After running this script, run the following to verify:
-#   cd src-tauri && cargo test --lib c2pa::tests::concatenated_trust_bundle_has_all_expected_certs
-#
-# If the cert count changed, update the expected count in that test AND in
-# `src-tauri/trust-list/README.md`.
+# After a refresh, update the expected counts in src-tauri/src/c2pa.rs
+# (search for "trust bundles") and in src-tauri/trust-list/README.md, then
+# run the conformance vectors and the 217-image golden set.
 
 set -euo pipefail
 
-# ── Resolve paths ──────────────────────────────────────────────────────────────
+MODE="refresh"
+if [[ "${1:-}" == "--check" ]]; then
+  MODE="check"
+elif [[ -n "${1:-}" ]]; then
+  echo "usage: $0 [--check]" >&2
+  exit 2
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TRUST_DIR="${PROJECT_ROOT}/src-tauri/trust-list"
+BASE="https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list"
+LISTS=("C2PA-TRUST-LIST.pem" "C2PA-TSA-TRUST-LIST.pem")
 
-if [[ ! -d "${TRUST_DIR}" ]]; then
-  echo "error: trust-list directory not found at ${TRUST_DIR}" >&2
-  exit 1
-fi
-
-# ── Sources ────────────────────────────────────────────────────────────────────
-
-CONFORMANCE_BASE="https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list"
-VERIFY_SITE_BASE="https://raw.githubusercontent.com/contentauth/verify-site/main/static/trust"
-
-declare -a SOURCES=(
-  "C2PA-TRUST-LIST.pem|${CONFORMANCE_BASE}/C2PA-TRUST-LIST.pem"
-  "C2PA-TSA-TRUST-LIST.pem|${CONFORMANCE_BASE}/C2PA-TSA-TRUST-LIST.pem"
-  "ITL-anchors.pem|${VERIFY_SITE_BASE}/anchors.pem"
-  "ITL-allowed.pem|${VERIFY_SITE_BASE}/allowed.pem"
-)
-
-# ── Fetch ──────────────────────────────────────────────────────────────────────
+command -v openssl >/dev/null || { echo "error: openssl is required" >&2; exit 1; }
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
-echo "Fetching C2PA trust lists..."
-for entry in "${SOURCES[@]}"; do
-  name="${entry%%|*}"
-  url="${entry##*|}"
-  echo "  ${name}  <-  ${url}"
-  if ! curl -sSfL -o "${TMP_DIR}/${name}" "${url}"; then
-    echo "error: failed to fetch ${url}" >&2
+# One line per certificate: "<sha256 fingerprint>  <subject>", sorted.
+describe() {
+  local pem="$1" out="$2" dir
+  dir="$(mktemp -d "${TMP_DIR}/split.XXXX")"
+  awk -v dir="${dir}" '
+    /-----BEGIN CERTIFICATE-----/ { n++; f = sprintf("%s/%04d.pem", dir, n) }
+    f { print > f }
+    /-----END CERTIFICATE-----/ { close(f); f = "" }
+  ' "${pem}"
+  : > "${out}"
+  for c in "${dir}"/*.pem; do
+    [[ -e "${c}" ]] || continue
+    fp="$(openssl x509 -in "${c}" -noout -fingerprint -sha256 | sed 's/^.*=//')"
+    subj="$(openssl x509 -in "${c}" -noout -subject -nameopt oneline | sed 's/^subject= *//')"
+    echo "${fp}  ${subj}" >> "${out}"
+  done
+  sort -o "${out}" "${out}"
+}
+
+differs=0
+for name in "${LISTS[@]}"; do
+  url="${BASE}/${name}"
+  curl -sSfL --retry 3 -o "${TMP_DIR}/${name}" "${url}" || { echo "error: failed to fetch ${url}" >&2; exit 1; }
+  new_count="$(grep -c 'BEGIN CERTIFICATE' "${TMP_DIR}/${name}" || true)"
+  if [[ "${new_count}" -lt 1 ]]; then
+    echo "error: ${url} contains no certificates; refusing to use it" >&2
     exit 1
   fi
-done
+  old_count="$(grep -c 'BEGIN CERTIFICATE' "${TRUST_DIR}/${name}" || true)"
 
-# ── Validate ───────────────────────────────────────────────────────────────────
+  describe "${TRUST_DIR}/${name}" "${TMP_DIR}/${name}.old.txt"
+  describe "${TMP_DIR}/${name}" "${TMP_DIR}/${name}.new.txt"
+  added="$(comm -13 "${TMP_DIR}/${name}.old.txt" "${TMP_DIR}/${name}.new.txt")"
+  removed="$(comm -23 "${TMP_DIR}/${name}.old.txt" "${TMP_DIR}/${name}.new.txt")"
 
-echo ""
-echo "Validating..."
-total=0
-for entry in "${SOURCES[@]}"; do
-  name="${entry%%|*}"
-  file="${TMP_DIR}/${name}"
-  size="$(wc -c < "${file}" | tr -d ' ')"
-  count="$(grep -c 'BEGIN CERTIFICATE' "${file}" || echo 0)"
-  if [[ "${count}" -lt 1 ]]; then
-    echo "error: ${name} contains no certificates — refusing to overwrite" >&2
-    exit 1
-  fi
-  echo "  ${name}: ${count} certs (${size} bytes)"
-  total=$((total + count))
-done
-echo "  total: ${total} certs across all four bundles"
-
-# ── Diff summary ───────────────────────────────────────────────────────────────
-
-echo ""
-echo "Change summary (vs. currently vendored):"
-changed=0
-for entry in "${SOURCES[@]}"; do
-  name="${entry%%|*}"
-  old="${TRUST_DIR}/${name}"
-  new="${TMP_DIR}/${name}"
-  if [[ ! -f "${old}" ]]; then
-    echo "  ${name}: NEW"
-    changed=$((changed + 1))
+  if [[ -z "${added}" && -z "${removed}" ]]; then
+    echo "${name}: unchanged (${old_count} certificates)"
     continue
   fi
-  old_count="$(grep -c 'BEGIN CERTIFICATE' "${old}" || echo 0)"
-  new_count="$(grep -c 'BEGIN CERTIFICATE' "${new}" || echo 0)"
-  if cmp -s "${old}" "${new}"; then
-    echo "  ${name}: unchanged (${new_count} certs)"
-  else
-    delta=$((new_count - old_count))
-    sign="+"
-    if [[ "${delta}" -lt 0 ]]; then sign=""; fi
-    echo "  ${name}: CHANGED (${old_count} -> ${new_count}, ${sign}${delta} certs)"
-    changed=$((changed + 1))
-  fi
+  differs=1
+  echo "${name}: ${old_count} vendored, ${new_count} upstream"
+  [[ -n "${added}" ]] && echo "${added}" | sed 's/^/  + /'
+  [[ -n "${removed}" ]] && echo "${removed}" | sed 's/^/  - /'
 done
 
-if [[ "${changed}" -eq 0 ]]; then
-  echo ""
-  echo "No changes — trust lists already up to date."
+if [[ "${MODE}" == "check" ]]; then
+  if [[ "${differs}" -eq 1 ]]; then
+    echo ""
+    echo "The vendored trust lists differ from upstream. Run scripts/refresh-trust-lists.sh."
+    exit 1
+  fi
+  echo "The vendored trust lists match upstream."
   exit 0
 fi
 
-# ── Install ────────────────────────────────────────────────────────────────────
-
-echo ""
-echo "Installing updated PEMs to ${TRUST_DIR}..."
-for entry in "${SOURCES[@]}"; do
-  name="${entry%%|*}"
-  cp "${TMP_DIR}/${name}" "${TRUST_DIR}/${name}"
-done
-
-# ── Bump README "Last fetched" date ────────────────────────────────────────────
-
-README="${TRUST_DIR}/README.md"
-today="$(date +%Y-%m-%d)"
-if [[ -f "${README}" ]]; then
-  # macOS sed requires '' after -i; GNU sed does not.  Use a portable form.
-  tmp_readme="$(mktemp)"
-  sed "s/^\*\*Last fetched\*\*:.*/**Last fetched**: ${today}/" "${README}" > "${tmp_readme}"
-  mv "${tmp_readme}" "${README}"
-  echo "Updated ${README} (Last fetched: ${today})"
+if [[ "${differs}" -eq 0 ]]; then
+  echo "Nothing to refresh."
+  exit 0
 fi
 
-# ── Next steps ─────────────────────────────────────────────────────────────────
+for name in "${LISTS[@]}"; do
+  cp "${TMP_DIR}/${name}" "${TRUST_DIR}/${name}"
+done
+today="$(date -u +%Y-%m-%d)"
+printf '%s\n' "${today}" > "${TRUST_DIR}/FETCHED"
+tmp_readme="$(mktemp)"
+sed "s/^\*\*Last fetched\*\*:.*/**Last fetched**: ${today}/" "${TRUST_DIR}/README.md" > "${tmp_readme}"
+mv "${tmp_readme}" "${TRUST_DIR}/README.md"
 
 echo ""
-echo "Done.  Next steps:"
-echo "  1. Run the trust-bundle test to confirm the expected cert count:"
-echo "       cd src-tauri && cargo test --lib c2pa::tests::concatenated_trust_bundle_has_all_expected_certs"
-echo "  2. If the total cert count changed from 175, update:"
-echo "       - the assert_eq!(cert_count, 175, ...) line in src-tauri/src/c2pa.rs"
-echo "       - the counts section in ${README}"
-echo "  3. Run the Google Pixel end-to-end conformance test:"
-echo "       cd src-tauri && cargo test --lib c2pa::tests::google_pixel_asset_chains_to_trusted_ca"
-echo "  4. Commit: 'chore(trust): refresh C2PA + ITL trust lists (${today})'"
+echo "Installed. FETCHED and the README now say ${today}."
+echo "Next: update the expected counts in src-tauri/src/c2pa.rs and the README,"
+echo "then run the conformance vectors and the golden set."

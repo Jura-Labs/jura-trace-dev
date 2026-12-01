@@ -617,7 +617,8 @@ a result.
     "univfdProbe": "<sha256>"
   },
   "verificationMode": "deep",
-  "timestampUtc": "2026-10-01T12:00:00Z"
+  "timestampUtc": "2026-10-01T12:00:00Z",
+  "trustListFetched": "2026-12-01"
 }
 ```
 
@@ -629,6 +630,7 @@ a result.
 | `modelHashes.univfdProbe` | string or null | SHA-256 of the CLIP probe model; `null` when not loaded |
 | `verificationMode` | string | `quick`, `standard` or `deep` |
 | `timestampUtc` | string | RFC 3339 time the verification completed |
+| `trustListFetched` | string | **(v1.3.0)** Date (YYYY-MM-DD) the C2PA trust lists compiled into this build were fetched. A signer added to the list after that date shows as untrusted. Empty on results stored by earlier versions |
 
 ### Same file, same result
 
@@ -638,7 +640,8 @@ gives the same response apart from `provenance.timestampUtc` and
 (`test_a8_the_same_file_gives_the_same_result`), so an archived result can
 be reproduced. A different version, different models (see
 `provenance.modelHashes`) or a sidecar that was unavailable for one of the
-two runs can give a different result, and the response says which.
+two runs can give a different result, and the response says which. So can
+a build with newer trust lists (see `provenance.trustListFetched`).
 
 ### `methodology`
 

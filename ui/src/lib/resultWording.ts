@@ -100,3 +100,18 @@ export function aiCheckLead(
   if (verdictLevel === 'inconclusive') return 'AI check: could not tell';
   return null;
 }
+
+/**
+ * When the trust lists in this build were fetched (v1.3.0 A2, BL-C2PA-001),
+ * so a reader knows how current "untrusted" is. Null for older results.
+ */
+export function trustListLine(fetched: string | undefined | null): string | null {
+  if (!fetched || !/^\d{4}-\d{2}-\d{2}$/.test(fetched)) return null;
+  const date = new Date(`${fetched}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `Trust list: the C2PA trust list held on this device, fetched ${date}. A signer added after that date shows as not trusted.`;
+}

@@ -713,6 +713,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       'Signing certificate chain validated against the C2PA trust list held on ' +
         'this device. Certificate revocation status was not checked.'
     );
+    // v1.3.0 A2 (BL-C2PA-001): how current that trust list is.
+    if (result.provenance?.trustListFetched) {
+      wrappedRow('C2PA trust list fetched', result.provenance.trustListFetched);
+    }
     if (m.verificationMode) {
       wrappedRow(
         'Network mode at time of verification',

@@ -1432,6 +1432,7 @@ pub fn verify_content_inner(
         },
         verification_mode: mode_str,
         timestamp_utc: analysed_at_utc,
+        trust_list_fetched: crate::c2pa::trust_list_fetched().to_string(),
     });
 
     // ── Database operations ───────────────────────────────────────────────

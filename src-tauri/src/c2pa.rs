@@ -1564,6 +1564,16 @@ const ITL_ALLOWED_PEM: &str = include_str!("../trust-list/ITL-allowed.pem");
 /// own `valid_eku_oids.cfg`. See [`trust_settings`] for why we pass it.
 const VALID_EKU_OIDS: &str = include_str!("../trust-list/valid_eku_oids.cfg");
 
+/// The date the two live trust lists were last fetched from upstream,
+/// written by `scripts/refresh-trust-lists.sh` (v1.3.0 A2). Reported as
+/// `provenance.trustListFetched` so a reader knows how current "untrusted"
+/// is.
+const TRUST_LIST_FETCHED_FILE: &str = include_str!("../trust-list/FETCHED");
+
+pub fn trust_list_fetched() -> &'static str {
+    TRUST_LIST_FETCHED_FILE.trim()
+}
+
 /// Concatenate all four trust list PEM bundles into one blob for the single
 /// trust anchor that [`trust_settings`] registers.  Newline-separated so
 /// individual certificates retain their `-----BEGIN/-----END` framing.
@@ -5078,20 +5088,30 @@ mod tests {
     fn concatenated_trust_bundle_has_all_expected_certs() {
         let bundle = concatenated_trust_bundle();
         let cert_count = bundle.matches("-----BEGIN CERTIFICATE-----").count();
-        // 19 (current CA) + 14 (current TSA) + 27 (ITL anchors) + 115 (ITL
-        // allowed) = 175 at time of vendoring.  If this ever needs revision
-        // after a refresh, update `trust-list/README.md` to match.
+        // 34 (current CA) + 24 (current TSA) + 27 (ITL anchors) + 115 (ITL
+        // allowed) = 200, refreshed 1 Dec 2026 (v1.3.0 A2). If this ever needs
+        // revision after a refresh, update `trust-list/README.md` to match.
         assert_eq!(
-            cert_count, 175,
-            "expected 175 certs across all four trust bundles, got {cert_count}"
+            cert_count, 200,
+            "expected 200 certs across all four trust bundles, got {cert_count}"
         );
         assert!(bundle.contains("Google C2PA Root CA G3"));
+    }
+
+    /// The fetch date is an ISO date, so the app and the API can show it.
+    #[test]
+    fn trust_list_fetch_date_is_an_iso_date() {
+        let d = trust_list_fetched();
+        assert!(
+            chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok(),
+            "FETCHED should hold YYYY-MM-DD, got {d:?}"
+        );
     }
 
     /// The trust settings must parse, and must be parsed exactly once for the
     /// process.  Identity of the returned reference is the assertion that
     /// matters: it is what proves the `OnceLock` is doing its job and the
-    /// 175 trust-list certificates are not being re-parsed on every verify.
+    /// 200 trust-list certificates are not being re-parsed on every verify.
     ///
     /// This replaced a thread-local idempotency test when c2pa-rs 0.90
     /// deprecated the thread-local settings API. The old test could only
@@ -5134,8 +5154,8 @@ mod tests {
         let anchors = of_kind(c2pa::settings::TrustListKind::Manifest);
         assert_eq!(
             count(anchors),
-            175,
-            "manifest anchor should carry all 175 vendored certs"
+            200,
+            "manifest anchor should carry all 200 vendored certs"
         );
         assert!(anchors.contains("Google C2PA Root CA G3"));
 
