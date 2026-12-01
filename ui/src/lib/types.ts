@@ -696,6 +696,9 @@ export interface Provenance {
   verificationMode: string;
   /** RFC 3339 / ISO 8601 UTC timestamp when verification completed. */
   timestampUtc: string;
+  /** Date (YYYY-MM-DD) the C2PA trust lists in this build were fetched
+   *  (v1.3.0 A2). Absent on results from earlier versions. */
+  trustListFetched?: string;
 }
 
 /** SHA-256 hashes of the ML model files loaded at verify time. Exposed as a

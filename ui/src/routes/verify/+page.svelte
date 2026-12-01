@@ -29,6 +29,7 @@
     aiCheckLead,
     basisLine,
     scoreCapLines,
+    trustListLine,
   } from '$lib/resultWording';
   import {
     buildFpPayload,
@@ -3575,6 +3576,12 @@
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
                         {REVOCATION_NOT_CHECKED}
                       </p>
+                      {#if trustListLine(result.provenance?.trustListFetched)}
+                        <!-- v1.3.0 A2 (BL-C2PA-001): how current "untrusted" is. -->
+                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-list-fetched">
+                          {trustListLine(result.provenance?.trustListFetched)}
+                        </p>
+                      {/if}
                     {/if}
 
                     <!-- L2 / L3 triggers — only shown when manifest is valid -->

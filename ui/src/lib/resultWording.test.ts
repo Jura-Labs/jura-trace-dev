@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines } from './resultWording';
+import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines, trustListLine } from './resultWording';
 
 const base = { contentType: 'image', c2paValid: null, credentialsDeclareAi: false, insufficientSignal: false };
 
@@ -67,5 +67,18 @@ describe('aiCheckLead', () => {
   });
   it('is null when the AI check did not run', () => {
     expect(aiCheckLead(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('trustListLine', () => {
+  it('gives the fetch date in words', () => {
+    expect(trustListLine('2026-12-01')).toBe(
+      'Trust list: the C2PA trust list held on this device, fetched 1 December 2026. A signer added after that date shows as not trusted.'
+    );
+  });
+  it('is null for older results or a bad value', () => {
+    expect(trustListLine(undefined)).toBeNull();
+    expect(trustListLine('')).toBeNull();
+    expect(trustListLine('soon')).toBeNull();
   });
 });

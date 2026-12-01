@@ -8,6 +8,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Current C2PA trust lists:
+
+- The C2PA trust lists are refreshed (fetched 1 December 2026, were
+  22 April): 34 signing CAs (was 19) and 24 timestamp authorities (was 14),
+  including Samsung, NETLOCK, TrustAsia, Castlabs and Encypher. Content
+  Credentials from these signers no longer show as untrusted. The frozen
+  Interim Trust List is unchanged.
+- The credentials panel and the PDF report say when the trust list was
+  fetched, and the API reports it as `provenance.trustListFetched`
+  `[schema]`, additive.
+- `scripts/refresh-trust-lists.sh` names every certificate added or
+  removed, and a weekly check fails when upstream has changed.
+
 Checks that did not finish are reported:
 
 - When a detector errors or times out, the result now names it in a new

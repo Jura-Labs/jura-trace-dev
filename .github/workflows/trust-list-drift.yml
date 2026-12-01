@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Trust-list drift check (v1.3.0 A2, BL-C2PA-001). Compares the two live
+# C2PA trust lists compiled into Trace with the upstream copies in
+# c2pa-org/conformance-public. Fails when they differ and names every
+# certificate added or removed, so the failure says what to refresh.
+# The fix is `scripts/refresh-trust-lists.sh` on a branch.
+
+name: Trust-list drift
+
+on:
+  schedule:
+    # 04:23 UTC every Monday. Off-peak; avoids the on-the-hour stampede.
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/refresh-trust-lists.sh
+      - src-tauri/trust-list/**
+      - .github/workflows/trust-list-drift.yml
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Compare with upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Compare the vendored trust lists with upstream
+        run: bash scripts/refresh-trust-lists.sh --check

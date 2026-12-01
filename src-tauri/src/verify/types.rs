@@ -49,6 +49,11 @@ pub struct Provenance {
     pub verification_mode: String,
     /// RFC 3339 / ISO 8601 UTC timestamp when verification completed.
     pub timestamp_utc: String,
+    /// Date the C2PA trust lists compiled into this build were fetched
+    /// (YYYY-MM-DD, v1.3.0 A2). A signer that joined the list later shows as
+    /// untrusted. `default` so earlier results still load.
+    #[serde(default)]
+    pub trust_list_fetched: String,
 }
 
 /// SHA-256 hashes of the ML model files loaded at verify time. Per JTV-181
@@ -460,6 +465,7 @@ mod tests {
             },
             verification_mode: "standard".to_string(),
             timestamp_utc: "2026-05-13T17:30:00Z".to_string(),
+            trust_list_fetched: "2026-12-01".into(),
         };
         let json = serde_json::to_value(&prov).expect("Provenance must serialise");
         // Camel-case per the existing API convention. Anyone changing these
@@ -486,6 +492,7 @@ mod tests {
             },
             verification_mode: "quick".to_string(),
             timestamp_utc: "2026-05-13T17:30:00Z".to_string(),
+            trust_list_fetched: "2026-12-01".into(),
         };
         let json = serde_json::to_value(&prov).expect("Provenance must serialise");
         // Without explicit None-handling, serde_json renders Option::None as

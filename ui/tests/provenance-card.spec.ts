@@ -229,6 +229,21 @@ test.describe('Provenance card — header', () => {
     await expect(line).not.toHaveClass(/cinnabar|amber/);
   });
 
+  test('says when the trust list was fetched', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).provenance = {
+      engineVersion: '1.3.0',
+      modelHashes: {},
+      verificationMode: 'standard',
+      timestampUtc: '2026-12-01T00:00:00Z',
+      trustListFetched: '2026-12-01',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('trust-list-fetched')).toContainText('fetched 1 December 2026');
+  });
+
   test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
