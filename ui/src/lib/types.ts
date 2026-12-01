@@ -608,6 +608,12 @@ export interface VerificationResult {
    */
   failedDetectors?: string[];
   /**
+   * Caps that set the trust score, each with the value it was held to
+   * (v1.3.0 A5). Empty when no cap changed the score; absent on results
+   * from before v1.3.0.
+   */
+  scoreCaps?: import('./resultWording').ScoreCap[];
+  /**
    * Filename provenance heuristics. Populated for all content types.
    * Signals: camera naming convention, screenshot, AI generator, web download,
    * edited file copy, or unknown.

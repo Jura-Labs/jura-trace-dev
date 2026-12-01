@@ -265,6 +265,37 @@ pub struct VerificationResult {
     /// results stored before v1.3.0 still load.
     #[serde(default)]
     pub failed_detectors: Vec<String>,
+    /// Caps that set the trust score (v1.3.0 A5, BL-UX-007). Each names
+    /// why the score is not higher and the value it was held to. Empty when
+    /// no cap changed the score. `default` so older results still load.
+    #[serde(default)]
+    pub score_caps: Vec<ScoreCap>,
+}
+
+/// Why a trust score was held down (v1.3.0 A5, BL-UX-007).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScoreCapKind {
+    /// Under 1 megapixel, or under 768 px on the shorter side.
+    LowResolution,
+    /// The AI checks could not tell either way.
+    DeepfakeInconclusive,
+    /// The AI checks found patterns often seen in AI images.
+    DeepfakeSynthetic,
+    /// Two regional checks both found signs of editing.
+    CompositeEvidence,
+    /// The file's own metadata says it was made with AI.
+    SelfDeclaredAi,
+    /// The file's own metadata says parts of it were made with AI.
+    SelfDeclaredComposite,
+}
+
+/// One cap on the trust score, with the value (0.0 to 1.0) it held the score to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoreCap {
+    pub kind: ScoreCapKind,
+    pub value: f64,
 }
 
 /// The API's `degraded` rule, in one place (v1.3.0 A5).
@@ -398,6 +429,7 @@ mod tests {
             pdf_provenance: None,
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
+            score_caps: Vec::new(),
         };
         let json = serde_json::to_string(&result).unwrap();
         assert!(

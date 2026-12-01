@@ -32,6 +32,26 @@ A failed Content Credential caps the verdict:
   `credentialPartlyUnsigned` `[schema]`. Files with no credentials, or with
   valid ones from a signer not on the trust list, are not affected.
 
+Results say what they rest on:
+
+- Under the headline, a line says what the verdict is based on: Content
+  Credentials, or our statistical checks only.
+- When a cap holds the score down, the result says which one and why, for
+  example "Capped at 55 because this image is small". The result leads with
+  the AI check's own finding, so two images held to the same score read
+  differently. New `scoreCaps` field in the API `[schema]`, additive, also
+  printed by the `jura` CLI and the PDF report. The cap values are
+  unchanged.
+- When the AI checks alone point to AI, the result says this is a
+  statistical signal, not proof.
+- "No Content Credentials attached" now explains that most images have
+  none, real or AI-made, so their absence tells you nothing either way. In
+  the app, the help page and the PDF.
+- The credentials panel says revocation is not checked, as information,
+  not a warning.
+- The headline now always agrees with the badge. A result in the Uncertain
+  band could say "Low Trust" above a "Review" badge.
+
 User group:
 
 - Using Jura Trace in your organisation? Join the user group and tell us

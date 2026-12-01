@@ -24,6 +24,13 @@
   import { createBlobTracker } from '$lib/blob';
   import { failedDetectorsNote } from '$lib/failedDetectors';
   import {
+    NO_CREDENTIALS_NOTE,
+    REVOCATION_NOT_CHECKED,
+    aiCheckLead,
+    basisLine,
+    scoreCapLines,
+  } from '$lib/resultWording';
+  import {
     buildFpPayload,
     openFpMailto,
     copyFpReport,
@@ -437,18 +444,40 @@
     return '#78756D';
   });
 
+  // v1.3.0 A5: the headline follows the band, so it always agrees with the
+  // badge and the ring. It used to say "Low Trust" whenever the AI checks
+  // said synthetic, even when the band (and badge) was Uncertain / Review.
   const trustLabelText = $derived(() => {
     if (insufficientSignal()) return 'Inconclusive';
-    if (hasUncertainDeepfake) {
-      if (result?.deepfakeResult?.verdictLevel === 'synthetic') return 'Low Trust';
-      return 'Uncertain';
-    }
     const lv = trustLevel();
     if (lv === 'high') return 'High Trust';
-    if (lv === 'medium') return 'Moderate Trust';
+    if (lv === 'medium') return hasUncertainDeepfake ? 'Uncertain' : 'Moderate Trust';
     if (lv === 'low') return 'Low Trust';
+    if (lv === 'inconclusive') return 'Inconclusive';
     return '';
   });
+
+  // v1.3.0 A5 (BL-CLAIM-007): what the verdict rests on.
+  const verdictBasis = $derived(() =>
+    result
+      ? basisLine({
+          contentType: result.contentType,
+          c2paValid: result.c2paValid,
+          credentialsDeclareAi: c2paDigitalSourceType() === 'Trained algorithmic media',
+          insufficientSignal: insufficientSignal(),
+          scoreCaps: result.scoreCaps,
+        })
+      : null
+  );
+
+  // v1.3.0 A5 (BL-UX-007): why a capped score is not higher, led by the AI
+  // check's own finding so two images held to the same score read differently.
+  const capLines = $derived(() => scoreCapLines(result?.scoreCaps));
+  const capLead = $derived(() =>
+    capLines().length > 0 && !aiDetectionSuppressed
+      ? aiCheckLead(result?.deepfakeResult?.verdictLevel, result?.deepfakeResult?.confidence)
+      : null
+  );
 
   const verdictBadgeClass = $derived(() => {
     const lv = trustLevel();
@@ -1049,7 +1078,7 @@
       const singleSyn = gbmSyn || clipSyn;
       const singleAuth = gbmAuth || clipAuth;
       if (singleSyn) {
-        return 'One AI check ran and identified characteristics consistent with AI-generated content. Cross-checking with a second detector was unavailable.';
+        return 'One AI check found patterns often seen in AI images. The second check was not available. This is a statistical signal, not proof.';
       }
       if (singleAuth) {
         return 'One AI check ran and indicates this is consistent with a real photograph. Cross-checking with a second detector was unavailable.';
@@ -1057,13 +1086,13 @@
       return 'One AI check ran with an inconclusive result. Cross-checking with a second detector was unavailable.';
     }
     if (gbmSyn && clipSyn) {
-      return 'Both AI checks identified characteristics consistent with AI-generated content.';
+      return 'Both AI checks found patterns often seen in AI images. This is a statistical signal, not proof. Look for other evidence before relying on it.';
     }
     if (gbmAuth && clipAuth) {
       return 'Both AI checks indicate this is consistent with a real photograph.';
     }
     if (gbmSyn !== clipSyn) {
-      return 'AI checks disagree — one detector flagged synthetic features, the other did not. Treat the result as inconclusive and inspect the per-detector evidence below.';
+      return 'AI checks disagree. One found patterns often seen in AI images, the other did not. Treat the result as inconclusive and look at each check below.';
     }
     return 'AI checks ran with mixed or inconclusive results. Inspect the per-detector evidence below.';
   });
@@ -2744,6 +2773,18 @@
             Jura Trace gives you a second opinion, not a verdict. Use it alongside your other verification steps.
           </p>
 
+          {#if verdictBasis()}
+            <p class="text-xs text-obsidian/80 dark:text-quartz/80 mb-2" data-testid="verdict-basis">{verdictBasis()}</p>
+          {/if}
+
+          {#if capLines().length > 0}
+            <!-- v1.3.0 A5 (BL-UX-007): information, not a warning colour. -->
+            <div class="text-xs text-obsidian/80 dark:text-quartz/80 mb-2 space-y-0.5" data-testid="score-caps">
+              {#if capLead()}<p class="font-medium">{capLead()}</p>{/if}
+              {#each capLines() as line (line)}<p>{line}</p>{/each}
+            </div>
+          {/if}
+
           <p class="text-sm muted-help mb-3">
             {fileName}{#if imageDimensions()} · {imageDimensions()}{/if}
           </p>
@@ -3525,7 +3566,14 @@
                       </p>
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-                        No Content Credentials attached.
+                        No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
+                      </p>
+                    {/if}
+
+                    {#if result.c2paValid === true || result.c2paValid === false}
+                      <!-- v1.3.0 A5 (BL-UX-005): information, not a warning. -->
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
+                        {REVOCATION_NOT_CHECKED}
                       </p>
                     {/if}
 

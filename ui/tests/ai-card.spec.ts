@@ -315,7 +315,7 @@ test.describe('AI card — verdict sentence', () => {
     const sentence = page.locator('[data-testid="ai-verdict-sentence"]');
     await expect(sentence).toBeVisible();
     await expect(sentence).toContainText(
-      /Both AI checks identified characteristics consistent with AI-generated content/,
+      /Both AI checks found patterns often seen in AI images\. This is a statistical signal, not proof\./,
     );
   });
 
@@ -810,8 +810,73 @@ test.describe('Headline verdict — AI detection suppressed', () => {
     await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Moderate Trust\./);
   });
 
-  test('a synthetic deepfake verdict still reads Low Trust when not suppressed', async ({ page }) => {
+  // v1.3.0 A5: the headline follows the band even when the AI checks say
+  // synthetic, so it agrees with the "Review" badge. It used to read
+  // "Low Trust" here.
+  test('a synthetic deepfake verdict in the uncertain band reads Uncertain', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(true));
-    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Low Trust\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Uncertain\./);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────
+// What the result rests on, and why a score was capped (v1.3.0 A5)
+// ──────────────────────────────────────────────────────────────────
+
+test.describe('Result wording — basis and score caps', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('jura-onboarded', 'true');
+      localStorage.setItem('jura-setup-complete', 'true');
+    });
+  });
+
+  function capped(verdictLevel: 'authentic' | 'inconclusive'): MockVerificationResult {
+    const r = baseResult();
+    r.overallTrust = 0.55;
+    r.verdict = {
+      band: 'uncertain',
+      score: 0.55,
+      ceilingApplied: null,
+      bandBoundaries: { trusted: 0.7, uncertain: 0.4 },
+    };
+    r.detectorsRun = ['ela', 'deepfake', 'exif_anomaly', 'c2pa'];
+    r.deepfakeResult = gbmFixture({ verdictLevel, confidence: verdictLevel === 'authentic' ? 'high' : 'low' });
+    (r as any).scoreCaps =
+      verdictLevel === 'authentic'
+        ? [{ kind: 'lowResolution', value: 0.55 }]
+        : [
+            { kind: 'lowResolution', value: 0.55 },
+            { kind: 'deepfakeInconclusive', value: 0.55 },
+          ];
+    return r;
+  }
+
+  test('names the basis and says why the score was capped', async ({ page }) => {
+    await injectAndOpenAiCard(page, capped('inconclusive'));
+    await expect(page.getByTestId('verdict-basis')).toHaveText(
+      'Based on our statistical checks only. No Content Credentials were found.'
+    );
+    const caps = page.getByTestId('score-caps');
+    await expect(caps).toContainText('AI check: could not tell');
+    await expect(caps).toContainText('Capped at 55 because this image is small');
+    await expect(caps).toContainText('Capped at 55 because the AI checks could not tell either way.');
+  });
+
+  test('two images held to 55 read differently', async ({ page }) => {
+    await injectAndOpenAiCard(page, capped('authentic'));
+    const caps = page.getByTestId('score-caps');
+    await expect(caps).toContainText('AI check: looks like a camera photo (high confidence)');
+    await expect(caps).not.toContainText('could not tell');
+  });
+
+  test('no cap block when nothing capped the score', async ({ page }) => {
+    const r = baseResult();
+    r.detectorsRun = ['ela', 'deepfake', 'exif_anomaly', 'c2pa'];
+    r.deepfakeResult = gbmFixture({ verdictLevel: 'authentic' });
+    await injectAndOpenAiCard(page, r);
+    await expect(page.getByTestId('score-caps')).toHaveCount(0);
   });
 });

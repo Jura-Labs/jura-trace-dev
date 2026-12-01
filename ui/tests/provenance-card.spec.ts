@@ -217,6 +217,18 @@ test.describe('Provenance card — header', () => {
     await expect(header).toContainText('Pass');
   });
 
+  test('says revocation was not checked, without a warning colour', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    await injectAndOpenProvenanceCard(page, r);
+    const line = page.getByTestId('revocation-not-checked');
+    await expect(line).toHaveText(
+      'Revocation: not checked. Jura Trace does not contact certificate authorities.'
+    );
+    await expect(line).not.toHaveClass(/cinnabar|amber/);
+  });
+
   test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({

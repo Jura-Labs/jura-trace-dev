@@ -116,6 +116,8 @@ pub(crate) const SELF_DECLARED_AI_CEILING: f64 = 0.25;
 /// Matches [`COMPOSITE_EVIDENCE_CAP`] numerically but represents a distinct condition.
 pub(crate) const SELF_DECLARED_COMPOSITE_CEILING: f64 = 0.55;
 
+use super::types::{ScoreCap, ScoreCapKind};
+
 /// Compute overall trust from individual forensic scores.
 ///
 /// Uses a concordance-aware formula:
@@ -132,8 +134,64 @@ pub(crate) const SELF_DECLARED_COMPOSITE_CEILING: f64 = 0.55;
 ///   splice boundary) each contribute their own weighted score. When 2 or more
 ///   of the four regional detectors are suspicious (score > 0.5) simultaneously,
 ///   total trust is capped at 0.55 to reflect the convergence of evidence.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn compute_trust(
+    ela_score: Option<f64>,
+    noise_score: Option<f64>,
+    copy_move_score: Option<f64>,
+    deepfake_score: Option<f64>,
+    deepfake_confidence: Option<&str>,
+    deepfake_verdict: Option<&str>,
+    exif_trust: f64,
+    c2pa_valid: Option<bool>,
+    segmented_ela_score: Option<f64>,
+    _shadow_consistency_score: Option<f64>,
+    colour_temperature_score: Option<f64>,
+    _splice_boundary_score: Option<f64>,
+    ai_declared_by_c2pa: bool,
+    jpeg_ghost_score: Option<f64>,
+    jpeg_quality_estimate: Option<u8>,
+    content_type_category: Option<&str>,
+    ai_detection_suitable: bool,
+    ai_declared_by_xmp: bool,
+    ai_declared_composite: bool,
+    image_width: Option<u32>,
+    image_height: Option<u32>,
+) -> f64 {
+    compute_trust_with_caps(
+        ela_score,
+        noise_score,
+        copy_move_score,
+        deepfake_score,
+        deepfake_confidence,
+        deepfake_verdict,
+        exif_trust,
+        c2pa_valid,
+        segmented_ela_score,
+        _shadow_consistency_score,
+        colour_temperature_score,
+        _splice_boundary_score,
+        ai_declared_by_c2pa,
+        jpeg_ghost_score,
+        jpeg_quality_estimate,
+        content_type_category,
+        ai_detection_suitable,
+        ai_declared_by_xmp,
+        ai_declared_composite,
+        image_width,
+        image_height,
+    )
+    .0
+}
+
+/// [`compute_trust`], plus the caps that set the final score (v1.3.0 A5,
+/// BL-UX-007). A cap is listed only when it is below the score the image
+/// would otherwise have had and equals the final score, so the list says
+/// exactly why the score is not higher. Two caps at the same value are both
+/// listed. Empty when no cap changed the score.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_trust_with_caps(
     ela_score: Option<f64>,
     noise_score: Option<f64>,
     copy_move_score: Option<f64>,
@@ -211,7 +269,7 @@ pub(crate) fn compute_trust(
     // documents) — cap is skipped.
     image_width: Option<u32>,
     image_height: Option<u32>,
-) -> f64 {
+) -> (f64, Vec<ScoreCap>) {
     // ── AI-detection suppression ─────────────────────────────────────
     // Screenshots and documents cause systematic false positives in the
     // deepfake GBM and CLIP probe because both models were trained
@@ -485,7 +543,29 @@ pub(crate) fn compute_trust(
     } else {
         1.0
     };
-    result.min(self_declared_ceiling)
+    let final_score = result.min(self_declared_ceiling);
+
+    let deepfake_kind = if effective_deepfake_verdict == Some("synthetic") {
+        ScoreCapKind::DeepfakeSynthetic
+    } else {
+        ScoreCapKind::DeepfakeInconclusive
+    };
+    let self_declared_kind = if ai_declared {
+        ScoreCapKind::SelfDeclaredAi
+    } else {
+        ScoreCapKind::SelfDeclaredComposite
+    };
+    let caps = [
+        (ScoreCapKind::LowResolution, low_resolution_cap),
+        (deepfake_kind, verdict_ceiling),
+        (ScoreCapKind::CompositeEvidence, regional_cap),
+        (self_declared_kind, self_declared_ceiling),
+    ]
+    .into_iter()
+    .filter(|(_, v)| *v < 1.0 && *v < base_trust && (*v - final_score).abs() < 1e-9)
+    .map(|(kind, value)| ScoreCap { kind, value })
+    .collect();
+    (final_score, caps)
 }
 
 /// Trust score for non-analysable content types (PDFs, documents).
@@ -2035,5 +2115,129 @@ mod tests {
             0.50,
             "Document with no C2PA data should yield 0.50"
         );
+    }
+
+    // ── Score caps reported (v1.3.0 A5, BL-UX-007) ────────────────────
+
+    /// Clean signals with a chosen deepfake verdict, size and declarations.
+    fn caps_for(
+        verdict: Option<&str>,
+        confidence: Option<&str>,
+        size: Option<(u32, u32)>,
+        ai_declared: bool,
+        composite: bool,
+    ) -> (f64, Vec<ScoreCapKind>) {
+        let (score, caps) = compute_trust_with_caps(
+            Some(0.05),
+            Some(0.05),
+            Some(0.05),
+            Some(0.1),
+            confidence,
+            verdict,
+            0.9,
+            None,
+            None,
+            None,
+            None,
+            None,
+            ai_declared,
+            None,
+            None,
+            None,
+            true,
+            false,
+            composite,
+            size.map(|s| s.0),
+            size.map(|s| s.1),
+        );
+        (score, caps.into_iter().map(|c| c.kind).collect())
+    }
+
+    #[test]
+    fn no_caps_reported_for_a_large_clean_image() {
+        let (score, caps) = caps_for(
+            Some("authentic"),
+            Some("high"),
+            Some((4000, 3000)),
+            false,
+            false,
+        );
+        assert!(score > 0.55, "expected an uncapped score, got {score}");
+        assert!(caps.is_empty(), "{caps:?}");
+    }
+
+    #[test]
+    fn small_image_reports_the_low_resolution_cap() {
+        let (score, caps) = caps_for(
+            Some("authentic"),
+            Some("high"),
+            Some((700, 438)),
+            false,
+            false,
+        );
+        assert!((score - LOW_RESOLUTION_CAP).abs() < 1e-9);
+        assert_eq!(caps, vec![ScoreCapKind::LowResolution]);
+    }
+
+    #[test]
+    fn two_caps_at_the_same_value_are_both_reported() {
+        let (_, caps) = caps_for(
+            Some("inconclusive"),
+            Some("low"),
+            Some((700, 438)),
+            false,
+            false,
+        );
+        assert_eq!(
+            caps,
+            vec![
+                ScoreCapKind::LowResolution,
+                ScoreCapKind::DeepfakeInconclusive
+            ]
+        );
+    }
+
+    #[test]
+    fn only_the_cap_that_sets_the_score_is_reported() {
+        // Small and synthetic: 0.25 wins, so the 0.55 size cap is not the reason.
+        let (score, caps) = caps_for(
+            Some("synthetic"),
+            Some("high"),
+            Some((700, 438)),
+            false,
+            false,
+        );
+        assert!((score - VERDICT_CEILING_SYNTHETIC_HIGH).abs() < 1e-9);
+        assert_eq!(caps, vec![ScoreCapKind::DeepfakeSynthetic]);
+    }
+
+    #[test]
+    fn self_declared_caps_are_named() {
+        let (_, caps) = caps_for(
+            Some("authentic"),
+            Some("high"),
+            Some((4000, 3000)),
+            true,
+            false,
+        );
+        assert_eq!(caps, vec![ScoreCapKind::SelfDeclaredAi]);
+        let (_, caps) = caps_for(
+            Some("authentic"),
+            Some("high"),
+            Some((4000, 3000)),
+            false,
+            true,
+        );
+        assert_eq!(caps, vec![ScoreCapKind::SelfDeclaredComposite]);
+    }
+
+    #[test]
+    fn score_caps_serialise_in_camel_case() {
+        let json = serde_json::to_string(&ScoreCap {
+            kind: ScoreCapKind::LowResolution,
+            value: 0.55,
+        })
+        .unwrap();
+        assert_eq!(json, r#"{"kind":"lowResolution","value":0.55}"#);
     }
 }

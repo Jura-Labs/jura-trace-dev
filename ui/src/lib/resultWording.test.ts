@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines } from './resultWording';
+
+const base = { contentType: 'image', c2paValid: null, credentialsDeclareAi: false, insufficientSignal: false };
+
+describe('basisLine', () => {
+  it('names the statistical checks when there are no credentials', () => {
+    expect(basisLine(base)).toBe(
+      'Based on our statistical checks only. No Content Credentials were found.'
+    );
+  });
+  it('names credentials when they are valid', () => {
+    expect(basisLine({ ...base, c2paValid: true })).toBe(
+      'Based on Content Credentials and our statistical checks.'
+    );
+  });
+  it('rests on the credentials when they declare AI', () => {
+    expect(basisLine({ ...base, c2paValid: true, credentialsDeclareAi: true })).toBe(
+      'Based on Content Credentials: they say this was made with an AI tool.'
+    );
+  });
+  it('never says statistical checks only when the file declares AI itself', () => {
+    expect(
+      basisLine({ ...base, scoreCaps: [{ kind: 'selfDeclaredAi', value: 0.25 }] })
+    ).toBe("Based on the file's own metadata: it says this was made with an AI tool.");
+    expect(
+      basisLine({ ...base, scoreCaps: [{ kind: 'selfDeclaredComposite', value: 0.55 }] })
+    ).toMatch(/^Based on the file's own metadata: it says parts/);
+  });
+  it('says when credentials failed', () => {
+    expect(basisLine({ ...base, c2paValid: false })).toMatch(/did not pass validation/);
+  });
+  it('is absent for non-images and for insufficient signal', () => {
+    expect(basisLine({ ...base, contentType: 'document' })).toBeNull();
+    expect(basisLine({ ...base, insufficientSignal: true })).toBeNull();
+  });
+});
+
+describe('scoreCapLine', () => {
+  it('gives the value as a whole number and the reason', () => {
+    expect(scoreCapLine({ kind: 'lowResolution', value: 0.55 })).toBe(
+      'Capped at 55 because this image is small (under 1 megapixel, or under 768 pixels on its shorter side). Jura Trace does not give a small image a high score.'
+    );
+    expect(scoreCapLine({ kind: 'deepfakeSynthetic', value: 0.35 })).toBe(
+      'Capped at 35 because the AI checks found patterns often seen in AI images.'
+    );
+  });
+  it('is empty when nothing was capped', () => {
+    expect(scoreCapLines(undefined)).toEqual([]);
+    expect(scoreCapLines([])).toEqual([]);
+  });
+  it('keeps every reason when two caps set the score', () => {
+    expect(
+      scoreCapLines([
+        { kind: 'lowResolution', value: 0.55 },
+        { kind: 'deepfakeInconclusive', value: 0.55 },
+      ])
+    ).toHaveLength(2);
+  });
+});
+
+describe('aiCheckLead', () => {
+  it('reads differently for two images held to the same score', () => {
+    expect(aiCheckLead('authentic', 'high')).toBe('AI check: looks like a camera photo (high confidence)');
+    expect(aiCheckLead('inconclusive', 'low')).toBe('AI check: could not tell');
+  });
+  it('is null when the AI check did not run', () => {
+    expect(aiCheckLead(undefined, undefined)).toBeNull();
+  });
+});

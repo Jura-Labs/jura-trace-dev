@@ -520,6 +520,15 @@
         timestamp, and whether the content hash is valid. A hash mismatch is shown in red
         and means the file has been modified after signing.
       </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
+        If the panel says no Content Credentials are attached, that is normal. Most images
+        have none, real or AI-made. Credentials are often removed when an image is shared,
+        so their absence tells you nothing either way.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
+        Revocation is not checked. Jura Trace does not contact certificate authorities, so it
+        cannot tell whether a signing certificate was withdrawn after it was issued.
+      </p>
     </div>
 
     <div>

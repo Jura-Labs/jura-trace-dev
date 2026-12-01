@@ -61,6 +61,21 @@ pub fn judge(
 }
 
 /// What a ceiling means, in a line.
+/// Plain reason for a `scoreCaps` entry. Unknown kinds print as they are.
+fn score_cap_reason(kind: &str) -> String {
+    match kind {
+        "lowResolution" => "small image, under 1 megapixel or 768 px on the shorter side".into(),
+        "deepfakeInconclusive" => "the AI checks could not tell either way".into(),
+        "deepfakeSynthetic" => "the AI checks found patterns often seen in AI images".into(),
+        "compositeEvidence" => "two regional checks both found signs of editing".into(),
+        "selfDeclaredAi" => "the file's own metadata says it was made with AI".into(),
+        "selfDeclaredComposite" => {
+            "the file's own metadata says parts of it were made or changed with AI".into()
+        }
+        other => other.into(),
+    }
+}
+
 fn ceiling_note(ceiling: &str) -> String {
     match ceiling {
         "insufficientSignal" => "inconclusive: the core image detectors did not run".to_string(),
@@ -123,6 +138,20 @@ pub fn text(label: &str, body: &Value) -> String {
     }
     if let Some(c) = s("/verdict/ceilingApplied") {
         line("note", ceiling_note(c));
+    }
+    // v1.3.0 A5 (BL-UX-007): why a capped score is not higher.
+    for cap in data
+        .get("scoreCaps")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let (Some(kind), Some(value)) = (
+            cap.get("kind").and_then(Value::as_str),
+            cap.get("value").and_then(Value::as_f64),
+        ) {
+            line("capped", format!("{value:.2} ({})", score_cap_reason(kind)));
+        }
     }
     if body.get("degraded").and_then(Value::as_bool) == Some(true) {
         line("degraded", "some analysis services were unavailable".into());
@@ -237,6 +266,20 @@ mod tests {
             t.contains("not checked  segmented_ela, dct (did not finish)"),
             "{t}"
         );
+    }
+
+    #[test]
+    fn text_says_why_a_score_was_capped() {
+        let b = json!({
+            "data": {
+                "overallTrust": 0.55,
+                "verdict": { "band": "uncertain", "score": 0.55, "ceilingApplied": null },
+                "scoreCaps": [{ "kind": "lowResolution", "value": 0.55 }]
+            },
+            "apiVersion": "1.0", "degraded": false
+        });
+        let t = text("small.jpg", &b);
+        assert!(t.contains("0.55 (small image, under 1 megapixel"), "{t}");
     }
 
     #[test]
