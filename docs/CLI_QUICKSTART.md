@@ -158,11 +158,15 @@ file failed.
 ## Signing
 
 ```bash
-jura sign photo.jpg --creator "Ada Lovelace" --license CC-BY-4.0
+jura sign photo.jpg --creator "Ada Lovelace" --made-with capture --license CC-BY-4.0
 ```
 
 adds Content Credentials naming you as the creator and writes
-`photo_signed.jpg` beside the original, which is left unchanged. If Jura
+`photo_signed.jpg` beside the original, which is left unchanged.
+`--made-with` is required and says how the file was made: `capture` (a
+camera or scanner), `digital-creation` (people using software, without AI),
+`ai-assisted` or `ai-generated`. For the two AI choices, `--model "Adobe
+Firefly"` names the tool. If Jura
 Trace is in Standard network mode and nobody has chosen whether signatures
 carry a trusted timestamp (which means a request to a timestamp server), add
 `--timestamp` or `--no-timestamp`.

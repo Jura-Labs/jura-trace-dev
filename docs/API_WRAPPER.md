@@ -794,7 +794,7 @@ jura auth set-key -                         # store a key in the OS keyring, rea
 jura auth show-key                          # which key, from where, masked
 jura auth status                            # does the server accept it
 jura auth clear-key
-jura sign photo.jpg --creator "Ada Lovelace" --license CC-BY-4.0
+jura sign photo.jpg --creator "Ada Lovelace" --made-with capture --license CC-BY-4.0
 ```
 
 **Where the address and key come from**, first match wins:
@@ -821,7 +821,9 @@ API body exactly as `--format json` would print it, or
 came back. `exit` is that input's own code from the table below; the process
 exits with the rule for several files.
 
-**Signing.** `jura sign <file> --creator <name>` adds Content Credentials
+**Signing.** `jura sign <file> --creator <name> --made-with <how>` (how:
+`capture`, `digital-creation`, `ai-assisted` or `ai-generated`, with an
+optional `--model` for the AI choices) adds Content Credentials
 through `POST /api/v1/protect/sign` and writes the signed copy beside the
 original as `<name>_signed.<ext>` (or `--output`). It never replaces an
 existing file without `--force`. In Standard network mode with nobody asked,

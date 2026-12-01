@@ -112,7 +112,8 @@ Saying how a file was made:
   camera capture, including scans and work made with AI.
 - **API change:** `POST /api/v1/protect/sign` needs a `made_with` field
   (`capture`, `digital_creation`, `ai_assisted` or `ai_generated`), with
-  an optional `model`. Without it the route refuses with `400`.
+  an optional `model`. Without it the route refuses with `400`. `jura sign`
+  takes the same answer as `--made-with` (and `--model`), and needs it.
 - The AI training permission is written under its current label,
   `cawg.training-mining` (CAWG 1.1). The old `c2pa.training-mining` was
   removed from C2PA in version 2.0. Verify reads both.

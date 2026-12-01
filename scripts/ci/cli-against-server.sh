@@ -108,8 +108,8 @@ JURA_API_URL="http://127.0.0.1:$(free_port)" expect 2 "nothing listening" verify
 # asked, so the signature must be made with --no-timestamp and nothing goes
 # to a timestamp server; the copy must then carry Content Credentials.
 printf '{"mode":"standard"}' > "$(dirname "$DB1")/network_mode.json"
-expect 1 "sign with the timestamp question unanswered" sign "$FIXTURE" --creator "CI" -o "$W/signed.jpg"
-expect 0 "sign without a timestamp" sign "$FIXTURE" --creator "CI" --no-timestamp -o "$W/signed.jpg"
+expect 1 "sign with the timestamp question unanswered" sign "$FIXTURE" --creator "CI" --made-with capture -o "$W/signed.jpg"
+expect 0 "sign without a timestamp" sign "$FIXTURE" --creator "CI" --made-with capture --no-timestamp -o "$W/signed.jpg"
 expect 0 "verify the signed copy" verify "$W/signed.jpg" --mode quick --format json --compact
 if python3 -c 'import json,sys; b=json.load(open(sys.argv[1])); m=b["data"]["c2paManifest"]; assert m and m["assertions"], m' "$W/out"; then
   PASS=$((PASS + 1)); echo "PASS  the signed copy carries a C2PA manifest"
