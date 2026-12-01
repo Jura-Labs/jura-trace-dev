@@ -95,6 +95,10 @@ pub struct VerdictInputs<'a> {
     pub c2pa_manifest: Option<&'a c2pa::ManifestInfo>,
     pub c2pa_chain: Option<&'a c2pa::ManifestChain>,
     pub deepfake_result: Option<&'a sidecar::DeepfakeResult>,
+    /// False for screenshots and documents, where the AI check is
+    /// unreliable and is already left out of the score (BL-SILENT-002).
+    /// Its verdict then does not cap the band either (Paul, 1 Dec 2026).
+    pub ai_detection_suitable: bool,
 }
 
 pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
@@ -118,6 +122,7 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
     } else {
         let deepfake_verdict = i
             .deepfake_result
+            .filter(|_| i.ai_detection_suitable)
             .and_then(|d| d.verdict_level.as_deref())
             .unwrap_or("");
         match (raw, deepfake_verdict) {
@@ -315,6 +320,7 @@ mod tests {
             c2pa_manifest: None,
             c2pa_chain: None,
             deepfake_result: None,
+            ai_detection_suitable: true,
         }
     }
 
@@ -419,6 +425,22 @@ mod tests {
         i.exif_analysis = Some(&makernote);
         i.deepfake_result = Some(&d);
         assert_eq!(compute_verdict(&i).band, Band::Trusted);
+
+        // On a screenshot or document the AI check is left out of the
+        // score, so its verdict does not cap the band either.
+        for level in ["inconclusive", "synthetic"] {
+            let d = deepfake(level);
+            let mut i = inputs(0.8, IMAGE_RUN);
+            i.exif_analysis = Some(&makernote);
+            i.deepfake_result = Some(&d);
+            i.ai_detection_suitable = false;
+            let v = compute_verdict(&i);
+            assert_eq!(
+                (v.band, v.ceiling_applied),
+                (Band::Trusted, None),
+                "{level}"
+            );
+        }
 
         // A synthetic verdict does not push a low score anywhere.
         let d = deepfake("synthetic");

@@ -1600,6 +1600,7 @@ pub fn verify_content_inner(
         c2pa_manifest: c2pa_manifest.as_ref(),
         c2pa_chain: c2pa_chain.as_ref(),
         deepfake_result: deepfake_result.as_ref(),
+        ai_detection_suitable,
     });
 
     Ok(VerificationResult {

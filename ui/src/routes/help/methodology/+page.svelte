@@ -256,7 +256,10 @@
       or a document, the AI-detection result is set to neutral (no opinion) in
       the score, and the AI-detection cap (step 5) does not apply, because both
       AI models were trained on photographs only. This took effect in v1.2.0,
-      when a fault that classed every image as a photograph was fixed.
+      when a fault that classed every image as a photograph was fixed. From
+      v1.3.0 the AI-detection result does not move the band either: a
+      screenshot scoring 70% or more is no longer held to Uncertain because
+      the AI check was inconclusive.
     </p>
 
     <p class="text-xs muted-help mb-6 italic">

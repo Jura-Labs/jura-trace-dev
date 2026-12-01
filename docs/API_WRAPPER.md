@@ -559,8 +559,8 @@ simply the score's band, and otherwise says why it is not:
 | `noPositiveAuthenticitySignal` | The score alone would be `trusted`, but nothing positive supports it: no camera MakerNote, no recognised camera make and model with clean EXIF, and no valid Content Credentials that count. Valid credentials count when they declare no `digitalSourceType`, or declare only camera captures (`digitalCapture`, `computationalCapture`); any other declared type, in any manifest of the chain, stops them counting |
 | `credentialRejected` | **(v1.3.0)** The score alone would be `trusted`, but the file's own Content Credentials failed validation (`c2paValid` is `false`). An untrusted signer is not a failure. Applies whatever the other detectors found |
 | `credentialPartlyUnsigned` | **(v1.3.0)** The score alone would be `trusted`, but the file's own Content Credentials leave part of the file outside the signature (`c2paManifest.unsignedBytes` is set). Applies whatever the other detectors found |
-| `deepfakeInconclusive` | The score alone would be `trusted`, but the deepfake detector was inconclusive |
-| `deepfakeSynthetic` | The score alone would be `trusted`, but the deepfake detector judged the image synthetic |
+| `deepfakeInconclusive` | The score alone would be `trusted`, but the deepfake detector was inconclusive. **(v1.3.0)** Not applied to screenshots and documents (`contentTypeResult.aiDetectionSuitable` is `false`) |
+| `deepfakeSynthetic` | The score alone would be `trusted`, but the deepfake detector judged the image synthetic. **(v1.3.0)** Not applied to screenshots and documents |
 
 A ceiling only ever lowers `trusted` to `uncertain`, or replaces the band
 with `inconclusive`. Do not band `overallTrust` yourself: a score of 0.82 can
