@@ -358,6 +358,34 @@ fn make_thumbnail(image_bytes: &[u8]) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
+/// A register entry with the soft binding to sign into its marked copy.
+pub type Binding = (
+    crate::db::WatermarkRegisterEntry,
+    crate::c2pa::SoftBindingValue,
+);
+
+/// Whether a file could be a marked copy at all: marked copies are only
+/// ever written as JPEG or PNG. Saves hashing videos and other large files
+/// that cannot match.
+pub fn could_be_marked_copy(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| matches!(e.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png"))
+        .unwrap_or(false)
+}
+
+/// SHA-256 of a file, lowercase hex, read in chunks.
+pub fn sha256_file(path: &Path) -> std::io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hasher)?;
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
 /// The register entry and soft binding for a file about to be signed, when
 /// it is a marked copy this install made. Found by the SHA-256 of the exact
 /// bytes, so a mark is only written into credentials that cover the pixels
@@ -366,35 +394,22 @@ fn make_thumbnail(image_bytes: &[u8]) -> Option<Vec<u8>> {
 pub fn binding_for_file(
     db: &crate::db::Database,
     path: &Path,
-) -> Result<
-    Option<(
-        crate::db::WatermarkRegisterEntry,
-        crate::c2pa::SoftBindingValue,
-    )>,
-    crate::error::AppError,
-> {
-    let bytes = std::fs::read(path)
+) -> Result<Option<Binding>, crate::error::AppError> {
+    if !could_be_marked_copy(path) {
+        return Ok(None);
+    }
+    let sha = sha256_file(path)
         .map_err(|_| crate::error::AppError::FileSystem("Source file not readable".into()))?;
-    binding_for_bytes(db, &bytes)
+    Ok(binding_for_sha256(db, &sha)?)
 }
 
-/// [`binding_for_file`] for bytes already in memory (the REST sign route).
-pub fn binding_for_bytes(
+/// [`binding_for_file`] from a hash already computed, so a caller can hash
+/// before it takes a lock.
+pub fn binding_for_sha256(
     db: &crate::db::Database,
-    bytes: &[u8],
-) -> Result<
-    Option<(
-        crate::db::WatermarkRegisterEntry,
-        crate::c2pa::SoftBindingValue,
-    )>,
-    crate::error::AppError,
-> {
-    use sha2::{Digest, Sha256};
-    let sha: String = Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let Some(entry) = db.find_watermark_by_marked_sha256(&sha)? else {
+    sha: &str,
+) -> rusqlite::Result<Option<Binding>> {
+    let Some(entry) = db.find_watermark_by_marked_sha256(sha)? else {
         return Ok(None);
     };
     let Some(id) = MarkId::from_hex(&entry.mark_id) else {

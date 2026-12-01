@@ -627,6 +627,17 @@ pub async fn protect_sign(
             .map_err(|e| ApiError::internal(format!("Failed to remove output temp: {e}")))?;
         let out_path = out_path.to_path_buf();
 
+        // An upload that could be a marked copy is hashed before the state
+        // lock is taken, so a large file does not hold up other calls.
+        let upload_sha = if crate::watermark::could_be_marked_copy(&src_path) {
+            Some(
+                crate::watermark::sha256_file(&src_path)
+                    .map_err(|e| ApiError::internal(format!("Failed to read upload: {e}")))?,
+            )
+        } else {
+            None
+        };
+
         // Acquire state to get the data directory for certificate storage.
         let guard = state
             .lock()
@@ -640,8 +651,12 @@ pub async fn protect_sign(
             .to_path_buf();
         // An upload that is byte for byte a marked copy this install made
         // gets the watermark into its credentials, as in the app.
-        let watermark = crate::watermark::binding_for_file(&guard.db, &src_path)
-            .map_err(|e| ApiError::internal(format!("Watermark register lookup failed: {e:?}")))?;
+        let watermark = match &upload_sha {
+            Some(sha) => crate::watermark::binding_for_sha256(&guard.db, sha).map_err(|e| {
+                ApiError::internal(format!("Watermark register lookup failed: {e}"))
+            })?,
+            None => None,
+        };
         drop(guard); // release lock before CPU-heavy signing
 
         // BL-CLAIM-004 option 3. The API cannot ask a person, so in Standard

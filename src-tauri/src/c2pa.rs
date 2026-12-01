@@ -3915,6 +3915,13 @@ mod tests {
     }
 
     fn sign_with_binding(binding: Option<&SoftBindingValue>) -> (ManifestInfo, Vec<u8>) {
+        sign_with_binding_as(SignAction::Created, binding)
+    }
+
+    fn sign_with_binding_as(
+        action: SignAction,
+        binding: Option<&SoftBindingValue>,
+    ) -> (ManifestInfo, Vec<u8>) {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("in.jpg");
         image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8 * 3, y as u8 * 5, 90]))
@@ -3927,7 +3934,7 @@ mod tests {
             &out,
             "Someone",
             None,
-            SignAction::Created,
+            action,
             Some(&HowMade::new(SourceKind::AiGenerated, Some("Some Model"))),
             binding,
             &cert,
@@ -3996,6 +4003,40 @@ mod tests {
             bytes.windows(needle.len()).any(|w| w == needle.as_slice()),
             "soft-binding value is not a CBOR byte string"
         );
+    }
+
+    #[test]
+    fn soft_binding_validates_when_publishing() {
+        let binding = trustmark_binding();
+        let (info, _) = sign_with_binding_as(SignAction::Published, Some(&binding));
+        let failures: Vec<_> = info
+            .validation_checks
+            .iter()
+            .filter(|c| c.outcome == "fail")
+            .map(|c| c.code.clone())
+            .collect();
+        assert!(
+            failures.iter().all(|c| c == "signingCredential.untrusted"),
+            "{failures:?}"
+        );
+        assert!(info.is_valid);
+        assert_eq!(
+            soft_binding_values(&info, "com.adobe.trustmark.Q"),
+            vec![binding.value]
+        );
+        let actions = info
+            .assertions
+            .iter()
+            .find(|a| a.label.starts_with("c2pa.actions"))
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&actions.value).unwrap();
+        let names: Vec<_> = v["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["action"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(names, ["c2pa.opened", "c2pa.published", WATERMARKED_ACTION]);
     }
 
     #[test]

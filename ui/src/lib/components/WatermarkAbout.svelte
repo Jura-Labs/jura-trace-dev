@@ -24,7 +24,8 @@
     an invisible ID. The ID is a random number that carries no name. Anyone
     with the open TrustMark reader can read it, and every copy of this file
     will carry the same one. It stays in the picture when other information
-    is removed. This computer's watermark register links the ID to the file.
+    is removed. This computer's watermark register links the ID to the file
+    and keeps a small thumbnail of the copy.
   </p>
   <p>
     <span class="font-semibold text-text-light dark:text-quartz">Order:</span>

@@ -223,10 +223,16 @@ impl Database {
         // beside this thumbnail for a person to compare. Also an index on the
         // marked copy's hash, which signing looks up.
         if current_version < 9 {
-            conn.execute_batch(
-                "ALTER TABLE watermark_register ADD COLUMN thumbnail_jpeg BLOB;
-                CREATE INDEX IF NOT EXISTS idx_watermark_register_marked
-                    ON watermark_register(marked_sha256);",
+            // Ignored error: the column exists if an earlier start stopped
+            // between this and the version update (same as v2).
+            let _ = conn.execute(
+                "ALTER TABLE watermark_register ADD COLUMN thumbnail_jpeg BLOB",
+                [],
+            );
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_watermark_register_marked
+                    ON watermark_register(marked_sha256)",
+                [],
             )?;
             conn.pragma_update(None, "user_version", 9)?;
             log::info!("Database migrated to schema version 9 (watermark thumbnails)");
@@ -928,6 +934,12 @@ impl Database {
             "DELETE FROM fingerprints WHERE asset_id = ?1",
             params![asset_id],
         )?;
+        // The register entry goes with the asset, thumbnail and copy of the
+        // credentials included. Copies already shared keep their mark.
+        conn.execute(
+            "DELETE FROM watermark_register WHERE asset_id = ?1",
+            params![asset_id],
+        )?;
         conn.execute("DELETE FROM assets WHERE asset_id = ?1", params![asset_id])?;
         Ok(())
     }
@@ -947,6 +959,7 @@ impl Database {
         conn.execute("DELETE FROM annotations", [])?;
         conn.execute("DELETE FROM verifications", [])?;
         conn.execute("DELETE FROM fingerprints", [])?;
+        conn.execute("DELETE FROM watermark_register", [])?;
         conn.execute("DELETE FROM assets", [])?;
         Ok(count)
     }
@@ -4363,5 +4376,23 @@ mod tests {
             0
         );
         assert_eq!(db.get_watermark_entry("ffffffffffffffff").unwrap(), None);
+
+        // Deleting the asset removes its register entry and thumbnail.
+        db.delete_asset("a1").unwrap();
+        assert!(!db.watermark_id_exists(&entry.mark_id).unwrap());
+        assert_eq!(db.get_watermark_thumbnail(&entry.mark_id).unwrap(), None);
+    }
+
+    #[test]
+    fn v9_migration_survives_a_half_finished_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        // As if a start had added the column but stopped before the version.
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", 8).unwrap();
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 9);
     }
 }

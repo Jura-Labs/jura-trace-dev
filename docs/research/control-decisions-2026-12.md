@@ -24,9 +24,10 @@ Paul's decisions on the two research notes in this folder,
 7. How the watermark goes into Content Credentials (Paul, 1 December 2026,
    on the TrustMark approach review):
    1. The soft-binding `alg` is Adobe's registered `com.adobe.trustmark.Q`,
-      not a Jura-named entry. Two questions to the C2PA Technical Working
-      Group and to Adobe go out before the v1.3.0 tag, since the answers
-      could change this.
+      not a Jura-named entry. The review suggests asking the C2PA Technical
+      Working Group and Adobe two sets of questions before the v1.3.0 tag,
+      since the answers could change this; the questions are drafted and
+      sending them is Paul's call.
    2. The value is a CBOR byte string holding the UTF-8 text `1*` followed by
       the 61 bits, after Adobe's `<schema>*<bits>` form. The register keeps
       the ID itself, so the form can change later at no cost.

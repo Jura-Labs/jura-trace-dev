@@ -125,7 +125,8 @@ Invisible watermarks, groundwork (still switched off in the app):
   a marked copy that was edited since is signed without them. This also
   applies to `POST /api/v1/protect/sign`.
 - The register keeps a small thumbnail of each marked copy (database
-  schema 9), for comparing a match by eye.
+  schema 9), for comparing a match by eye. Deleting an asset now deletes
+  its register entry and thumbnail too.
 - Marking is chosen file by file: each panel asks you to confirm that the
   picture does not need to stay untraceable to you or to a source, and
   batch marking works on selected files only.

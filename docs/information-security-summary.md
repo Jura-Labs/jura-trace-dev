@@ -106,7 +106,7 @@ C2PA (Coalition for Content Provenance and Authenticity) signing operations are 
 
 ### Watermark embedding
 
-Frequency-domain watermarking (DWT-DCT-SVD) is computed entirely on-device. The watermark payload (typically an institution identifier as a 128-bit UUID) is never transmitted externally.
+Invisible watermarks use Adobe's TrustMark-Q model, run on-device by the sidecar. Each marked copy carries a random 61-bit number and nothing else: no name, organisation or other identifier goes into the image. A local watermark register links the number to the asset, the SHA-256 of the original and of the marked copy, a thumbnail of the marked copy (JPEG, at most 256 pixels on its longer side, no metadata) and, once the copy is signed, a copy of its Content Credentials. Signing a marked copy writes the number into the manifest as a `c2pa.soft-binding` assertion. The register is never transmitted; deleting an asset deletes its register entry. Anyone with the open TrustMark reader can read the number from a shared copy, and all copies of one file carry the same number, so copies can be linked to each other.
 
 ---
 
@@ -138,10 +138,11 @@ This allows the database to be placed on a network share, managed drive, or encr
 | Perceptual fingerprint hashes (aHash, dHash, pHash) | Yes |
 | C2PA manifest digests | Yes |
 | Verification trust scores and verdict history | Yes |
-| Watermark embed/extract records | Yes |
+| Watermark register: random mark ID, file hashes, copy of the credentials | Yes |
+| Thumbnail of each watermarked copy (at most 256 px, no metadata) | Yes |
 | Audio/video metadata summaries | Yes |
 | Audit log of all user actions (SHA-256 hash chain) | Yes |
-| Original file contents or pixel data | **No** |
+| Original file contents or pixel data | **No** (except the watermark thumbnail above) |
 | Forensic heatmap images | **No** (generated on demand, not persisted) |
 | Passwords, API keys, or credentials | **No** |
 

@@ -1122,7 +1122,11 @@ fn sign_asset(
     // A marked copy this install made gets the watermark into its
     // credentials. Found by the file's hash, not the asset flag, so the
     // binding is written only when these exact bytes carry the mark.
-    let watermark = watermark::binding_for_file(&app.db, &source)?;
+    let watermark = if asset.watermarked {
+        watermark::binding_for_file(&app.db, &source)?
+    } else {
+        None
+    };
     if asset.watermarked && watermark.is_none() {
         log::warn!(
             "Asset {asset_id} is marked but its file is not the registered copy; signing without the watermark binding"
@@ -1168,7 +1172,9 @@ fn sign_asset(
     let algo_meta = serde_json::json!({
         "algorithm": "ES256",
         "c2pa_version": ::c2pa::VERSION,
-        "cert_type": "self-signed"
+        "cert_type": "self-signed",
+        // The mark ID written as a soft binding, or null when none was.
+        "soft_binding": watermark.as_ref().map(|(e, _)| e.mark_id.clone()),
     });
     let _ = app.db.log_action(
         "sign",
