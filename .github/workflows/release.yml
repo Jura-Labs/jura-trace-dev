@@ -134,6 +134,14 @@ jobs:
             in_section { print }
           ' CHANGELOG.md || echo "See CHANGELOG.md for details.")
 
+          # v1.3.0 A7 (BL-REL-010): every release says what it cannot do.
+          # Fails the release when its section has no "Known limitations"
+          # heading. Write "Known limitations: none known." if that is true.
+          if ! grep -Eq '^(#+ *)?Known limitations' <<<"$changelog_section"; then
+            echo "::error::The latest CHANGELOG.md section has no 'Known limitations' heading (BL-REL-010)."
+            exit 1
+          fi
+
           # Compose download URLs from the tag.  Filename pattern is
           #   JuraTrace-<semver>-<rc-suffix>-<platform>-<arch>.<ext>
           # which we derive by stripping the leading "v" from the tag.
@@ -1379,9 +1387,10 @@ jobs:
           xcrun stapler validate "$app_path"
           spctl --assess --verbose=2 --type install "$dmg" 2>&1 | tail -3
 
-      # ── Empty-signature gate (macOS / Linux) ────────────────────────────
-      # Fails the build if any updater payload is missing its .sig file
-      # or has a zero-byte .sig. Tauri v2 with createUpdaterArtifacts:true
+      # ── Empty-signature and freshness gate (macOS / Linux) ──────────────
+      # Fails the build if any updater payload is missing its .sig file,
+      # has a zero-byte .sig, or has a .sig older than itself, or (macOS)
+      # if the .app.tar.gz is older than any file in the .app it packs. Tauri v2 with createUpdaterArtifacts:true
       # produces:
       #   macOS  — *.app.tar.gz  + *.app.tar.gz.sig  (tar archive)
       #   Linux  — *.AppImage    + *.AppImage.sig     (the AppImage itself,
@@ -1405,14 +1414,43 @@ jobs:
             elif [ ! -s "$sig" ]; then
               echo "ERROR: empty .sig for ${payload} (zero bytes)"
               sig_problems=$((sig_problems + 1))
+            elif [ "$payload" -nt "$sig" ]; then
+              # Freshness (v1.3.0 A7, BL-REL-006 step 2), mirroring the
+              # Windows gate: a signature older than its artefact cannot
+              # describe it.
+              echo "ERROR: .sig for $(basename "${payload}") is OLDER than the payload. It was changed after it was signed, so the updater will reject it."
+              sig_problems=$((sig_problems + 1))
             else
-              echo "OK: $(basename "${sig}") ($(wc -c < "${sig}") bytes)"
+              echo "OK: $(basename "${sig}") ($(wc -c < "${sig}") bytes, signed after the payload)"
             fi
+            # macOS: the updater archive must be built from the final .app,
+            # after nested signing, notarisation and stapling. Any file in
+            # the .app newer than the archive means the archive holds an
+            # earlier .app (the PR #49 fault in build-local-mac.sh).
+            case "$payload" in
+              *.app.tar.gz)
+                app="$(dirname "$payload")/$(basename "$payload" .tar.gz)"
+                if [ ! -d "$app" ]; then
+                  echo "ERROR: no $(basename "$app") next to $(basename "$payload") to compare against"
+                  sig_problems=$((sig_problems + 1))
+                else
+                  newer="$(find "$app" -newer "$payload" -print -quit)"
+                  if [ -n "$newer" ]; then
+                    echo "ERROR: $(basename "$payload") is older than the .app it should contain (newer: ${newer#"$app"/}). Rebuild the archive from the signed, stapled .app."
+                    sig_problems=$((sig_problems + 1))
+                  else
+                    echo "OK: $(basename "$payload") is newer than every file in $(basename "$app")"
+                  fi
+                fi
+                ;;
+            esac
           done < <(find "$bundle_dir" \( -name "*.app.tar.gz" -o -name "*.AppImage" \) -maxdepth 4 2>/dev/null)
           if [ "$sig_problems" -gt 0 ]; then
             echo "FAIL: ${sig_problems} updater signature problem(s)."
-            echo "Verify TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
-            echo "are set in repo Secrets (Settings → Secrets and variables → Actions)."
+            echo "A missing or empty .sig: check TAURI_SIGNING_PRIVATE_KEY and"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD in repo Secrets."
+            echo "An OLDER .sig or archive: a step changed the bytes after signing;"
+            echo "re-sign, or rebuild the archive, after the last change."
             exit 1
           fi
 

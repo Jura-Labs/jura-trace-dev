@@ -233,6 +233,22 @@ Documentation:
   The verify guide's verdict thresholds were 0.65 and 0.30; the code uses
   0.58 and 0.25. The UnivFD result summary now quotes AUC 0.9929.
 
+Known limitations:
+
+- Certificate revocation is not checked. Jura Trace does not contact
+  certificate authorities, so a signing certificate withdrawn after it was
+  issued still shows as valid.
+- The AI checks are statistical. They can be wrong in both directions,
+  and the shipped models are the v1.0.0 models.
+- Video and audio files get a Content Credentials check only, with no
+  forensic or AI analysis.
+- Files signed in Published mode between 22 May 2026 and v1.2.0 show as
+  not valid (`assertion.action.malformed`) and need re-signing. Carried
+  from v1.2.0.
+- On macOS, an installation kept off the startup disk still cannot update
+  itself. Move Jura Trace to the Applications folder on the startup disk.
+  Carried from v1.2.0.
+
 ## 20 October 2026: v1.2.0, Verification Record
 
 Updating to v1.2.0:
