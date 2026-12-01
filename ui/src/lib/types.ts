@@ -1036,6 +1036,9 @@ export interface ManifestInfo {
   /** Bytes the data hash leaves unsigned beyond the manifest store
    *  (BL-C2PA-004). Present only when part of the image is not covered. */
   unsignedBytes?: number;
+  /** Which trust list vouches for the signer (v1.3.0 A3). Active manifest
+   *  only; absent for ingredients and older results. */
+  trustSource?: 'c2pa-trust-list' | 'interim-trust-list' | 'other' | 'none';
   /** Verification mode used for this manifest: "standard" or "enhanced". */
   verificationMode?: string;
   /** The app or device that produced this content (e.g. "Pixel Camera", "Google Photos"). */

@@ -512,6 +512,21 @@ An identity never changes the manifest's `isValid` or the result's
 the manifest's validation state. Up to v1.2.0 an unchecked identity could make
 `isValid` false.
 
+### `c2paManifest.trustSource`
+
+**(v1.3.0)** Which trust list vouches for the signer of the active manifest.
+It is worked out after validation, by matching the signing certificate chain
+against each list, so it never changes `isValid` or any validation code.
+Absent on ingredients, when the file has no credentials, and when c2pa-rs
+reported nothing about the signer's trust.
+
+| Value | Meaning |
+|---|---|
+| `c2pa-trust-list` | The chain reaches the official C2PA trust list (signing or time-stamping list) |
+| `interim-trust-list` | The chain reaches only the Interim Trust List, which closed in January 2026. Still trusted |
+| `other` | Trusted, but the chain matched neither list |
+| `none` | Not trusted (`signingCredential.untrusted`) |
+
 ### `verdict`
 
 In v1.1.0 the band the app shows beside the score is computed in the

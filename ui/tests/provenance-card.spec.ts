@@ -244,6 +244,25 @@ test.describe('Provenance card — header', () => {
     await expect(page.getByTestId('trust-list-fetched')).toContainText('fetched 1 December 2026');
   });
 
+  test('says the signer is on the older Interim Trust List', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'reference.png',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'interim-trust-list',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('trust-source')).toHaveText(
+      'Signed with a certificate on the older Interim Trust List, which closed in January 2026.'
+    );
+  });
+
   test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({

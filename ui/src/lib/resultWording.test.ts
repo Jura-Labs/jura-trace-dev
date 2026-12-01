@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines, trustListLine } from './resultWording';
+import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines, trustListLine, trustSourceLine } from './resultWording';
 
 const base = { contentType: 'image', c2paValid: null, credentialsDeclareAi: false, insufficientSignal: false };
 
@@ -80,5 +80,16 @@ describe('trustListLine', () => {
     expect(trustListLine(undefined)).toBeNull();
     expect(trustListLine('')).toBeNull();
     expect(trustListLine('soon')).toBeNull();
+  });
+});
+
+describe('trustSourceLine', () => {
+  it('tells the two lists apart', () => {
+    expect(trustSourceLine('c2pa-trust-list')).toBe('Signed with a certificate on the C2PA trust list.');
+    expect(trustSourceLine('interim-trust-list')).toMatch(/older Interim Trust List, which closed in January 2026/);
+  });
+  it('says nothing when untrusted or unknown', () => {
+    expect(trustSourceLine('none')).toBeNull();
+    expect(trustSourceLine(undefined)).toBeNull();
   });
 });

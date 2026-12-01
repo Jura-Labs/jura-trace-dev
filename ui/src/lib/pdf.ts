@@ -24,7 +24,7 @@ import {
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
-import { NO_CREDENTIALS_NOTE, scoreCapLines } from './resultWording';
+import { NO_CREDENTIALS_NOTE, scoreCapLines, trustSourceLine } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 
 /**
@@ -716,6 +716,11 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // v1.3.0 A2 (BL-C2PA-001): how current that trust list is.
     if (result.provenance?.trustListFetched) {
       wrappedRow('C2PA trust list fetched', result.provenance.trustListFetched);
+    }
+    // v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer.
+    const sourceLine = trustSourceLine(m.trustSource);
+    if (sourceLine) {
+      wrappedRow('Trust list', sourceLine);
     }
     if (m.verificationMode) {
       wrappedRow(

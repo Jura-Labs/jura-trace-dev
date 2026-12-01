@@ -115,3 +115,21 @@ export function trustListLine(fetched: string | undefined | null): string | null
   });
   return `Trust list: the C2PA trust list held on this device, fetched ${date}. A signer added after that date shows as not trusted.`;
 }
+
+/**
+ * Which trust list vouches for the signer, in plain words (v1.3.0 A3,
+ * BL-C2PA-002). Null when it is not trusted or not known; the untrusted
+ * case is already shown elsewhere.
+ */
+export function trustSourceLine(source: string | undefined | null): string | null {
+  switch (source) {
+    case 'c2pa-trust-list':
+      return 'Signed with a certificate on the C2PA trust list.';
+    case 'interim-trust-list':
+      return 'Signed with a certificate on the older Interim Trust List, which closed in January 2026.';
+    case 'other':
+      return 'Signed with a trusted certificate. Jura Trace could not tell which trust list it is on.';
+    default:
+      return null;
+  }
+}

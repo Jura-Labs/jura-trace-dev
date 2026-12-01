@@ -30,6 +30,7 @@
     basisLine,
     scoreCapLines,
     trustListLine,
+    trustSourceLine,
   } from '$lib/resultWording';
   import {
     buildFpPayload,
@@ -3576,6 +3577,12 @@
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
                         {REVOCATION_NOT_CHECKED}
                       </p>
+                      {#if trustSourceLine(result.c2paManifest?.trustSource)}
+                        <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->
+                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-source">
+                          {trustSourceLine(result.c2paManifest?.trustSource)}
+                        </p>
+                      {/if}
                       {#if trustListLine(result.provenance?.trustListFetched)}
                         <!-- v1.3.0 A2 (BL-C2PA-001): how current "untrusted" is. -->
                         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-list-fetched">
