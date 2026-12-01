@@ -24,6 +24,7 @@
   import { createBlobTracker } from '$lib/blob';
   import { failedDetectorsNote } from '$lib/failedDetectors';
   import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
+  import { noteCheckResult, ranWithoutEngine } from '$lib/engineReminder';
   import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
@@ -513,13 +514,7 @@
     const ran: string[] | undefined = result.detectorsRun;
     if (ran && ran.length > 0) {
       // Authoritative path: degraded = image content where ela + deepfake both absent.
-      const isImageContent =
-        result.exifAnalysis != null ||
-        ran.includes('exif_anomaly') ||
-        ran.includes('ela') ||
-        ran.includes('deepfake');
-      if (!isImageContent) return false;
-      return !ran.includes('ela') && !ran.includes('deepfake');
+      return ranWithoutEngine(result);
     }
     // Legacy fallback: no detectorsRun list, so use insufficientSignal as the proxy.
     return insufficientSignal();
@@ -1571,6 +1566,7 @@
     analysisStartTime = Date.now();
     try {
       result = await verifySample(name, verifyMode);
+      noteCheckResult(result);
       if (!cancelled) checked = true;
     } catch (e) {
       if (!cancelled) setError(e, 'The practice image could not be checked');
@@ -1596,6 +1592,7 @@
     analysisStartTime = Date.now();
     try {
       result = await verifyFile(path, verifyMode);
+      noteCheckResult(result);
       if (!cancelled) checked = true;
     } catch (e) {
       if (!cancelled) setError(e, 'File verification failed');
@@ -1621,6 +1618,7 @@
     analysisStartTime = Date.now();
     try {
       result = await verifyUrl(url, verifyMode);
+      noteCheckResult(result);
       checked = true;
     } catch (e) {
       setError(e, 'URL verification failed');
@@ -1860,6 +1858,7 @@
       batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'running' as BatchItemStatus, startedAt: Date.now() } : i);
       try {
         const res = await verifyFile(item.filePath, verifyMode);
+        noteCheckResult(res);
         batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'done' as BatchItemStatus, result: res, overallTrust: res.overallTrust, finishedAt: Date.now() } : i);
       } catch (err: any) {
         batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'error' as BatchItemStatus, error: err?.message ?? 'Unknown error', finishedAt: Date.now() } : i);
