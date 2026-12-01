@@ -23,7 +23,7 @@
   } from '$lib/types';
   import { createBlobTracker } from '$lib/blob';
   import { failedDetectorsNote } from '$lib/failedDetectors';
-  import { SAMPLES, sampleInfo } from '$lib/samples';
+  import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
   import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
@@ -2377,6 +2377,18 @@
               </div>
             {/if}
           </button>
+          {#if !loading && !result}
+            <!-- BL-UX-006: the practice images stay reachable after first run. -->
+            <p class="mt-3 text-center text-xs muted-help">
+              No file to hand?
+              <button
+                type="button"
+                class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                onclick={() => runSampleVerification(FIRST_SAMPLE)}
+                data-testid="try-practice-image"
+              >Try a practice image</button>.
+            </p>
+          {/if}
           {#if loading}
             <div class="mt-3 flex justify-center">
               <button
