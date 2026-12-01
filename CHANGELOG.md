@@ -72,6 +72,15 @@ Results say what they rest on:
   result in the Uncertain band could say "Low Trust" above a "Review"
   badge.
 
+Screenshots and documents:
+
+- On a screenshot or document the AI check is already left out of the
+  score, because its models were trained on photographs. Its verdict now no
+  longer lowers the band either (Paul, 1 December 2026). A screenshot that
+  scores 70% or more was held at Uncertain when the AI check was
+  inconclusive or said synthetic; it is now High Trust, unless another rule
+  applies.
+
 The help matches the code:
 
 - The Methodology, Format Support and Glossary help pages now give the
