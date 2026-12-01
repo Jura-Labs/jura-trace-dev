@@ -770,6 +770,14 @@ pub fn verify_content_inner(
     let c2pa_valid = c2pa_manifest
         .as_ref()
         .map(|m| m.is_valid && m.unsigned_bytes.is_none());
+    // Whether the signer is on a trust list: only then does a valid
+    // credential raise the score (Paul, 1 December 2026).
+    let c2pa_signer_trusted = c2pa_manifest.as_ref().is_some_and(|m| {
+        matches!(
+            m.trust_source,
+            Some(c2pa::TrustSource::C2paTrustList) | Some(c2pa::TrustSource::InterimTrustList)
+        )
+    });
     // C2PA verification always executes at this point regardless of whether a
     // manifest is present. "No manifest" is a valid finding (unsigned file),
     // not "detector did not run". Track that the stage executed so that
@@ -1388,6 +1396,7 @@ pub fn verify_content_inner(
             ai_declared_composite,
             img_w,
             img_h,
+            c2pa_signer_trusted,
         )
     };
     // The cap reasons are worded for still images (v1.3.0 A5). Video and

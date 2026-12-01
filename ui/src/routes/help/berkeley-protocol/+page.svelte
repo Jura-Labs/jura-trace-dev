@@ -402,7 +402,7 @@
         forensic signal analysis (primary, worst-case across pixel-level
         detectors), EXIF metadata consistency (corroborating, capped at 20%
         weight because EXIF is trivially editable), a C2PA provenance
-        adjustment (+0.10 for a valid manifest, -0.25 for a self-declared
+        adjustment (+0.10 for a valid manifest from a signer on a C2PA trust list, -0.25 for a self-declared
         AI manifest), a composite-evidence cap at 0.55 when two regional
         detectors agree, and a deepfake verdict ceiling (0.25 / 0.35 /
         0.45 / 0.55 depending on verdict and confidence). The full algorithm
