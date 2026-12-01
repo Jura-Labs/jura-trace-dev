@@ -968,7 +968,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     }
 
   } else {
-    paragraph(`No C2PA provenance manifest found in this file. ${NO_CREDENTIALS_NOTE}`);
+    paragraph(
+      'No C2PA provenance manifest found in this file.' +
+        (result.contentType === 'image' ? ` ${NO_CREDENTIALS_NOTE}` : '')
+    );
   }
   y += SECTION_GAP;
 

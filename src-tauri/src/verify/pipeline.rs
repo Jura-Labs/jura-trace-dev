@@ -1390,6 +1390,9 @@ pub fn verify_content_inner(
             img_h,
         )
     };
+    // The cap reasons are worded for still images (v1.3.0 A5). Video and
+    // audio keep their caps in the score but do not report them.
+    let score_caps = if is_image { score_caps } else { Vec::new() };
     log::info!("PERF: trust score computation took {:?}", t_trust.elapsed());
 
     // ── Methodology record ────────────────────────────────────────────────

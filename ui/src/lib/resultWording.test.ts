@@ -20,6 +20,14 @@ describe('basisLine', () => {
       'Based on Content Credentials: they say this was made with an AI tool.'
     );
   });
+  it('never says statistical checks only when the file declares AI itself', () => {
+    expect(
+      basisLine({ ...base, scoreCaps: [{ kind: 'selfDeclaredAi', value: 0.25 }] })
+    ).toBe("Based on the file's own metadata: it says this was made with an AI tool.");
+    expect(
+      basisLine({ ...base, scoreCaps: [{ kind: 'selfDeclaredComposite', value: 0.55 }] })
+    ).toMatch(/^Based on the file's own metadata: it says parts/);
+  });
   it('says when credentials failed', () => {
     expect(basisLine({ ...base, c2paValid: false })).toMatch(/did not pass validation/);
   });

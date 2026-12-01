@@ -5,8 +5,8 @@
  *
  * BL-CLAIM-007: each headline names its basis. BL-UX-007: a capped score
  * says why. BL-UX-004 and BL-UX-005: missing credentials and an unchecked
- * revocation status are information, not warnings. Wording approved by
- * Paul, 1 Dec 2026. Kept here so the verify page, the PDF and the tests
+ * revocation status are information, not warnings. Core wording approved
+ * by Paul, 1 Dec 2026; later additions are listed in PR #267. Kept here so the verify page, the PDF and the tests
  * use the same sentences.
  */
 
@@ -37,6 +37,8 @@ export interface BasisInput {
   credentialsDeclareAi: boolean;
   /** Too few checks ran to say anything; the page explains that instead. */
   insufficientSignal: boolean;
+  /** The backend's caps; a self-declared one means the file's own metadata spoke. */
+  scoreCaps?: ScoreCap[];
 }
 
 /** The "based on" line under the headline, or null when it does not apply. */
@@ -44,6 +46,15 @@ export function basisLine(i: BasisInput): string | null {
   if (i.contentType !== 'image' || i.insufficientSignal) return null;
   if (i.c2paValid === true && i.credentialsDeclareAi) {
     return 'Based on Content Credentials: they say this was made with an AI tool.';
+  }
+  // XMP or a manifest's ingredient can declare AI without the active
+  // manifest saying so. Never call that "statistical checks only".
+  const kinds = new Set((i.scoreCaps ?? []).map((c) => c.kind));
+  if (kinds.has('selfDeclaredAi')) {
+    return "Based on the file's own metadata: it says this was made with an AI tool.";
+  }
+  if (kinds.has('selfDeclaredComposite')) {
+    return "Based on the file's own metadata: it says parts of this were made or changed with AI.";
   }
   if (i.c2paValid === true) return 'Based on Content Credentials and our statistical checks.';
   if (i.c2paValid === false) {

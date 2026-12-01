@@ -558,7 +558,7 @@ weigh, not a finding that the content is genuine or false.
 **(v1.3.0)** Caps that set `overallTrust`, each with the value (0.0 to 1.0)
 it held the score to. A cap is listed only when it is the reason the score
 is not higher; two caps at the same value are both listed. The list is
-empty when no cap changed the score, and for documents. Additive: results
+empty when no cap changed the score, and for anything that is not an image. Additive: results
 from earlier versions have no `scoreCaps`.
 
 ```json

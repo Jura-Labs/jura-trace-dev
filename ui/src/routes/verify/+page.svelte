@@ -465,6 +465,7 @@
           c2paValid: result.c2paValid,
           credentialsDeclareAi: c2paDigitalSourceType() === 'Trained algorithmic media',
           insufficientSignal: insufficientSignal(),
+          scoreCaps: result.scoreCaps,
         })
       : null
   );
@@ -3565,7 +3566,7 @@
                       </p>
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-                        No Content Credentials attached. {NO_CREDENTIALS_NOTE}
+                        No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
                       </p>
                     {/if}
 
