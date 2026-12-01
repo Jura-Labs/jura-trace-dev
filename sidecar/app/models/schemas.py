@@ -268,6 +268,30 @@ class WatermarkEmbedResponse(BaseModel):
     message: str
 
 
+class TrustmarkEmbedResponse(BaseModel):
+    """TrustMark-Q embed result (B1). The image is a base64 PNG."""
+
+    image_base64: str
+    schema_name: str = "BCH_5"
+    variant: str = "Q"
+    strength: float
+
+
+class TrustmarkReadResponse(BaseModel):
+    """
+    TrustMark-Q read result (B1). ``candidate`` is set only when the schema
+    bits say BCH_5, BCH correction succeeds and the padding is zero. It is a
+    candidate, not a finding: the caller must match it against an ID it can
+    check before reporting a watermark.
+    """
+
+    models_available: bool
+    candidate: str | None = None
+    bits_corrected: int | None = None
+    schema_name: str = "BCH_5"
+    variant: str = "Q"
+
+
 class WatermarkExtractResponse(BaseModel):
     """Invisible watermark extraction result."""
 

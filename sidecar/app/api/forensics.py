@@ -26,6 +26,8 @@ from app.models.schemas import (
     SpliceBoundaryResponse,
     WatermarkEmbedResponse,
     WatermarkExtractResponse,
+    TrustmarkEmbedResponse,
+    TrustmarkReadResponse,
 )
 from app.services.clip_detector import (
     get_last_used_ts,
@@ -55,6 +57,7 @@ from app.services.jpeg_grid import perform_jpeg_grid_visualisation
 # surface on the local sidecar port. JTV-139 restores everything by
 # reverting the pre-launch cleanup commit (2026-06-11) in one PR.
 from app.services.watermark import perform_watermark_embed, perform_watermark_extract
+from app.services.trustmark import codec as trustmark_codec
 from app.services.dct_analysis import analyse_dct
 from app.services.fourier_analysis import analyse_fourier
 from app.services.platform_fingerprint import analyse_platform
@@ -453,6 +456,70 @@ async def watermark_extract(
 
     result = perform_watermark_extract(image_bytes, payload_length)
     return result
+
+
+def _open_rgb(image_bytes: bytes):
+    import io
+
+    from PIL import Image
+
+    try:
+        img = Image.open(io.BytesIO(image_bytes))
+        img.load()
+    except Exception as exc:  # noqa: BLE001 - any decode failure is a bad upload
+        raise HTTPException(status_code=400, detail="Could not read the image") from exc
+    return img
+
+
+@router.post("/trustmark/embed", response_model=TrustmarkEmbedResponse)
+async def trustmark_embed(
+    file: UploadFile = File(...),
+    data_bits: str = Query(..., min_length=1, max_length=61, pattern="^[01]+$"),
+    strength: float = Query(default=trustmark_codec.DEFAULT_STRENGTH, gt=0.0, le=2.0),
+) -> TrustmarkEmbedResponse:
+    """
+    Embed a TrustMark-Q watermark (BCH_5, up to 61 bits) and return the image
+    as a base64 PNG of the same size. 503 when the Q weights are missing.
+    """
+    import base64
+    import io
+
+    image_bytes = await _read_and_validate(file)
+    if not trustmark_codec.models_present():
+        raise HTTPException(status_code=503, detail="TrustMark weights not installed")
+    img = _open_rgb(image_bytes)
+    try:
+        marked = trustmark_codec.embed(img, data_bits, strength)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    buf = io.BytesIO()
+    marked.save(buf, format="PNG")
+    return TrustmarkEmbedResponse(
+        image_base64=base64.b64encode(buf.getvalue()).decode("ascii"),
+        strength=strength,
+    )
+
+
+@router.post("/trustmark/read", response_model=TrustmarkReadResponse)
+async def trustmark_read(file: UploadFile = File(...)) -> TrustmarkReadResponse:
+    """
+    Read a TrustMark-Q watermark. Returns a BCH_5 candidate only when all
+    three checks pass; never a finding on its own.
+    """
+    image_bytes = await _read_and_validate(file)
+    if not trustmark_codec.models_present():
+        return TrustmarkReadResponse(models_available=False)
+    img = _open_rgb(image_bytes)
+    try:
+        reading = trustmark_codec.read(img)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    c = reading.candidate
+    return TrustmarkReadResponse(
+        models_available=True,
+        candidate=c.data if c else None,
+        bits_corrected=c.bits_corrected if c else None,
+    )
 
 
 # JTV-138 (2026-05-02): five video/audio routes lived here (video/metadata,

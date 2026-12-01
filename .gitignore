@@ -278,3 +278,9 @@ docs/design/v1.2.0-*.md
 docs/development-workflow.md
 docs/design/fp-telemetry-*.md
 docs/compliance/dpia-phase-b-telemetry-supplement.md
+# TrustMark variant Q weights (B1): fetched by scripts/fetch-trustmark-models.sh,
+# never committed.
+models/encoder_Q.onnx
+models/decoder_Q.onnx
+src-tauri/models/encoder_Q.onnx
+src-tauri/models/decoder_Q.onnx
