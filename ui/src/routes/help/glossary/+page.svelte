@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
 
   // Letters that have at least one entry — used to render the jump bar.
-  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'P', 'S', 'T', 'V', 'W']);
+  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'W']);
 
   // All 26 letters rendered in the bar; inactive ones are dimmed and non-interactive.
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -104,14 +104,30 @@
 
       <div>
         <dt
+          id="term-api-key"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >API Key</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A key that lets a script or the <code class="font-mono text-xs">jura</code> command
+          line use the local
+          <a href="#term-rest-api" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">REST API</a>.
+          Made in Settings, API Keys, and shown once, when it is created. Keys start
+          with <code class="font-mono text-xs">jt_</code>.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-authentic"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Authentic <span class="font-normal muted-help">(Verdict)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The verdict assigned when no forensic detectors flag significant anomalies and
-          the deepfake ensemble score falls below 0.30. An Authentic verdict does not
-          guarantee the content is unmanipulated, it means automated analysis found no
-          evidence of manipulation within the limits of current detection methods.
+          Two related uses. The badge shown beside a High Trust result (a score of 70%
+          or more, with at least one positive sign of authenticity). Also the AI
+          detection ensemble's own verdict when its score falls below the synthetic
+          threshold. Neither guarantees the content is unmanipulated. It means
+          automated analysis found no evidence of manipulation within the limits of
+          current detection methods.
         </dd>
       </div>
 
@@ -149,8 +165,8 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A neural network trained to understand images and text jointly. Jura Trace uses an
           open-source implementation (open_clip ViT-B/32) for zero-shot AI/authentic
-          classification without requiring task-specific training data. Optional: requires
-          a one-time model download of approximately 350 MB.
+          classification without requiring task-specific training data. The image encoder
+          (about 350 MB) ships with the installer, so nothing needs downloading.
         </dd>
       </div>
 
@@ -161,10 +177,9 @@
         >Composite</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           An image created by combining elements from multiple source images. Composite
-          detection is the purpose of Jura Trace's regional forensic detectors: segmented
-          ELA, shadow consistency, colour temperature, and splice boundary analysis. When
-          two or more regional detectors fire simultaneously, the trust score applies a
-          composite amplification adjustment.
+          detection is the purpose of Jura Trace's two regional detectors, segmented ELA
+          and colour temperature, which run in Deep mode. When both flag the same image,
+          the trust score is capped at 55% whatever the other signals say.
         </dd>
       </div>
 
@@ -225,10 +240,11 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Deep Mode</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          An investigation mode that runs the full forensic pipeline including all regional
-          detectors: segmented ELA, shadow consistency, colour temperature, and splice
-          boundary. More thorough than Standard mode. Typical analysis time: 30–60 seconds
-          depending on file size.
+          An investigation mode that runs every automatic detector: Standard mode plus
+          noise analysis, copy-move detection, JPEG Ghost and the regional detectors
+          (segmented ELA and colour temperature). JPEG Ghost and segmented ELA run on JPEG
+          files only. More thorough than Standard mode. Typical analysis time: 30 to 60
+          seconds depending on file size.
         </dd>
       </div>
 
@@ -240,9 +256,9 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           Synthetic or manipulated media created using artificial intelligence. The term
           originally referred to face-swapped video but now broadly covers AI-generated
-          images, video, and audio. Jura Trace's deepfake detection ensemble combines eight
-          forensic signals with a trained GBM classifier to produce a continuous score
-          from 0 to 1.
+          images, video, and audio. Jura Trace's AI detection ensemble combines the GBM v4
+          classifier with the UnivFD v10onnx probe to produce a continuous score from 0
+          to 1. Jura Trace analyses still images only.
         </dd>
       </div>
 
@@ -296,7 +312,7 @@
           with a different compression history (such as content pasted from another source
           image) appear as bright patches in the ELA map because they have not yet reached
           the same error floor as the rest of the image. Jura Trace offers both whole-image
-          ELA and segmented ELA for regional analysis.
+          ELA and segmented ELA for regional analysis. Both run on JPEG files only.
         </dd>
       </div>
 
@@ -389,12 +405,29 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Inconclusive <span class="font-normal muted-help">(Verdict)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The verdict assigned when forensic signals are mixed or insufficient to reach a
-          confident classification. Corresponds to a deepfake ensemble score between 0.30
-          and 0.65. Inconclusive is the most common outcome for legitimate photographs that
-          have been processed, shared, or lightly edited. It means the analysis cannot
-          confidently classify the content as authentic or synthetic, not that it suspects
-          manipulation.
+          Two separate things. As a result headline, Inconclusive (badge: Insufficient
+          signal) means the main checks could not run: neither ELA nor AI detection ran
+          on the image, for example because the analysis engine was not available, so
+          the score says little. As the AI detection ensemble's own verdict, inconclusive
+          means its score fell between the authentic and synthetic thresholds. That caps
+          the trust score at 55% and the result cannot be High Trust. Neither means
+          manipulation is suspected.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-interim-trust-list"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Interim Trust List</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          An older list of accepted Content Credentials signers, kept by the Content
+          Authenticity Initiative before the official
+          <a href="#term-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">C2PA trust list</a>
+          existed. It closed to new entries in January 2026 but is still needed to check
+          credentials signed before then, so Jura Trace ships it alongside the C2PA trust
+          list. Signers on either list are trusted, and the credentials panel says which
+          list a signer is on.
         </dd>
       </div>
 
@@ -412,6 +445,23 @@
 
       <div>
         <dt
+          id="term-jura-cli"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        ><code class="font-mono">jura</code> <span class="font-normal muted-help">(command line)</span></dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A command-line tool included with every installer since v1.2.0.
+          <code class="font-mono text-xs">jura verify</code> checks files, folders or a web
+          address, <code class="font-mono text-xs">jura sign</code> adds Content Credentials,
+          and <code class="font-mono text-xs">jura auth</code> stores an
+          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API Key</a>.
+          It talks to the local
+          <a href="#term-rest-api" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">REST API</a>,
+          and its exit codes are designed for scripts.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-jpeg-ghost"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >JPEG Ghost</dt>
@@ -420,7 +470,9 @@
           JPEG is pasted into another and the combined image is re-saved, the spliced region
           retains artefacts from its original compression quality level. Comparing the image
           against a sweep of re-compression qualities reveals these hidden strata, like
-          reading the compressed layers in rock to identify past events.
+          reading the compressed layers in rock to identify past events. Runs on JPEG
+          files in Deep mode, at half the weight of ELA in the trust score, because it
+          has not yet been tested against a real-world splice benchmark.
         </dd>
       </div>
 
@@ -492,6 +544,21 @@
 
       <div>
         <dt
+          id="term-network-modes"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Network Modes <span class="font-normal muted-help">(Standard and Enhanced)</span></dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          The setting in Settings, Network Access that controls the connections Jura
+          Trace makes on its own. Enhanced, the default, allows the automatic update
+          check and the weather lookup. Standard turns both off. In either mode,
+          checking for updates by hand and verifying a web address still connect out,
+          and in Standard mode signing adds a trusted timestamp only if you choose it.
+          Analysis itself always runs on your computer.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-noise-analysis"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Noise Analysis</dt>
@@ -515,7 +582,8 @@
           pixels. Natural photographs captured through a lens and sensor have characteristic
           NPR patterns: spatial correlations that AI generation tends to disrupt. Jura Trace
           computes horizontal/vertical correlation, differential variance ratio, and
-          high-frequency energy ratio to produce a single NPR anomaly score.
+          high-frequency energy ratio to produce a single NPR anomaly score. An on-demand
+          investigation tool in Expert View; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -564,6 +632,49 @@
     </dl>
   </section>
 
+  <!-- ══════════ R ══════════ -->
+  <section aria-labelledby="letter-R">
+    <h2
+      id="letter-R"
+      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+    >R</h2>
+    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
+    <dl class="space-y-5">
+
+      <div>
+        <dt
+          id="term-rest-api"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >REST API</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A web interface that runs on your own computer at
+          <code class="font-mono text-xs">127.0.0.1:8300</code>, used by the
+          <a href="#term-jura-cli" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light"><code class="font-mono text-xs">jura</code> command line</a>
+          and by your own scripts. It uses the same analysis as the app, needs an
+          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API Key</a>,
+          and is not reachable from other machines by default.
+          <code class="font-mono text-xs">jura-trace-api</code> runs it without the app
+          window.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-revocation"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Revocation <span class="font-normal muted-help">(OCSP and CRL)</span></dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A certificate authority can withdraw (revoke) a signing certificate, and
+          publishes that through OCSP (a live status check) or a CRL (a published list).
+          Jura Trace does not contact certificate authorities, so it does not check
+          whether a signing certificate has been revoked, in either network mode. The
+          result says so, as information, not as a warning.
+        </dd>
+      </div>
+
+    </dl>
+  </section>
+
   <!-- ══════════ S ══════════ -->
   <section aria-labelledby="letter-S">
     <h2
@@ -582,8 +693,9 @@
           An enhanced version of Error Level Analysis that divides the image into an 8×8
           grid and analyses each region independently. Localised manipulation that a
           whole-image ELA might average out (for example, a small pasted element in a
-          scene) becomes visible when the grid approach isolates it. One of four regional
-          forensic detectors that contribute to composite image detection in Deep mode.
+          scene) becomes visible when the grid approach isolates it. One of the two
+          regional detectors that contribute to composite image detection in Deep mode.
+          Runs on JPEG files only.
         </dd>
       </div>
 
@@ -597,7 +709,8 @@
           using gradient-weighted calculations. In a genuine photograph, shadows and
           highlights point toward the same light source throughout the frame. Composited
           images often contain elements from different source photographs, so shadows in
-          different regions can point in conflicting directions.
+          different regions can point in conflicting directions. An on-demand
+          investigation tool in Expert View; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -629,7 +742,8 @@
           manipulation signals: JPEG compression grid discontinuities, noise level changes
           at boundaries, and feathering artefacts consistent with soft-selection pasting.
           Genuine photographs show smooth, continuous edge characteristics; spliced images
-          often have abrupt transitions in one or more of these signals.
+          often have abrupt transitions in one or more of these signals. An on-demand
+          investigation tool in Expert View; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -640,10 +754,12 @@
         >Standard Mode</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The default investigation mode. Runs EXIF anomaly analysis, C2PA manifest
-          verification, whole-image ELA, noise analysis, copy-move detection, and the
-          deepfake ensemble. Typically completes in 10–20 seconds. Regional detectors
-          (segmented ELA, shadow consistency, colour temperature, splice boundary) are
-          not included; use Deep mode when investigating possible composite images.
+          verification, whole-image ELA (JPEG only), the AI detection ensemble and CLIP
+          Detection. Typically completes in about 15 seconds. Use Deep mode to add noise
+          analysis, copy-move detection, JPEG Ghost and the regional detectors when
+          investigating possible composite images. Not to be confused with Standard
+          network mode (see
+          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network Modes</a>).
         </dd>
       </div>
 
@@ -653,11 +769,11 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Synthetic <span class="font-normal muted-help">(Verdict)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The verdict assigned when multiple forensic detectors flag strong AI generation
-          or manipulation signals and the deepfake ensemble score exceeds 0.65. Indicates
-          high confidence that the content was artificially generated or significantly
-          altered. A Synthetic verdict does not identify the specific tool used, it means
-          the combined forensic evidence exceeds the confidence threshold for flagging.
+          The AI detection ensemble's own verdict when its score is above the synthetic
+          threshold. It caps the trust score at 25%, 35% or 45% depending on confidence,
+          and the result cannot be High Trust. It suggests the image was made or heavily
+          altered by AI. It does not identify the specific tool used, and it is a
+          statistical signal, not proof.
         </dd>
       </div>
 
@@ -691,16 +807,35 @@
 
       <div>
         <dt
+          id="term-trust-list"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Trust List</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A list of certificate authorities whose certificates are accepted as proof of
+          a legitimate Content Credentials signer, kept by the C2PA. Jura Trace ships a
+          copy of the C2PA trust list, together with the older
+          <a href="#term-interim-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Interim Trust List</a>,
+          and checks signers against them on your computer. The credentials panel says
+          when the list was fetched, so a signer added after that date shows as not
+          trusted. Certificates made by Jura Trace in Sovereign mode are not on the
+          trust list.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-trust-score"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Trust Score</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A percentage from 0% to 100% reflecting how many forensic signals indicate
-          authentic content. The score combines five components: forensic signal
-          analysis (primary, worst-case across pixel-level detectors), EXIF metadata
-          consistency (corroborating, capped at 20% weight because EXIF is trivially
-          editable), a C2PA provenance adjustment, a composite-evidence cap at 55%
-          when two regional detectors agree, and a deepfake verdict ceiling.
+          A percentage from 0% to 100% indicating how strongly the combined forensic
+          signals support authentic content. It is built from forensic signal analysis
+          (primary), EXIF metadata consistency (corroborating, 20% weight because EXIF is
+          trivially editable) and a C2PA provenance adjustment, then limited by caps: a
+          composite-evidence cap at 55% when both regional detectors agree, an AI
+          detection cap, a low-resolution cap at 55% for small images, and caps when the
+          file's own metadata declares AI. Since v1.3.0 the result says which cap set
+          the score.
           Full breakdown on the
           <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">methodology page</a>.
           A high trust score means few anomalies were detected; a low score means
@@ -729,15 +864,34 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Verdict</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The three-way classification assigned to verified content:
+          Two things in Jura Trace. The overall result, shown as a headline and a badge:
+          High Trust (badge
           <a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Authentic</a>,
-          <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>,
-          or
-          <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>.
-          Determined by the deepfake detection ensemble score, not the trust score alone.
-          The verdict and the trust score can disagree. For example, an image with clean
-          EXIF metadata (high trust score) but strong AI generation signals (Synthetic
-          verdict). Always consider both values together.
+          70% and above), Uncertain (badge Review, 40% to 69%), Low Trust (badge
+          Suspicious, below 40%) or
+          <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>
+          (badge Insufficient signal, when the main checks did not run). A high score
+          is shown as Uncertain when nothing positive supports authenticity, when the
+          file's own Content Credentials fail, or when the AI verdict is inconclusive
+          or synthetic, and the result says why. Separately, the AI verdict (Authentic,
+          Inconclusive or
+          <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>)
+          comes from the AI detection ensemble alone and feeds into the overall result.
+          Consider both together.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-verification-record"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Verification Record</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A signed record of the checks run on a file, saved as a ZIP from the Verify page
+          (since v1.2.0). The HOW-TO-CHECK.txt file inside explains how anyone can confirm
+          with OpenSSL, without Jura Trace, that it has not been altered. It is signed in
+          Sovereign mode with a key made on your computer, so it shows the record is
+          unchanged, not who made it.
         </dd>
       </div>
 
@@ -770,6 +924,18 @@
 
       <div>
         <dt
+          id="term-watched-locations"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Watched Locations</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          Web pages you register so Jura Trace can check, when you ask, whether an image
+          published there still carries its Content Credentials. It is not a reverse
+          image search. Watched Locations is hidden in this release.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-weather-context"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Weather Context</dt>
@@ -778,7 +944,8 @@
           image carries both GPS coordinates and a capture timestamp in its EXIF data.
           Retrieves historical weather conditions (temperature, precipitation, cloud cover)
           for the image's GPS location and date from the Open-Meteo public archive. The
-          lookup requires Enhanced network mode to be enabled in Settings and makes a
+          lookup requires Enhanced network mode (the default, see
+          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network Modes</a>) and makes a
           single outbound request to the Open-Meteo API. Weather Context is informational
           only: it does not contribute to the trust score. Use it to cross-reference
           whether the conditions visible in the image are consistent with the historical

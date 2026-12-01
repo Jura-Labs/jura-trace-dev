@@ -28,7 +28,7 @@ describe('trustLevelLabel', () => {
   it('follows the band, not the score, when they differ', () => {
     // A capped result: the score alone would read High Trust.
     expect(trustLevelLabel({ overallTrust: 0.9, verdict: verdict('uncertain', 0.9) })).toBe(
-      'Moderate Trust'
+      'Uncertain'
     );
     expect(trustLevelLabel({ overallTrust: 0.9, verdict: verdict('inconclusive', 0.9) })).toBe(
       'Inconclusive'
@@ -37,7 +37,7 @@ describe('trustLevelLabel', () => {
 
   it('bands the score for a result with no verdict block', () => {
     expect(trustLevelLabel({ overallTrust: 0.7 })).toBe('High Trust');
-    expect(trustLevelLabel({ overallTrust: 0.4 })).toBe('Moderate Trust');
+    expect(trustLevelLabel({ overallTrust: 0.4 })).toBe('Uncertain');
     expect(trustLevelLabel({ overallTrust: 0.39 })).toBe('Low Trust');
   });
 });

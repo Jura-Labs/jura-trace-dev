@@ -807,7 +807,7 @@ test.describe('Headline verdict — AI detection suppressed', () => {
 
   test('follows the band, not the suppressed deepfake verdict', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(false));
-    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Moderate Trust\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Uncertain\./);
   });
 
   // v1.3.0 A5: the headline follows the band even when the AI checks say

@@ -20,23 +20,32 @@
 
   const supportedRows: Row[] = [
     {
-      family: 'Photographs (JPEG family)',
-      formats: 'JPEG, PNG, TIFF',
+      family: 'Photographs (JPEG)',
+      formats: 'JPEG',
       protect:
         'Content Credentials, perceptual fingerprint, full metadata',
       verify:
-        'Full forensic stack — ELA, JPEG Ghost, copy-move, deepfake (GBM v4 + UnivFD v10onnx), CLIP, EXIF anomaly',
+        'Full forensic stack. Standard mode: EXIF anomaly, Content Credentials, ELA, AI detection (GBM v4 + UnivFD v10onnx) and CLIP. Deep mode adds noise analysis, copy-move, JPEG Ghost, segmented ELA and colour temperature.',
       coverage: 'full',
     },
     {
-      family: 'Modern lossy codecs',
-      formats: 'WebP, AVIF, HEIC',
+      family: 'Lossless images',
+      formats: 'PNG, TIFF',
       protect:
-        'Content Credentials, perceptual fingerprint',
+        'Content Credentials, perceptual fingerprint, full metadata',
       verify:
-        'Deepfake, EXIF anomaly, CLIP, segmented ELA. ELA and JPEG Ghost are codec-gated off — they only work on JPEG.',
+        'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
       coverage: 'partial',
-      note: 'iPhone photos arrive as HEIC; Linux builds need pillow-heif (shipped in v1.0).',
+    },
+    {
+      family: 'Modern codecs',
+      formats: 'WebP, HEIC/HEIF, AVIF',
+      protect:
+        'WebP only: Content Credentials and perceptual fingerprint. HEIC, HEIF and AVIF cannot be signed in this release.',
+      verify:
+        'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
+      coverage: 'partial',
+      note: 'iPhone photos arrive as HEIC. HEIC and AVIF support ships inside the analysis engine on macOS, Windows and Linux, so nothing extra needs installing.',
     },
   ];
 
@@ -44,52 +53,52 @@
     {
       family: 'Camera video',
       formats: 'MP4, MOV',
-      protect: '—',
-      verify: 'Not supported in this release. Video files are excluded from the Verify file picker. v1.0 analyses still images only.',
+      protect: 'Not supported',
+      verify: 'Not supported. Video files are left out of the Verify file picker. Jura Trace analyses still images only, and video analysis is not in the app.',
       coverage: 'none',
     },
     {
       family: 'Other video',
       formats: 'WebM, MKV, AVI',
-      protect: '—',
-      verify: 'Not supported in this release. No detector path — excluded from the file picker.',
+      protect: 'Not supported',
+      verify: 'Not supported. No detector path, so these are left out of the file picker.',
       coverage: 'none',
     },
     {
       family: 'Audio',
       formats: 'WAV, MP3, FLAC, OGG, AAC, M4A',
-      protect: '—',
+      protect: 'Not supported',
       verify:
-        'Not supported in this release. Audio deepfake model is excluded from v1.0. The current corpus has 2 speakers and 1 TTS engine; an honest detector requires retraining on ASVspoof + WaveFake with held-out speakers.',
+        'Not supported. Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
       coverage: 'none',
     },
     {
       family: 'Documents',
       formats: 'PDF',
-      protect: '—',
-      verify: 'Not supported in this release. PDF files are excluded from the Verify file picker. Jura Trace analyses still images only.',
+      protect: 'Not supported',
+      verify: 'Not offered in the Verify file picker, because the pixel-level checks need an image. The REST API and the jura command line accept a PDF and score it from its Content Credentials alone (see Document Scoring on the How Analysis Works page).',
       coverage: 'none',
     },
     {
       family: 'Office documents',
       formats: 'DOCX, ODT, EPUB, TXT',
-      protect: '—',
-      verify: 'No detector path — excluded from the file picker.',
+      protect: 'Not supported',
+      verify: 'No detector path, so these are left out of the file picker.',
       coverage: 'none',
     },
     {
       family: 'Animated images',
       formats: 'GIF',
-      protect: '—',
+      protect: 'Not supported',
       verify:
-        'Animated GIFs have no Content Credentials, watermark, or fingerprint path. Excluded from the file picker for v1.0.',
+        'Animated GIFs have no Content Credentials or fingerprint path, so they are left out of the file picker.',
       coverage: 'none',
     },
     {
       family: '3D models',
       formats: 'STL, OBJ, GLTF, GLB',
-      protect: '—',
-      verify: 'No detector path — out of scope for v1.0.',
+      protect: 'Not supported',
+      verify: 'No detector path. Out of scope.',
       coverage: 'none',
     },
   ];
@@ -134,11 +143,12 @@
     </h1>
     <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
       Jura Trace is honest about what it can and cannot meaningfully
-      analyse. The grid below is the single source of truth, drawn from
-      the 28 April 2026 four-agent audit that compared marketed format
-      support against what the pipeline actually does. If your file type
-      isn&rsquo;t listed, it doesn&rsquo;t have a working detector path
-      yet.
+      analyse. The grid below describes this release, drawn from the
+      28 April 2026 audit that compared marketed format support against what
+      the pipeline actually does, and checked against the current code. If
+      your file type isn&rsquo;t listed under supported formats, the app
+      refuses it rather than giving a score with no analysis behind it. The
+      Protect file picker signs JPEG, PNG, TIFF and WebP only.
     </p>
     <div class="earth-line mt-6" aria-hidden="true"></div>
   </header>
@@ -193,11 +203,11 @@
       id="excluded-heading"
       class="font-heading text-xl text-text-light dark:text-quartz mb-4 tracking-heading"
     >
-      Out of scope for v1.0
+      Not supported in this release
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-4">
-      These formats are excluded from the file picker because they have no
-      working detector path today. We would rather refuse the file than
+      These formats are left out of the app&rsquo;s file pickers because they
+      have no working detector path in this release. We would rather refuse the file than
       return a 0.50 trust score with no underlying signal. User-testing on
       28 April 2026 confirmed this is the more honest design.
     </p>
@@ -248,7 +258,7 @@
       A trust score that does not reflect a working detector is a worse
       outcome than no score at all. For example, a DOCX file dropped onto
       the pipeline previously returned 0.50 trust with zero underlying
-      analysis &mdash; users interpreted that as &ldquo;clean&rdquo; when
+      analysis. Users interpreted that as &ldquo;clean&rdquo; when
       the system had not actually checked anything. The same principle
       applies to audio and video: the existing models trained on
       narrow corpora cannot defensibly assess voice notes or video clips

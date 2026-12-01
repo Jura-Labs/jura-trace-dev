@@ -38,7 +38,7 @@ Checks that did not finish are reported:
 A failed Content Credential caps the verdict:
 
 - When a file's own Content Credentials fail validation, or leave part of
-  the file outside their signature, the verdict is capped at Moderate /
+  the file outside their signature, the verdict is capped at Uncertain /
   Review (`uncertain`) whatever the other checks found, and the result says
   why. Until now such a file could still reach High Trust on its forensic
   scores. Two new `ceilingApplied` values, `credentialRejected` and
@@ -62,8 +62,24 @@ Results say what they rest on:
   the app, the help page and the PDF.
 - The credentials panel says revocation is not checked, as information,
   not a warning.
-- The headline now always agrees with the badge. A result in the Uncertain
-  band could say "Low Trust" above a "Review" badge.
+- The middle band is called "Uncertain" everywhere: the headline, the PDF
+  report and the help. It was "Moderate Trust" in some places and
+  "Uncertain" in others. The headline now always agrees with the badge; a
+  result in the Uncertain band could say "Low Trust" above a "Review"
+  badge.
+
+The help matches the code:
+
+- The Methodology, Format Support and Glossary help pages now give the
+  numbers the code uses: band boundaries at 70% and 40%, ELA weighted 1.0
+  (not 2.0), every score cap including the low-resolution one, which
+  detectors run in Standard and Deep, and that ELA runs on JPEG only. They
+  no longer say the AI models are retrained regularly, that CLIP is an
+  optional download, or that HEIC and AVIF can be signed. New glossary
+  entries for the API key, `jura`, the REST API, network modes, the
+  Verification Record, trust lists and revocation.
+- A test reads the scoring constants from the code and fails when the
+  Methodology page quotes different numbers.
 
 User group:
 

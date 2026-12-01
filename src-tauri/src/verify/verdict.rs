@@ -29,7 +29,7 @@ pub const BAND_UNCERTAIN_MIN: f64 = 0.4;
 pub enum Band {
     /// Shown as "High Trust" / "Authentic".
     Trusted,
-    /// Shown as "Moderate Trust" / "Review".
+    /// Shown as "Uncertain" / "Review" (BL-UX-002).
     Uncertain,
     /// Shown as "Low Trust" / "Suspicious".
     Untrusted,
