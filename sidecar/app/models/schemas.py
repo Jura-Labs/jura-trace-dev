@@ -269,9 +269,15 @@ class WatermarkEmbedResponse(BaseModel):
 
 
 class TrustmarkEmbedResponse(BaseModel):
-    """TrustMark-Q embed result (B1). The image is a base64 PNG."""
+    """
+    TrustMark-Q embed result (B1). ``image_base64`` is the marked copy in
+    ``format`` ("jpeg" or "png"); ``converted`` is true when that differs
+    from the original's format.
+    """
 
     image_base64: str
+    format: str
+    converted: bool
     schema_name: str = "BCH_5"
     variant: str = "Q"
     strength: float

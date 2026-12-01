@@ -1401,7 +1401,10 @@ export interface AudioDeepfakeResult {
 /** Result from embedding an invisible watermark into an asset */
 export interface WatermarkEmbedResult {
   outputPath: string;
-  payloadHex: string;
+  /** The random 61-bit ID, 16 hex characters, as kept in the register. */
+  markId: string;
+  /** The copy is PNG while the original was another format. */
+  formatChanged: boolean;
   success: boolean;
   message: string;
 }

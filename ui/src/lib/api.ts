@@ -712,35 +712,21 @@ export async function updateMonitorCaseStatus(
 // ── Watermarking ────────────────────────────────────────────────────
 
 /**
- * Embed an invisible watermark into an image asset.
- * @param assetId  The asset to watermark.
- * @param payload  Human-readable payload string (e.g. institution name + date).
- * @param strength Embedding strength: 1 = low, 2 = medium (default), 3 = high.
+ * Add an invisible TrustMark-Q watermark to an image asset. The mark
+ * carries a random ID chosen by the app; nothing the user types goes in.
+ * The marked copy becomes the asset's working file, ready to sign.
  */
-export async function embedWatermark(
-  assetId: string,
-  payload: string,
-  strength: number = 2,
-): Promise<WatermarkEmbedResult> {
+export async function embedWatermark(assetId: string): Promise<WatermarkEmbedResult> {
   if (isTauri) {
-    // payload_hex: backend expects a hex-encoded byte string
-    const payloadHex = Array.from(new TextEncoder().encode(payload))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-    return invoke<WatermarkEmbedResult>('embed_watermark_asset', {
-      assetId,
-      payloadHex,
-      strength,
-    });
+    return invoke<WatermarkEmbedResult>('embed_watermark_asset', { assetId });
   }
   // Browser mock
   return {
-    outputPath: `/mock/output/${assetId}_watermarked.jpg`,
-    payloadHex: Array.from(new TextEncoder().encode(payload))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join(''),
+    outputPath: `/mock/output/${assetId}_wm.jpg`,
+    markId: '0123456789abcdef',
+    formatChanged: false,
     success: true,
-    message: 'Watermark embedded (mock)',
+    message: 'Watermark added.',
   };
 }
 

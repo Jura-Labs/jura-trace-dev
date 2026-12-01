@@ -62,14 +62,11 @@ export const V1_SHOW_API_KEYS = true;
  *                 personas don't need it; the risk to JTV-184 onedir size
  *                 envelope is real; the manifest-strip-backstop value prop
  *                 is theoretical and not demanded by any pilot user.
- * v1.1:  true   — re-enable after vendoring imwatermark with rivaGan
- *                 lazy-import patched (content-authenticity-expert
- *                 recommendation) OR replacing with a pure-Rust DWT-DCT-SVD
- *                 implementation that lets embed + extract use the same
- *                 library without torch dependency. Backend code (Rust
- *                 blind_watermark, sidecar embed/extract service, Tauri
- *                 IPC commands, REST API routes) stays in tree behind the
- *                 flag — flipping this re-exposes the existing surface.
+ * v1.3.0: the DWT-DCT-SVD code and the blind_watermark crate are gone.
+ *         Watermarks are Adobe TrustMark-Q in the sidecar (B1): a random
+ *         61-bit ID per file, a local register, mark first then sign. The
+ *         flag stays false until phase 5 (verify-side match, robustness
+ *         re-run, help text).
  */
 export const V1_SHOW_WATERMARK = false;
 
