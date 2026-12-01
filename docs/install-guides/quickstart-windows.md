@@ -1,46 +1,36 @@
-# Jura Trace — Quick Start (Windows)
-
-*Know What's Real — up and running in under five minutes.*
-
----
+# Jura Trace Quick Start (Windows)
 
 ## Install (2 minutes)
 
-1. Download `Jura-Trace_X.X.X_x64-setup.exe` from the releases page.
-2. Run the installer. The build is signed with a Microsoft Trusted Signing certificate.
-3. If Windows Firewall prompts for network access: select **Allow on private networks** (the app only communicates with itself — no internet access required).
+You need Windows 10 or later, 64-bit.
+
+1. Download `JuraTrace-X.Y.Z-Windows-x64-setup.exe` from the [latest release](https://github.com/Jura-Labs/jura-trace/releases/latest). An `.msi` is also published for IT deployment.
+2. Run the installer. It is signed through Microsoft's Trusted Signing service.
+
+## Check your first image (1 minute)
+
+1. The first screen asks whether to allow online features. Choose, then click **Try a sample image**.
+2. Jura Trace checks a practice image and explains what its result shows. Links under the note open three more practice images.
+3. To check your own file, click **Verify** and drop a JPEG, PNG, TIFF, WebP, HEIC or AVIF image onto the panel.
+4. Read the headline: **High Trust**, **Uncertain**, **Low Trust**, or **Inconclusive** when too few checks could run. "Uncertain" often means a file was re-saved or forwarded, not that it is fake.
+
+The first check after starting the app can take up to a minute and a half longer while the analysis engine starts.
+
+## Sign your own photos (1 minute)
+
+1. Click **Protect**.
+2. Drop JPEG, PNG, TIFF or WebP files onto the panel.
+3. Select a file and click **Sign**. Jura Trace saves a signed copy next to the original.
+
+Signing uses Local Signing: a certificate made on your computer. Other tools may show the signer as "untrusted" because that certificate is not on a shared trust list. The signature is still valid.
+
+## Next
+
+- [Getting Started](../user-guide/getting-started.md), the full guide
+- [Verifying your download](./verify-downloads.md)
+- [Installation problems on Windows](./windows-unsigned.md)
+- The in-app **Help** pages
 
 ---
 
-## Verify your first image (1 minute)
-
-1. Click **VERIFY** in the navigation bar.
-2. Drop any JPEG or PNG onto the drop zone.
-3. Wait 10–15 seconds for Standard analysis to complete.
-4. Read the **verdict** (Authentic / Inconclusive / Synthetic) and **trust score**.
-
----
-
-## Protect your content (1 minute)
-
-1. Click **PROTECT**.
-2. Drop files onto the import zone.
-3. Select an asset, then click **Sign with C2PA** — this creates a provenance record.
-4. Select an asset, then click **Embed Watermark** — the mark is invisible and survives compression.
-
----
-
-## That's it
-
-| Feature | What you need |
-|---|---|
-| Image and document analysis | Nothing — works immediately |
-| Video and audio analysis | FFmpeg — see **Settings** for the download link |
-
-Full documentation: click **Help** inside the app.
-
-For installation problems, see [`windows-unsigned.md`](./windows-unsigned.md).
-
----
-
-*Jura Trace — Juralabs Community Interest Company (UK). AGPL-3.0-or-later. Local-first — no data leaves your machine.*
+*Jura Trace, from Jura Labs CIC (UK). AGPL-3.0-or-later. Your files are checked on your computer and are not uploaded.*

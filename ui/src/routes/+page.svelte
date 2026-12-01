@@ -194,7 +194,9 @@
   <!-- Newsletter opt-in (W38-3). Shown until either button is pressed, then
        never again. Opens juralabs.org in the default browser; the app never
        handles an email address. The permanent link lives in Settings. -->
-  {#if showNewsletterCard}
+  <!-- BL-UX-006 step 5: the release-news card waits until the user has
+       checked a file of their own (practice checks are not counted). -->
+  {#if showNewsletterCard && stats.totalVerifications > 0}
     <section class="pb-8 flex justify-center" aria-labelledby="newsletter-card-heading">
       <div
         class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 max-w-md w-full"

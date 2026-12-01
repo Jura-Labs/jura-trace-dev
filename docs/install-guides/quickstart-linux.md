@@ -1,66 +1,51 @@
-# Jura Trace — Quick Start (Linux)
-
-*Know What's Real — up and running in under five minutes.*
-
----
+# Jura Trace Quick Start (Linux)
 
 ## Install (1 minute)
 
-### AppImage (recommended — works on any modern distribution)
+You need Ubuntu 22.04 or later, or a distribution of the same age. Ubuntu 20.04 is not supported.
 
-1. Download `Jura-Trace_X.X.X_amd64.AppImage` from the releases page.
-2. Make it executable:
+### AppImage (works on most distributions)
 
-```bash
-chmod +x Jura-Trace_X.X.X_amd64.AppImage
-```
-
-3. Run it:
+1. Download `JuraTrace-X.Y.Z-Linux-x86_64.AppImage` from the [latest release](https://github.com/Jura-Labs/jura-trace/releases/latest).
+2. Make it executable and run it:
 
 ```bash
-./Jura-Trace_X.X.X_amd64.AppImage
+chmod +x JuraTrace-X.Y.Z-Linux-x86_64.AppImage
+./JuraTrace-X.Y.Z-Linux-x86_64.AppImage
 ```
 
-### Debian / Ubuntu (.deb package)
+### Debian and Ubuntu (.deb)
 
 ```bash
-sudo dpkg -i jura-trace_X.X.X_amd64.deb
-sudo apt install -f
+sudo apt install ./JuraTrace-X.Y.Z-Linux-x86_64.deb
 ```
 
-Requires Ubuntu 22.04 or later (or equivalent). Ubuntu 20.04 is not supported.
+Linux downloads are not signed. Check them against `SHA256SUMS.txt` as described in [verifying your download](./verify-downloads.md).
+
+## Check your first image (1 minute)
+
+1. The first screen asks whether to allow online features. Choose, then click **Try a sample image**.
+2. Jura Trace checks a practice image and explains what its result shows. Links under the note open three more practice images.
+3. To check your own file, click **Verify** and drop a JPEG, PNG, TIFF, WebP, HEIC or AVIF image onto the panel.
+4. Read the headline: **High Trust**, **Uncertain**, **Low Trust**, or **Inconclusive** when too few checks could run. "Uncertain" often means a file was re-saved or forwarded, not that it is fake.
+
+The first check after starting the app can take up to a minute and a half longer while the analysis engine starts.
+
+## Sign your own photos (1 minute)
+
+1. Click **Protect**.
+2. Drop JPEG, PNG, TIFF or WebP files onto the panel.
+3. Select a file and click **Sign**. Jura Trace saves a signed copy next to the original.
+
+Signing uses Local Signing: a certificate made on your computer. Other tools may show the signer as "untrusted" because that certificate is not on a shared trust list. The signature is still valid.
+
+## Next
+
+- [Getting Started](../user-guide/getting-started.md), the full guide
+- [Verifying your download](./verify-downloads.md)
+- [Linux requirements and troubleshooting](./linux-requirements.md)
+- The in-app **Help** pages
 
 ---
 
-## Verify your first image (1 minute)
-
-1. Click **VERIFY** in the navigation bar.
-2. Drop any JPEG or PNG onto the drop zone.
-3. Wait 10–15 seconds for Standard analysis to complete.
-4. Read the **verdict** (Authentic / Inconclusive / Synthetic) and **trust score**.
-
----
-
-## Protect your content (1 minute)
-
-1. Click **PROTECT**.
-2. Drop files onto the import zone.
-3. Select an asset, then click **Sign with C2PA** — this creates a provenance record.
-4. Select an asset, then click **Embed Watermark** — the mark is invisible and survives compression.
-
----
-
-## That's it
-
-| Feature | What you need |
-|---|---|
-| Image and document analysis | Nothing — works immediately |
-| Video and audio analysis | `sudo apt install ffmpeg` |
-
-Full documentation: click **Help** inside the app.
-
-For dependency details and troubleshooting, see [`linux-requirements.md`](./linux-requirements.md).
-
----
-
-*Jura Trace — Juralabs Community Interest Company (UK). AGPL-3.0-or-later. Local-first — no data leaves your machine.*
+*Jura Trace, from Jura Labs CIC (UK). AGPL-3.0-or-later. Your files are checked on your computer and are not uploaded.*

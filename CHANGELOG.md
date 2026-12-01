@@ -108,6 +108,8 @@ A first run you can finish in one screen:
 - The Analysis Engine reminder no longer appears five seconds after launch
   while the engine is still starting. It appears only after a check ran
   without the engine, and goes away once a check reaches it.
+- The "Hear when a new version is out" card on the Dashboard waits until
+  you have checked a file of your own.
 
 User group:
 
