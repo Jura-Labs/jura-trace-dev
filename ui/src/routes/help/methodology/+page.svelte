@@ -203,8 +203,10 @@
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">C2PA provenance adjustment.</span>
-        When a cryptographically valid C2PA manifest is present, the score
-        receives a +0.10 uplift (capped at 100%). When the manifest or the
+        When a cryptographically valid C2PA manifest is present and its signer
+        is on a C2PA trust list, the score receives a +0.10 uplift (capped at
+        100%). A valid manifest from a self-signed certificate, including
+        Local Signing, adds nothing: it does not say who signed. When the manifest or the
         file's XMP metadata declares AI generation (IPTC <code class="font-mono text-xs">trainedAlgorithmicMedia</code>),
         the score is reduced by 0.25 instead. A self-declared origin is the
         strongest provenance signal we recognise.

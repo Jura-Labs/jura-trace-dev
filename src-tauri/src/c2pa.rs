@@ -2233,11 +2233,80 @@ const C2PA_AI_GENERATORS: &[(&str, &str)] = &[
 pub fn detect_ai_generator(claim_generator: &str) -> Option<String> {
     let lower = claim_generator.to_lowercase();
     for (pattern, name) in C2PA_AI_GENERATORS {
-        if lower.contains(pattern) {
+        if contains_word(&lower, pattern) {
             return Some(name.to_string());
         }
     }
     None
+}
+
+/// True when `pattern` occurs in `haystack` with no letter or digit
+/// directly before or after it. "flux" matches "Flux.1" but not "Influx
+/// Press"; "canva" matches "Canva" but not "canvas". Both are lowercase.
+fn contains_word(haystack: &str, pattern: &str) -> bool {
+    let mut from = 0;
+    while let Some(pos) = haystack[from..].find(pattern) {
+        let start = from + pos;
+        let end = start + pattern.len();
+        let before_ok = haystack[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let after_ok = haystack[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
+        if before_ok && after_ok {
+            return true;
+        }
+        from = start + pattern.chars().next().map_or(1, char::len_utf8);
+    }
+    false
+}
+
+/// The text in a `c2pa.actions` assertion that describes software or what
+/// was done: every `softwareAgent` (a string, or its `name` and `version`)
+/// and every `description`. Names typed by the signer, such as
+/// `parameters.name`, are left out: Jura Trace writes the creator's name
+/// there, and "Influx Press" is not Flux. When the value is not JSON, the
+/// whole value is used.
+fn actions_descriptive_text(value: &str) -> String {
+    fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::Object(map) => {
+                for (key, child) in map {
+                    match (key.as_str(), child) {
+                        ("softwareAgent", serde_json::Value::String(s))
+                        | ("description", serde_json::Value::String(s)) => out.push(s.clone()),
+                        ("softwareAgent", serde_json::Value::Object(agent)) => {
+                            for field in ["name", "version"] {
+                                if let Some(serde_json::Value::String(s)) = agent.get(field) {
+                                    out.push(s.clone());
+                                }
+                            }
+                        }
+                        ("parameters", _) => {
+                            // Only a description inside parameters, never names.
+                            if let Some(serde_json::Value::String(s)) = child.get("description") {
+                                out.push(s.clone());
+                            }
+                        }
+                        _ => walk(child, out),
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|i| walk(i, out)),
+            _ => {}
+        }
+    }
+    match serde_json::from_str::<serde_json::Value>(value) {
+        Ok(json) => {
+            let mut out = Vec::new();
+            walk(&json, &mut out);
+            out.join(" \n ")
+        }
+        Err(_) => value.to_string(),
+    }
 }
 
 /// Check if a C2PA manifest declares AI-generated content via assertions.
@@ -2279,6 +2348,7 @@ pub fn detect_ai_from_assertions(assertions: &[AssertionInfo]) -> Option<String>
         // AI tool that embeds a human-readable description such as
         // "Created by Google Generative AI."
         if assertion.label.contains("c2pa.actions") {
+            let text = actions_descriptive_text(&assertion.value).to_lowercase();
             let ai_keywords = [
                 "generative ai",
                 "ai-generated",
@@ -2288,14 +2358,14 @@ pub fn detect_ai_from_assertions(assertions: &[AssertionInfo]) -> Option<String>
                 "created by generative",
             ];
             for keyword in &ai_keywords {
-                if lower_value.contains(keyword) {
+                if contains_word(&text, keyword) {
                     return Some(format!("AI-generated (C2PA action: {keyword})"));
                 }
             }
 
             // Cross-reference known AI generator names from the shared constant list.
             for (pattern, name) in C2PA_AI_GENERATORS {
-                if lower_value.contains(pattern) {
+                if contains_word(&text, pattern) {
                     return Some(format!("AI-generated (C2PA mentions {name})"));
                 }
             }
@@ -3402,6 +3472,62 @@ mod tests {
             detect_ai_from_assertions(&assertions).is_none(),
             "Normal photo assertions should return None"
         );
+    }
+
+    #[test]
+    fn a_signer_name_is_not_read_as_an_ai_tool() {
+        // Jura Trace writes the creator's name in parameters.name. A name that
+        // contains an AI tool's name must not make the file "AI-generated".
+        for creator in [
+            "Influx Press",
+            "Canva Community Trust",
+            "Leonardo Rossi",
+            "Gemini Theatre",
+        ] {
+            let value = format!(
+                r#"{{"actions":[{{"action":"c2pa.created","softwareAgent":{{"name":"Jura Trace","version":"1.3.0"}},"parameters":{{"name":"{creator}"}},"digitalSourceType":"http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture"}}]}}"#
+            );
+            let assertions = vec![AssertionInfo {
+                label: "c2pa.actions.v2".to_string(),
+                value,
+            }];
+            assert!(
+                detect_ai_from_assertions(&assertions).is_none(),
+                "{creator} was read as an AI tool"
+            );
+        }
+    }
+
+    #[test]
+    fn ai_tool_names_match_whole_words_only() {
+        assert_eq!(detect_ai_generator("Influx Press Publisher 2.0"), None);
+        assert_eq!(detect_ai_generator("Canvas Studio 4"), None);
+        assert_eq!(
+            detect_ai_generator("FLUX.1 [dev]"),
+            Some("Flux (Black Forest Labs)".to_string())
+        );
+        assert_eq!(
+            detect_ai_generator("Canva/1.0"),
+            Some("Canva AI".to_string())
+        );
+    }
+
+    #[test]
+    fn a_software_agent_object_name_is_still_checked() {
+        let assertions = vec![AssertionInfo {
+            label: "c2pa.actions.v2".to_string(),
+            value: r#"{"actions":[{"action":"c2pa.created","softwareAgent":{"name":"Adobe Firefly","version":"3"}}]}"#.to_string(),
+        }];
+        assert!(detect_ai_from_assertions(&assertions).is_some());
+    }
+
+    #[test]
+    fn non_json_actions_values_are_still_scanned() {
+        let assertions = vec![AssertionInfo {
+            label: "c2pa.actions".to_string(),
+            value: "created with midjourney v6".to_string(),
+        }];
+        assert!(detect_ai_from_assertions(&assertions).is_some());
     }
 
     #[test]

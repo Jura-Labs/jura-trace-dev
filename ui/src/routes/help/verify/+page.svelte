@@ -362,7 +362,7 @@
     </li>
     <li>
       <strong class="text-text-light dark:text-text-dark">C2PA provenance adjustment:</strong>
-      +0.10 for a valid manifest, -0.25 when the manifest itself declares AI
+      +0.10 for a valid manifest from a signer on a C2PA trust list, -0.25 when the manifest itself declares AI
       generation.
     </li>
     <li>

@@ -182,6 +182,7 @@ pub(crate) fn compute_trust(
         ai_declared_composite,
         image_width,
         image_height,
+        true,
     )
     .0
 }
@@ -270,6 +271,12 @@ pub(crate) fn compute_trust_with_caps(
     // documents) — cap is skipped.
     image_width: Option<u32>,
     image_height: Option<u32>,
+    // True when the C2PA signer is on the C2PA trust list or the interim
+    // trust list. A valid credential adds C2PA_VALID_BONUS only then: a
+    // self-signed credential (Local Signing, anyone's own certificate) says
+    // nothing about who signed, and the signer chooses what it declares
+    // (Paul, 1 December 2026).
+    c2pa_signer_trusted: bool,
 ) -> (f64, Vec<ScoreCap>) {
     // ── AI-detection suppression ─────────────────────────────────────
     // Screenshots and documents cause systematic false positives in the
@@ -308,8 +315,8 @@ pub(crate) fn compute_trust_with_caps(
     let ai_declared = ai_declared_by_c2pa || ai_declared_by_xmp;
     let c2pa_bonus = if ai_declared {
         C2PA_AI_DECLARED_PENALTY // Penalty: manifest or XMP explicitly declares AI-generated content
-    } else if c2pa_valid == Some(true) {
-        C2PA_VALID_BONUS // Bonus: valid provenance, not declared AI
+    } else if c2pa_valid == Some(true) && c2pa_signer_trusted {
+        C2PA_VALID_BONUS // Bonus: valid provenance from a trusted signer, not declared AI
     } else {
         0.0
     };
@@ -2152,8 +2159,50 @@ mod tests {
             composite,
             size.map(|s| s.0),
             size.map(|s| s.1),
+            true,
         );
         (score, caps.into_iter().map(|c| c.kind).collect())
+    }
+
+    /// The same clean image scored with a valid credential, from a trusted
+    /// signer or not.
+    fn score_with_credential(trusted: bool) -> f64 {
+        compute_trust_with_caps(
+            Some(0.05),
+            Some(0.05),
+            Some(0.05),
+            Some(0.1),
+            Some("high"),
+            Some("authentic"),
+            0.6,
+            Some(true),
+            None,
+            None,
+            None,
+            None,
+            false,
+            None,
+            None,
+            None,
+            true,
+            false,
+            false,
+            Some(2000),
+            Some(1500),
+            trusted,
+        )
+        .0
+    }
+
+    #[test]
+    fn a_valid_credential_raises_the_score_only_for_a_trusted_signer() {
+        let trusted = score_with_credential(true);
+        let untrusted = score_with_credential(false);
+        assert!(
+            trusted > untrusted,
+            "trusted {trusted} should be above untrusted {untrusted}"
+        );
+        assert!((trusted - untrusted - C2PA_VALID_BONUS).abs() < 1e-9 || trusted >= 0.99);
     }
 
     #[test]

@@ -51,6 +51,15 @@ A failed Content Credential caps the verdict:
 
 Results say what they rest on:
 
+- A name that contains an AI tool's name no longer makes a file read as
+  AI-generated. Verify matched tool names anywhere in a Content Credential's
+  list of actions, including the signer's own name, so a file signed by
+  "Influx Press" was capped at 25 as if made with Flux. Names now match as
+  whole words, and only where the credential names software or describes
+  what was done.
+- A valid Content Credential raises the score only when its signer is on a
+  C2PA trust list. A self-signed credential, including Jura Trace's Local
+  Signing, no longer adds 0.10: it does not say who signed.
 - Under the headline, a line says what the verdict is based on: Content
   Credentials, or our statistical checks only.
 - When a cap holds the score down, the result says which one and why, for
