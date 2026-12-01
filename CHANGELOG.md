@@ -141,6 +141,20 @@ Saying how a file was made:
 - A file signed with Jura Trace no longer reads "Captured with a digital
   camera by Jura Trace". Trace signs; it does not capture.
 
+Signing in your own name:
+
+- Settings, Signing Mode, has a new field for the organisation that
+  signs. Saving it issues a new local signing certificate that names the
+  organisation, so other tools show it as the signer. Until now every
+  install's certificate named Jura Labs CIC, so a charity's signed photo
+  read "via Jura Labs CIC". The old certificate and key are kept in
+  `certs/retired`; files signed earlier keep their signer. Changing the
+  name changes the certificate fingerprint.
+- New installs sign as "Jura Trace Local Signing" until a name is set.
+  Existing installs keep their certificate until someone sets a name.
+- The Protect page shows the signer name other tools will see, read from
+  the certificate.
+
 A first run you can finish in one screen:
 
 - First launch is one screen instead of a three-slide welcome and a

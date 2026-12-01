@@ -1253,6 +1253,24 @@ export interface SigningDisclosure {
   /** null when Standard mode's remembered answer is "no timestamp" (BL-CLAIM-004). */
   tsa_url: string | null;
   cert_sha256_fingerprint: string;
+  /** The organisation set in Settings; null when never set (v1.3.0). */
+  organisation: string | null;
+  /** What other tools show as the signer, read from the certificate. */
+  signer_name: string;
+}
+
+/** The organisation this install signs as (v1.3.0), or null. */
+export async function getSigningOrganisation(): Promise<string | null> {
+  if (!isTauri) return null;
+  return invoke<string | null>('get_signing_organisation');
+}
+
+/**
+ * Set, or clear with null, the organisation this install signs as. Issues a
+ * new local signing certificate that names it; returns its fingerprint.
+ */
+export async function setSigningOrganisation(name: string | null): Promise<string> {
+  return invoke<string>('set_signing_organisation', { name });
 }
 
 /**

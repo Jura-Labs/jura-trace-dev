@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SigningOrganisation from '$lib/components/SigningOrganisation.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -1547,6 +1548,8 @@
     <p class="text-xs muted-help mb-5">
       Controls which certificate Jura Trace uses when embedding C2PA manifests into protected assets.
     </p>
+
+    <SigningOrganisation />
 
     <!-- Mode cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5" role="group" aria-label="Signing mode selection">
