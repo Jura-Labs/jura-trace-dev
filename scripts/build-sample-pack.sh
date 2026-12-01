@@ -64,7 +64,7 @@ verify "$OUT/resaved-uncertain.jpg"  # expect ~0.55 Uncertain
 
 echo "4/4 jura-trace-signed.jpg (Local Signing via Protect API)"
 curl -s -m 60 -H "Authorization: Bearer ${JURA_API_KEY}" \
-  -F "file=@$OUT/authentic.jpg" -F "creator_name=Jura Labs" -F "license=CC0-1.0" \
+  -F "file=@$OUT/authentic.jpg" -F "creator_name=Jura Labs" -F "made_with=capture" -F "license=CC0-1.0" \
   "$API/api/v1/protect/sign" -o "$OUT/jura-trace-signed.jpg"
 verify "$OUT/jura-trace-signed.jpg"  # expect ~0.94, Jura Trace Content Credentials
 

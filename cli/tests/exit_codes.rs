@@ -698,6 +698,10 @@ fn sign_writes_the_copy_beside_the_original() {
             p(&file),
             "--creator",
             "Ada Lovelace",
+            "--made-with",
+            "ai-assisted",
+            "--model",
+            "Adobe Firefly",
             "--license",
             "CC-BY-4.0",
         ],
@@ -714,6 +718,10 @@ fn sign_writes_the_copy_beside_the_original() {
     assert!(req.body.contains("name=\"creator_name\"") && req.body.contains("Ada Lovelace"));
     assert!(req.body.contains("CC-BY-4.0"));
     assert!(
+        req.body.contains("name=\"made_with\"") && req.body.contains("\r\n\r\nai_assisted\r\n")
+    );
+    assert!(req.body.contains("name=\"model\"") && req.body.contains("Adobe Firefly"));
+    assert!(
         !req.body.contains("name=\"timestamp\""),
         "no timestamp field unless asked"
     );
@@ -725,7 +733,16 @@ fn sign_writes_the_copy_beside_the_original() {
     let out = jura(
         &base,
         Some(KEY),
-        &["sign", p(&file), "--creator", "Ada", "-o", p(&signed)],
+        &[
+            "sign",
+            p(&file),
+            "--creator",
+            "Ada",
+            "--made-with",
+            "capture",
+            "-o",
+            p(&signed),
+        ],
     );
     assert_eq!(code(&out), 4, "{}", stderr(&out));
     assert_eq!(seen.lock().unwrap().len(), before);
@@ -737,6 +754,8 @@ fn sign_writes_the_copy_beside_the_original() {
             p(&file),
             "--creator",
             "Ada",
+            "--made-with",
+            "capture",
             "-o",
             p(&signed),
             "--force",
@@ -757,7 +776,18 @@ fn sign_exit_codes() {
     let (_d, file) = photo();
     // The timestamp question, unanswered: 1, with the server's advice.
     let (base, _) = stub(|_| err(409, "TimestampChoiceRequired"));
-    let out = jura(&base, Some(KEY), &["sign", p(&file), "--creator", "Ada"]);
+    let out = jura(
+        &base,
+        Some(KEY),
+        &[
+            "sign",
+            p(&file),
+            "--creator",
+            "Ada",
+            "--made-with",
+            "capture",
+        ],
+    );
     assert_eq!(code(&out), 1, "{}", stderr(&out));
     assert!(stderr(&out).contains("TimestampChoiceRequired"));
     // A format the server cannot sign: 5.
@@ -766,13 +796,29 @@ fn sign_exit_codes() {
         code(&jura(
             &base,
             Some(KEY),
-            &["sign", p(&file), "--creator", "Ada"]
+            &[
+                "sign",
+                p(&file),
+                "--creator",
+                "Ada",
+                "--made-with",
+                "capture"
+            ]
         )),
         5
     );
-    // No --creator, or both timestamp flags: usage, before any request.
+    // No --creator, no --made-with, or both timestamp flags: usage, before
+    // any request.
     let (base, seen) = sign_server();
     assert_eq!(code(&jura(&base, Some(KEY), &["sign", p(&file)])), 1);
+    assert_eq!(
+        code(&jura(
+            &base,
+            Some(KEY),
+            &["sign", p(&file), "--creator", "A"]
+        )),
+        1
+    );
     assert_eq!(
         code(&jura(
             &base,
@@ -782,6 +828,8 @@ fn sign_exit_codes() {
                 p(&file),
                 "--creator",
                 "A",
+                "--made-with",
+                "capture",
                 "--timestamp",
                 "--no-timestamp"
             ]

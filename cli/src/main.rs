@@ -107,6 +107,14 @@ struct SignArgs {
     /// The creator or rights holder to name in the credentials.
     #[arg(long, value_name = "NAME")]
     creator: String,
+    /// How the file was made, written into the credentials as the IPTC
+    /// digital source type. There is no default: the signer must say.
+    #[arg(long, value_enum, value_name = "HOW")]
+    made_with: MadeWith,
+    /// The AI tool used, for ai-assisted or ai-generated (up to 80
+    /// characters). Ignored for the other choices.
+    #[arg(long, value_name = "NAME")]
+    model: Option<String>,
     /// An SPDX licence identifier to record, such as CC-BY-4.0.
     #[arg(long, value_name = "SPDX")]
     license: Option<String>,
@@ -125,6 +133,31 @@ struct SignArgs {
     /// conditions as --timestamp.
     #[arg(long)]
     no_timestamp: bool,
+}
+
+/// How the signed file was made.
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum MadeWith {
+    /// A camera or scanner, without AI.
+    Capture,
+    /// People using software, without AI.
+    DigitalCreation,
+    /// People with help from AI.
+    AiAssisted,
+    /// Made by AI.
+    AiGenerated,
+}
+
+impl MadeWith {
+    /// The value the sign route takes.
+    fn api_value(self) -> &'static str {
+        match self {
+            MadeWith::Capture => "capture",
+            MadeWith::DigitalCreation => "digital_creation",
+            MadeWith::AiAssisted => "ai_assisted",
+            MadeWith::AiGenerated => "ai_generated",
+        }
+    }
 }
 
 #[derive(Args)]
@@ -386,6 +419,8 @@ fn sign(ctx: &Ctx, args: SignArgs) -> Result<Exit, Failure> {
     let (bytes, suggested) = client.sign_file(
         &args.path,
         &args.creator,
+        args.made_with.api_value(),
+        args.model.as_deref(),
         args.license.as_deref(),
         timestamp,
     )?;

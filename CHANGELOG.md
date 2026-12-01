@@ -103,6 +103,27 @@ The help matches the code:
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
 
+Saying how a file was made:
+
+- Signing a file you created now asks how it was made: a camera or
+  scanner, people using software, people with help from AI, or made by
+  AI. Nothing is pre-selected. For the two AI answers you can pick a
+  common tool or type any other. Until now every file was declared a
+  camera capture, including scans and work made with AI.
+- **API change:** `POST /api/v1/protect/sign` needs a `made_with` field
+  (`capture`, `digital_creation`, `ai_assisted` or `ai_generated`), with
+  an optional `model`. Without it the route refuses with `400`. `jura sign`
+  takes the same answer as `--made-with` (and `--model`), and needs it.
+- The AI training permission is written under its current label,
+  `cawg.training-mining` (CAWG 1.1). The old `c2pa.training-mining` was
+  removed from C2PA in version 2.0. Verify reads both.
+- Verify shows how a file was made in the same plain words, with the AI
+  tool the signer named, and says it is the signer's statement. A
+  camera's own "digital capture" no longer turns the Content Credentials
+  dot amber: only a statement involving AI does.
+- A file signed with Jura Trace no longer reads "Captured with a digital
+  camera by Jura Trace". Trace signs; it does not capture.
+
 A first run you can finish in one screen:
 
 - First launch is one screen instead of a three-slide welcome and a

@@ -111,6 +111,8 @@ impl Client {
         &self,
         path: &Path,
         creator: &str,
+        made_with: &str,
+        model: Option<&str>,
         license: Option<&str>,
         timestamp: Option<bool>,
     ) -> Result<(Vec<u8>, Option<String>), Failure> {
@@ -120,7 +122,11 @@ impl Client {
         })?;
         let mut form = reqwest::blocking::multipart::Form::new()
             .part("file", part)
-            .text("creator_name", creator.to_string());
+            .text("creator_name", creator.to_string())
+            .text("made_with", made_with.to_string());
+        if let Some(m) = model {
+            form = form.text("model", m.to_string());
+        }
         if let Some(l) = license {
             form = form.text("license", l.to_string());
         }

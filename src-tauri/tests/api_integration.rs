@@ -2144,7 +2144,8 @@ fn set_standard_mode(state: &Arc<Mutex<AppState>>, remembered: Option<bool>) {
 async fn sign(base_url: &str, auth: &str, timestamp: Option<&str>) -> reqwest::Response {
     let mut form = reqwest::multipart::Form::new()
         .part("file", png_part())
-        .text("creator_name", "Test Creator");
+        .text("creator_name", "Test Creator")
+        .text("made_with", "capture");
     if let Some(t) = timestamp {
         form = form.text("timestamp", t.to_string());
     }
@@ -2240,4 +2241,40 @@ fn minimal_png() -> Vec<u8> {
         73, 69, 78, 68, // "IEND"
         174, 66, 96, 130, // IEND CRC
     ]
+}
+
+/// v1.3.0: the signer must say how the content was made. Without it the
+/// route refuses, rather than declaring a camera as it used to.
+#[tokio::test]
+async fn test_sign_requires_made_with() {
+    let (base_url, auth, state) = server_with_key().await;
+    set_standard_mode(&state, None);
+    let form = reqwest::multipart::Form::new()
+        .part("file", png_part())
+        .text("creator_name", "Test Creator")
+        .text("timestamp", "no");
+    let resp = reqwest::Client::new()
+        .post(format!("{base_url}/api/v1/protect/sign"))
+        .header("Authorization", auth.clone())
+        .multipart(form)
+        .send()
+        .await
+        .expect("request");
+    assert!(resp.status().is_client_error(), "{}", resp.status());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("made_with"), "{body}");
+
+    let form = reqwest::multipart::Form::new()
+        .part("file", png_part())
+        .text("creator_name", "Test Creator")
+        .text("timestamp", "no")
+        .text("made_with", "camera_obscura");
+    let resp = reqwest::Client::new()
+        .post(format!("{base_url}/api/v1/protect/sign"))
+        .header("Authorization", auth)
+        .multipart(form)
+        .send()
+        .await
+        .expect("request");
+    assert!(resp.status().is_client_error(), "{}", resp.status());
 }

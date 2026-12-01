@@ -10,6 +10,7 @@
 
 import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult, WatermarkExtractResult } from './types';
 import type { VerificationRecordExport } from './verificationRecord';
+import type { HowMade } from './howMade';
 
 // Detect if running inside Tauri
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -429,12 +430,15 @@ export async function signAsset(
   creatorName: string,
   license?: string,
   action: SignAction = 'created',
+  howMade: HowMade | null = null,
 ): Promise<Asset> {
   return invoke<Asset>('sign_asset', {
     assetId,
     creatorName,
     license: license || null,
     action,
+    // Required by the backend for 'created' (v1.3.0).
+    howMade,
   });
 }
 
