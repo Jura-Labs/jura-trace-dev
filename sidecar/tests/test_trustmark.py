@@ -218,13 +218,14 @@ class TestEndpoints:
     def test_embed_then_read(self, client):
         import base64
 
-        img = _inputs()["synthetic_320x240"]
+        img = _load_make_fixtures().synthetic(400, 300, 1)
         r = client.post(
             "/forensics/trustmark/embed",
             params={"data_bits": "1" * 61},
             files={"file": ("a.png", _png_bytes(img), "image/png")},
         )
         assert r.status_code == 200, r.text
+        assert r.json()["format"] == "png" and r.json()["converted"] is False
         marked = base64.b64decode(_get(r.json(), "image_base64", "imageBase64"))
         r = client.post(
             "/forensics/trustmark/read",
@@ -244,7 +245,7 @@ class TestEndpoints:
         assert r.status_code == 200
         assert r.json()["candidate"] is None
 
-    @pytest.mark.parametrize("bits", ["2", "1" * 62])
+    @pytest.mark.parametrize("bits", ["2", "1" * 60, "1" * 62])
     def test_embed_refuses_bad_bits(self, client, bits):
         img = _inputs()["synthetic_200x200"]
         r = client.post(
@@ -266,3 +267,124 @@ def test_read_without_weights_says_so(client, monkeypatch, tmp_path):
     body = r.json()
     assert _get(body, "models_available", "modelsAvailable") is False
     assert body["candidate"] is None
+
+
+# ── Whole files (weights needed) ────────────────────────────────────────────
+
+
+def _file_bytes(img: Image.Image, fmt: str, **kwargs) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format=fmt, **kwargs)
+    return buf.getvalue()
+
+
+ID = "10" * 30 + "1"
+
+
+def _big() -> Image.Image:
+    return _load_make_fixtures().synthetic(400, 300, 1)
+
+
+@needs_models
+class TestFiles:
+    from app.services.trustmark import files as _files
+
+    def test_jpeg_stays_jpeg_and_keeps_exif_but_not_orientation(self):
+        files = self._files
+        img = _big()
+        exif = Image.Exif()
+        exif[0x010F] = "ExampleCam"  # Make
+        exif[0x0112] = 6  # rotate 90 on display
+        exif.get_ifd(0x8769)[0x9003] = "2026:01:01 10:00:00"  # DateTimeOriginal
+        marked = files.embed_file(_file_bytes(img, "JPEG", quality=95, exif=exif), ID)
+        assert marked.format == "jpeg" and marked.converted is False
+        out = Image.open(io.BytesIO(marked.data))
+        assert out.format == "JPEG"
+        # Turned upright: the stored pixels are now 300 x 400.
+        assert out.size == (300, 400)
+        got = out.getexif()
+        assert got.get(0x010F) == "ExampleCam"
+        assert 0x0112 not in got
+        assert got.get_ifd(0x8769).get(0x9003) == "2026:01:01 10:00:00"
+        assert files.read_file(marked.data).candidate.data == ID
+
+    def test_a_retagged_copy_is_still_read_upright(self):
+        files = self._files
+        img = _big()
+        marked = files.embed_file(_file_bytes(img, "PNG"), ID)
+        upright = Image.open(io.BytesIO(marked.data))
+        # A later tool stores the pixels rotated and tags them to display upright.
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        stored = upright.transpose(Image.Transpose.ROTATE_90)
+        assert (
+            files.read_file(_file_bytes(stored, "PNG", exif=exif)).candidate.data == ID
+        )
+
+    def test_icc_profile_is_kept(self):
+        from PIL import ImageCms
+
+        files = self._files
+        icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        img = _big()
+        marked = files.embed_file(_file_bytes(img, "JPEG", icc_profile=icc), ID)
+        assert Image.open(io.BytesIO(marked.data)).info.get("icc_profile") == icc
+
+    def test_png_transparency_is_kept(self):
+        import numpy as np
+
+        files = self._files
+        img = _big().convert("RGBA")
+        alpha = Image.linear_gradient("L").resize(img.size)
+        img.putalpha(alpha)
+        marked = files.embed_file(_file_bytes(img, "PNG"), ID)
+        assert marked.format == "png" and marked.converted is False
+        out = Image.open(io.BytesIO(marked.data))
+        assert out.mode == "RGBA"
+        assert np.array_equal(np.asarray(out.getchannel("A")), np.asarray(alpha))
+        assert files.read_file(marked.data).candidate.data == ID
+
+    def test_other_formats_become_png_and_say_so(self):
+        files = self._files
+        img = _big()
+        marked = files.embed_file(_file_bytes(img, "WEBP", quality=95), ID)
+        assert marked.format == "png" and marked.converted is True
+        assert Image.open(io.BytesIO(marked.data)).format == "PNG"
+
+    def test_unreadable_bytes_are_refused(self):
+        with pytest.raises(self._files.UnreadableImage):
+            self._files.embed_file(b"not an image", ID)
+
+    def test_small_images_are_refused(self):
+        img = _inputs()["synthetic_200x200"]
+        with pytest.raises(ValueError, match="too small"):
+            self._files.embed_file(_file_bytes(img, "PNG"), ID)
+
+    def test_cmyk_and_grey_jpegs_come_back_as_rgb_jpegs_without_a_wrong_profile(self):
+        from PIL import ImageCms
+
+        files = self._files
+        srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        for mode in ("CMYK", "L"):
+            img = _big().convert(mode)
+            # An RGB profile on a non-RGB image cannot be applied; it must not
+            # be copied onto the RGB result either.
+            marked = files.embed_file(
+                _file_bytes(img, "JPEG", quality=95, icc_profile=srgb), ID
+            )
+            assert marked.format == "jpeg" and marked.converted is False, mode
+            out = Image.open(io.BytesIO(marked.data))
+            assert out.mode == "RGB", mode
+            assert out.info.get("icc_profile") is None, mode
+            assert files.read_file(marked.data).candidate.data == ID, mode
+
+    def test_mpo_counts_as_jpeg(self):
+        files = self._files
+        img = _big()
+        buf = io.BytesIO()
+        img.save(
+            buf, format="MPO", save_all=True, append_images=[img.copy()], quality=95
+        )
+        assert Image.open(io.BytesIO(buf.getvalue())).format == "MPO"
+        marked = files.embed_file(buf.getvalue(), ID)
+        assert marked.format == "jpeg" and marked.converted is False

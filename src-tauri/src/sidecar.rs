@@ -442,33 +442,31 @@ pub struct SpliceBoundaryResult {
     pub summary: String,
 }
 
-/// Watermark embed result from the sidecar.
-///
-/// Returned by `POST /forensics/watermark/embed`. The watermarked image is
-/// returned base64-encoded as PNG (lossless to preserve the watermark); the
-/// Rust caller decodes + writes the file to disk at the chosen output path.
-///
-/// Migrated from Rust `blind_watermark` to sidecar `imwatermark` on 2026-05-21
-/// to fix the embed/extract incompatibility bug. The Rust crate used a
-/// payload-derived seed for bit placement; the Python library uses a fixed
-/// scheme. Now both sides use the Python library so the roundtrip works.
+/// TrustMark-Q embed result from `POST /forensics/trustmark/embed` (B1).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WatermarkEmbedResult {
-    /// Base64-encoded PNG bytes of the watermarked image.
-    #[serde(alias = "watermarked_image_base64")]
-    pub watermarked_image_base64: String,
-    /// Watermark algorithm (e.g. `"dwtDctSvd"`).
-    pub algorithm: String,
-    /// Strength level used (`"low"` / `"medium"` / `"high"`).
-    pub strength: String,
-    /// Number of payload bytes embedded after UTF-8 encoding + truncation.
-    #[serde(alias = "payload_length")]
-    pub payload_length: u32,
-    /// Whether the embed operation completed without error.
-    pub success: bool,
-    /// Human-readable status message.
-    pub message: String,
+pub struct TrustmarkEmbedResult {
+    /// The marked copy, base64.
+    #[serde(alias = "image_base64")]
+    pub image_base64: String,
+    /// `"jpeg"` or `"png"`.
+    pub format: String,
+    /// The copy's format differs from the original's.
+    pub converted: bool,
+}
+
+/// TrustMark-Q read result from `POST /forensics/trustmark/read` (B1).
+/// `candidate` is 61 bits of 0 and 1 when the packet passed the BCH_5
+/// checks. It is a candidate, never a finding on its own.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustmarkReadResult {
+    #[serde(alias = "models_available")]
+    pub models_available: bool,
+    #[serde(default)]
+    pub candidate: Option<String>,
+    #[serde(default, alias = "bits_corrected")]
+    pub bits_corrected: Option<u32>,
 }
 
 /// Watermark extraction result from the sidecar.
@@ -1393,46 +1391,49 @@ impl SidecarClient {
             .map_err(|e| format!("Failed to parse splice boundary response: {e}"))
     }
 
-    /// Embed an invisible watermark into an image via the sidecar.
-    ///
-    /// Sends the file as a multipart upload to `POST /forensics/watermark/embed`
-    /// with the payload + strength as query params. Returns a
-    /// [`WatermarkEmbedResult`] containing the base64-encoded PNG of the
-    /// watermarked image; the caller is responsible for decoding + writing
-    /// the bytes to disk.
-    ///
-    /// `strength` must be `"low"`, `"medium"`, or `"high"`; the sidecar
-    /// silently defaults invalid values to `"medium"`.
-    ///
-    /// `payload` is truncated to 64 UTF-8 bytes by the sidecar. Callers
-    /// already using a hex-encoded byte string (e.g. a 32-character UUID
-    /// hex) can pass it as-is; the hex chars are ASCII and round-trip
-    /// through the UTF-8 encode/decode cleanly.
-    pub fn embed_watermark(
+    /// Embed a TrustMark-Q mark carrying `data_bits` (exactly 61 characters
+    /// of 0 and 1) via `POST /forensics/trustmark/embed`. Returns the marked
+    /// copy's bytes, still base64, for the caller to decode and write.
+    pub fn trustmark_embed(
         &self,
         image_path: &Path,
-        payload: &str,
-        strength: &str,
-    ) -> Result<WatermarkEmbedResult, String> {
+        data_bits: &str,
+    ) -> Result<TrustmarkEmbedResult, String> {
         let form = self.build_image_form(image_path)?;
-
         let resp = self
             .client
-            .post(format!("{}/forensics/watermark/embed", self.base_url))
-            .query(&[("payload", payload), ("strength", strength)])
+            .post(format!("{}/forensics/trustmark/embed", self.base_url))
+            .query(&[("data_bits", data_bits)])
             .multipart(form)
-            .timeout(Duration::from_secs(60))
+            .timeout(Duration::from_secs(120))
             .send()
-            .map_err(|e| format!("Sidecar watermark embed request failed: {e}"))?;
-
+            .map_err(|e| format!("Sidecar watermark request failed: {e}"))?;
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().unwrap_or_default();
-            return Err(format!("Sidecar watermark embed returned {status}: {body}"));
+            return Err(format!("Sidecar watermark returned {status}: {body}"));
         }
+        resp.json::<TrustmarkEmbedResult>()
+            .map_err(|e| format!("Failed to parse watermark response: {e}"))
+    }
 
-        resp.json::<WatermarkEmbedResult>()
-            .map_err(|e| format!("Failed to parse watermark embed response: {e}"))
+    /// Read a TrustMark-Q mark via `POST /forensics/trustmark/read`.
+    pub fn trustmark_read(&self, image_path: &Path) -> Result<TrustmarkReadResult, String> {
+        let form = self.build_image_form(image_path)?;
+        let resp = self
+            .client
+            .post(format!("{}/forensics/trustmark/read", self.base_url))
+            .multipart(form)
+            .timeout(Duration::from_secs(60))
+            .send()
+            .map_err(|e| format!("Sidecar watermark read failed: {e}"))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().unwrap_or_default();
+            return Err(format!("Sidecar watermark read returned {status}: {body}"));
+        }
+        resp.json::<TrustmarkReadResult>()
+            .map_err(|e| format!("Failed to parse watermark read response: {e}"))
     }
 
     /// Attempt to extract an invisible watermark payload from an image file.
@@ -2524,6 +2525,25 @@ mod tests {
     }
 
     // ── New Sprint 12-13 struct deserialization tests ────────────────────────
+
+    #[test]
+    fn trustmark_results_deserialise_the_sidecar_reply() {
+        let e: TrustmarkEmbedResult = serde_json::from_str(
+            r#"{"image_base64":"AAA=","format":"jpeg","converted":false,"schema_name":"BCH_5","variant":"Q","strength":0.95}"#,
+        )
+        .unwrap();
+        assert_eq!(e.format, "jpeg");
+        assert!(!e.converted);
+        let r: TrustmarkReadResult = serde_json::from_str(
+            r#"{"models_available":true,"candidate":"0101","bits_corrected":2,"schema_name":"BCH_5","variant":"Q"}"#,
+        )
+        .unwrap();
+        assert_eq!(r.candidate.as_deref(), Some("0101"));
+        assert_eq!(r.bits_corrected, Some(2));
+        let none: TrustmarkReadResult =
+            serde_json::from_str(r#"{"models_available":false}"#).unwrap();
+        assert!(!none.models_available && none.candidate.is_none());
+    }
 
     #[test]
     fn test_watermark_extract_result_deserialise_snake_case() {

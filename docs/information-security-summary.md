@@ -358,7 +358,6 @@ The following table summarises the major third-party components included in Jura
 | c2pa-rs | 0.x | MIT / Apache-2.0 | C2PA content provenance signing and verification |
 | rusqlite | 0.x | MIT | SQLite database access |
 | image_hasher | 4.x | MIT | Perceptual fingerprinting (aHash, dHash, pHash) |
-| blind_watermark (Rust) | 0.1.x | MIT | Frequency-domain watermarking |
 | FastAPI | 0.x | MIT | Python sidecar HTTP framework |
 | NumPy | 1.x / 2.x | BSD-3-Clause | Numerical computing for forensic detectors |
 | OpenCV (Python) | 4.x | Apache-2.0 | Image processing |

@@ -48,7 +48,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 7;
+    const SCHEMA_VERSION: i32 = 8;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -189,6 +189,32 @@ impl Database {
             );
             conn.pragma_update(None, "user_version", 7)?;
             log::info!("Database migrated to schema version 7 (audit log hash_version column)");
+        }
+
+        // v8: the watermark register (B1, control decision 5). One row per
+        // TrustMark-Q mark this install made: the random 61-bit ID (16 hex
+        // characters), the asset, hashes of the original and the marked copy,
+        // and a copy of the credentials once the marked copy is signed. The
+        // mark itself carries only the ID; this table is what gives it a
+        // meaning, and it never leaves the machine.
+        if current_version < 8 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS watermark_register (
+                    mark_id          TEXT PRIMARY KEY,
+                    asset_id         TEXT NOT NULL,
+                    source_sha256    TEXT NOT NULL,
+                    marked_sha256    TEXT NOT NULL,
+                    marked_path      TEXT NOT NULL,
+                    algorithm        TEXT NOT NULL,
+                    created_at       TEXT NOT NULL,
+                    credentials_json TEXT,
+                    signed_at        TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_watermark_register_asset
+                    ON watermark_register(asset_id);",
+            )?;
+            conn.pragma_update(None, "user_version", 8)?;
+            log::info!("Database migrated to schema version 8 (watermark register)");
         }
 
         Ok(())
@@ -619,6 +645,100 @@ impl Database {
             params![file_path, asset_id],
         )?;
         Ok(())
+    }
+
+    /// Whether a mark ID is already in the register.
+    pub fn watermark_id_exists(&self, mark_id: &str) -> SqliteResult<bool> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM watermark_register WHERE mark_id = ?1)",
+            params![mark_id],
+            |row| row.get::<_, i32>(0),
+        )
+        .map(|n| n != 0)
+    }
+
+    /// Record a mark this install made and point the asset at the marked
+    /// copy, in one transaction, so the register and the asset never
+    /// disagree.
+    pub fn register_watermark(&self, entry: &WatermarkRegisterEntry) -> SqliteResult<()> {
+        let mut conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO watermark_register
+                (mark_id, asset_id, source_sha256, marked_sha256, marked_path,
+                 algorithm, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                entry.mark_id,
+                entry.asset_id,
+                entry.source_sha256,
+                entry.marked_sha256,
+                entry.marked_path,
+                entry.algorithm,
+                entry.created_at,
+            ],
+        )?;
+        tx.execute(
+            "UPDATE assets SET watermarked = 1, file_path = ?1 WHERE asset_id = ?2",
+            params![entry.marked_path, entry.asset_id],
+        )?;
+        tx.commit()
+    }
+
+    /// Keep a copy of the credentials signed into a marked copy. Called after
+    /// signing an asset that carries a mark; a no-op when it has none.
+    pub fn attach_watermark_credentials(
+        &self,
+        asset_id: &str,
+        credentials_json: &str,
+    ) -> SqliteResult<usize> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.execute(
+            "UPDATE watermark_register
+                SET credentials_json = ?1, signed_at = ?2
+              WHERE asset_id = ?3",
+            params![credentials_json, chrono::Utc::now().to_rfc3339(), asset_id],
+        )
+    }
+
+    /// The register entry for a mark ID, if this install made it.
+    pub fn get_watermark_entry(
+        &self,
+        mark_id: &str,
+    ) -> SqliteResult<Option<WatermarkRegisterEntry>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT mark_id, asset_id, source_sha256, marked_sha256, marked_path,
+                    algorithm, created_at, credentials_json, signed_at
+               FROM watermark_register WHERE mark_id = ?1",
+        )?;
+        let mut rows = stmt.query_map(params![mark_id], |row| {
+            Ok(WatermarkRegisterEntry {
+                mark_id: row.get(0)?,
+                asset_id: row.get(1)?,
+                source_sha256: row.get(2)?,
+                marked_sha256: row.get(3)?,
+                marked_path: row.get(4)?,
+                algorithm: row.get(5)?,
+                created_at: row.get(6)?,
+                credentials_json: row.get(7)?,
+                signed_at: row.get(8)?,
+            })
+        })?;
+        rows.next().transpose()
     }
 
     /// Mark an asset as watermarked and update its stored file path to the
@@ -1912,6 +2032,24 @@ impl Database {
         )?;
         Ok(())
     }
+}
+
+/// One mark this install made (table `watermark_register`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WatermarkRegisterEntry {
+    /// The 61-bit ID, 16 lowercase hex characters (see `watermark::MarkId`).
+    pub mark_id: String,
+    pub asset_id: String,
+    pub source_sha256: String,
+    pub marked_sha256: String,
+    pub marked_path: String,
+    /// The C2PA soft-binding algorithm name, `com.adobe.trustmark.Q`.
+    pub algorithm: String,
+    pub created_at: String,
+    /// The credentials read back from the marked copy after signing.
+    pub credentials_json: Option<String>,
+    pub signed_at: Option<String>,
 }
 
 /// Row data for a fingerprint record.
@@ -4115,5 +4253,37 @@ mod tests {
             value.get("createdAt").is_some(),
             "createdAt should be camelCase"
         );
+    }
+
+    #[test]
+    fn watermark_register_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let entry = WatermarkRegisterEntry {
+            mark_id: "0123456789abcdef".into(),
+            asset_id: "a1".into(),
+            source_sha256: "s".into(),
+            marked_sha256: "m".into(),
+            marked_path: "/x/p_wm.jpg".into(),
+            algorithm: "com.adobe.trustmark.Q".into(),
+            created_at: "2026-12-01T00:00:00Z".into(),
+            credentials_json: None,
+            signed_at: None,
+        };
+        assert!(!db.watermark_id_exists(&entry.mark_id).unwrap());
+        db.register_watermark(&entry).unwrap();
+        assert!(db.watermark_id_exists(&entry.mark_id).unwrap());
+        assert_eq!(
+            db.get_watermark_entry(&entry.mark_id).unwrap(),
+            Some(entry.clone())
+        );
+        // The same ID twice is refused.
+        assert!(db.register_watermark(&entry).is_err());
+        assert_eq!(db.attach_watermark_credentials("a1", "{}").unwrap(), 1);
+        let got = db.get_watermark_entry(&entry.mark_id).unwrap().unwrap();
+        assert_eq!(got.credentials_json.as_deref(), Some("{}"));
+        assert!(got.signed_at.is_some());
+        assert_eq!(db.attach_watermark_credentials("other", "{}").unwrap(), 0);
+        assert_eq!(db.get_watermark_entry("ffffffffffffffff").unwrap(), None);
     }
 }

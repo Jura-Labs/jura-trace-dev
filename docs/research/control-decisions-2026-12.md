@@ -32,3 +32,12 @@ Paul's decisions on the two research notes in this folder,
 - Verified organisation identity through a CAWG identity assertion. **To be
   reviewed again in more detail before any release plans it, to decide
   whether it is still needed** (Paul, 1 December 2026).
+- Watermark lookups beyond this install (Paul, 1 December 2026). A mark
+  carries a random ID that only the install that made it can resolve, unless
+  the credentials are still attached. Two routes to look at:
+  1. Sharing register entries: the owner exports an ID with its credentials
+     (a `.c2pa` manifest store plus a small index) for a partner to import.
+  2. A shared lookup service that installs can publish to and query, along
+     the lines of the C2PA soft-binding resolution API.
+- Investigate Jura Labs acting as a content credentials soft-binding
+  resolution provider, after the release (Paul, 1 December 2026).

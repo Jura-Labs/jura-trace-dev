@@ -69,7 +69,7 @@ All modules live in `src-tauri/src/`. `lib.rs` is the entry point: it registers 
 | `exif_anomaly` | — | Detect EXIF anomalies across eight check categories (software, timestamps, GPS, dimensions, injection heuristics, XMP edit-history) and compute a metadata trust score |
 | `filename_analysis` | — | Filename pattern heuristics for provenance signalling (camera naming conventions vs AI/screenshot patterns); additive context, not part of the trust score |
 | `format_router` | infer, mime_guess | Detect content type (magic bytes first, extension fallback) and route to the correct pipeline; per-detector MIME gates (e.g. ELA is JPEG-only) |
-| `watermark` | blind_watermark | Invisible frequency-domain watermarking (DWT-DCT-SVD); feature-flagged off in v1.0 |
+| `watermark` | (sidecar TrustMark-Q) | Invisible watermark ID and output rules; embed and read run in the sidecar on onnxruntime; feature-flagged off until B1 is complete |
 | `pdf_provenance` | lopdf | PDF internal provenance: Info dictionary, incremental save history, digital signatures, redaction annotations, PDF/A compliance |
 | `heatmap` | base64 | Decode sidecar heatmaps to per-session PNG files in the app cache so the frontend loads them lazily instead of inflating the IPC payload |
 | `sun_position` | — | NOAA solar position calculator (azimuth and elevation) for shadow geometry verification in the investigation tools |

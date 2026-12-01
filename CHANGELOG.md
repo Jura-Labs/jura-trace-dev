@@ -103,6 +103,23 @@ The help matches the code:
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
 
+Invisible watermarks, groundwork (still switched off in the app):
+
+- Watermarks move to Adobe's TrustMark-Q, run by the Analysis Engine. Each
+  marked file carries a random 61-bit number and nothing else: no name, no
+  organisation. A new local watermark register links the number to the
+  file, the hashes of the original and the marked copy and, once the copy
+  is signed, a copy of its Content Credentials. The register stays on the
+  computer.
+- Mark first, then sign. A file that already has Content Credentials is
+  not marked, because new pixels would remove them. Every marked copy is
+  read back before it is kept.
+- A JPEG stays a JPEG; other formats are saved as PNG. The copy keeps the
+  original's orientation, colour profile, transparency and camera
+  metadata. Images under 256 pixels on the shorter side are not marked.
+- The old frequency-domain watermark code and its `blind_watermark`
+  dependency are removed.
+
 Saying how a file was made:
 
 - Signing a file you created now asks how it was made: a camera or

@@ -883,14 +883,12 @@ pub async fn protect_watermark_embed(
     State(_state): State<SharedState>,
     _multipart: Multipart,
 ) -> Result<Response, ApiError> {
-    // Watermark feature deferred from v1.0 (V1_SHOW_WATERMARK=false in
-    // ui/src/lib/featureFlags.ts). The Rust blind_watermark + Python
-    // imwatermark round-trip is known broken and the bundle excludes
-    // imwatermark to keep size safe. Returning 503 here so external
-    // OpenAPI callers (CLI groundwork JTV-181/182, third-party tools
-    // following the documented contract) get a clear signal rather than
-    // a silent broken roundtrip. Re-enable alongside the frontend flag
-    // when the round-trip is fixed for v1.1.
+    // Watermarks are switched off (V1_SHOW_WATERMARK=false in
+    // ui/src/lib/featureFlags.ts) while B1 moves them to TrustMark-Q in the
+    // sidecar. The app's own embed path exists from phase 3; this route
+    // answers 503 until the REST shape is redesigned with the register and
+    // the verify-side match (phases 4 and 5), so callers get a clear signal
+    // rather than an interim contract.
     Err(ApiError::service_unavailable(
         "Invisible watermark embedding is not available in this release. \
          See the project release notes for the roadmap.",

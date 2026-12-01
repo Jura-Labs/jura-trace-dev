@@ -5,6 +5,7 @@
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
   import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
+  import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
 
   // ── Tauri event listener types ────────────────────────────────────
@@ -306,8 +307,6 @@
 
   // ── Watermark state ───────────────────────────────────────────────
   let watermarkAssetId: string | null = $state(null);
-  let watermarkPayload = $state('');
-  let watermarkStrength = $state<number>(2); // 1 = low, 2 = medium, 3 = high
   let watermarking = $state(false);
   let watermarkResult = $state<WatermarkEmbedResult | null>(null);
 
@@ -342,8 +341,6 @@
 
   // ── Batch watermark state ─────────────────────────────────────────
   let showBatchWatermark = $state(false);
-  let batchPayload = $state('');
-  let batchStrength = $state<number>(2);
   let batchRunning = $state(false);
   let batchProgress = $state(0);
   let batchTotal = $state(0);
@@ -692,10 +689,14 @@
     return ['image/jpeg', 'image/png', 'image/tiff', 'image/webp'].includes(asset.mimeType);
   }
 
-  /** Mirror of Rust `supports_watermarking` — raster bitmaps only (DWT-DCT-SVD). */
+  /** Mirror of Rust `supports_watermarking` and the checks in `embed_watermark_asset`. */
   function canWatermark(asset: Asset): boolean {
     if (asset.contentType !== 'image') return false;
-    return ['image/jpeg', 'image/png', 'image/tiff', 'image/webp', 'image/bmp', 'image/avif'].includes(asset.mimeType);
+    // Mark first, then sign: a signed file is not marked (new pixels would
+    // drop its credentials). Already marked assets are filtered where the
+    // buttons are, so the panel can still show the result after marking.
+    if (asset.c2paSigned) return false;
+    return ['image/jpeg', 'image/png', 'image/tiff', 'image/webp', 'image/bmp'].includes(asset.mimeType);
   }
 
   // ── C2PA signing ─────────────────────────────────────────────────
@@ -744,24 +745,20 @@
 
   // ── Watermark embedding ──────────────────────────────────────────
   async function handleWatermark() {
-    if (!watermarkAssetId || !watermarkPayload.trim()) return;
+    if (!watermarkAssetId) return;
     watermarking = true;
     watermarkResult = null;
     error = null;
     try {
-      const result = await embedWatermark(
-        watermarkAssetId,
-        watermarkPayload.trim(),
-        watermarkStrength,
-      );
+      const result = await embedWatermark(watermarkAssetId);
       watermarkResult = result;
       if (result.success) {
-        // Mark asset as watermarked in the local list
+        // The marked copy is now the asset's working file.
         assets = assets.map(a =>
-          a.assetId === watermarkAssetId ? { ...a, watermarked: true } : a,
+          a.assetId === watermarkAssetId ? { ...a, watermarked: true, filePath: result.outputPath } : a,
         );
         if (selectedAsset?.assetId === watermarkAssetId) {
-          selectedAsset = { ...selectedAsset, watermarked: true };
+          selectedAsset = { ...selectedAsset, watermarked: true, filePath: result.outputPath };
         }
       }
     } catch (e) {
@@ -862,7 +859,7 @@
 
   // ── Batch watermark handler ───────────────────────────────────────
   async function handleBatchWatermark() {
-    if (!batchPayload.trim() || unwatermarkedImages.length === 0) return;
+    if (unwatermarkedImages.length === 0) return;
     batchRunning = true;
     batchDone = false;
     batchProgress = 0;
@@ -883,9 +880,9 @@
 
       const t0 = performance.now();
       try {
-        const result = await embedWatermark(asset.assetId, batchPayload.trim(), batchStrength);
+        const result = await embedWatermark(asset.assetId);
         if (result.success) {
-          assets = assets.map(a => a.assetId === asset.assetId ? { ...a, watermarked: true } : a);
+          assets = assets.map(a => a.assetId === asset.assetId ? { ...a, watermarked: true, filePath: result.outputPath } : a);
           batchSuccessCount++;
         } else {
           batchFailCount++;
@@ -944,8 +941,6 @@
     batchCancelled = false;
     batchCurrentFile = '';
     batchEta = null;
-    // Pre-fill from last single-asset watermark payload if available
-    batchPayload = watermarkPayload || batchPayload;
   }
 
   // JTV-126: focus management — move keyboard focus to the panel heading
@@ -2104,134 +2099,7 @@
               {unwatermarkedImages.length === 1 ? 'image' : 'images'} eligible (not yet watermarked).
             </p>
 
-            <!-- Institution name input -->
-            <div>
-              <label
-                class="text-xs section-label uppercase tracking-wide"
-                for="batch-watermark-payload"
-              >
-                Organisation Name or Identifier
-              </label>
-              <input
-                id="batch-watermark-payload"
-                type="text"
-                bind:value={batchPayload}
-                placeholder="e.g. National Archive UK, 2026"
-                maxlength={64}
-                class="w-full mt-1.5 px-3 py-2.5 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
-                       placeholder:text-flint-dark dark:text-flint-light
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-                aria-describedby="batch-payload-hint"
-              />
-              <p id="batch-payload-hint" class="mt-1 text-xs muted-help">
-                Encoded invisibly into each file. Maximum 64 characters.
-              </p>
-            </div>
-
-            <!-- Strength selector -->
-            <fieldset>
-              <legend class="text-xs section-label uppercase tracking-wide mb-2">
-                Embedding Strength
-              </legend>
-              <div class="flex gap-2">
-                {#each [
-                  { value: 1, label: 'Low' },
-                  { value: 2, label: 'Medium' },
-                  { value: 3, label: 'High' },
-                ] as opt (opt.value)}
-                  <button
-                    type="button"
-                    class="flex-1 min-h-[44px] px-3 py-2 text-sm rounded border transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                           {batchStrength === opt.value
-                             ? 'border-lapis bg-lapis/10 text-lapis dark:text-lapis-light font-medium'
-                             : 'border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 hover:text-text-light dark:hover:text-quartz'}"
-                    onclick={() => batchStrength = opt.value}
-                    aria-pressed={batchStrength === opt.value}
-                  >
-                    {opt.label}
-                  </button>
-                {/each}
-              </div>
-
-              <!-- Live explainer — updates to match the selected strength.
-                   Rewritten 2026-04-28 (JTV-117) to ground claims in
-                   PSNR/SSIM and remove overstated robustness language
-                   (cropping/screenshot survival was not defensible). -->
-              <p
-                class="mt-2 text-xs muted-help leading-relaxed"
-                aria-live="polite"
-              >
-                {#if batchStrength === 1}
-                  <strong class="text-text-light dark:text-quartz">Low:</strong>
-                  PSNR ≈ 48 dB, SSIM &gt; 0.99, imperceptible on all content.
-                  Fragile: does not survive JPEG re-saves below quality 75. Use
-                  for archival originals that stay in your own storage.
-                {:else if batchStrength === 2}
-                  <strong class="text-text-light dark:text-quartz">Medium (recommended):</strong>
-                  PSNR ≈ 42 dB, SSIM &gt; 0.98, imperceptible on ordinary
-                  content. Survives JPEG re-saves at quality 75+ and routine
-                  platform re-encoding.
-                {:else}
-                  <strong class="text-text-light dark:text-quartz">High:</strong>
-                  PSNR ≈ 36 dB, SSIM &gt; 0.96, imperceptible on most content,
-                  faintly visible on smooth gradients under magnification.
-                  Survives JPEG re-saves at quality 50+ and multi-platform
-                  forwarding.
-                {/if}
-              </p>
-
-              <!-- Limits — common to all strengths. JTV-117. -->
-              <div class="mt-2 px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light leading-relaxed">
-                <strong class="font-semibold">Limits, common to all strengths.</strong>
-                Frequency-domain watermarks do <em>not</em> survive: screenshots,
-                geometric cropping greater than ~10% of any edge, AI image-to-image
-                regeneration, or adversarial removal. They are an attribution
-                signal, not a tamper-proof seal.
-              </div>
-
-              <!-- Expandable trade-off explanation -->
-              <details class="mt-2 group">
-                <summary class="text-xs text-lapis dark:text-lapis-light cursor-pointer inline-flex items-center gap-1 hover:underline underline-offset-2
-                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded px-1 list-none">
-                  <svg class="w-3 h-3 transition-transform group-open:rotate-90"
-                       fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                  </svg>
-                  How the strengths differ
-                </summary>
-                <div class="mt-2 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-1.5">
-                  <p>
-                    Strength controls the magnitude of singular-value perturbation
-                    in the DCT-of-DWT-LL subband (DWT-DCT-SVD; Cox, Miller &amp;
-                    Bloom, <em>Digital Watermarking</em> 2nd ed., 2008). Higher
-                    strength shifts more energy into mid-frequency bands, raising
-                    survival against re-compression but lowering structural
-                    similarity (SSIM).
-                  </p>
-                  <ul class="list-disc pl-5 space-y-1">
-                    <li><strong class="text-text-light dark:text-quartz">Low:</strong> PSNR ≈ 48 dB, SSIM &gt; 0.99, fragile against JPEG &lt; 75</li>
-                    <li><strong class="text-text-light dark:text-quartz">Medium:</strong> PSNR ≈ 42 dB, SSIM &gt; 0.98, survives JPEG ≥ 75, typical platform re-encoding</li>
-                    <li><strong class="text-text-light dark:text-quartz">High:</strong> PSNR ≈ 36 dB, SSIM &gt; 0.96, survives JPEG ≥ 50, multi-platform forwarding</li>
-                  </ul>
-                  <p class="text-[11px] italic">
-                    Output is always written as a new PNG file alongside the
-                    original. JPEG inputs are decoded, watermarked, and saved
-                    as PNG.
-                  </p>
-                </div>
-              </details>
-            </fieldset>
-
-            <!-- PNG-output advisory before Embed (JTV-118).
-                 watermark.rs:152 forces .png output; users dropping
-                 JPEG/TIFF/HEIC files would otherwise be surprised
-                 only after the operation runs. -->
-            <p class="text-[11px] muted-help pt-1" data-testid="batch-watermark-png-notice">
-              <span class="font-semibold text-text-light dark:text-quartz">Output:</span>
-              every watermarked file is saved as a new PNG alongside the
-              original. Originals are not modified.
-            </p>
+            <WatermarkAbout testid="batch-watermark-about" />
 
             <!-- Action buttons -->
             <div class="flex gap-3 pt-1">
@@ -2240,8 +2108,8 @@
                        disabled:opacity-50 disabled:cursor-not-allowed
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={handleBatchWatermark}
-                disabled={!batchPayload.trim() || unwatermarkedImages.length === 0}
-                aria-label="Begin watermarking {unwatermarkedImages.length} {unwatermarkedImages.length === 1 ? 'image' : 'images'}, output saved as PNG alongside original"
+                disabled={unwatermarkedImages.length === 0}
+                aria-label="Begin watermarking {unwatermarkedImages.length} {unwatermarkedImages.length === 1 ? 'image' : 'images'}, each copy saved beside its original"
               >
                 Begin Watermarking
               </button>
@@ -3689,8 +3557,8 @@
                           role="status"
                           aria-live="polite"
                         >
-                          <span class="font-medium">Watermark embedded.</span>
-                          Output saved to:
+                          <span class="font-medium">{watermarkResult.message}</span>
+                          Saved to:
                           <span class="block mt-0.5 font-mono break-all">{watermarkResult.outputPath}</span>
                         </div>
                       {:else}
@@ -3704,139 +3572,7 @@
                       {/if}
                     {/if}
 
-                    <div class="grid grid-cols-1 gap-3">
-                      <!-- Institution / payload input -->
-                      <div>
-                        <label
-                          class="text-xs section-label uppercase tracking-wide"
-                          for="watermark-payload-{asset.assetId}"
-                        >
-                          Institution Name or Identifier
-                        </label>
-                        <input
-                          id="watermark-payload-{asset.assetId}"
-                          type="text"
-                          bind:value={watermarkPayload}
-                          placeholder="e.g. National Archive UK, 2026"
-                          class="w-full mt-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
-                                 placeholder:text-flint-dark dark:text-flint-light
-                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-                          aria-describedby="watermark-payload-hint-{asset.assetId}"
-                        />
-                        <p
-                          id="watermark-payload-hint-{asset.assetId}"
-                          class="mt-1 text-xs muted-help"
-                        >
-                          This text will be encoded invisibly into the file. Max 64 characters.
-                        </p>
-                      </div>
-
-                      <!-- Strength selector -->
-                      <fieldset>
-                        <legend class="text-xs section-label uppercase tracking-wide mb-2">
-                          Embedding Strength
-                        </legend>
-                        <div
-                          class="flex gap-2"
-                          role="group"
-                          aria-label="Embedding strength"
-                        >
-                          {#each [
-                            { value: 1, label: 'Low' },
-                            { value: 2, label: 'Medium' },
-                            { value: 3, label: 'High' },
-                          ] as opt (opt.value)}
-                            <button
-                              type="button"
-                              class="flex-1 min-h-[44px] px-3 py-2 text-sm rounded border transition-colors
-                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                                     {watermarkStrength === opt.value
-                                       ? 'border-lapis bg-lapis/10 text-lapis dark:text-lapis-light font-medium'
-                                       : 'border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 hover:text-text-light dark:hover:text-quartz'}"
-                              onclick={() => watermarkStrength = opt.value}
-                              aria-pressed={watermarkStrength === opt.value}
-                            >
-                              {opt.label}
-                            </button>
-                          {/each}
-                        </div>
-
-                        <!-- Live explainer (JTV-117 — calibrated PSNR/SSIM). -->
-                        <p
-                          class="mt-2 text-xs muted-help leading-relaxed"
-                          aria-live="polite"
-                        >
-                          {#if watermarkStrength === 1}
-                            <strong class="text-text-light dark:text-quartz">Low:</strong>
-                            PSNR ≈ 48 dB, SSIM &gt; 0.99, imperceptible on all
-                            content. Fragile: does not survive JPEG re-saves
-                            below quality 75. Use for archival originals that
-                            stay in your own storage.
-                          {:else if watermarkStrength === 2}
-                            <strong class="text-text-light dark:text-quartz">Medium (recommended):</strong>
-                            PSNR ≈ 42 dB, SSIM &gt; 0.98, imperceptible on
-                            ordinary content. Survives JPEG re-saves at
-                            quality 75+ and routine platform re-encoding.
-                          {:else}
-                            <strong class="text-text-light dark:text-quartz">High:</strong>
-                            PSNR ≈ 36 dB, SSIM &gt; 0.96, imperceptible on
-                            most content, faintly visible on smooth gradients
-                            under magnification. Survives JPEG re-saves at
-                            quality 50+ and multi-platform forwarding.
-                          {/if}
-                        </p>
-
-                        <!-- Limits — common to all strengths. -->
-                        <div class="mt-2 px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light leading-relaxed">
-                          <strong class="font-semibold">Limits, common to all strengths.</strong>
-                          Frequency-domain watermarks do <em>not</em> survive:
-                          screenshots, geometric cropping greater than ~10% of
-                          any edge, AI image-to-image regeneration, or
-                          adversarial removal. They are an attribution signal,
-                          not a tamper-proof seal.
-                        </div>
-
-                        <!-- Expandable explanation -->
-                        <details class="mt-2 group">
-                          <summary class="text-xs text-lapis dark:text-lapis-light cursor-pointer inline-flex items-center gap-1 hover:underline underline-offset-2
-                                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded px-1 list-none">
-                            <svg class="w-3 h-3 transition-transform group-open:rotate-90"
-                                 fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                            </svg>
-                            How the strengths differ
-                          </summary>
-                          <div class="mt-2 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-1.5">
-                            <p>
-                              Strength controls the magnitude of singular-value
-                              perturbation in the DCT-of-DWT-LL subband
-                              (DWT-DCT-SVD; Cox, Miller &amp; Bloom,
-                              <em>Digital Watermarking</em> 2nd ed., 2008).
-                              Higher strength shifts more energy into
-                              mid-frequency bands, raising survival against
-                              re-compression but lowering structural similarity.
-                            </p>
-                            <ul class="list-disc pl-5 space-y-1">
-                              <li><strong class="text-text-light dark:text-quartz">Low:</strong> PSNR ≈ 48 dB, SSIM &gt; 0.99, fragile against JPEG &lt; 75</li>
-                              <li><strong class="text-text-light dark:text-quartz">Medium:</strong> PSNR ≈ 42 dB, SSIM &gt; 0.98, survives JPEG ≥ 75</li>
-                              <li><strong class="text-text-light dark:text-quartz">High:</strong> PSNR ≈ 36 dB, SSIM &gt; 0.96, survives JPEG ≥ 50</li>
-                            </ul>
-                            <p class="text-[11px] italic">
-                              Output is always saved as a new PNG file alongside
-                              the original. JPEG inputs are decoded, watermarked
-                              and re-encoded as PNG.
-                            </p>
-                          </div>
-                        </details>
-                      </fieldset>
-                    </div>
-
-                    <!-- PNG-output advisory before Embed (JTV-118). -->
-                    <p class="text-[11px] text-flint-dark dark:text-flint-light mt-3" data-testid="single-watermark-png-notice">
-                      <span class="font-semibold text-text-light dark:text-quartz">Output:</span>
-                      this file will be saved as a new PNG alongside the
-                      original. The original is not modified.
-                    </p>
+                    <WatermarkAbout testid="single-watermark-about" />
 
                     <div class="flex gap-2 mt-3">
                       <button
@@ -3844,9 +3580,9 @@
                                disabled:opacity-50 disabled:cursor-not-allowed
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         onclick={handleWatermark}
-                        disabled={watermarking || !watermarkPayload.trim()}
+                        disabled={watermarking}
                         aria-busy={watermarking}
-                        aria-label="Embed watermark, output saved as PNG alongside original"
+                        aria-label="Add watermark, copy saved beside the original"
                       >
                         {#if watermarking}
                           <span
@@ -3876,8 +3612,6 @@
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => {
                       watermarkAssetId = asset.assetId;
-                      watermarkPayload = '';
-                      watermarkStrength = 2;
                       watermarkResult = null;
                       // Close other panels
                       signingAssetId = null;
