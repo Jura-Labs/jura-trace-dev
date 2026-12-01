@@ -1147,14 +1147,7 @@ fn sign_asset(
     // register, so the mark can be traced back here even if the credentials
     // are later stripped from the file.
     if asset.watermarked {
-        match serde_json::to_string(&manifest_info) {
-            Ok(json) => {
-                if let Err(e) = app.db.attach_watermark_credentials(&asset_id, &json) {
-                    log::error!("Could not keep credentials in the register for {asset_id}: {e}");
-                }
-            }
-            Err(e) => log::error!("Could not serialise credentials for {asset_id}: {e}"),
-        }
+        watermark::keep_credentials(&app.db, &asset_id, &manifest_info);
     }
 
     // c2pa-rs version sourced from the crate's own VERSION constant so
@@ -2333,12 +2326,6 @@ fn get_version() -> String {
 
 // ===== Watermark Commands =====
 
-/// Refusal when a file already carries Content Credentials. Marking writes
-/// new pixels, which would drop them; mark first, then sign.
-const WATERMARK_AFTER_SIGNING: &str =
-    "This file already has Content Credentials. Add the watermark before signing: \
-     marking writes new pixels, which would remove the credentials.";
-
 /// Add an invisible TrustMark-Q watermark to an image asset (B1).
 ///
 /// The mark carries a fresh random 61-bit ID and nothing else. The marked
@@ -2351,156 +2338,10 @@ fn embed_watermark_asset(
     asset_id: String,
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<watermark::WatermarkResult, AppError> {
-    use base64::Engine;
-    use sha2::{Digest, Sha256};
-
     let app = state
         .lock()
         .map_err(|_| AppError::Internal("State lock failed".into()))?;
-
-    let asset = app
-        .db
-        .get_asset_by_id(&asset_id)?
-        .ok_or_else(|| AppError::Validation(format!("Asset not found: {asset_id}")))?;
-
-    if !watermark::supports_watermarking(&asset.mime_type) {
-        return Err(AppError::Validation(format!(
-            "Watermarks are not supported for {} ({})",
-            asset.content_type, asset.mime_type
-        )));
-    }
-    if asset.watermarked {
-        return Err(AppError::Validation(
-            "This file already has a watermark.".into(),
-        ));
-    }
-    if asset.c2pa_signed {
-        return Err(AppError::Validation(WATERMARK_AFTER_SIGNING.into()));
-    }
-
-    let source = PathBuf::from(&asset.file_path);
-    if !source.exists() {
-        // Generic message: do not echo the stored path back to the frontend
-        // (same hardening as sign_asset).
-        return Err(AppError::Validation("Source file not found".into()));
-    }
-    // Below this the model's 256 px view is mostly upscaled noise and the
-    // mark does not hold reliably (upstream gives about 150 px as a floor).
-    if let Ok((w, h)) = image::image_dimensions(&source) {
-        if w.min(h) < watermark::MIN_SIDE_PX {
-            return Err(AppError::Validation(format!(
-                "This image is too small for a watermark. The shorter side must be at least {} pixels.",
-                watermark::MIN_SIDE_PX
-            )));
-        }
-    }
-    // Credentials from another tool are not in the asset flags.
-    if matches!(c2pa::read_manifest(&source, false), Ok(Some(_))) {
-        return Err(AppError::Validation(WATERMARK_AFTER_SIGNING.into()));
-    }
-
-    // A fresh ID, never one already in the register.
-    let id = loop {
-        let id = watermark::MarkId::random();
-        if !app.db.watermark_id_exists(&id.to_hex())? {
-            break id;
-        }
-    };
-    let bits = id.to_bits();
-
-    let engine_error = |e: String| {
-        log::error!("Watermark via sidecar failed for asset {asset_id}: {e}");
-        if e.contains("503") {
-            AppError::Sidecar(
-                "The watermark files are not installed in this copy of Jura Trace.".into(),
-            )
-        } else {
-            AppError::Sidecar(
-                "The Analysis Engine could not add the watermark. Check that it is running in Settings.".into(),
-            )
-        }
-    };
-    let embed = app
-        .sidecar
-        .trustmark_embed(&source, &bits)
-        .map_err(engine_error)?;
-    let marked = base64::engine::general_purpose::STANDARD
-        .decode(&embed.image_base64)
-        .map_err(|e| AppError::Internal(format!("Bad watermark response: {e}")))?;
-
-    let output = watermark::watermark_output_path(&source, &embed.format);
-    std::fs::write(&output, &marked).map_err(|e| {
-        log::error!("Cannot write marked copy {}: {e}", output.display());
-        AppError::FileSystem("Cannot write the watermarked copy".into())
-    })?;
-
-    // Read the saved copy back. Keep it only when the ID comes out intact.
-    let read_back = app.sidecar.trustmark_read(&output);
-    if !matches!(&read_back, Ok(r) if r.candidate.as_deref() == Some(bits.as_str())) {
-        log::error!("Watermark read-back failed for asset {asset_id}: {read_back:?}");
-        let _ = std::fs::remove_file(&output);
-        return Err(AppError::Validation(
-            "The watermark could not be read back from the copy, so the copy was not kept. \
-             Very small or very plain images may not hold a watermark."
-                .into(),
-        ));
-    }
-
-    let hex = |bytes: &[u8]| -> String {
-        Sha256::digest(bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
-    };
-    let source_sha256 = match &asset.sha256_hash {
-        Some(h) => h.clone(),
-        None => hex(&std::fs::read(&source)
-            .map_err(|_| AppError::FileSystem("Source file not readable".into()))?),
-    };
-    let output_str = output.to_string_lossy().to_string();
-    let entry = db::WatermarkRegisterEntry {
-        mark_id: id.to_hex(),
-        asset_id: asset_id.clone(),
-        source_sha256,
-        marked_sha256: hex(&marked),
-        marked_path: output_str.clone(),
-        algorithm: watermark::SOFT_BINDING_ALG.into(),
-        created_at: chrono::Utc::now().to_rfc3339(),
-        credentials_json: None,
-        signed_at: None,
-    };
-    if let Err(e) = app.db.register_watermark(&entry) {
-        let _ = std::fs::remove_file(&output);
-        return Err(e.into());
-    }
-
-    let algo_meta = serde_json::json!({
-        "algorithm": watermark::SOFT_BINDING_ALG,
-        "schema": "BCH_5",
-        "via": "sidecar",
-    });
-    let _ = app.db.log_action(
-        "watermark",
-        "asset",
-        &asset_id,
-        Some(&serde_json::json!({ "output": output_str, "markId": entry.mark_id }).to_string()),
-        None,
-        Some(&algo_meta.to_string()),
-    );
-    log::info!("Watermark added to asset {asset_id} -> {output_str}");
-
-    let message = if embed.converted {
-        "Watermark added. The copy is saved as PNG, so it may be larger than the original."
-    } else {
-        "Watermark added."
-    };
-    Ok(watermark::WatermarkResult {
-        output_path: output_str,
-        mark_id: entry.mark_id,
-        format_changed: embed.converted,
-        success: true,
-        message: message.into(),
-    })
+    watermark::watermark_asset(&app.db, &app.sidecar, &asset_id)
 }
 
 /// Record a false-positive report for a verification result.

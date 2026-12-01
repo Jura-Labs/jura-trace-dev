@@ -151,6 +151,185 @@ pub fn watermark_output_path(source: &Path, format: &str) -> PathBuf {
         .expect("an unused name exists")
 }
 
+// ===== Marking an asset =====
+
+/// Refusal when a file already carries Content Credentials. Marking writes
+/// new pixels, which would drop them; mark first, then sign.
+pub const WATERMARK_AFTER_SIGNING: &str =
+    "This file already has Content Credentials. Add the watermark before signing: \
+     marking writes new pixels, which would remove the credentials.";
+
+/// Mark an asset: the body of the `embed_watermark_asset` command. See that
+/// command for the steps. The original file is never changed.
+pub fn watermark_asset(
+    db: &crate::db::Database,
+    sidecar: &crate::sidecar::SidecarClient,
+    asset_id: &str,
+) -> Result<WatermarkResult, crate::error::AppError> {
+    use crate::error::AppError;
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+
+    let asset = db
+        .get_asset_by_id(asset_id)?
+        .ok_or_else(|| AppError::Validation(format!("Asset not found: {asset_id}")))?;
+
+    if !supports_watermarking(&asset.mime_type) {
+        return Err(AppError::Validation(format!(
+            "Watermarks are not supported for {} ({})",
+            asset.content_type, asset.mime_type
+        )));
+    }
+    if asset.watermarked {
+        return Err(AppError::Validation(
+            "This file already has a watermark.".into(),
+        ));
+    }
+    if asset.c2pa_signed {
+        return Err(AppError::Validation(WATERMARK_AFTER_SIGNING.into()));
+    }
+
+    let source = PathBuf::from(&asset.file_path);
+    if !source.exists() {
+        // Generic message: do not echo the stored path back to the frontend
+        // (same hardening as sign_asset).
+        return Err(AppError::Validation("Source file not found".into()));
+    }
+    // Below this the model's 256 px view is mostly upscaled noise and the
+    // mark does not hold reliably (upstream gives about 150 px as a floor).
+    if let Ok((w, h)) = image::image_dimensions(&source) {
+        if w.min(h) < MIN_SIDE_PX {
+            return Err(AppError::Validation(format!(
+                "This image is too small for a watermark. The shorter side must be at least {} pixels.",
+                MIN_SIDE_PX
+            )));
+        }
+    }
+    // Credentials from another tool are not in the asset flags.
+    if matches!(crate::c2pa::read_manifest(&source, false), Ok(Some(_))) {
+        return Err(AppError::Validation(WATERMARK_AFTER_SIGNING.into()));
+    }
+
+    // A fresh ID, never one already in the register.
+    let id = loop {
+        let id = MarkId::random();
+        if !db.watermark_id_exists(&id.to_hex())? {
+            break id;
+        }
+    };
+    let bits = id.to_bits();
+
+    let engine_error = |e: String| {
+        log::error!("Watermark via sidecar failed for asset {asset_id}: {e}");
+        if e.contains("503") {
+            AppError::Sidecar(
+                "The watermark files are not installed in this copy of Jura Trace.".into(),
+            )
+        } else {
+            AppError::Sidecar(
+                "The Analysis Engine could not add the watermark. Check that it is running in Settings.".into(),
+            )
+        }
+    };
+    let embed = sidecar
+        .trustmark_embed(&source, &bits)
+        .map_err(engine_error)?;
+    let marked = base64::engine::general_purpose::STANDARD
+        .decode(&embed.image_base64)
+        .map_err(|e| AppError::Internal(format!("Bad watermark response: {e}")))?;
+
+    let output = watermark_output_path(&source, &embed.format);
+    std::fs::write(&output, &marked).map_err(|e| {
+        log::error!("Cannot write marked copy {}: {e}", output.display());
+        AppError::FileSystem("Cannot write the watermarked copy".into())
+    })?;
+
+    // Read the saved copy back. Keep it only when the ID comes out intact.
+    let read_back = sidecar.trustmark_read(&output);
+    if !matches!(&read_back, Ok(r) if r.candidate.as_deref() == Some(bits.as_str())) {
+        log::error!("Watermark read-back failed for asset {asset_id}: {read_back:?}");
+        let _ = std::fs::remove_file(&output);
+        return Err(AppError::Validation(
+            "The watermark could not be read back from the copy, so the copy was not kept. \
+             Very small or very plain images may not hold a watermark."
+                .into(),
+        ));
+    }
+
+    let hex = |bytes: &[u8]| -> String {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
+    let source_sha256 = match &asset.sha256_hash {
+        Some(h) => h.clone(),
+        None => hex(&std::fs::read(&source)
+            .map_err(|_| AppError::FileSystem("Source file not readable".into()))?),
+    };
+    let output_str = output.to_string_lossy().to_string();
+    let entry = crate::db::WatermarkRegisterEntry {
+        mark_id: id.to_hex(),
+        asset_id: asset_id.to_string(),
+        source_sha256,
+        marked_sha256: hex(&marked),
+        marked_path: output_str.clone(),
+        algorithm: SOFT_BINDING_ALG.into(),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        credentials_json: None,
+        signed_at: None,
+    };
+    if let Err(e) = db.register_watermark(&entry) {
+        let _ = std::fs::remove_file(&output);
+        return Err(e.into());
+    }
+
+    let algo_meta = serde_json::json!({
+        "algorithm": SOFT_BINDING_ALG,
+        "schema": "BCH_5",
+        "via": "sidecar",
+    });
+    let _ = db.log_action(
+        "watermark",
+        "asset",
+        asset_id,
+        Some(&serde_json::json!({ "output": output_str, "markId": entry.mark_id }).to_string()),
+        None,
+        Some(&algo_meta.to_string()),
+    );
+    log::info!("Watermark added to asset {asset_id} -> {output_str}");
+
+    let message = if embed.converted {
+        "Watermark added. The copy is saved as PNG, so it may be larger than the original."
+    } else {
+        "Watermark added."
+    };
+    Ok(WatermarkResult {
+        output_path: output_str,
+        mark_id: entry.mark_id,
+        format_changed: embed.converted,
+        success: true,
+        message: message.into(),
+    })
+}
+
+/// After signing a marked asset, keep a copy of its credentials in the
+/// register. Failures are logged, not raised: the file is signed either way.
+pub fn keep_credentials(
+    db: &crate::db::Database,
+    asset_id: &str,
+    manifest: &crate::c2pa::ManifestInfo,
+) {
+    match serde_json::to_string(manifest) {
+        Ok(json) => {
+            if let Err(e) = db.attach_watermark_credentials(asset_id, &json) {
+                log::error!("Could not keep credentials in the register for {asset_id}: {e}");
+            }
+        }
+        Err(e) => log::error!("Could not serialise credentials for {asset_id}: {e}"),
+    }
+}
+
 // ===== Tests =====
 
 #[cfg(test)]
@@ -260,5 +439,102 @@ mod tests {
     fn random_ids_differ() {
         let a: std::collections::HashSet<_> = (0..1000).map(|_| MarkId::random()).collect();
         assert_eq!(a.len(), 1000);
+    }
+
+    /// End to end against a running sidecar with the Q weights: mark a real
+    /// photo, sign the marked copy, and check the register. Run with
+    /// JURA_TEST_SIDECAR_URL and JURA_SIDECAR_KEY set:
+    /// `cargo test --lib live_mark_then_sign -- --ignored`
+    #[test]
+    #[ignore = "needs a running sidecar"]
+    fn live_mark_then_sign() {
+        use crate::db::{AssetRow, Database};
+        let url = std::env::var("JURA_TEST_SIDECAR_URL").expect("JURA_TEST_SIDECAR_URL");
+        let key = std::env::var("JURA_SIDECAR_KEY").expect("JURA_SIDECAR_KEY");
+        let sidecar = crate::sidecar::SidecarClient::new(&url, &key);
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let photo = dir.path().join("photo.jpg");
+        std::fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/authentic.jpg"),
+            &photo,
+        )
+        .unwrap();
+        let original = std::fs::read(&photo).unwrap();
+        let row = |id: &str, path: &std::path::Path| AssetRow {
+            asset_id: id.into(),
+            file_path: path.to_string_lossy().into(),
+            file_name: "photo.jpg".into(),
+            content_type: "image".into(),
+            mime_type: "image/jpeg".into(),
+            file_size: 1,
+            width: None,
+            height: None,
+            metadata_json: None,
+            c2pa_signed: false,
+            watermarked: false,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            sha256_hash: None,
+        };
+        db.insert_asset(&row("a1", &photo)).unwrap();
+
+        let res = watermark_asset(&db, &sidecar, "a1").expect("mark");
+        assert!(res.success && !res.format_changed);
+        assert!(
+            res.output_path.ends_with("photo_wm.jpg"),
+            "{}",
+            res.output_path
+        );
+        assert_eq!(
+            std::fs::read(&photo).unwrap(),
+            original,
+            "original untouched"
+        );
+        let asset = db.get_asset_by_id("a1").unwrap().unwrap();
+        assert!(asset.watermarked);
+        assert_eq!(asset.file_path, res.output_path);
+        let entry = db.get_watermark_entry(&res.mark_id).unwrap().unwrap();
+        assert_eq!(entry.algorithm, SOFT_BINDING_ALG);
+        assert!(entry.credentials_json.is_none());
+
+        // A second mark is refused.
+        assert!(watermark_asset(&db, &sidecar, "a1").is_err());
+
+        // Sign the marked copy, as sign_asset does, and keep the credentials.
+        let (cert, key) = crate::c2pa::ensure_certificate(dir.path()).unwrap();
+        let signed = dir.path().join("photo_wm_signed.jpg");
+        let info = crate::c2pa::sign_file_how(
+            std::path::Path::new(&res.output_path),
+            &signed,
+            "Test",
+            None,
+            crate::c2pa::SignAction::Created,
+            Some(&crate::c2pa::HowMade::new(
+                crate::c2pa::SourceKind::Capture,
+                None,
+            )),
+            &cert,
+            &key,
+            None,
+        )
+        .unwrap();
+        keep_credentials(&db, "a1", &info);
+        let entry = db.get_watermark_entry(&res.mark_id).unwrap().unwrap();
+        assert!(entry.credentials_json.unwrap().contains("Test"));
+        // The signature covers the marked pixels: the mark reads back from the
+        // signed file.
+        let read = sidecar.trustmark_read(&signed).unwrap();
+        assert_eq!(
+            read.candidate.as_deref().and_then(MarkId::from_bits),
+            MarkId::from_hex(&res.mark_id)
+        );
+
+        // A file that already has credentials is refused.
+        db.insert_asset(&row("a2", &signed)).unwrap();
+        let err = watermark_asset(&db, &sidecar, "a2").unwrap_err();
+        assert!(
+            format!("{err:?}").contains("Content Credentials"),
+            "{err:?}"
+        );
     }
 }
