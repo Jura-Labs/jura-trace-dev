@@ -2960,6 +2960,10 @@ struct SigningDisclosure {
     claim_generator: String,
     tsa_url: Option<String>,
     cert_sha256_fingerprint: String,
+    /// The organisation set in Settings, or None when never set (v1.3.0).
+    organisation: Option<String>,
+    /// What other tools show as the signer, read from the certificate.
+    signer_name: String,
 }
 
 #[tauri::command]
@@ -2983,6 +2987,49 @@ async fn get_signing_disclosure(
             _ => Some(c2pa::TSA_URL.to_string()),
         },
         cert_sha256_fingerprint: fingerprint,
+        organisation: c2pa::signing_organisation(&data_dir),
+        signer_name: c2pa::signing_cert_display_name(&data_dir).map_err(|e| {
+            log::error!("Failed to read signing certificate name: {e}");
+            AppError::C2pa("Could not read signing certificate".into())
+        })?,
+    })
+}
+
+/// The organisation this install signs as (v1.3.0), or None.
+#[tauri::command]
+async fn get_signing_organisation(
+    app_handle: tauri::AppHandle,
+) -> Result<Option<String>, AppError> {
+    let data_dir = app_handle.path().app_data_dir().map_err(|e| {
+        log::error!("Failed to resolve app data dir: {e}");
+        AppError::Internal("Failed to resolve application data directory".into())
+    })?;
+    Ok(c2pa::signing_organisation(&data_dir))
+}
+
+/// Set (or clear, with None) the organisation this install signs as. Issues
+/// a new local signing certificate naming it; the old one is kept in
+/// certs/retired. Returns the new certificate's SHA-256 fingerprint.
+#[tauri::command]
+async fn set_signing_organisation(
+    name: Option<String>,
+    app_handle: tauri::AppHandle,
+) -> Result<String, AppError> {
+    let data_dir = app_handle.path().app_data_dir().map_err(|e| {
+        log::error!("Failed to resolve app data dir: {e}");
+        AppError::Internal("Failed to resolve application data directory".into())
+    })?;
+    if let Some(n) = name.as_deref() {
+        c2pa::clean_organisation_name(n).map_err(AppError::Validation)?;
+    }
+    c2pa::set_signing_organisation(&data_dir, name.as_deref()).map_err(|e| {
+        log::error!("Failed to set signing organisation: {e}");
+        AppError::C2pa("Could not issue a new signing certificate".into())
+    })?;
+    log::info!("Signing organisation changed; new local signing certificate issued");
+    c2pa::signing_cert_fingerprint_hex(&data_dir).map_err(|e| {
+        log::error!("Failed to compute signing certificate fingerprint: {e}");
+        AppError::C2pa("Could not read signing certificate".into())
     })
 }
 
@@ -4739,6 +4786,8 @@ pub fn run() {
             get_signing_mode,
             set_signing_mode,
             get_signing_disclosure,
+            get_signing_organisation,
+            set_signing_organisation,
             export_verification_record,
             get_conformant_cert_info,
             clear_conformant_cert,

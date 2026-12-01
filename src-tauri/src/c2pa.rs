@@ -208,6 +208,72 @@ pub struct AssertionInfo {
 
 // ===== Certificate management =====
 
+/// The organisation named in this install's signing certificate, set in
+/// Settings (v1.3.0; Paul, 1 December 2026). Stored in
+/// `<data_dir>/certs/signer.json`. None when never set.
+pub fn signing_organisation(data_dir: &Path) -> Option<String> {
+    let raw = std::fs::read_to_string(data_dir.join("certs").join(SIGNER_FILE)).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    v.get("organisation")
+        .and_then(|o| o.as_str())
+        .map(str::to_string)
+        .filter(|o| !o.is_empty())
+}
+
+const SIGNER_FILE: &str = "signer.json";
+
+/// Longest organisation name kept, in characters.
+pub const ORG_NAME_MAX_CHARS: usize = 64;
+
+/// Trim an organisation name, drop control characters, and refuse an empty
+/// or over-long one.
+pub fn clean_organisation_name(name: &str) -> Result<String, String> {
+    let cleaned: String = name.chars().filter(|c| !c.is_control()).collect();
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.is_empty() {
+        return Err("Enter the name of your organisation.".into());
+    }
+    if cleaned.chars().count() > ORG_NAME_MAX_CHARS {
+        return Err(format!(
+            "Use {ORG_NAME_MAX_CHARS} characters or fewer for the organisation name."
+        ));
+    }
+    Ok(cleaned)
+}
+
+/// Set (or, with None, clear) the organisation this install signs as, and
+/// issue a new local signing certificate that names it. The old certificate
+/// and key move to `<data_dir>/certs/retired/<unix time>/`, not deleted;
+/// files signed before keep the signer they were signed with.
+pub fn set_signing_organisation(data_dir: &Path, name: Option<&str>) -> Result<(), String> {
+    let organisation = name.map(clean_organisation_name).transpose()?;
+    let certs_dir = data_dir.join("certs");
+    std::fs::create_dir_all(&certs_dir)
+        .map_err(|e| format!("Failed to create certs directory: {e}"))?;
+    let cert_path = certs_dir.join("jura_cert.pem");
+    let key_path = certs_dir.join("jura_key.pem");
+    if cert_path.exists() || key_path.exists() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default();
+        let retired = certs_dir.join("retired").join(stamp.to_string());
+        std::fs::create_dir_all(&retired)
+            .map_err(|e| format!("Failed to create retired certs directory: {e}"))?;
+        for p in [&cert_path, &key_path] {
+            if p.exists() {
+                let to = retired.join(p.file_name().unwrap_or_default());
+                std::fs::rename(p, &to)
+                    .map_err(|e| format!("Failed to retire {}: {e}", p.display()))?;
+            }
+        }
+    }
+    let body = serde_json::json!({ "organisation": organisation });
+    std::fs::write(certs_dir.join(SIGNER_FILE), body.to_string())
+        .map_err(|e| format!("Failed to save the organisation name: {e}"))?;
+    ensure_certificate(data_dir).map(|_| ())
+}
+
 /// Ensure a CA-signed ECDSA P-256 end-entity certificate exists for C2PA signing.
 ///
 /// Generates a two-certificate chain (CA + end-entity) that satisfies every
@@ -255,14 +321,20 @@ pub fn ensure_certificate(data_dir: &Path) -> Result<(Vec<u8>, Vec<u8>), String>
 
     let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new())
         .map_err(|e| format!("Failed to create CA cert params: {e}"))?;
+    // The organisation the user set in Settings, if any (v1.3.0). Until
+    // v1.3.0 every install's certificate named "Jura Labs CIC", so a
+    // charity's signed photo read "via Jura Labs CIC".
+    let organisation = signing_organisation(data_dir);
     ca_params.distinguished_name.push(
         rcgen::DnType::CommonName,
         rcgen::DnValue::Utf8String("Jura Trace Local CA".to_string()),
     );
-    ca_params.distinguished_name.push(
-        rcgen::DnType::OrganizationName,
-        rcgen::DnValue::Utf8String("Jura Labs CIC".to_string()),
-    );
+    if let Some(org) = &organisation {
+        ca_params.distinguished_name.push(
+            rcgen::DnType::OrganizationName,
+            rcgen::DnValue::Utf8String(org.clone()),
+        );
+    }
     // CA needs keyCertSign so it can sign end-entity certs.
     ca_params.key_usages = vec![
         rcgen::KeyUsagePurpose::KeyCertSign,
@@ -303,12 +375,18 @@ pub fn ensure_certificate(data_dir: &Path) -> Result<(Vec<u8>, Vec<u8>), String>
         .map_err(|e| format!("Failed to create EE cert params: {e}"))?;
     ee_params.distinguished_name.push(
         rcgen::DnType::CommonName,
-        rcgen::DnValue::Utf8String("Jura Trace Signing Certificate".to_string()),
+        rcgen::DnValue::Utf8String(
+            organisation
+                .clone()
+                .unwrap_or_else(|| "Jura Trace Local Signing".to_string()),
+        ),
     );
-    ee_params.distinguished_name.push(
-        rcgen::DnType::OrganizationName,
-        rcgen::DnValue::Utf8String("Jura Labs CIC".to_string()),
-    );
+    if let Some(org) = &organisation {
+        ee_params.distinguished_name.push(
+            rcgen::DnType::OrganizationName,
+            rcgen::DnValue::Utf8String(org.clone()),
+        );
+    }
     ee_params.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
     ee_params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::EmailProtection];
     // AKI is populated by rcgen from the issuer (CA) cert's subject key.
@@ -382,6 +460,38 @@ pub const TSA_URL: &str = "http://timestamp.digicert.com";
 /// `xx:xx:xx:...:xx`. Surfaced for the pre-seal disclosure block on the
 /// protect page so signers can compare the embedded certificate against
 /// the one they expected to use.
+/// The name other tools show as the signer: the common name, then the
+/// organisation, of this install's end-entity signing certificate, as
+/// "CN" or "CN, O" when they differ. Read from the certificate itself, so
+/// an install still on a pre-v1.3.0 certificate shows what it really says.
+pub fn signing_cert_display_name(data_dir: &Path) -> Result<String, String> {
+    let (cert_pem, _key_pem) = ensure_certificate(data_dir)?;
+    let pem = x509_parser::pem::Pem::iter_from_buffer(&cert_pem)
+        .next()
+        .ok_or("No certificate in the signing chain")?
+        .map_err(|e| format!("Failed to read signing certificate PEM: {e}"))?;
+    let cert = pem
+        .parse_x509()
+        .map_err(|e| format!("Failed to parse signing certificate: {e}"))?;
+    let subject = cert.subject();
+    let cn = subject
+        .iter_common_name()
+        .next()
+        .and_then(|a| a.as_str().ok())
+        .map(str::to_string);
+    let org = subject
+        .iter_organization()
+        .next()
+        .and_then(|a| a.as_str().ok())
+        .map(str::to_string);
+    Ok(match (cn, org) {
+        (Some(cn), Some(org)) if cn != org => format!("{cn}, {org}"),
+        (Some(cn), _) => cn,
+        (None, Some(org)) => org,
+        (None, None) => "Unnamed signer".to_string(),
+    })
+}
+
 pub fn signing_cert_fingerprint_hex(data_dir: &Path) -> Result<String, String> {
     let (cert_pem, _key_pem) = ensure_certificate(data_dir)?;
     let pem_str = std::str::from_utf8(&cert_pem)
@@ -3686,6 +3796,31 @@ mod tests {
         assert!(detect_ai_from_assertions(&assertions).is_some());
     }
 
+    fn sign_tiny(dir: &Path) -> ManifestInfo {
+        let src = dir.join("in.jpg");
+        image::RgbImage::from_fn(32, 24, |x, y| image::Rgb([x as u8 * 7, y as u8 * 9, 60]))
+            .save(&src)
+            .unwrap();
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let out = dir.join(format!("out-{n}.jpg"));
+        let (cert, key) = ensure_certificate(dir).unwrap();
+        sign_file_how(
+            &src,
+            &out,
+            "Someone",
+            None,
+            SignAction::Created,
+            Some(&HowMade::new(SourceKind::Capture, None)),
+            &cert,
+            &key,
+            None,
+        )
+        .unwrap()
+    }
+
     fn signed_how(how: HowMade) -> ManifestInfo {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("in.jpg");
@@ -3706,6 +3841,68 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_new_install_does_not_sign_as_jura_labs() {
+        let dir = tempfile::tempdir().unwrap();
+        let info = sign_tiny(dir.path());
+        assert_eq!(info.signed_by.as_deref(), Some("Jura Trace Local Signing"));
+        assert_ne!(info.signed_by_issuer.as_deref(), Some("Jura Labs CIC"));
+        assert_eq!(signing_organisation(dir.path()), None);
+        assert_eq!(
+            signing_cert_display_name(dir.path()).unwrap(),
+            "Jura Trace Local Signing"
+        );
+    }
+
+    #[test]
+    fn setting_the_organisation_issues_a_certificate_that_names_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let before = signing_cert_fingerprint_hex(dir.path()).unwrap();
+        set_signing_organisation(dir.path(), Some("  Northfield   Community Archive ")).unwrap();
+        assert_eq!(
+            signing_organisation(dir.path()).as_deref(),
+            Some("Northfield Community Archive")
+        );
+        let after = signing_cert_fingerprint_hex(dir.path()).unwrap();
+        assert_ne!(before, after, "a new certificate is issued");
+        let info = sign_tiny(dir.path());
+        assert_eq!(
+            info.signed_by.as_deref(),
+            Some("Northfield Community Archive")
+        );
+        assert_eq!(
+            signing_cert_display_name(dir.path()).unwrap(),
+            "Northfield Community Archive"
+        );
+        // The old certificate and key are kept, not deleted.
+        let retired = dir.path().join("certs").join("retired");
+        let kept: Vec<_> = std::fs::read_dir(&retired).unwrap().collect();
+        assert_eq!(kept.len(), 1);
+        let slot = kept[0].as_ref().unwrap().path();
+        assert!(slot.join("jura_cert.pem").exists());
+        assert!(slot.join("jura_key.pem").exists());
+
+        set_signing_organisation(dir.path(), None).unwrap();
+        assert_eq!(signing_organisation(dir.path()), None);
+        assert_eq!(
+            sign_tiny(dir.path()).signed_by.as_deref(),
+            Some("Jura Trace Local Signing")
+        );
+    }
+
+    #[test]
+    fn organisation_names_are_checked() {
+        assert!(clean_organisation_name("   ").is_err());
+        assert!(clean_organisation_name(&"x".repeat(65)).is_err());
+        assert_eq!(clean_organisation_name("A\tB\u{7}").unwrap(), "AB");
+        assert_eq!(
+            clean_organisation_name("Café Ølstue").unwrap(),
+            "Café Ølstue"
+        );
+        let dir = tempfile::tempdir().unwrap();
+        assert!(set_signing_organisation(dir.path(), Some("")).is_err());
     }
 
     fn created_action(info: &ManifestInfo) -> serde_json::Value {
@@ -4703,14 +4900,14 @@ mod tests {
             .expect("import should succeed");
 
         // Bedrock ensure_certificate writes CA CN = "Jura Trace Local CA"
-        // and EE CN = "Jura Trace Signing Certificate". The EE cert's issuer
+        // and EE CN = "Jura Trace Local Signing". The EE cert's issuer
         // (what this test asserts) is therefore the CA's subject.
         assert_eq!(
             info.issuer_cn, "Jura Trace Local CA",
             "issuer_cn must be extracted from the CA that signed the EE cert"
         );
         assert_eq!(
-            info.subject_cn, "Jura Trace Signing Certificate",
+            info.subject_cn, "Jura Trace Local Signing",
             "subject_cn should name the EE cert"
         );
         assert_ne!(
@@ -4735,7 +4932,7 @@ mod tests {
             .expect("info should be Some after import");
 
         assert_eq!(info.issuer_cn, "Jura Trace Local CA");
-        assert_eq!(info.subject_cn, "Jura Trace Signing Certificate");
+        assert_eq!(info.subject_cn, "Jura Trace Local Signing");
     }
 
     /// The signing_config.json is updated with the import timestamp.
