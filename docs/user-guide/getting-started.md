@@ -1,237 +1,217 @@
 ---
 title: "Getting Started with Jura Trace"
-description: "Download, install, and run your first verification and protection in Jura Trace — the local-first content verification and protection tool from Jura Labs CIC."
-last-updated: 25 March 2026
+description: "Install Jura Trace, check a practice image, read the result, pass it on, and sign your own files."
+last-updated: 1 December 2026
 status: published
 ---
 
 # Getting Started with Jura Trace
 
-Jura Trace is a local-first desktop application for content verification and protection. It helps cultural institutions protect their digital assets from unauthorised AI use, and helps journalists, fact-checkers, and community organisations verify whether media is authentic or AI-generated. All processing happens on your own computer — no files are uploaded, no data leaves your device, and no internet connection is required for core functions.
+Jura Trace checks photos on your own computer. It reads a photo's Content
+Credentials and looks for signs of editing and AI generation, then shows you
+the evidence. The decision stays with you. It can also sign your own photos
+so that other people can see where they came from.
 
----
+Your files are checked on your computer and are not uploaded. A few
+optional features use the internet; [What Jura Trace sends over the
+network](#what-jura-trace-sends-over-the-network) lists each one.
 
-## Table of Contents
+This guide covers version 1.3.0.
 
-1. [What is Jura Trace?](#what-is-jura-trace)
-2. [System requirements](#system-requirements)
-3. [Installation](#installation)
-4. [First launch](#first-launch)
-5. [Your first verification](#your-first-verification)
-6. [Your first protection](#your-first-protection)
-7. [Next steps](#next-steps)
-8. [Frequently asked questions](#frequently-asked-questions)
+## Contents
 
----
+1. [Install](#install)
+2. [The first screen](#the-first-screen)
+3. [Check a photo](#check-a-photo)
+4. [Read the result](#read-the-result)
+5. [Pass a result on](#pass-a-result-on)
+6. [Sign your own photos](#sign-your-own-photos)
+7. [What Jura Trace sends over the network](#what-jura-trace-sends-over-the-network)
+8. [For developers](#for-developers)
+9. [Where to go next](#where-to-go-next)
 
-## What is Jura Trace?
+## Install
 
-Jura Trace gives you two tools in one application.
+You need:
 
-**PROTECT** lets you embed tamper-evident credentials into your images, documents, audio, and video files. You can attach your organisation's identity to a file using C2PA provenance signing (an open industry standard), and add an invisible watermark that survives copying, resizing, and conversion. Once protected, a file carries layers of verification that persist even when it is shared or downloaded by others.
+- macOS 13 or later on an Apple silicon Mac, Windows 10 or later, or Linux
+  (Ubuntu 22.04 or later)
+- 4 GB of memory (8 GB recommended). No graphics card is needed.
 
-**VERIFY** analyses any file you receive or find online, giving you a trust score and a set of forensic signals that indicate whether the content has been manipulated or AI-generated. It checks for EXIF anomalies (inconsistencies in the file's recorded technical history), image splicing patterns, AI-generation signatures, embedded credentials, and more.
+Nothing else. There is no model to download and no service to start.
 
-Jura Trace is developed by **Juralabs Community Interest Company (UK)** and is published under the **AGPL-3.0-or-later** licence, free and open-source for anyone who can comply with its terms.
+Download the installer for your computer from the
+[latest release](https://github.com/Jura-Labs/jura-trace/releases/latest),
+then follow the short guide for your platform:
 
----
+- [macOS](../install-guides/quickstart-macos.md)
+- [Windows](../install-guides/quickstart-windows.md)
+- [Linux](../install-guides/quickstart-linux.md)
 
-## System requirements
+To check that your download is the one Jura Labs published, see
+[verifying your download](../install-guides/verify-downloads.md).
 
-| Platform | Minimum version | Notes |
+## The first screen
+
+The first time you open Jura Trace, one screen asks one question: whether to
+allow online features.
+
+- **Allow online features.** Jura Trace checks for updates once a day and
+  can look up historical weather for a photo.
+- **Stay offline.** No automatic update check and no weather lookup. You can
+  still check for updates by hand.
+
+You can change this at any time in **Settings**, under Network Access.
+
+Then choose **Try a sample image** or **Start with my own file**. We
+suggest the sample image first, so you see what a result looks like before
+you check something that matters.
+
+The first check after starting the app can take up to a minute and a half
+longer than usual, while the analysis engine starts in the background. This
+is expected.
+
+## Check a photo
+
+### With a practice image
+
+Jura Trace comes with four practice images. **Try a sample image** opens the
+first one: an image made with OpenAI's image model that carries valid
+Content Credentials. A note above each result says what the image is and
+what it shows. Links under the note open the other three:
+
+| Practice image | What it shows |
+|---|---|
+| AI image with Content Credentials | A valid credential tells you where an image came from, not that it is a real photograph |
+| Re-saved photo | A real photo, made smaller and re-saved the way a messaging app would. Re-saving weakens the signals the checks rely on, so "Uncertain" here does not mean fake |
+| Camera photo | What a clean, camera-original file looks like |
+| Photo signed with Jura Trace | The camera photo, signed in Local Signing mode |
+
+Checks on practice images are left out of the counts on the Dashboard.
+
+If you skipped the first screen's sample, the empty **Verify** page has a
+**Try a practice image** link.
+
+### With your own file
+
+1. Click **Verify**.
+2. Drop a photo onto the panel, or click it to choose a file.
+3. Wait for the result. A Standard check takes about 15 seconds.
+
+Jura Trace checks JPEG, PNG, TIFF, WebP, HEIC and AVIF images. It does not
+check video, audio or PDF files. The in-app **Help** page "Format Support"
+shows which checks run on each format.
+
+You can also paste the address of an image on the web, in the **URL** tab.
+Jura Trace downloads that image and checks it on your computer.
+
+**Standard or Deep.** Standard runs the main checks. Deep adds more checks
+and takes about a minute. Use Deep for anything you will act on or write
+about.
+
+## Read the result
+
+The result has a headline, a score from 0 to 100, and the evidence behind
+it.
+
+| Headline | What it means |
+|---|---|
+| **High Trust** | The checks found nothing that suggests editing or AI generation |
+| **Uncertain** | The evidence is mixed. This often means the file was re-saved, screenshotted or sent through a messaging app, not that it is fake |
+| **Low Trust** | The checks found strong signs of editing or AI generation, or the file's own Content Credentials say it was made with AI |
+| **Inconclusive** | Too few checks could run to say anything useful |
+
+Under the headline, a short line says what the result rests on: Content
+Credentials, the forensic checks, or both. If something held the score down,
+such as a small image or the file's own label saying it was made with AI, a
+line says so in plain words.
+
+**Content Credentials.** These are signed records inside the file that say
+who made it and how. When a file has valid credentials, the result shows who
+signed them and whether that signer is on a recognised trust list. A valid
+credential tells you where a file came from. It does not prove the picture
+shows something real.
+
+**No Content Credentials.** Most images have none, real or AI-made.
+Credentials are often removed when an image is shared, so their absence
+tells you nothing either way.
+
+**Checks that did not run.** If a check could not run, the result names it
+under "Not checked". A score worked out without some checks is weaker
+evidence, and the result says so.
+
+Jura Trace gives you a second opinion, not a verdict. Use it alongside your
+other verification steps. The in-app **Help** page "How Analysis Works" explains every check and how the score is worked out.
+
+## Pass a result on
+
+The buttons under a result save it in three ways:
+
+- **Export PDF** saves a readable report of the result.
+- **Export Case** saves the result and its evidence together, for your own
+  records.
+- **Verification Record** saves a signed, tamper-evident record of the
+  checks that ran. Someone else can confirm it has not been changed, using
+  OpenSSL rather than Jura Trace. See
+  [Verification Record](../VERIFICATION_RECORD.md) for what it contains and
+  how to check one.
+
+A Verification Record shows which checks ran and what they found. It is not
+a finding that the file is authentic or fake.
+
+## Sign your own photos
+
+Signing adds Content Credentials to your own photo, so that anyone who
+checks it can see who signed it and when, and whether it has changed since.
+
+1. Click **Protect**.
+2. Drop JPEG, PNG, TIFF or WebP files onto the panel.
+3. Select a file. The panel shows what will be written into it, including
+   your signing certificate's fingerprint.
+4. Click **Sign**. Jura Trace saves a signed copy next to the original. The
+   original is never changed.
+
+**Local Signing.** Jura Trace signs with a certificate made on your own
+computer. The signature is valid, and any tool that reads Content
+Credentials can read it. Other tools may show the signer as "untrusted",
+because your certificate is not on a shared trust list. That does not mean
+the signature failed. The in-app **Help** page "Local and Conformant
+Signing" explains when this matters.
+
+**Trusted timestamp.** A trusted timestamp records when you signed, and lets
+the signature be checked after your certificate expires. Getting one sends a
+hash of the signature to DigiCert's timestamp service. No file content is
+sent. If you chose **Stay offline**, Jura Trace asks before your first
+signing whether to get one, and remembers your answer. With online
+features on, every signature gets one.
+
+## What Jura Trace sends over the network
+
+Nothing you open, check or sign is uploaded. Jura Trace makes these network
+calls, each one either something you asked for or something you can turn
+off:
+
+| Call | When | Can you turn it off? |
 |---|---|---|
-| macOS | 13 (Ventura) | macOS 14 and 15 fully supported |
-| Windows | 10 (64-bit) | Windows 11 also supported |
-| Linux | Ubuntu 22.04 LTS | Other Debian-based distributions may work |
+| Update check | Once a day at startup, and when you press Check for Updates. It names your operating system, processor, install type and version, and nothing else | Yes: Stay offline (Standard network mode) |
+| Trusted timestamp | When you sign. Sends a hash of the signature, not the file | Yes, when you stay offline: Jura Trace asks before your first signing, and you can change the answer in Settings, Network Access. With online features on, every signature gets a timestamp |
+| A web address you paste | When you check an image by URL | Only happens when you ask |
+| Weather lookup | When a photo states a time and place, for one check | Yes: Stay offline (Standard network mode) |
 
-**Hardware requirements (all platforms)**
+The project's [README](../../README.md) keeps the full list, with the
+addresses each call goes to.
 
-| Component | Minimum | Recommended |
-|---|---|---|
-| CPU | Any 64-bit (x86-64 or ARM64) | Quad-core or better |
-| RAM | 4 GB | 8 GB or more |
-| Disk space | 500 MB free | 2 GB free (for optional ML models) |
-| Display | 1280 × 720 | 1440 × 900 or larger |
+## For developers
 
-**Optional components**
+Every installer also includes the `jura` command-line client and
+`jura-trace-api`, which runs the same checks without the window.
 
-The core features of Jura Trace work without any additional software. The following are optional and unlock additional capabilities:
+- [Command-line quick start](../CLI_QUICKSTART.md)
+- [REST API reference](../API_WRAPPER.md)
 
-- **FFmpeg** — required for video and audio file analysis. Without it, image and document verification still works fully.
+## Where to go next
 
----
-
-## Installation
-
-Platform-specific installation instructions are in the install guides:
-
-- [Installing on macOS](../install-guides/macos-unsigned.md)
-- [Installing on Windows](../install-guides/windows-unsigned.md)
-- [Installing on Linux](../install-guides/linux-requirements.md)
-
-Each guide covers system requirements, download instructions, and steps to verify the installation is working.
-
----
-
-## First launch
-
-When you open Jura Trace for the first time, you will see the onboarding screen. This gives a brief overview of what PROTECT and VERIFY do. You can dismiss it at any time by clicking 'Get started'.
-
-### Step 1 — Check service status
-
-Open **SETTINGS** from the navigation bar. Scroll to the 'Services' section. You will see the status of the ML analysis service (the forensics engine).
-
-- A green indicator means the service is running and available.
-- A grey indicator means the service is not running. Core features still work — forensic analysis will be skipped.
-
-[Screenshot: Settings page showing service status indicators]
-
-You do not need to start any services to use the basic features. If you want full forensic analysis, start the sidecar service before running a verification. See the install guide for your platform for instructions.
-
-### Step 2 — Choose your database location (optional)
-
-Jura Trace stores your catalogued assets and verification history in a local database. The default location is in your application data folder. If you would prefer a different location — for example, a shared network drive in an institutional setting — you can change it in **SETTINGS** under 'Database'.
-
-Your database never syncs to any cloud service.
-
----
-
-## Your first verification
-
-Verifying a file tells you whether there are signs it has been manipulated or AI-generated.
-
-### Step 1 — Go to VERIFY
-
-Click **VERIFY** in the navigation bar.
-
-[Screenshot: The VERIFY page with the file drop area visible]
-
-### Step 2 — Drop a file or enter a URL
-
-Drag an image file from your desktop or file manager into the drop area. You can also click 'Browse' to select a file. Supported formats include JPEG, PNG, WebP, TIFF, GIF, BMP, MP4, MOV, MP3, WAV, and PDF.
-
-To verify a web image, paste the URL into the URL field and press Enter. Jura Trace will fetch the file for local analysis — nothing about your query is sent to a third party.
-
-[Screenshot: File dropped onto the VERIFY drop area, ready to analyse]
-
-### Step 3 — Choose an investigation mode
-
-Select a mode from the dropdown:
-
-- **Standard** — runs the core pipeline in a few seconds. Good for quick checks.
-- **Deep** — runs all forensic detectors including region-based analysis. Takes 30–60 seconds. Recommended for anything you plan to act on, cite in a report, or submit as evidence. Every analysis writes a hash-chained audit-log entry to your local database regardless of mode.
-
-For your first test, choose **Standard**.
-
-### Step 4 — Run the analysis
-
-Click 'Analyse'. Jura Trace works through the file locally. A progress indicator shows which checks are running.
-
-[Screenshot: Analysis in progress — progress indicator visible]
-
-### Step 5 — Read the result
-
-The results page has three main sections:
-
-**Trust score and verdict** — a number from 0 to 100 and one of three verdicts: 'Authentic', 'Inconclusive', or 'Synthetic'. The score reflects how consistent the file's technical signals are with an unmanipulated, genuine source. A higher score means fewer red flags.
-
-**Metadata findings** — a list of flags raised by the metadata analysis. Common flags include missing camera data, GPS coordinates stripped out, or a mismatch between the stated creation date and the file's internal timestamps.
-
-**Forensic signals** — a breakdown of each individual detector's finding. Each signal shows a score and whether it was flagged as suspicious. Green means no issue found; amber or red means the signal warrants attention.
-
-[Screenshot: Results page showing verdict, trust score, and signal breakdown]
-
-A verdict of 'Inconclusive' does not mean the file is fake — it means the evidence is mixed or insufficient to reach a firm conclusion. Always use your own judgement alongside the technical results.
-
----
-
-## Your first protection
-
-Protecting a file embeds your organisation's identity and a tamper-evident record into the file itself.
-
-### Step 1 — Go to PROTECT
-
-Click **PROTECT** in the navigation bar.
-
-[Screenshot: The PROTECT page with the import area visible]
-
-### Step 2 — Import a file
-
-Drag an image (JPEG, PNG, WebP, TIFF) into the import area, or click 'Browse'. You can also import video files (MP4, MOV) or audio files (WAV, MP3).
-
-### Step 3 — Review the metadata
-
-Jura Trace automatically reads the file's existing metadata — camera model, creation date, location if available. Review what will be embedded. You can add a description or creator name in the fields provided.
-
-[Screenshot: Metadata panel showing extracted EXIF data and editable fields]
-
-### Step 4 — Sign with C2PA provenance
-
-Click 'Sign with C2PA'. This embeds a tamper-evident credential into the file that records:
-
-- The file's content hash at the moment of signing
-- The date and time of signing
-- The claim generator (Jura Trace, version number)
-
-The credential is unbreakable: if the file is later altered, the credential becomes invalid and Jura Trace will report this when the file is verified.
-
-### Step 5 — Add an invisible watermark (optional)
-
-Click 'Add watermark'. Choose a strength level:
-
-- **Low** — least visible impact on image quality; use for archival originals where quality is paramount.
-- **Medium** — recommended for most use cases. Survives typical web compression and resizing.
-- **High** — most robust. Suitable for assets that will be heavily shared or converted.
-
-The watermark encodes a unique identifier for your asset. It is invisible to the naked eye and survives JPEG compression, resizing, and 30% cropping.
-
-[Screenshot: Watermark strength selector on the PROTECT page]
-
-### Step 6 — Save the protected file
-
-Click 'Save'. The protected file is saved alongside the original (the original is never overwritten). The asset is added to your catalogue in the PROTECT tab for future reference.
-
----
-
-## Next steps
-
-Once you are comfortable with the basics, explore the following:
-
-- **[Protect workflow guide](./protect-guide.md)** — batch operations, best practices for institutions, and a full explanation of what C2PA credentials contain.
-- **[Verify workflow guide](./verify-guide.md)** — a detailed guide to investigation modes, reading forensic signals, exporting results, and understanding what the verdicts mean.
-- **In-app help** — every section of the application has a built-in help page accessible from the '?' icon in the top-right corner.
-- **Methodology** — the in-app Methodology page explains every forensic detector in plain language, including what it measures, its limitations, and which investigation modes it runs in.
-
----
-
-## Frequently asked questions
-
-**Is Jura Trace free?**
-
-Yes. Jura Trace is published under the **AGPL-3.0-or-later** licence, which means it is free and open-source for everyone, including journalists, cultural institutions, community organisations, researchers, and individual professionals.
-
-**Does Jura Trace need an internet connection?**
-
-No. All analysis runs locally on your device, with no model to download. A few optional network calls exist (an update check, a timestamp when you sign, a URL you ask it to fetch, and a weather lookup); the README lists each one and how to turn it off.
-
-**What file formats does it support?**
-
-For verification: JPEG, PNG, WebP, TIFF, GIF, BMP (images); MP4, MOV (video); MP3, WAV (audio); PDF (documents).
-
-For C2PA signing and watermarking: JPEG, PNG, WebP, TIFF (images); MP4, MOV (video); MP3, WAV (audio).
-
-Video and audio analysis requires FFmpeg to be installed. See the [install guide](../install-guides/) for your platform.
-
-**How accurate is the AI detection?**
-
-The deepfake and AI-generation detector is an ensemble of two trained classifiers: GBM v4 (trained on 10,712 images, cross-validation AUC-ROC 0.9868) and the UnivFD v10onnx probe on CLIP embeddings (AUC-ROC 0.9929, false positives 3.87%, recall 95.77%). These figures were measured on images from the same sources and generator families the models were trained on, which date from 2025 and earlier; generators released in 2026 have not been measured, and accuracy on them is likely to be lower. On those test images it flags authentic images as AI-generated roughly 4% of the time — typically on heavily-compressed phone photos, social media re-uploads, and extreme macro or wildlife shots.
-
-However, no detector is infallible. Detection accuracy depends on image quality, the AI tool used to generate the content, and how much the image has been compressed or edited since generation. Jura Trace gives you evidence — not certainty. Always combine results with your own judgement and, where the stakes are high, use Deep mode for the full detector suite.
-
-**Does it work with video?**
-
-Yes. Jura Trace can verify MP4 and MOV video files, extracting codec information, resolution, and audio track details. It also runs per-frame deepfake analysis across evenly-spaced frames and reports temporal consistency signals — patterns that reveal whether the video was consistently generated or contains mixed sources. FFmpeg must be installed for video analysis.
-
-**What happens to my files and results?**
-
-Everything stays on your device. Your files are never uploaded. Your verification results and asset catalogue are stored in a local SQLite database on your computer. You can change the database location at any time in Settings. No usage data, no telemetry, and no analytics are collected.
+- [Verify guide](./verify-guide.md): more on reading results
+- [Protect guide](./protect-guide.md): signing in more depth
+- [Troubleshooting](./troubleshooting.md): if something will not run
+- The in-app **Help** pages, which describe this exact version

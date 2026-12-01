@@ -48,8 +48,8 @@ something you asked for or something you can turn off:
   into the app and makes no network call.
 
 Standard network mode, in Settings, turns off the update check and the weather
-lookup. The timestamp request made when you sign is not covered by that switch
-today.
+lookup. In Standard mode, signing asks once whether to add a trusted timestamp
+and remembers the answer, which you can change in Settings.
 
 ## Status
 v1.2.0 (public release 20 October 2026) is the current release
@@ -101,7 +101,7 @@ Every release publishes `SHA256SUMS.txt`, and updates are signed. See
 
 To run Jura Trace:
 
-- macOS 12+ (Apple silicon), Windows 10+, or Linux (Ubuntu 22.04+)
+- macOS 13+ (Apple silicon), Windows 10+, or Linux (Ubuntu 22.04+)
 - 4 GB of memory (8 GB recommended). No graphics card needed.
 
 Nothing else: no model to download and no service to start. Signing contacts

@@ -107,8 +107,9 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">All processing is local.</strong>
-      Your files never leave your device. Jura Trace does not connect to any cloud service
-      during protect operations.
+      Your files never leave your device. The one network call when you sign is an optional
+      trusted timestamp, which sends a hash of the signature to DigiCert's timestamp service,
+      never the file.
     </p>
   </div>
 </section>
