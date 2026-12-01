@@ -474,8 +474,11 @@ impl Database {
         let total_fingerprints: u64 =
             conn.query_row("SELECT COUNT(*) FROM fingerprints", [], |r| r.get(0))?;
 
-        let total_verifications: u64 =
-            conn.query_row("SELECT COUNT(*) FROM verifications", [], |r| r.get(0))?;
+        let total_verifications: u64 = conn.query_row(
+            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample'",
+            [],
+            |r| r.get(0),
+        )?;
 
         Ok(AppStats {
             total_assets,
@@ -1114,28 +1117,32 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        let total: u64 = conn.query_row("SELECT COUNT(*) FROM verifications", [], |r| r.get(0))?;
+        let total: u64 = conn.query_row(
+            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample'",
+            [],
+            |r| r.get(0),
+        )?;
 
         let high_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE overall_trust >= 0.7",
+            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.7",
             [],
             |r| r.get(0),
         )?;
 
         let medium_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE overall_trust >= 0.4 AND overall_trust < 0.7",
+            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.4 AND overall_trust < 0.7",
             [],
             |r| r.get(0),
         )?;
 
         let low_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE overall_trust < 0.4",
+            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust < 0.4",
             [],
             |r| r.get(0),
         )?;
 
         let (average_trust, latest_at): (f64, Option<String>) = conn.query_row(
-            "SELECT COALESCE(AVG(overall_trust), 0.0), MAX(created_at) FROM verifications",
+            "SELECT COALESCE(AVG(overall_trust), 0.0), MAX(created_at) FROM verifications WHERE source_type != 'sample'",
             [],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
@@ -3441,6 +3448,35 @@ mod tests {
         assert_eq!(dist.low_count, 0);
         assert!((dist.average_trust - 0.0).abs() < 1e-9);
         assert!(dist.latest_at.is_none());
+    }
+
+    /// BL-UX-006: a check of a bundled practice image is kept in history
+    /// but never counted in the statistics shown to the user.
+    #[test]
+    fn sample_checks_are_left_out_of_statistics() {
+        let db = open_temp_db();
+        for (id, source) in [("real", "file"), ("practice", "sample")] {
+            db.insert_verification(
+                id,
+                source,
+                "image",
+                None,
+                None,
+                None,
+                &[],
+                0.2,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        }
+        let dist = db.get_trust_distribution().unwrap();
+        assert_eq!(dist.total, 1);
+        assert_eq!(dist.low_count, 1);
+        assert_eq!(db.get_stats().unwrap().total_verifications, 1);
     }
 
     #[test]

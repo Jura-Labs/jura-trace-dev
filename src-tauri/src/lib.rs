@@ -770,6 +770,75 @@ async fn verify_content(
     .map_err(|e| AppError::Internal(format!("Verification worker failed: {e}")))?
 }
 
+/// The practice images shipped with the app (BL-UX-006). Only these names
+/// can be verified through [`verify_sample`], so the command cannot be used
+/// to read any other file.
+pub(crate) const SAMPLE_IMAGES: [&str; 4] = [
+    "ai-generated-openai.png",
+    "authentic.jpg",
+    "resaved-uncertain.jpg",
+    "jura-trace-signed.jpg",
+];
+
+/// Where a practice image lives: the bundled `samples/` resource folder, or,
+/// in a development build, `src-tauri/samples/`.
+fn sample_image_path(app: &tauri::AppHandle, name: &str) -> Result<std::path::PathBuf, AppError> {
+    use tauri::Manager;
+    if !SAMPLE_IMAGES.contains(&name) {
+        return Err(AppError::Validation(format!(
+            "Unknown sample image: {name}"
+        )));
+    }
+    let bundled = app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("samples").join(name))
+        .ok();
+    if let Some(p) = bundled.filter(|p| p.is_file()) {
+        return Ok(p);
+    }
+    let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("samples")
+        .join(name);
+    if cfg!(debug_assertions) && dev.is_file() {
+        return Ok(dev);
+    }
+    Err(AppError::FileSystem(format!(
+        "Sample image {name} is missing from this installation"
+    )))
+}
+
+/// The on-disk path of a bundled practice image, so the verify page can
+/// show it (BL-UX-006). Only the names in [`SAMPLE_IMAGES`] resolve.
+#[tauri::command]
+fn get_sample_image_path(name: String, app: tauri::AppHandle) -> Result<String, AppError> {
+    sample_image_path(&app, &name).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Verify one of the bundled practice images (BL-UX-006). Recorded with
+/// source type `sample`, which the dashboard statistics leave out.
+#[tauri::command]
+async fn verify_sample(
+    name: String,
+    mode: Option<String>,
+    app: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<VerificationResult, AppError> {
+    let path = sample_image_path(&app, &name)?;
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_content_blocking(
+            path.to_string_lossy().into_owned(),
+            "sample".to_string(),
+            mode,
+            app,
+            &state,
+        )
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Verification worker failed: {e}")))?
+}
+
 /// Synchronous body of `verify_content`; must run on a blocking thread.
 fn verify_content_blocking(
     source: String,
@@ -4613,6 +4682,8 @@ pub fn run() {
             delete_asset,
             clear_asset_library,
             verify_content,
+            verify_sample,
+            get_sample_image_path,
             sign_asset,
             get_signing_timestamp_choice,
             set_signing_timestamp_choice,

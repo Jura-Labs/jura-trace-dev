@@ -8,7 +8,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { writable } from 'svelte/store';
   import {
-    verifyFile, verifyUrl, checkSidecarHealth, markFalsePositive, exportVerificationRecord,
+    verifyFile, verifyUrl, verifySample, getSampleImagePath, SAMPLE_IMAGES, checkSidecarHealth, markFalsePositive, exportVerificationRecord,
     parseAppError, getLicenceTier, getVersion,
     openBatchFileDialog,
     getNetworkMode, getPowerSaverMode,
@@ -23,6 +23,8 @@
   } from '$lib/types';
   import { createBlobTracker } from '$lib/blob';
   import { failedDetectorsNote } from '$lib/failedDetectors';
+  import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
+  import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
     REVOCATION_NOT_CHECKED,
@@ -76,6 +78,8 @@
   let activeTab = $state<'file' | 'batch' | 'url'>('file');
   let filePath = $state<string | null>(null);
   let fileName = $state<string | null>(null);
+  // BL-UX-006: the bundled practice image being shown, if any.
+  let sampleName = $state<string | null>(null);
   let urlInput = $state('');
   let result = $state<VerificationResult | null>(null);
   let checked = $state(false);
@@ -1394,7 +1398,11 @@
     // is one-shot: it returns and clears the payload in a single call so a
     // back-navigation doesn't re-trigger the analysis.
     const handoff = consumeVerifyHandoff();
-    if (handoff) {
+    // BL-UX-006: the first-run screen opens /verify?sample=<name>.
+    const requestedSample = new URLSearchParams(window.location.search).get('sample');
+    if (requestedSample && (SAMPLE_IMAGES as readonly string[]).includes(requestedSample)) {
+      void runSampleVerification(requestedSample as SampleImage);
+    } else if (handoff) {
       // Don't restore a stale session — the handoff takes priority.
       void runFileVerification(handoff.filePath, handoff.fileName);
     } else if (!result) {
@@ -1540,7 +1548,39 @@
     errorType = 'general';
   }
 
+  // BL-UX-006: check one of the practice images shipped with the app. The
+  // check is recorded as a `sample`, which the statistics leave out.
+  async function runSampleVerification(name: SampleImage) {
+    clearVerifySession();
+    clearBatchSession();
+    blobs.revokeAll();
+    try {
+      filePath = await getSampleImagePath(name);
+    } catch {
+      filePath = null;
+    }
+    fileName = name;
+    sampleName = name;
+    result = null;
+    recordExportNote = null;
+    checked = false;
+    error = null;
+    errorType = null;
+    cancelled = false;
+    loading = true;
+    analysisStartTime = Date.now();
+    try {
+      result = await verifySample(name, verifyMode);
+      if (!cancelled) checked = true;
+    } catch (e) {
+      if (!cancelled) setError(e, 'The practice image could not be checked');
+    } finally {
+      if (!cancelled) loading = false;
+    }
+  }
+
   async function runFileVerification(path: string, name: string) {
+    sampleName = null;
     clearVerifySession();
     clearBatchSession();
     blobs.revokeAll();
@@ -1567,6 +1607,7 @@
   async function runUrlVerification() {
     const url = urlInput.trim();
     if (!url) return;
+    sampleName = null;
     clearVerifySession();
     clearBatchSession();
     fileName = url.split('/').pop()?.split('?')[0] || url;
@@ -1589,7 +1630,7 @@
   }
 
   function reset() {
-    filePath = null; fileName = null; urlInput = '';
+    filePath = null; fileName = null; urlInput = ''; sampleName = null;
     result = null; checked = false; error = null; recordExportNote = null;
     loading = false; cancelled = false;
     openCard = null; showImageOverlay = false;
@@ -2336,6 +2377,18 @@
               </div>
             {/if}
           </button>
+          {#if !loading && !result}
+            <!-- BL-UX-006: the practice images stay reachable after first run. -->
+            <p class="mt-3 text-center text-xs muted-help">
+              No file to hand?
+              <button
+                type="button"
+                class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                onclick={() => runSampleVerification(FIRST_SAMPLE)}
+                data-testid="try-practice-image"
+              >Try a practice image</button>.
+            </p>
+          {/if}
           {#if loading}
             <div class="mt-3 flex justify-center">
               <button
@@ -2774,6 +2827,24 @@
           <p class="text-xs text-text-light dark:text-quartz mb-2" role="note">
             Jura Trace gives you a second opinion, not a verdict. Use it alongside your other verification steps.
           </p>
+
+          {#if sampleInfo(sampleName)}
+            <!-- BL-UX-006: what this practice image is and what it teaches. -->
+            <div class="mb-3 px-3 py-2 rounded-lg border border-lapis/30 bg-lapis/5 text-xs text-obsidian/90 dark:text-quartz/90 leading-relaxed" data-testid="sample-note">
+              <p>{sampleInfo(sampleName)?.note}</p>
+              <p class="mt-1.5">
+                Try another practice image:
+                {#each SAMPLES.filter((x) => x.name !== sampleName) as other, i (other.name)}
+                  {#if i > 0}<span aria-hidden="true"> · </span>{/if}
+                  <button
+                    type="button"
+                    class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                    onclick={() => runSampleVerification(other.name)}
+                  >{other.label}</button>
+                {/each}
+              </p>
+            </div>
+          {/if}
 
           {#if verdictBasis()}
             <p class="text-xs text-obsidian/80 dark:text-quartz/80 mb-2" data-testid="verdict-basis">{verdictBasis()}</p>

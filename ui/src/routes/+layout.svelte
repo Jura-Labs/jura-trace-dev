@@ -2,7 +2,8 @@
   import '../app.css';
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
-  import OnboardingOverlay from '$lib/components/OnboardingOverlay.svelte';
+  import FirstRun from '$lib/components/FirstRun.svelte';
+  import { FIRST_SAMPLE } from '$lib/samples';
   import SetupWizard from '$lib/components/SetupWizard.svelte';
   import LogoMark from '$lib/components/LogoMark.svelte';
   import FeedbackPanel from '$lib/components/FeedbackPanel.svelte';
@@ -156,21 +157,9 @@
       localStorage.setItem('jura-setup-complete', 'managed');
     }
 
-    // Version-gated wizard re-trigger: if the app version has changed since
-    // setup was last completed (e.g. reinstall or upgrade), clear the setup
-    // flag so the wizard runs again automatically.
-    if (!skipWizard && localStorage.getItem('jura-setup-complete')) {
-      try {
-        const currentVersion = await getVersion();
-        const setupVersion = localStorage.getItem('jura-setup-version');
-        if (setupVersion && setupVersion !== currentVersion) {
-          localStorage.removeItem('jura-setup-complete');
-          localStorage.removeItem('jura-setup-version');
-        }
-      } catch {
-        // getVersion failed (browser dev mode) — don't clear setup state
-      }
-    }
+    // BL-UX-006: the setup wizard no longer reopens after an update. Its
+    // only remaining step (the Analysis Engine status) is in Settings, and
+    // the What's New screen covers what changed.
 
     // Show onboarding on first launch (no prior completion recorded)
     if (!localStorage.getItem('jura-onboarded')) {
@@ -277,13 +266,19 @@
     }
   });
 
-  function completeOnboarding() {
+  // BL-UX-006: one first-run screen. It records both first-run flags, so
+  // the setup wizard does not follow it, and opens the verify page, with a
+  // practice image when the user asked for one.
+  async function completeOnboarding(choice: 'sample' | 'own') {
     localStorage.setItem('jura-onboarded', 'true');
-    showOnboarding = false;
-    // Show the setup wizard unless the user has already completed it
-    if (!localStorage.getItem('jura-setup-complete')) {
-      showSetupWizard = true;
+    localStorage.setItem('jura-setup-complete', 'true');
+    try {
+      localStorage.setItem('jura-setup-version', await getVersion());
+    } catch {
+      // Browser dev mode: skip version tracking.
     }
+    showOnboarding = false;
+    await goto(choice === 'sample' ? `/verify?sample=${FIRST_SAMPLE}` : '/verify');
   }
 
   async function completeSetup() {
@@ -663,7 +658,7 @@
 </div>
 
 {#if showOnboarding}
-  <OnboardingOverlay onComplete={completeOnboarding} />
+  <FirstRun onComplete={completeOnboarding} />
 {/if}
 
 {#if showSetupWizard}
