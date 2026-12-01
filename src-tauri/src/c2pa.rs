@@ -38,6 +38,12 @@ pub struct ManifestInfo {
     /// box and BMFF hashes, and when every excluded byte is the manifest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unsigned_bytes: Option<u64>,
+    /// Which trust list the signing certificate chains to (v1.3.0 A3,
+    /// BL-C2PA-002), worked out after validation by matching the chain
+    /// against each list, so it never changes a validity result. `None` for
+    /// ingredients and when c2pa-rs said nothing about the signer's trust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trust_source: Option<TrustSource>,
     /// True when the leaf signing certificate's `notAfter` is in the past at
     /// the time of this verification.  Independent of `is_valid`: a manifest
     /// can be fully valid (trusted chain + trusted timestamp) AND have a
@@ -1407,6 +1413,7 @@ fn extract_manifest_info(
         is_valid,
         valid_at_signing,
         unsigned_bytes: None,
+        trust_source: None,
         // Populated in `read_manifest` / `read_manifest_chain` from the
         // typed Reader API — the reader JSON omits `cert_chain`, so the
         // info constructed here leaves this as `None` and the caller
@@ -1572,6 +1579,107 @@ const TRUST_LIST_FETCHED_FILE: &str = include_str!("../trust-list/FETCHED");
 
 pub fn trust_list_fetched() -> &'static str {
     TRUST_LIST_FETCHED_FILE.trim()
+}
+
+/// Which trust list vouches for a signer (v1.3.0 A3, BL-C2PA-002).
+///
+/// The CAI's conformance guidance asks validators to tell signers on the
+/// official C2PA trust list apart from those on the Interim Trust List,
+/// which closed in January 2026. Both are trusted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrustSource {
+    /// Chains to the official C2PA trust list (signing or TSA list).
+    C2paTrustList,
+    /// Chains to the Interim Trust List only.
+    InterimTrustList,
+    /// Trusted, but by an anchor on neither list.
+    Other,
+    /// Not trusted (`signingCredential.untrusted`).
+    None,
+}
+
+/// DER bytes of every certificate in a PEM bundle.
+fn pem_ders(pem: &str) -> Vec<Vec<u8>> {
+    x509_parser::pem::Pem::iter_from_buffer(pem.as_bytes())
+        .filter_map(Result::ok)
+        .map(|p| p.contents)
+        .collect()
+}
+
+fn c2pa_list_ders() -> &'static [Vec<u8>] {
+    static D: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    D.get_or_init(|| pem_ders(&[C2PA_TRUST_LIST_PEM, C2PA_TSA_TRUST_LIST_PEM].join("\n")))
+}
+
+fn interim_list_ders() -> &'static [Vec<u8>] {
+    static D: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    D.get_or_init(|| pem_ders(&[ITL_ANCHORS_PEM, ITL_ALLOWED_PEM].join("\n")))
+}
+
+fn key_ids(
+    cert: &x509_parser::certificate::X509Certificate<'_>,
+) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    use x509_parser::extensions::ParsedExtension;
+    let mut ski = None;
+    let mut aki = None;
+    for ext in cert.extensions() {
+        match ext.parsed_extension() {
+            ParsedExtension::SubjectKeyIdentifier(k) => ski = Some(k.0.to_vec()),
+            ParsedExtension::AuthorityKeyIdentifier(a) => {
+                aki = a.key_identifier.as_ref().map(|k| k.0.to_vec())
+            }
+            _ => {}
+        }
+    }
+    (ski, aki)
+}
+
+/// True when a certificate in `chain` is on `list`, or was issued by a
+/// certificate on it (same issuer name, and matching key identifiers when
+/// both carry them).
+fn chain_on_list(chain: &[Vec<u8>], list: &[Vec<u8>]) -> bool {
+    use x509_parser::certificate::X509Certificate;
+    use x509_parser::prelude::FromDer;
+    let anchors: Vec<X509Certificate<'_>> = list
+        .iter()
+        .filter_map(|d| X509Certificate::from_der(d).ok().map(|(_, c)| c))
+        .collect();
+    chain.iter().any(|der| {
+        if list.iter().any(|a| a == der) {
+            return true;
+        }
+        let Ok((_, cert)) = X509Certificate::from_der(der) else {
+            return false;
+        };
+        let (_, aki) = key_ids(&cert);
+        anchors.iter().any(|a| {
+            if a.subject().as_raw() != cert.issuer().as_raw() {
+                return false;
+            }
+            match (&aki, key_ids(a).0) {
+                (Some(aki), Some(ski)) => *aki == ski,
+                _ => true,
+            }
+        })
+    })
+}
+
+/// Which list vouches for this signer, from its PEM chain and the
+/// validation codes c2pa-rs gave the manifest.
+fn trust_source(chain_pem: &str, checks: &[ValidationCheck]) -> Option<TrustSource> {
+    let has = |code: &str| checks.iter().any(|c| c.code == code);
+    if !has("signingCredential.trusted") {
+        return has("signingCredential.untrusted").then_some(TrustSource::None);
+    }
+    let chain = pem_ders(chain_pem);
+    Some(if chain_on_list(&chain, c2pa_list_ders()) {
+        TrustSource::C2paTrustList
+    } else if chain_on_list(&chain, interim_list_ders()) {
+        TrustSource::InterimTrustList
+    } else {
+        TrustSource::Other
+    })
 }
 
 /// Concatenate all four trust list PEM bundles into one blob for the single
@@ -1880,6 +1988,9 @@ pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>
         info.cert_not_after = Some(v.not_after_rfc3339);
     }
     info.unsigned_bytes = measure_unsigned_bytes(&reader, path);
+    if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
+        info.trust_source = trust_source(si.cert_chain(), &info.validation_checks);
+    }
 
     Ok(Some(info))
 }
@@ -1967,6 +2078,9 @@ pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<Manifes
         active.cert_not_after = Some(v.not_after_rfc3339);
     }
     active.unsigned_bytes = measure_unsigned_bytes(&reader, path);
+    if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
+        active.trust_source = trust_source(si.cert_chain(), &active.validation_checks);
+    }
 
     // Build a lookup map from ingredient assertion URI → validationDeltas so
     // we can enrich ingredient manifests with their actual validation results.
@@ -3011,6 +3125,7 @@ mod tests {
             is_valid: true,
             valid_at_signing: false,
             unsigned_bytes: None,
+            trust_source: None,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -3318,6 +3433,7 @@ mod tests {
             is_valid: true,
             valid_at_signing: false,
             unsigned_bytes: None,
+            trust_source: None,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4825,6 +4941,7 @@ mod tests {
             is_valid: true,
             valid_at_signing: false,
             unsigned_bytes: None,
+            trust_source: None,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4863,6 +4980,7 @@ mod tests {
             is_valid: true,
             valid_at_signing: false,
             unsigned_bytes: None,
+            trust_source: None,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4898,6 +5016,7 @@ mod tests {
                 is_valid: true,
                 valid_at_signing: false,
                 unsigned_bytes: None,
+                trust_source: None,
                 certificate_expired: None,
                 cert_not_before: None,
                 cert_not_after: None,
@@ -5052,6 +5171,7 @@ mod tests {
             is_valid: true,
             valid_at_signing: false,
             unsigned_bytes: None,
+            trust_source: None,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -5247,6 +5367,51 @@ mod tests {
     ///
     /// Gracefully skipped if the fixture is absent (e.g. a minimal
     /// source checkout without `docs/c2pa-conformance/test-vectors/`).
+    /// A3 (BL-C2PA-002): each test vector reports the list that vouches for
+    /// its signer. Pixel and OpenAI chain to the C2PA trust list, the c2pa-rs
+    /// reference image only to the Interim Trust List, and Trace's own test
+    /// signatures to neither.
+    #[test]
+    fn test_vectors_report_their_trust_source() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/c2pa-conformance/test-vectors");
+        if !dir.exists() {
+            eprintln!("skipping: vectors not present at {}", dir.display());
+            return;
+        }
+        let source = |name: &str| {
+            read_manifest(&dir.join(name), false)
+                .expect("read must not error")
+                .and_then(|m| m.trust_source)
+        };
+        assert_eq!(
+            source("pixel_expired_cert.jpg"),
+            Some(TrustSource::C2paTrustList)
+        );
+        assert_eq!(
+            source("openai_generated.png"),
+            Some(TrustSource::C2paTrustList)
+        );
+        assert_eq!(
+            source("c2pa_rs_reference.png"),
+            Some(TrustSource::InterimTrustList)
+        );
+        assert_eq!(source("valid_jpeg.jpg"), Some(TrustSource::None));
+        assert_eq!(source("unsigned.jpg"), None);
+    }
+
+    #[test]
+    fn trust_source_serialises_in_kebab_case() {
+        assert_eq!(
+            serde_json::to_string(&TrustSource::InterimTrustList).unwrap(),
+            "\"interim-trust-list\""
+        );
+        assert_eq!(
+            serde_json::to_string(&TrustSource::None).unwrap(),
+            "\"none\""
+        );
+    }
+
     #[test]
     fn google_pixel_asset_chains_to_trusted_ca() {
         let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

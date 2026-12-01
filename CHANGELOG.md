@@ -20,6 +20,10 @@ Current C2PA trust lists:
   `[schema]`, additive.
 - `scripts/refresh-trust-lists.sh` names every certificate added or
   removed, and a weekly check fails when upstream has changed.
+- The credentials panel and the PDF say which list vouches for the signer:
+  the C2PA trust list, or the older Interim Trust List, which closed in
+  January 2026. Both are still trusted. New `c2paManifest.trustSource`
+  field `[schema]`, additive. No validity result changes.
 
 Checks that did not finish are reported:
 
