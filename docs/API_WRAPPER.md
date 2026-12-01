@@ -546,7 +546,7 @@ the app's own screen and reports read the same field:
 | `band` | On screen | When |
 |---|---|---|
 | `trusted` | High Trust | Score at or above 0.7 and no ceiling applies |
-| `uncertain` | Moderate Trust | Score from 0.4 up to 0.7, or a higher score with a ceiling |
+| `uncertain` | Uncertain | Score from 0.4 up to 0.7, or a higher score with a ceiling |
 | `untrusted` | Low Trust | Score below 0.4 |
 | `inconclusive` | Inconclusive | Image content where neither ELA nor the deepfake detector ran, at any score |
 

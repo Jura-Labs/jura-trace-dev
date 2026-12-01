@@ -1235,7 +1235,7 @@ export function verdictTrustLevel(
 export function trustLevelLabel(result: Pick<VerificationResult, 'verdict' | 'overallTrust'>): string {
   const level = verdictTrustLevel(result) ?? getTrustLevel(result.overallTrust);
   if (level === 'high') return 'High Trust';
-  if (level === 'medium') return 'Moderate Trust';
+  if (level === 'medium') return 'Uncertain';
   if (level === 'low') return 'Low Trust';
   return 'Inconclusive';
 }

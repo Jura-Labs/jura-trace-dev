@@ -121,8 +121,9 @@ use super::types::{ScoreCap, ScoreCapKind};
 /// Compute overall trust from individual forensic scores.
 ///
 /// Uses a concordance-aware formula:
-/// - Manipulation signals (ELA, noise, copy-move) are weighted (ELA=2.0,
-///   others=1.0) since ELA is the most established forensic technique.
+/// - Manipulation signals (ELA, noise, copy-move) each carry weight 1.0, and
+///   JPEG Ghost a quality-adjusted 0.5. ELA was weighted 2.0 until it was
+///   reduced to 1.0; the help page's weight table follows these numbers.
 /// - When both ELA and deepfake agree the image is clean but other signals
 ///   disagree, a concordance boost dampens the outlier scores — this handles
 ///   codec false positives (AVIF, WebP) without affecting genuine detections.
@@ -574,7 +575,7 @@ pub(crate) fn compute_trust_with_caps(
 ///
 /// | `ai_declared` | `c2pa_valid`   | Score | Rationale                                        |
 /// |---------------|----------------|-------|--------------------------------------------------|
-/// | `true`        | any            | 0.15  | Manifest confirms AI generation — very low trust |
+/// | `true`        | any            | 0.10  | Manifest confirms AI generation — very low trust |
 /// | `false`       | `Some(true)`   | 0.82  | Valid manifest — strong provenance signal        |
 /// | `false`       | `Some(false)`  | 0.25  | Manifest present but invalid/tampered — suspect  |
 /// | `false`       | `None`         | 0.50  | No provenance data — genuinely inconclusive      |
@@ -710,8 +711,10 @@ mod tests {
     }
 
     #[test]
-    fn trust_ela_weighted_higher() {
-        // ELA clean but noise suspicious — ELA's 2.0 weight should pull up
+    fn clean_ela_and_ai_keep_a_noise_flag_from_sinking_the_score() {
+        // ELA clean but noise suspicious. Every manipulation signal weighs
+        // 1.0 (ELA was 2.0 until reduced). The score should still stay
+        // above 0.55.
         let trust_weighted = compute_trust(
             Some(0.1),
             Some(0.8),
