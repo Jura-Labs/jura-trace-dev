@@ -4619,14 +4619,14 @@ mod tests {
             .expect("import should succeed");
 
         // Bedrock ensure_certificate writes CA CN = "Jura Trace Local CA"
-        // and EE CN = "Jura Trace Signing Certificate". The EE cert's issuer
+        // and EE CN = "Jura Trace Local Signing". The EE cert's issuer
         // (what this test asserts) is therefore the CA's subject.
         assert_eq!(
             info.issuer_cn, "Jura Trace Local CA",
             "issuer_cn must be extracted from the CA that signed the EE cert"
         );
         assert_eq!(
-            info.subject_cn, "Jura Trace Signing Certificate",
+            info.subject_cn, "Jura Trace Local Signing",
             "subject_cn should name the EE cert"
         );
         assert_ne!(
@@ -4651,7 +4651,7 @@ mod tests {
             .expect("info should be Some after import");
 
         assert_eq!(info.issuer_cn, "Jura Trace Local CA");
-        assert_eq!(info.subject_cn, "Jura Trace Signing Certificate");
+        assert_eq!(info.subject_cn, "Jura Trace Local Signing");
     }
 
     /// The signing_config.json is updated with the import timestamp.
