@@ -1,7 +1,7 @@
 ---
 title: "Jura Trace Quick Start"
 description: "Verify your first image in about a minute. The shortest path from install to a result for new Jura Trace users."
-last-updated: 15 June 2026
+last-updated: 1 December 2026
 status: published
 ---
 
@@ -15,9 +15,9 @@ Launch the app. On first run it starts a local Analysis Engine in the background
 
 If you see "Analysis Engine offline", see [Troubleshooting](troubleshooting.md). The app still verifies with its built-in checks while the engine starts.
 
-## 2. Get the practice files (optional but recommended)
+## 2. Try a practice image (optional but recommended)
 
-Download the sample pack (`jura-trace-sample-images.zip`) from the [latest release](https://github.com/Jura-Labs/jura-trace/releases/latest). It contains an authentic photo, a known AI-generated image, and a Jura Trace signed file, so you can see what each result looks like before you test your own content. Each file lists its expected verdict in the included `readme.txt`.
+The first screen offers **Try a sample image**. Jura Trace comes with four practice images (an AI image with Content Credentials, a re-saved photo, a camera photo and a photo signed with Jura Trace), so you can see what each result looks like before you check your own files. A note above each result says what the image shows. If you skipped it, the empty **Verify** page has a **Try a practice image** link.
 
 ## 3. Verify a file
 
@@ -27,7 +27,7 @@ Download the sample pack (`jura-trace-sample-images.zip`) from the [latest relea
 
 ## 4. Read the result
 
-You get a plain-English headline, a short list of findings, and a recommended action. Jura Trace reports forensic signals, it does not issue a verdict of proof. A score of "Uncertain" often means the file was re-saved, screenshotted, or forwarded through a messaging app, not that it is fake. See [Understanding your trust score](getting-started.md#your-first-verification) for what the number means.
+You get a plain-English headline, a short list of findings, and a recommended action. Jura Trace reports forensic signals, it does not issue a verdict of proof. A score of "Uncertain" often means the file was re-saved, screenshotted, or forwarded through a messaging app, not that it is fake. See [Understanding your trust score](getting-started.md#read-the-result) for what the number means.
 
 ## 5. Protect a file (optional)
 
