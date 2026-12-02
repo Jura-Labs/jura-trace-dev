@@ -531,6 +531,36 @@
       </p>
     </div>
 
+    <div id="watermark">
+      <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
+        Watermark row (images)
+      </h3>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        Jura Trace looks for an invisible TrustMark watermark of the kind the Protect page adds.
+        The watermark is a random ID that carries no name. Verify reports it only when it
+        matches the file's own Content Credentials or this computer's watermark register.
+        It never shows the ID itself.
+      </p>
+      <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-2 list-disc pl-5">
+        <li><strong class="text-text-light dark:text-text-dark">Matched:</strong>
+          the row says where the match came from. A register match shows this file beside the
+          register's thumbnail, so you can compare them, because someone could copy a watermark
+          onto a different picture.</li>
+        <li><strong class="text-text-light dark:text-text-dark">Possible watermark, not linked:</strong>
+          something was read, but it matches neither the Content Credentials nor the register,
+          so Jura Trace says nothing more about it.</li>
+        <li><strong class="text-text-light dark:text-text-dark">No watermark found:</strong>
+          watermarks can be lost through heavy cropping, editing or deliberate removal, so a
+          missing watermark proves nothing.</li>
+        <li><strong class="text-text-light dark:text-text-dark">Not run:</strong>
+          the reader is not installed, the Analysis Engine was not running, or the picture could
+          not be read.</li>
+      </ul>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+        The watermark never changes the trust score or the verdict.
+      </p>
+    </div>
+
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
         Forensic details (expandable)

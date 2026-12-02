@@ -162,6 +162,17 @@ A valid credential proves the file you are looking at is an unmodified copy of w
 - That the events shown occurred
 - That the file was not manipulated before it was signed
 
+### Watermark check (images)
+
+Since v1.3.0, Verify looks for an invisible TrustMark watermark of the kind the Protect page adds. The watermark is a random ID that carries no name. Verify reports it only when it matches the file's own Content Credentials or this computer's watermark register, and it never shows the ID itself.
+
+- **Matched**: the row says where the match came from. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture.
+- **Possible watermark, not linked**: something was read, but it matches neither the credentials nor the register.
+- **No watermark found**: watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.
+- **Not run**: the reader is not installed, the Analysis Engine was not running, or the picture could not be read.
+
+The watermark check never changes the trust score or the verdict.
+
 ---
 
 ## Video and audio verification
@@ -219,7 +230,7 @@ Jura Trace can analyse PDF files, but the analysis is more limited than for imag
 
 **What does not run on PDF files:**
 - Image forensics (ELA, noise, copy-move, deepfake)
-- Watermark extraction
+- Watermark check
 - Regional analysis
 
 The trust score for a PDF reflects only the metadata and credential signals. If the PDF contains embedded images, those images are not extracted and analysed individually in the current version.

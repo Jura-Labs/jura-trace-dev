@@ -483,7 +483,8 @@
       .filter(a => {
         if (filterStatus === 'watermarked') return a.watermarked;
         // 'unsigned' replaces 'unprotected' — factually correct label for !signed assets
-        if (filterStatus === 'unsigned') return !a.c2paSigned && !a.watermarked;
+        // A marked copy that is not yet signed still counts: mark first, then sign.
+        if (filterStatus === 'unsigned') return !a.c2paSigned;
         // 'catalogued': fingerprinted but not yet signed (item 5)
         if (filterStatus === 'catalogued') return a.fingerprinted && !a.c2paSigned;
         return true;
@@ -2090,7 +2091,7 @@
       <div class="px-5 py-4 border-b border-border-light dark:border-graphite-light/50 flex items-center justify-between gap-4">
         <div class="flex items-center gap-1.5">
           <h2 class="text-base text-text-light dark:text-quartz" tabindex="-1">
-            Watermark All Images
+            Watermark Selected Images
           </h2>
           <ContextualHelpLink href="/help/protect#watermarking" label="Learn about invisible watermarking" />
         </div>
@@ -3113,13 +3114,12 @@
                 >
                   {asset.c2paSigned ? 'Signed' : 'Unsigned'}
                 </span>
-                {#if V1_SHOW_WATERMARK || asset.watermarked}
-                <span
-                  class="text-xs px-2 py-0.5 rounded {asset.watermarked
-                    ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light'
-                    : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light'}"
-                >
-                  {asset.watermarked ? 'Watermarked' : 'No Watermark'}
+                <!-- Shown only for a copy this computer marked. No "not
+                     watermarked" badge: most files are never marked, and a
+                     missing mark says nothing about a file. -->
+                {#if asset.watermarked}
+                <span class="text-xs px-2 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light">
+                  Watermarked
                 </span>
                 {/if}
               </div>

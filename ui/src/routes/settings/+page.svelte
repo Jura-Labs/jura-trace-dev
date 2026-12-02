@@ -58,11 +58,9 @@
     'videoDeepfake',
     'transcription',
     'audioDeepfake',
-    // Watermark embed/extract deferred from v1.0 on 2026-05-21 alongside
-    // V1_SHOW_WATERMARK. Removing the capability chip avoids the "ready
-    // but unreachable" confusion users hit when they saw a green chip
-    // next to a UI surface that was no longer present.
-    'watermark',
+    // `watermark` was hidden here from 2026-05-21 while V1_SHOW_WATERMARK
+    // was false. It shows again from v1.3.0 (B1 phase 5): the sidecar
+    // reports it true when the TrustMark model files are present.
   ]);
 
   const sidecarOnline = $derived(sidecarHealth?.status === 'ok');
@@ -901,9 +899,11 @@
                          : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light'}"
                 title={cap === 'clipDetect' && !enabled
                   ? 'CLIP ONNX models missing or onnxruntime unavailable. UnivFD v10onnx probe and zero-shot AI cross-check are both offline. GBM v4 base classifier still runs but recall on diffusion models is degraded.'
-                  : ''}
+                  : cap === 'watermark' && !enabled
+                    ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Verify cannot read one.'
+                    : ''}
               >
-                {cap === 'clipDetect' ? 'AI cross-check (CLIP)' : cap}
+                {cap === 'clipDetect' ? 'AI cross-check (CLIP)' : cap === 'watermark' ? 'Watermark (TrustMark)' : cap}
               </span>
             {/each}
           </div>

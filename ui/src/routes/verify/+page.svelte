@@ -552,8 +552,7 @@
     !(result.spliceBoundaryResult?.suspicious && result.segmentedElaResult?.suspicious) &&
     !(result.exifAnalysis?.findings ?? []).some((f) => f.severity === 'critical' || f.severity === 'high') &&
     result.deepfakeResult?.verdictLevel !== 'synthetic' &&
-    // Gated with the row: the backend reports matches from B1 phase 4b,
-    // but nothing on screen changes until the flag flips (phase 5).
+    // Gated with the watermark row (on from B1 phase 5).
     !(V1_SHOW_WATERMARK && result.watermarkCheck?.state === 'matched')
   );
 
@@ -921,6 +920,19 @@
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
               : result.c2paValid === false ? C2PA_STATUS_INVALID : 'Not attached',
         },
+        // Watermark dot (B1 phase 5). Provenance, like its row in the
+        // provenance card; images only, like the row. Always neutral when
+        // the reader ran: a match does not change the trust score and a
+        // missing mark proves nothing.
+        ...(V1_SHOW_WATERMARK && result.contentType === 'image' ? [{
+          id: 'card-provenance', label: 'Watermark',
+          state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
+          ariaDetail:
+            result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
+            : result.watermarkCheck?.state === 'notMatched' ? 'Possible watermark, not linked'
+            : result.watermarkCheck?.state === 'noMark' ? 'No watermark found'
+            : 'Not run',
+        }] : []),
       ],
       integrity: [
         {
@@ -984,18 +996,6 @@
           id: 'card-ai', label: 'CLIP',
           state: aiDetectionSuppressed ? 'suppressed' as DotState : dotState(result.clipResult?.verdictLevel === 'synthetic', result.clipResult != null),
           ariaDetail: aiDetectionSuppressed ? 'Suppressed — content type' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
-        }] : []),
-        // Watermark dot gated behind V1_SHOW_WATERMARK until B1 phase 5.
-        // Always neutral when the reader ran: a match does not change the
-        // trust score and a missing mark proves nothing.
-        ...(V1_SHOW_WATERMARK ? [{
-          id: 'card-ai', label: 'Watermark',
-          state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
-          ariaDetail:
-            result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
-            : result.watermarkCheck?.state === 'notMatched' ? 'Possible watermark, not linked'
-            : result.watermarkCheck?.state === 'noMark' ? 'No watermark'
-            : 'Not run',
         }] : []),
       ],
     };
@@ -1155,7 +1155,8 @@
   // Fallback (legacy records / old builds without result.detectorsRun): count
   // truthy result slots. CLIP is excluded from the slot-count when the sidecar
   // build does not ship open-clip-torch (CI builds exclude it for size reasons).
-  // Watermark detection is gated off in v1.0 and is excluded from both counts.
+  // The watermark check is excluded from both counts: it is a provenance
+  // lookup that never changes the trust score, not a forensic detector.
   const detectorsRun = $derived(() => {
     if (!result) return 0;
     if (result.detectorsRun && result.detectorsRun.length > 0) {
@@ -1186,8 +1187,8 @@
   });
 
   // Total detectors the build is capable of running (denominator for "N/M").
-  // 13 forensic detectors in v1.0 (watermark detection is gated off and is not
-  // counted). Adapts to the sidecar's capability list: when CLIP is not bundled
+  // 13 forensic detectors (the watermark check is not counted, see above).
+  // Adapts to the sidecar's capability list: when CLIP is not bundled
   // the total is 12 not 13.
   const detectorsAvailable = $derived(() => {
     return sidecarHealth?.capabilities?.clipDetect ? 13 : 12;
@@ -4228,8 +4229,8 @@
               </li>
 
               <!-- Watermark check (B1 phase 4b): a provenance signal, kept out of
-                   provenanceFindings. Hidden until B1 phase 5 flips
-                   V1_SHOW_WATERMARK. Never shows a mark ID. -->
+                   provenanceFindings. Shown from B1 phase 5 (V1_SHOW_WATERMARK).
+                   Never shows a mark ID. -->
               {#if V1_SHOW_WATERMARK && result.watermarkCheck && result.contentType === 'image'}
                 <WatermarkRow
                   check={result.watermarkCheck}

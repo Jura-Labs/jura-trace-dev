@@ -600,9 +600,11 @@
     user-effort needed (the user must already know which URLs to
     seed). "Watched locations" is neutral and human-scaled.
 
-    Hidden in v1.0 behind V1_SHOW_WATCHED_LOCATIONS. The feature's
-    original watermark-tracking premise is moot with V1_SHOW_WATERMARK
-    = false. Scheduler + DB + IPC remain in tree behind the flag.
+    Hidden behind V1_SHOW_WATCHED_LOCATIONS. The feature was first built
+    to track the old DWT-DCT-SVD watermark. The v1.3.0 TrustMark mark is
+    on (V1_SHOW_WATERMARK), and the scheduler stores a watermark match per
+    check (true only when matched; the mark ID only when matched), but
+    nothing here shows it yet. Scheduler + DB + IPC remain in tree.
     Re-enabled in v1.1 (JTV-206) reframed as C2PA manifest integrity
     monitor + provenance breadcrumb.
   -->
@@ -993,8 +995,9 @@
     </div>
   </section>
   {:else}
-  <!-- v1.0 placeholder. Keeps the Monitor tab honest without surfacing the
-       Watched Locations machinery whose watermark anchor is gated off. -->
+  <!-- Placeholder while V1_SHOW_WATCHED_LOCATIONS is off. Keeps the Monitor
+       tab honest without surfacing the Watched Locations machinery, which
+       does not show watermark results yet. -->
   <section
     class="py-12 border-t border-border-light dark:border-[rgba(122,119,112,0.15)]"
     aria-labelledby="watchlist-deferred-heading"

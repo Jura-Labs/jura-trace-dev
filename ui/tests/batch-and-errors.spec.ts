@@ -121,10 +121,11 @@ test.describe('Protect page structure', () => {
     await expect(page.locator('text=0 assets')).toBeVisible();
   });
 
-  test('Watermark All Images button hidden when no assets', async ({ page }) => {
-    // No unwatermarked images, so the batch button should not be visible
+  test('Watermark Selected button hidden when no assets', async ({ page }) => {
+    // The watermark is on (B1 phase 5), but batch marking needs selected,
+    // unmarked, unsigned images, so with no assets there is no button.
     await expect(
-      page.locator('button', { hasText: 'Watermark All Images' })
-    ).not.toBeVisible();
+      page.locator('button', { hasText: 'Watermark Selected' })
+    ).toHaveCount(0);
   });
 });

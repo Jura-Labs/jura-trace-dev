@@ -275,20 +275,6 @@
         </dd>
       </div>
 
-      <div>
-        <dt
-          id="term-dwt-dct-svd"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >DWT-DCT-SVD</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A frequency-domain invisible watermarking technique using three sequential
-          transforms: Discrete Wavelet Transform, Discrete Cosine Transform, and Singular
-          Value Decomposition. The embedded signal typically survives JPEG compression at
-          quality 70 or above, proportional resizing, and modest cropping. Invisible
-          watermarking is not available in this release.
-        </dd>
-      </div>
-
     </dl>
   </section>
 
@@ -846,6 +832,20 @@
         </dd>
       </div>
 
+      <div>
+        <dt
+          id="term-trustmark"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >TrustMark</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          An open invisible watermarking method published by Adobe under the MIT licence.
+          Jura Trace uses its Q variant to hide a random 61-bit ID in a picture and to read
+          it back. Anyone with the open TrustMark reader can read the ID; the ID itself says
+          nothing about who added it. See
+          <a href="#term-watermark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Watermark (Invisible)</a>.
+        </dd>
+      </div>
+
     </dl>
   </section>
 
@@ -913,12 +913,14 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Watermark (Invisible)</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A signal embedded in the frequency domain of an image using the
-          <a href="#term-dwt-dct-svd" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">DWT-DCT-SVD</a>
-          technique. Invisible to the human eye, the watermark carries a short payload that
-          identifies the asset and the institution that protected it, providing a secondary
-          provenance layer that does not depend on file metadata. Invisible watermarking is
-          not available in this release.
+          A random ID hidden in the pixels of a picture, added on the Protect page with the
+          open <a href="#term-trustmark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">TrustMark</a>
+          method (since v1.3.0). The ID carries no name. This computer's watermark register
+          links it to the file, and when you mark first and then sign, the Content
+          Credentials record it too. Verify reports a watermark only when it matches one of
+          those two. Watermarks can be lost through heavy cropping, editing or deliberate
+          removal, so a missing watermark proves nothing. A watermark never changes the
+          trust score.
         </dd>
       </div>
 
