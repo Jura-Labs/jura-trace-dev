@@ -9,6 +9,12 @@
   button stays off until the person ticks the sensitive-work box, which
   the parent binds through `confirmed` and resets each time the panel opens.
   Copy from the TrustMark approach review, suggested app copy.
+
+  Limits: screenshots are left out on purpose (review, "Screenshots are
+  left out of the limits line"). The spike's screenshot simulation passed,
+  but the benchmark's harsher screenshot test defeated the mark. Add them
+  back only when our own harsher re-run passes
+  (scripts/test_watermark_robustness.py, docs/watermark-robustness-report.json).
 -->
 <script lang="ts">
   let {
@@ -37,8 +43,8 @@
   <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light space-y-2">
     <p>
       <strong class="font-semibold">Limits.</strong>
-      In our tests the watermark survived JPEG re-saves, resizing, trimming
-      10% from each edge, and screenshots. Heavier cropping, rotating, AI
+      In our tests the watermark survived JPEG re-saves, resizing and
+      trimming 10% from each edge. Heavier cropping, rotating, AI
       editing or deliberate removal can take it out, so a missing watermark
       proves nothing. Someone could also copy the ID onto a different picture.
     </p>

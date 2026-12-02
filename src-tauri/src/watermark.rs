@@ -40,6 +40,20 @@ pub const SOFT_BINDING_ALG: &str = "com.adobe.trustmark.Q";
 /// a 256 x 256 view; upstream TrustMark gives about 150 px as its floor.
 pub const MIN_SIDE_PX: u32 = 256;
 
+/// Below this PSNR (dB, marked copy against the source) the copy is kept but
+/// the person is told to compare it with the original. The B1 spike saw a
+/// minimum of 36.1 dB and 3 of 20 images under 40 dB.
+pub const LOW_PSNR_DB: f64 = 38.0;
+
+/// Added to the result message when the PSNR is under [`LOW_PSNR_DB`].
+pub const LOW_PSNR_WARNING: &str = "The watermark changed this picture more than usual. \
+     Compare the copy with the original before you share it.";
+
+/// Added to the result message when only the centred square carries the
+/// mark (one side more than twice the other, as in Adobe's reference).
+pub const CENTRE_ONLY_WARNING: &str = "This picture is long and narrow, so the watermark \
+     covers only its centre. Cropping the centre away removes it.";
+
 /// Bits of data a TrustMark-Q BCH_5 packet carries.
 pub const MARK_ID_BITS: u32 = 61;
 
@@ -127,6 +141,13 @@ pub struct WatermarkResult {
     /// The copy is in a different format from the original (always PNG
     /// then), and so probably larger.
     pub format_changed: bool,
+    /// PSNR of the marked copy against the source, in dB. `None` when the
+    /// Analysis Engine did not report one.
+    pub psnr: Option<f64>,
+    /// The PSNR is under [`LOW_PSNR_DB`]: the copy is kept, with a warning.
+    pub low_psnr: bool,
+    /// Only the centred square carries the mark (long, narrow picture).
+    pub centre_only: bool,
     /// Whether the operation succeeded.
     pub success: bool,
     /// Human-readable status message.
@@ -508,18 +529,44 @@ pub fn watermark_asset(
     );
     log::info!("Watermark added to asset {asset_id} -> {output_str}");
 
-    let message = if embed.converted {
-        "Watermark added. The copy is saved as PNG, so it may be larger than the original."
-    } else {
-        "Watermark added."
-    };
+    let low_psnr = is_low_psnr(embed.psnr);
+    if low_psnr {
+        log::warn!(
+            "Watermark PSNR {:?} dB under {LOW_PSNR_DB} for asset {asset_id}",
+            embed.psnr
+        );
+    }
     Ok(WatermarkResult {
         output_path: output_str,
         mark_id: entry.mark_id,
         format_changed: embed.converted,
+        psnr: embed.psnr,
+        low_psnr,
+        centre_only: embed.centre_only,
         success: true,
-        message: message.into(),
+        message: result_message(embed.converted, low_psnr, embed.centre_only),
     })
+}
+
+/// The PSNR is known and under [`LOW_PSNR_DB`].
+pub fn is_low_psnr(psnr: Option<f64>) -> bool {
+    matches!(psnr, Some(db) if db < LOW_PSNR_DB)
+}
+
+/// The message shown on Protect after marking: what happened, then each
+/// warning that applies, in order.
+pub fn result_message(converted: bool, low_psnr: bool, centre_only: bool) -> String {
+    let mut parts = vec!["Watermark added."];
+    if converted {
+        parts.push("The copy is saved as PNG, so it may be larger than the original.");
+    }
+    if low_psnr {
+        parts.push(LOW_PSNR_WARNING);
+    }
+    if centre_only {
+        parts.push(CENTRE_ONLY_WARNING);
+    }
+    parts.join(" ")
 }
 
 /// A small JPEG of the marked copy for the register, at most
@@ -762,6 +809,64 @@ mod tests {
         assert_eq!((t.width(), t.height()), (256, 128));
         assert!(!thumb.windows(4).any(|w| w == b"Exif"));
         assert_eq!(make_thumbnail(b"not an image"), None);
+    }
+
+    #[test]
+    fn psnr_threshold_is_strict_and_ignores_missing_values() {
+        assert!(is_low_psnr(Some(36.1)));
+        assert!(is_low_psnr(Some(37.99)));
+        assert!(!is_low_psnr(Some(LOW_PSNR_DB)));
+        assert!(!is_low_psnr(Some(46.9)));
+        assert!(!is_low_psnr(None));
+    }
+
+    #[test]
+    fn result_message_adds_each_warning_in_order() {
+        assert_eq!(result_message(false, false, false), "Watermark added.");
+        assert_eq!(
+            result_message(true, false, false),
+            "Watermark added. The copy is saved as PNG, so it may be larger than the original."
+        );
+        assert_eq!(
+            result_message(false, true, false),
+            format!("Watermark added. {LOW_PSNR_WARNING}")
+        );
+        assert_eq!(
+            result_message(false, false, true),
+            format!("Watermark added. {CENTRE_ONLY_WARNING}")
+        );
+        let all = result_message(true, true, true);
+        let png = all.find("PNG").unwrap();
+        let psnr = all.find(LOW_PSNR_WARNING).unwrap();
+        let centre = all.find(CENTRE_ONLY_WARNING).unwrap();
+        assert!(png < psnr && psnr < centre, "{all}");
+    }
+
+    #[test]
+    fn warnings_read_as_single_sentences_without_dashes() {
+        assert_eq!(
+            LOW_PSNR_WARNING,
+            "The watermark changed this picture more than usual. Compare the copy with the original before you share it."
+        );
+        assert_eq!(
+            CENTRE_ONLY_WARNING,
+            "This picture is long and narrow, so the watermark covers only its centre. Cropping the centre away removes it."
+        );
+    }
+
+    #[test]
+    fn embed_result_reads_old_and_new_sidecars() {
+        let old: crate::sidecar::TrustmarkEmbedResult =
+            serde_json::from_str(r#"{"image_base64":"AA==","format":"jpeg","converted":false}"#)
+                .unwrap();
+        assert_eq!(old.psnr, None);
+        assert!(!old.centre_only);
+        let new: crate::sidecar::TrustmarkEmbedResult = serde_json::from_str(
+            r#"{"image_base64":"AA==","format":"png","converted":true,"psnr":36.5,"centre_only":true}"#,
+        )
+        .unwrap();
+        assert_eq!(new.psnr, Some(36.5));
+        assert!(new.centre_only);
     }
 
     #[test]
@@ -1053,6 +1158,13 @@ mod tests {
 
         let res = watermark_asset(&db, &sidecar, "a1").expect("mark");
         assert!(res.success && !res.format_changed);
+        assert!(
+            res.psnr.is_some_and(|db| db > LOW_PSNR_DB),
+            "{:?}",
+            res.psnr
+        );
+        assert!(!res.low_psnr && !res.centre_only);
+        assert_eq!(res.message, "Watermark added.");
         assert!(
             res.output_path.ends_with("photo_wm.jpg"),
             "{}",

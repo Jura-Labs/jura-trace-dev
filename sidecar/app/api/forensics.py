@@ -441,6 +441,8 @@ async def trustmark_embed(
         format=marked.format,
         converted=marked.converted,
         strength=strength,
+        psnr=marked.psnr,
+        centre_only=marked.centre_only,
     )
 
 

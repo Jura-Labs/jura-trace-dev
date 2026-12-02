@@ -261,7 +261,10 @@ class TrustmarkEmbedResponse(BaseModel):
     """
     TrustMark-Q embed result (B1). ``image_base64`` is the marked copy in
     ``format`` ("jpeg" or "png"); ``converted`` is true when that differs
-    from the original's format.
+    from the original's format. ``psnr`` is the marked pixels against the
+    source in dB, before encoding (None when nothing changed);
+    ``centre_only`` is true when the picture is more than twice as long as
+    it is wide, so only its centred square carries the mark.
     """
 
     image_base64: str
@@ -270,6 +273,8 @@ class TrustmarkEmbedResponse(BaseModel):
     schema_name: str = "BCH_5"
     variant: str = "Q"
     strength: float
+    psnr: float | None = None
+    centre_only: bool = False
 
 
 class TrustmarkReadResponse(BaseModel):

@@ -725,6 +725,9 @@ export async function embedWatermark(assetId: string): Promise<WatermarkEmbedRes
     outputPath: `/mock/output/${assetId}_wm.jpg`,
     markId: '0123456789abcdef',
     formatChanged: false,
+    psnr: 46.9,
+    lowPsnr: false,
+    centreOnly: false,
     success: true,
     message: 'Watermark added.',
   };
