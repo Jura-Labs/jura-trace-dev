@@ -43,7 +43,7 @@ interface MockVerificationResult {
   exifAnalysis: any;
   c2paManifest: any;
   c2paValid: boolean | null;
-  watermarkExtractResult: any;
+  watermarkCheck: any;
   videoDeepfakeResult: any;
   videoFramesResult: any;
   transcriptionResult: any;
@@ -79,7 +79,7 @@ function baseResult(): MockVerificationResult {
     exifAnalysis: null,
     c2paManifest: null,
     c2paValid: null,
-    watermarkExtractResult: null,
+    watermarkCheck: null,
     videoDeepfakeResult: null,
     videoFramesResult: null,
     transcriptionResult: null,

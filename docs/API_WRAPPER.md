@@ -268,7 +268,7 @@ All paths are under `http://127.0.0.1:8300`. Upload routes take
 | `POST /api/v1/protect/sign` | Add C2PA Content Credentials to a file |
 | `POST /api/v1/protect/fingerprint` | Perceptual hashes of an image |
 | `POST /api/v1/protect/watermark/embed` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404` |
-| `POST /api/v1/protect/watermark/extract` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404` |
+| `POST /api/v1/protect/watermark/extract` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404`; **(v1.3.0)** removed. Marks are read by the verify routes (`watermarkCheck`) |
 | `GET /api/v1/stats` | Counts from the local database |
 | `POST /api/v1/auth/keys` | Create a key |
 | `GET /api/v1/auth/keys` | List keys |
@@ -418,12 +418,14 @@ A non-image is `422 UnsupportedFormat`; an image that cannot be hashed is
 
 ### POST /api/v1/protect/watermark/embed and /extract
 
-Invisible watermarking was withdrawn before v1.0 and has not returned. In
-v1.1.0 both routes exist, both return `503 ServiceUnavailable`, and both are
-listed in the OpenAPI document with their former fields. **(v1.2.0)** They
-are compiled out: the paths return `404` and the OpenAPI document does not
-list them. The code is kept behind the `watermark` Cargo feature, which is
-off.
+Invisible watermarking was withdrawn before v1.0. In v1.1.0 both routes
+exist, both return `503 ServiceUnavailable`, and both are listed in the
+OpenAPI document with their former fields. **(v1.2.0)** They are compiled
+out: the paths return `404` and the OpenAPI document does not list them.
+**(v1.3.0)** The extract route is deleted; a mark is read by the verify
+routes and reported as [`watermarkCheck`](#watermarkcheck). The embed route
+is kept behind the `watermark` Cargo feature, which is off, and answers
+`503` when it is on.
 
 ### GET /api/v1/stats
 
@@ -528,6 +530,34 @@ reported nothing about the signer's trust.
 | `interim-trust-list` | The chain reaches only the Interim Trust List, which closed in January 2026. Still trusted |
 | `other` | Trusted, but the chain matched neither list |
 | `none` | Not trusted (`signingCredential.untrusted`) |
+
+### `watermarkCheck`
+
+**(v1.3.0)** The Jura Trace watermark check (TrustMark-Q, BCH_5). It
+replaces `watermarkExtractResult`, which is no longer sent. `null` in quick
+mode. A mark only counts when it matches something this result can show:
+a `c2pa.soft-binding` for the same ID in the file's active manifest, or an
+entry in the register of files marked on this computer.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `state` | string | `matched`: a mark was read and matches the credentials, the register or both. `notMatched`: a possible mark was read but matches neither, so it is not reported. `noMark`: the reader ran and found none. `notRun`: see `notRunReason` |
+| `algorithm` | string | `com.adobe.trustmark.Q` |
+| `inManifest` | boolean | The mark matches a soft binding in the active manifest. Read it together with `c2paValid`: anyone can write a binding into a manifest they sign themselves |
+| `markId` | string | The 61-bit ID as 16 hex characters. Only when `matched` |
+| `bitsCorrected` | number | Bits the error correction fixed. Only when `matched` |
+| `register` | object | Only when the mark is in this computer's register: `markId`, `fileName` (the marked copy's file name, no path), `markedAt`, `signedAt` (if it was signed) and `hasCredentials` |
+| `notRunReason` | string | `modelsUnavailable`, `unsupportedFormat` (not JPEG, PNG, TIFF, WebP or BMP), `sidecarUnavailable` or `readFailed` |
+
+`notMatched` never carries the ID or the bits: an unchecked ID read from an
+unknown file says nothing about it. The register details are for whoever
+holds the computer that made the mark, so the API returns them only to a
+caller with a key for that install. Exports made by the app (case ZIP, PDF,
+verification record) carry only `state` and `inManifest`.
+
+`detectorsRun` includes `watermark` when the reader ran (`matched`,
+`notMatched` or `noMark`). The check never changes `overallTrust`, the
+verdict or `degraded`.
 
 ### `verdict`
 

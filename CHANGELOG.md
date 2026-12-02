@@ -39,6 +39,29 @@ Checks that did not finish are reported:
   `--require-complete` such a result now exits 8, as any degraded result
   does.
 
+Verify reads Jura Trace watermarks (B1 phase 4b):
+
+- In standard and deep mode, Verify reads a TrustMark-Q watermark on JPEG,
+  PNG, TIFF, WebP and BMP images and matches it against the file's own
+  Content Credentials and this computer's register of marked files. The
+  result is a new `watermarkCheck` field with a `state` of `matched`,
+  `notMatched`, `noMark` or `notRun` `[schema]`. A mark that matches
+  neither is reported as `notMatched` without its ID. `detectorsRun`
+  includes `watermark` when the reader ran. The check does not change the
+  score, the verdict or `degraded`. The Verify screen keeps the watermark
+  row hidden until a later release.
+- **Changed:** `watermarkExtractResult` is replaced by `watermarkCheck` in
+  the verification result `[schema]`. The old field was always `null` or
+  carried the withdrawn DWT watermark, which was never shown.
+- Exports carry only the outcome (`state` and `inManifest`): the case ZIP,
+  the PDF and the verification record leave out the mark ID and the
+  register's file name and dates, which stay on screen and in the API.
+- **Removed:** the old DWT-DCT-SVD watermark extract, in the Analysis
+  Engine (`/forensics/watermark/embed` and `/extract`) and the REST stub
+  `POST /api/v1/protect/watermark/extract`, which was compiled out of
+  release builds. The Analysis Engine reports the `watermark` capability
+  when the TrustMark weights are installed.
+
 A failed Content Credential caps the verdict:
 
 - When a file's own Content Credentials fail validation, or leave part of

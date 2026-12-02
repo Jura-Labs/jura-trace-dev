@@ -33,7 +33,7 @@ pub(crate) fn compute_file_sha256(path: &std::path::Path) -> Option<String> {
     Some(format!("{hash:x}"))
 }
 
-/// Run the standard sidecar parallel group: ELA + deepfake + watermark extract + CLIP.
+/// Run the standard sidecar parallel group: ELA + deepfake + watermark read + CLIP.
 ///
 /// All four detectors are independent and each takes 1–5 s. Running them via
 /// `std::thread::scope` cuts standard-mode wall time from ~10 s sequential to the
@@ -43,8 +43,13 @@ pub(crate) fn compute_file_sha256(path: &std::path::Path) -> Option<String> {
 /// invoking this function and clearing the cache afterwards.
 ///
 /// Returns `(ela_score, ela_result, deepfake_score, deepfake_result,
-///           watermark_extract_result, clip_result, failed)`, where `failed`
+///           watermark_read, clip_result, failed)`, where `failed`
 /// names the detectors that errored, timed out or panicked.
+///
+/// `watermark_read` is the raw TrustMark read, `None` when the format cannot
+/// carry a mark and the reader was not asked. A failed read is not in
+/// `failed`: the watermark check does not count towards the score, so it
+/// never marks a result degraded.
 #[allow(clippy::type_complexity)]
 pub(crate) fn run_standard_sidecar_group(
     path: &std::path::Path,
@@ -57,7 +62,7 @@ pub(crate) fn run_standard_sidecar_group(
     Option<sidecar::ElaResult>,
     Option<f64>,
     Option<sidecar::DeepfakeResult>,
-    Option<sidecar::WatermarkExtractResult>,
+    Option<Result<sidecar::TrustmarkReadResult, String>>,
     Option<sidecar::ClipDetectionResult>,
     Vec<&'static str>,
 ) {
@@ -91,11 +96,13 @@ pub(crate) fn run_standard_sidecar_group(
             log::info!("PERF: deepfake took {:?}", t.elapsed());
             r
         });
-        let wm_h = s.spawn(move || {
-            let t = std::time::Instant::now();
-            let r = wm_client.check_watermark_extract(&wm_path);
-            log::info!("PERF: watermark extraction took {:?}", t.elapsed());
-            r
+        let wm_h = crate::watermark::supports_watermarking(mime).then(|| {
+            s.spawn(move || {
+                let t = std::time::Instant::now();
+                let r = wm_client.trustmark_read(&wm_path);
+                log::info!("PERF: watermark read took {:?}", t.elapsed());
+                r
+            })
         });
         let clip_h = s.spawn(move || {
             let t = std::time::Instant::now();
@@ -103,7 +110,12 @@ pub(crate) fn run_standard_sidecar_group(
             log::info!("PERF: CLIP detection took {:?}", t.elapsed());
             r
         });
-        (ela_h.join(), df_h.join(), wm_h.join(), clip_h.join())
+        (
+            ela_h.join(),
+            df_h.join(),
+            wm_h.map(|h| h.join()),
+            clip_h.join(),
+        )
     });
 
     log::info!(
@@ -113,8 +125,8 @@ pub(crate) fn run_standard_sidecar_group(
 
     // A5: detectors that errored or timed out are named, not dropped.
     // ELA on a codec it is not calibrated for is discarded by the caller
-    // anyway, and watermark extraction is switched off in this build, so
-    // neither counts as a failure here.
+    // anyway, so it does not count as a failure here. Neither does the
+    // watermark read: it is kept raw for `watermark::check_mark`.
     let mut failed: Vec<&'static str> = Vec::new();
     let mut not_reported: Vec<&'static str> = Vec::new();
     let ela_expected = format_router::should_run_ela(mime);
@@ -134,7 +146,16 @@ pub(crate) fn run_standard_sidecar_group(
         let r = detector_outcome("deepfake", df_out, &mut failed);
         (r.as_ref().map(|r| r.score), r)
     };
-    let watermark_extract_result = detector_outcome("watermark", wm_out, &mut not_reported);
+    let watermark_read = wm_out.map(|out| {
+        out.unwrap_or_else(|_| {
+            log::warn!("Sidecar watermark read thread panicked");
+            Err("watermark read panicked".to_string())
+        })
+    });
+    if let Some(Err(e)) = &watermark_read {
+        // The error text, never a candidate: a read that failed has none.
+        log::warn!("Sidecar watermark read failed: {e}");
+    }
     // CLIP detection — gracefully degrade if the optional model is missing.
     // The endpoint always returns HTTP 200 with model_available=false in
     // that case, so a parse error here means something else went wrong.
@@ -152,7 +173,7 @@ pub(crate) fn run_standard_sidecar_group(
         ela_result,
         deepfake_score,
         deepfake_result,
-        watermark_extract_result,
+        watermark_read,
         clip_result,
         failed,
     )
@@ -342,6 +363,61 @@ pub(crate) fn detector_outcome<T>(
             failed.push(id);
             None
         }
+    }
+}
+
+/// What the pipeline has for the watermark check before the register is
+/// looked at (B1 phase 4b).
+#[derive(Debug)]
+pub(crate) enum WatermarkInput {
+    /// The sidecar's TrustMark read, as it came back.
+    Read(Result<sidecar::TrustmarkReadResult, String>),
+    /// The reader was not asked.
+    NotRun(crate::watermark::NotRunReason),
+}
+
+/// The watermark input for one verification. `None` in quick mode, which
+/// asks the sidecar nothing. Formats that cannot carry a mark are
+/// `unsupportedFormat` and the sidecar is never asked about them.
+pub(crate) fn watermark_input(
+    is_quick: bool,
+    mime: &str,
+    sidecar_up: bool,
+    read: Option<Result<sidecar::TrustmarkReadResult, String>>,
+) -> Option<WatermarkInput> {
+    use crate::watermark::NotRunReason;
+    if is_quick {
+        return None;
+    }
+    if !crate::watermark::supports_watermarking(mime) {
+        return Some(WatermarkInput::NotRun(NotRunReason::UnsupportedFormat));
+    }
+    if !sidecar_up {
+        return Some(WatermarkInput::NotRun(NotRunReason::SidecarUnavailable));
+    }
+    Some(match read {
+        Some(r) => WatermarkInput::Read(r),
+        None => WatermarkInput::NotRun(NotRunReason::ReadFailed),
+    })
+}
+
+/// Whether `watermark` goes into `detectors_run`: the reader ran on the
+/// file. Known before the register lookup, which only splits matched from
+/// notMatched.
+pub(crate) fn watermark_ran(input: Option<&WatermarkInput>) -> bool {
+    matches!(input, Some(WatermarkInput::Read(r)) if crate::watermark::mark_read_ran(r))
+}
+
+/// Finish the watermark check. `lookup` is the register lookup, run under
+/// the state lock, or `|_| None` when the lock is unavailable.
+pub(crate) fn finish_watermark_check(
+    input: WatermarkInput,
+    manifest: Option<&c2pa::ManifestInfo>,
+    lookup: impl FnOnce(&str) -> Option<crate::db::WatermarkRegisterEntry>,
+) -> crate::watermark::WatermarkCheck {
+    match input {
+        WatermarkInput::Read(read) => crate::watermark::check_mark(read, manifest, lookup),
+        WatermarkInput::NotRun(reason) => crate::watermark::WatermarkCheck::not_run(reason),
     }
 }
 
@@ -949,7 +1025,7 @@ pub fn verify_content_inner(
         content_type_result.as_ref().map(|ct| ct.category.as_str());
 
     // ── Standard parallel group ──────────────────────────────────────────
-    // ELA + deepfake + watermark extraction are independent and each takes
+    // ELA + deepfake + watermark read + CLIP are independent and each takes
     // 1-5 s. Running them concurrently cuts standard-mode wall time from
     // ~10 s sequential to the slowest single detector (~5 s).
     //
@@ -973,7 +1049,7 @@ pub fn verify_content_inner(
         ela_result_raw,
         deepfake_score,
         deepfake_result,
-        watermark_extract_result,
+        watermark_read,
         clip_result,
         failed_standard,
     ) = if sidecar_up {
@@ -1005,6 +1081,11 @@ pub fn verify_content_inner(
         }
         (None, None)
     };
+
+    // ── Watermark (B1 phase 4b) ──────────────────────────────────────────
+    // The read is matched against the register later, under the state lock
+    // taken for the DB write; whether the reader ran is known now.
+    let watermark_input = watermark_input(is_quick, &info.mime_type, sidecar_up, watermark_read);
 
     // ── Deep parallel group ──────────────────────────────────────────────
     // Seven detectors run concurrently when in deep mode.
@@ -1503,17 +1584,11 @@ pub fn verify_content_inner(
     if clip_result.is_some() {
         detectors_run_list.push("clip");
     }
-    // Watermark detector is feature-flagged off in v1.0 (UI flag
-    // V1_SHOW_WATERMARK = false in ui/src/lib/featureFlags.ts; the Rust
-    // implementations in src-tauri/src/watermark.rs are marked dead_code
-    // and deferred to v1.1). The sidecar /forensics/watermark/extract
-    // endpoint still returns success in this build but does not run actual
-    // detection, so emitting "watermark" in detectors_run misrepresents
-    // what ran and violates the Schema v6 detectors_run contract.
-    // Restore the push when watermark is re-enabled in v1.1.
-    // if watermark_extract_result.is_some() {
-    //     detectors_run_list.push("watermark");
-    // }
+    // The TrustMark reader ran on the file (B1 phase 4b). The Verify row
+    // stays behind V1_SHOW_WATERMARK until phase 5.
+    if watermark_ran(watermark_input.as_ref()) {
+        detectors_run_list.push("watermark");
+    }
     if video_deepfake_result.is_some() {
         detectors_run_list.push("video_deepfake");
     }
@@ -1538,6 +1613,10 @@ pub fn verify_content_inner(
     // The state lock was dropped before the detector pipeline to allow
     // concurrent commands to proceed.  Re-acquire now for the write-only
     // DB operations.  Lock order: VERIFY_GATE (already held) → AppState.
+    // The watermark register lookup happens here too: trust and detectors
+    // are fixed, and no sidecar call is made under the lock.
+    let mut watermark_input = watermark_input;
+    let mut watermark_check: Option<crate::watermark::WatermarkCheck> = None;
     {
         let canonical_path_str = path.to_string_lossy().to_string();
         if let Ok(app) = state.lock() {
@@ -1582,12 +1661,24 @@ pub fn verify_content_inner(
                 None,
                 None,
             );
+            watermark_check = watermark_input.take().map(|input| {
+                finish_watermark_check(input, c2pa_manifest.as_ref(), |id| {
+                    app.db.get_watermark_entry(id).unwrap_or_else(|e| {
+                        log::warn!("Watermark register lookup failed: {e}");
+                        None
+                    })
+                })
+            });
         } else {
             log::error!(
                 "AppState mutex poisoned at DB-write phase — verification row not persisted"
             );
         }
     }
+    // Without the lock the register is not read: manifest only.
+    let watermark_check = watermark_check.or_else(|| {
+        watermark_input.map(|input| finish_watermark_check(input, c2pa_manifest.as_ref(), |_| None))
+    });
     log::info!("PERF: database operations took {:?}", t_db.elapsed());
 
     log::info!(
@@ -1641,7 +1732,7 @@ pub fn verify_content_inner(
         colour_temperature_result,
         splice_boundary_result,
         ai_generator,
-        watermark_extract_result,
+        watermark_check,
         video_metadata,
         audio_metadata,
         video_deepfake_result,
@@ -1840,6 +1931,91 @@ mod tests {
 
     // trust_* and input_quality_* tests have moved to verify/trust.rs and
     // verify/input_quality.rs respectively (Step A2 decomposition).
+
+    // ── Watermark check wiring (B1 phase 4b) ─────────────────────────────
+
+    fn tm_read(
+        models: bool,
+        candidate: Option<String>,
+    ) -> Result<sidecar::TrustmarkReadResult, String> {
+        Ok(sidecar::TrustmarkReadResult {
+            models_available: models,
+            candidate,
+            bits_corrected: Some(0),
+        })
+    }
+
+    #[test]
+    fn watermark_input_follows_mode_format_and_engine() {
+        use crate::watermark::NotRunReason;
+        // Quick mode asks the sidecar nothing and reports nothing.
+        assert!(watermark_input(true, "image/jpeg", false, None).is_none());
+        // Formats that cannot carry a mark are not sent to the sidecar.
+        for mime in [
+            "image/avif",
+            "image/heic",
+            "image/gif",
+            "video/mp4",
+            "application/pdf",
+        ] {
+            assert!(
+                matches!(
+                    watermark_input(false, mime, true, None),
+                    Some(WatermarkInput::NotRun(NotRunReason::UnsupportedFormat))
+                ),
+                "{mime}"
+            );
+        }
+        // A supported image with the engine down.
+        assert!(matches!(
+            watermark_input(false, "image/png", false, None),
+            Some(WatermarkInput::NotRun(NotRunReason::SidecarUnavailable))
+        ));
+        assert!(matches!(
+            watermark_input(false, "image/tiff", true, Some(tm_read(true, None))),
+            Some(WatermarkInput::Read(Ok(_)))
+        ));
+    }
+
+    #[test]
+    fn watermark_is_in_detectors_run_exactly_when_the_reader_ran() {
+        use crate::watermark::{MarkId, WatermarkState};
+        let bits = MarkId::random().to_bits();
+        let cases = vec![
+            None,
+            watermark_input(false, "image/avif", true, None),
+            watermark_input(false, "image/jpeg", false, None),
+            watermark_input(false, "image/jpeg", true, Some(Err("timeout".into()))),
+            watermark_input(false, "image/jpeg", true, Some(tm_read(false, None))),
+            watermark_input(
+                false,
+                "image/jpeg",
+                true,
+                Some(tm_read(true, Some("01".into()))),
+            ),
+            watermark_input(false, "image/jpeg", true, Some(tm_read(true, None))),
+            watermark_input(
+                false,
+                "image/jpeg",
+                true,
+                Some(tm_read(true, Some(bits.clone()))),
+            ),
+        ];
+        let mut ran_count = 0;
+        for input in cases {
+            let ran = watermark_ran(input.as_ref());
+            match input {
+                None => assert!(!ran),
+                Some(i) => {
+                    let c = finish_watermark_check(i, None, |_| None);
+                    assert_eq!(ran, c.state != WatermarkState::NotRun, "{c:?}");
+                    ran_count += usize::from(ran);
+                }
+            }
+        }
+        // noMark and notMatched.
+        assert_eq!(ran_count, 2);
+    }
 
     #[test]
     fn verify_quick_mode_skips_sidecar() {

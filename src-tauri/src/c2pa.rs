@@ -728,7 +728,6 @@ pub const WATERMARKED_ACTION: &str = "c2pa.watermarked";
 /// The values of every soft-binding block for `alg` in a manifest's
 /// assertions. Byte strings come back from the reader either as an array of
 /// numbers or as a json_b64 `b64'...'` string; both are accepted.
-#[allow(dead_code)] // the verify-side match uses it next
 pub fn soft_binding_values(info: &ManifestInfo, alg: &str) -> Vec<Vec<u8>> {
     use ::base64::Engine;
     let bytes_of = |v: &serde_json::Value| -> Option<Vec<u8>> {

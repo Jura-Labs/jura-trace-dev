@@ -24,8 +24,6 @@ from app.models.schemas import (
     SegmentedElaResponse,
     ShadowConsistencyResponse,
     SpliceBoundaryResponse,
-    WatermarkEmbedResponse,
-    WatermarkExtractResponse,
     TrustmarkEmbedResponse,
     TrustmarkReadResponse,
 )
@@ -56,7 +54,6 @@ from app.services.jpeg_grid import perform_jpeg_grid_visualisation
 # false, and removing the routes closes a reachable-but-ungated HTTP
 # surface on the local sidecar port. JTV-139 restores everything by
 # reverting the pre-launch cleanup commit (2026-06-11) in one PR.
-from app.services.watermark import perform_watermark_embed, perform_watermark_extract
 from app.services.trustmark import codec as trustmark_codec
 from app.services.trustmark import files as trustmark_files
 from app.services.dct_analysis import analyse_dct
@@ -414,49 +411,6 @@ async def detect_clip(
         return perform_clip_detection(image_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/watermark/embed", response_model=WatermarkEmbedResponse)
-async def watermark_embed(
-    file: UploadFile = File(...),
-    payload: str = Query(default="JuraTrace"),
-    strength: str = Query(default="medium"),
-) -> WatermarkEmbedResponse:
-    """
-    Embed an invisible DWT-DCT-SVD watermark into an uploaded image.
-
-    Encodes the given payload string into the frequency domain of the image.
-    The watermarked image is returned as a base64-encoded PNG (lossless to
-    preserve the watermark). Minimum image size is 256x256.
-
-    The payload is truncated to 64 bytes if longer. Strength parameter
-    accepts "low", "medium", or "high".
-    """
-    image_bytes = await _read_and_validate(file)
-
-    result = perform_watermark_embed(image_bytes, payload, strength)
-    return result
-
-
-@router.post("/watermark/extract", response_model=WatermarkExtractResponse)
-async def watermark_extract(
-    file: UploadFile = File(...),
-    payload_length: int = Query(default=64, ge=1, le=256),
-) -> WatermarkExtractResponse:
-    """
-    Extract an invisible DWT-DCT-SVD watermark from an uploaded image.
-
-    Attempts to decode an embedded payload of the specified byte length.
-    The payload_length must match the length used during embedding for
-    accurate extraction.
-
-    Returns the extracted payload (if found), a hex representation of the
-    raw bytes, and a confidence indicator.
-    """
-    image_bytes = await _read_and_validate(file)
-
-    result = perform_watermark_extract(image_bytes, payload_length)
-    return result
 
 
 @router.post("/trustmark/embed", response_model=TrustmarkEmbedResponse)

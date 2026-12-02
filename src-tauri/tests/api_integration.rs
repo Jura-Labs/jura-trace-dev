@@ -1988,6 +1988,29 @@ async fn test_watermark_routes_are_compiled_out() {
     );
 }
 
+/// With the `watermark` feature the embed route answers 503, and the extract
+/// route removed in B1 phase 4b is not served: marks are read through
+/// `/api/v1/verify`.
+#[cfg(feature = "watermark")]
+#[tokio::test]
+async fn test_watermark_embed_is_503_and_extract_is_gone() {
+    let (base_url, auth, _) = server_with_key().await;
+    let client = reqwest::Client::new();
+    for (route, status) in [
+        ("embed", StatusCode::SERVICE_UNAVAILABLE),
+        ("extract", StatusCode::NOT_FOUND),
+    ] {
+        let resp = client
+            .post(format!("{base_url}/api/v1/protect/watermark/{route}"))
+            .header("Authorization", &auth)
+            .multipart(reqwest::multipart::Form::new().part("file", png_part()))
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), status, "{route}");
+    }
+}
+
 /// `/api/v1/ready` needs no key and reports the cached sidecar state.
 #[tokio::test]
 async fn test_ready_reports_the_cached_sidecar_state() {

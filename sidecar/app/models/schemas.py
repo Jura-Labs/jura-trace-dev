@@ -257,17 +257,6 @@ class SpliceBoundaryResponse(BaseModel):
     summary: str
 
 
-class WatermarkEmbedResponse(BaseModel):
-    """Invisible watermark embedding result."""
-
-    watermarked_image_base64: str | None = None
-    algorithm: str
-    strength: str
-    payload_length: int
-    success: bool
-    message: str
-
-
 class TrustmarkEmbedResponse(BaseModel):
     """
     TrustMark-Q embed result (B1). ``image_base64`` is the marked copy in
@@ -296,19 +285,6 @@ class TrustmarkReadResponse(BaseModel):
     bits_corrected: int | None = None
     schema_name: str = "BCH_5"
     variant: str = "Q"
-
-
-class WatermarkExtractResponse(BaseModel):
-    """Invisible watermark extraction result."""
-
-    extracted_payload: str | None = None
-    extracted_hex: str | None = None
-    payload_length: int
-    algorithm: str
-    has_watermark: bool
-    confidence: float
-    success: bool
-    message: str
 
 
 class VideoMetadataResponse(BaseModel):

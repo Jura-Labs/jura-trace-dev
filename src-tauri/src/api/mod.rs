@@ -102,10 +102,10 @@ use rate_limit::RateLimiter;
 )]
 pub struct ApiDoc;
 
-/// The watermark routes, documented only when they are compiled in.
+/// The watermark embed route, documented only when it is compiled in.
 #[cfg(feature = "watermark")]
 #[derive(OpenApi)]
-#[openapi(paths(routes::protect_watermark_embed, routes::protect_watermark_extract,))]
+#[openapi(paths(routes::protect_watermark_embed))]
 struct WatermarkDoc;
 
 /// The OpenAPI document for the routes this build serves.
@@ -250,15 +250,10 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
         .route("/v1/auth/keys", get(routes::list_api_keys_handler))
         .route("/v1/auth/keys/{key_id}", delete(routes::revoke_api_key));
     #[cfg(feature = "watermark")]
-    let api_routes = api_routes
-        .route(
-            "/v1/protect/watermark/embed",
-            post(routes::protect_watermark_embed),
-        )
-        .route(
-            "/v1/protect/watermark/extract",
-            post(routes::protect_watermark_extract),
-        );
+    let api_routes = api_routes.route(
+        "/v1/protect/watermark/embed",
+        post(routes::protect_watermark_embed),
+    );
     let api_routes = api_routes
         .layer(middleware::from_fn_with_state(
             (state.clone(), limiter),

@@ -302,18 +302,8 @@ async fn check_url(
             // Successful verify — compute event type from delta.
             let new_hash = result.input_sha256.as_deref();
             let c2pa_valid = result.c2pa_valid;
-            let watermark_confidence = result
-                .watermark_extract_result
-                .as_ref()
-                .map(|w| w.confidence);
-            let watermark_uuid = result
-                .watermark_extract_result
-                .as_ref()
-                .and_then(|w| w.extracted_payload.clone());
-            let watermark_match = result
-                .watermark_extract_result
-                .as_ref()
-                .map(|w| w.has_watermark);
+            let (watermark_uuid, watermark_confidence, watermark_match) =
+                watermark_monitor_fields(result.watermark_check.as_ref());
 
             let event_type = determine_event_type(
                 new_hash,
@@ -404,6 +394,22 @@ async fn persist_error_event(state: &Arc<Mutex<AppState>>, url_id: &str, message
         let _ = guard
             .db
             .update_monitor_url_last_checked(url_id, "error", None, None, None);
+    }
+}
+
+/// The monitor event's watermark columns from a verify result: the mark ID
+/// only when it matched, no confidence (TrustMark gives none), and a match
+/// flag that is true only for a match. A notMatched read is `false`, the
+/// same as no mark, so it can never raise anything; notRun is unknown.
+/// Event types do not look at these columns at all.
+fn watermark_monitor_fields(
+    check: Option<&crate::watermark::WatermarkCheck>,
+) -> (Option<String>, Option<f64>, Option<bool>) {
+    use crate::watermark::WatermarkState;
+    match check.map(|c| (c.state, c)) {
+        Some((WatermarkState::Matched, c)) => (c.mark_id.clone(), None, Some(true)),
+        Some((WatermarkState::NotMatched | WatermarkState::NoMark, _)) => (None, None, Some(false)),
+        Some((WatermarkState::NotRun, _)) | None => (None, None, None),
     }
 }
 
@@ -699,5 +705,51 @@ mod tests {
             .collect();
 
         assert_eq!(due, vec!["url-2", "url-3", "url-5"]);
+    }
+
+    // ── watermark_monitor_fields ─────────────────────────────────────────────
+
+    #[test]
+    fn watermark_columns_name_a_mark_only_when_it_matched() {
+        use crate::watermark::{check_mark, NotRunReason, WatermarkCheck};
+        let id = "0123456789abcdef";
+        let bits = format!("{:061b}", u64::from_str_radix(id, 16).unwrap());
+        let read = |candidate: Option<&str>| {
+            Ok(crate::sidecar::TrustmarkReadResult {
+                models_available: true,
+                candidate: candidate.map(str::to_string),
+                bits_corrected: Some(0),
+            })
+        };
+        let entry = crate::db::WatermarkRegisterEntry {
+            mark_id: id.into(),
+            asset_id: "a1".into(),
+            source_sha256: "s".into(),
+            marked_sha256: "m".into(),
+            marked_path: "/x/photo_wm.jpg".into(),
+            algorithm: crate::watermark::SOFT_BINDING_ALG.into(),
+            created_at: "2026-12-02T10:00:00Z".into(),
+            credentials_json: None,
+            signed_at: None,
+        };
+
+        let matched = check_mark(read(Some(&bits)), None, |_| Some(entry.clone()));
+        assert_eq!(
+            watermark_monitor_fields(Some(&matched)),
+            (Some(id.to_string()), None, Some(true))
+        );
+        let not_matched = check_mark(read(Some(&bits)), None, |_| None);
+        assert_eq!(
+            watermark_monitor_fields(Some(&not_matched)),
+            (None, None, Some(false))
+        );
+        let no_mark = check_mark(read(None), None, |_| None);
+        assert_eq!(
+            watermark_monitor_fields(Some(&no_mark)),
+            (None, None, Some(false))
+        );
+        let not_run = WatermarkCheck::not_run(NotRunReason::SidecarUnavailable);
+        assert_eq!(watermark_monitor_fields(Some(&not_run)), (None, None, None));
+        assert_eq!(watermark_monitor_fields(None), (None, None, None));
     }
 }

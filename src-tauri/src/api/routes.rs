@@ -20,8 +20,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio::io::AsyncWriteExt;
 
-#[cfg(feature = "watermark")]
-use crate::watermark;
 use crate::{fingerprint, format_router, AppState};
 
 use super::{
@@ -873,96 +871,35 @@ pub async fn protect_fingerprint(
 
 // ── Protect: Watermark embed ─────────────────────────────────────────────────
 //
-// Both watermark routes are compiled only with the `watermark` cargo feature,
-// which is off by default: watermarking is not in this release
-// (V1_SHOW_WATERMARK = false, BL-WM-001), and until v1.2.0 the OpenAPI
-// document advertised two routes that could only answer 503.
+// Compiled only with the `watermark` cargo feature, which is off by default,
+// and answers 503 when it is on. The app marks files through the sidecar
+// (TrustMark-Q, B1); a REST shape for marking is not designed yet. Reading a
+// mark needs no route of its own: `POST /api/v1/verify` returns
+// `watermarkCheck`. The extract route was removed in B1 phase 4b.
 
-/// `POST /api/v1/protect/watermark/embed` — embed an invisible watermark.
-///
-/// Multipart fields:
-/// - `file` — source image
-/// - `payload_hex` — 32-char hex string (16 bytes / UUID) to embed
-/// - `strength` (optional) — `1` (low), `2` (medium, default), `3` (high)
-///
-/// Returns the watermarked image as `image/png`.
+/// `POST /api/v1/protect/watermark/embed` — not available in this release.
 #[cfg(feature = "watermark")]
 #[utoipa::path(
     post,
     path = "/api/v1/protect/watermark/embed",
     tag = "Protect",
     operation_id = "protectWatermarkEmbed",
-    summary = "Embed an invisible watermark",
-    description = "Embed a DWT-DCT-SVD invisible watermark into an image. \
-                   Returns the watermarked image as image/png.",
-    request_body(
-        content_type = "multipart/form-data",
-        description = "Multipart form: 'file' (binary image), 'payload_hex' \
-                       (32-char hex), optional 'strength' (1=low, 2=medium, 3=high)"
-    ),
+    summary = "Embed an invisible watermark (not available)",
+    description = "Not available in this release: always answers 503. Jura Trace \
+                   marks files in the desktop app with a TrustMark-Q watermark; \
+                   POST /api/v1/verify reports a mark it finds as watermarkCheck.",
     responses(
-        (status = 200, description = "Watermarked PNG image (image/png)"),
-        (status = 400, description = "Missing required fields"),
         (status = 401, description = "Unauthorized"),
-        (status = 422, description = "Watermarking failed"),
         (status = 429, description = "Rate limit exceeded"),
+        (status = 503, description = "Not available in this release"),
     )
 )]
 pub async fn protect_watermark_embed(
     State(_state): State<SharedState>,
     _multipart: Multipart,
 ) -> Result<Response, ApiError> {
-    // Watermarks are switched off (V1_SHOW_WATERMARK=false in
-    // ui/src/lib/featureFlags.ts) while B1 moves them to TrustMark-Q in the
-    // sidecar. The app's own embed path exists from phase 3; this route
-    // answers 503 until the REST shape is redesigned with the register and
-    // the verify-side match (phases 4 and 5), so callers get a clear signal
-    // rather than an interim contract.
     Err(ApiError::service_unavailable(
         "Invisible watermark embedding is not available in this release. \
-         See the project release notes for the roadmap.",
-    ))
-}
-
-// ── Protect: Watermark extract ───────────────────────────────────────────────
-
-/// `POST /api/v1/protect/watermark/extract` — extract a watermark from an image.
-///
-/// Multipart fields:
-/// - `file` — image to inspect
-/// - `payload_len_bytes` (optional) — expected payload length in bytes (default: 16)
-/// - `reference_hex` (optional) — expected payload hex for comparison
-#[cfg(feature = "watermark")]
-#[utoipa::path(
-    post,
-    path = "/api/v1/protect/watermark/extract",
-    tag = "Protect",
-    operation_id = "protectWatermarkExtract",
-    summary = "Extract a watermark",
-    description = "Extract a DWT-DCT-SVD watermark payload from an image.",
-    request_body(
-        content_type = "multipart/form-data",
-        description = "Multipart form: 'file' (binary image), optional \
-                       'payload_len_bytes' (integer), optional 'reference_hex' (string)"
-    ),
-    responses(
-        (status = 200, description = "Extracted watermark payload"),
-        (status = 400, description = "Missing file field"),
-        (status = 401, description = "Unauthorized"),
-        (status = 422, description = "Extraction failed"),
-        (status = 429, description = "Rate limit exceeded"),
-    )
-)]
-pub async fn protect_watermark_extract(
-    State(_state): State<SharedState>,
-    _multipart: Multipart,
-) -> Result<Json<ApiResponse<watermark::ExtractResult>>, ApiError> {
-    // Watermark extract deferred from v1.0 alongside embed (see
-    // protect_watermark_embed for rationale). Returning 503 keeps the
-    // documented OpenAPI contract honest and avoids silently returning
-    // a never-matching result.
-    Err(ApiError::service_unavailable(
-        "Invisible watermark extraction is not available in this release. \
          See the project release notes for the roadmap.",
     ))
 }

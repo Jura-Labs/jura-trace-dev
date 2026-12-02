@@ -261,7 +261,7 @@ Open **Settings** and click **Change Location...** under the Database section. A
 
 ## Analysis Engine (Python ML Sidecar)
 
-The Python ML sidecar provides forensic analysis — error level analysis (ELA), noise analysis, copy-move detection, deepfake scoring, NPR, chromatic aberration, JPEG ghost, segmented ELA, shadow consistency, colour temperature, splice boundary detection, CLIP zero-shot classification, watermark embed/extract, video frame extraction, and video deepfake analysis.
+The Python ML sidecar provides forensic analysis — error level analysis (ELA), noise analysis, copy-move detection, deepfake scoring, NPR, chromatic aberration, JPEG ghost, segmented ELA, shadow consistency, colour temperature, splice boundary detection, CLIP zero-shot classification, TrustMark watermark embed and read, video frame extraction, and video deepfake analysis.
 
 It runs on the `127.0.0.1` loopback interface, on an **OS-assigned ephemeral port** picked by the Tauri shell at each launch (Option C port-collision fix, May 2026). It is local-only — the bind address is `127.0.0.1`, so the port is not exposed to the network. The dynamic port is stored in `AppState.sidecar_port` and used by every Rust HTTP client; the frontend never speaks HTTP to the sidecar directly (all interaction goes through Rust IPC).
 
@@ -495,7 +495,7 @@ The SQLite database stores:
 - Perceptual fingerprint hashes (aHash, dHash, pHash)
 - C2PA manifest digests (not full manifests)
 - Verification trust scores and verdict history
-- Watermark embed and extract records
+- The watermark register: each mark's random ID, the hashes and path of the marked copy, a small thumbnail, and a copy of its credentials once signed
 - Monitor watchlist URLs and events
 - Audit log of all user actions, with a SHA-256 hash chain for tamper detection
 

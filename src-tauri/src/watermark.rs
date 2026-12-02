@@ -26,8 +26,9 @@
 //!   register (found by its SHA-256), the manifest gets a `c2pa.soft-binding`
 //!   assertion and a `c2pa.watermarked` action ([`binding_for_file`]).
 //!
-//! Nothing here reports a watermark as found. A read gives a candidate;
-//! matching it against the credentials or the register is the verify side.
+//! - **Verify.** A read gives a candidate, never a finding on its own.
+//!   [`check_mark`] matches it against the file's credentials and the
+//!   register; a candidate that matches neither is reported without its ID.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -91,7 +92,6 @@ impl MarkId {
 
     /// Parse a soft-binding value. Only the exact form
     /// [`MarkId::soft_binding_value`] writes is accepted.
-    #[allow(dead_code)] // used by the verify-side match
     pub fn from_soft_binding_value(value: &[u8]) -> Option<Self> {
         std::str::from_utf8(value)
             .ok()?
@@ -105,7 +105,6 @@ impl MarkId {
     }
 
     /// Parse the stored form.
-    #[allow(dead_code)] // used by the phase 4 match
     pub fn from_hex(hex: &str) -> Option<Self> {
         if hex.len() != 16 {
             return None;
@@ -134,20 +133,198 @@ pub struct WatermarkResult {
     pub message: String,
 }
 
-/// Result returned after attempting to extract a watermark. Kept for the
-/// REST route's documented shape; the route answers 503 until phase 4.
-#[allow(dead_code)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+// ===== Verify: reading and matching a mark =====
+
+/// What Verify found about a TrustMark-Q mark in a file (B1 phase 4b).
+///
+/// A read gives a candidate ID. It only counts when it matches something:
+/// a soft binding in the file's own Content Credentials, or an entry in this
+/// computer's register. A candidate that matches neither is `notMatched`,
+/// and its bits are never stored or sent anywhere: an unchecked ID from an
+/// unknown file says nothing, and could identify a stranger's copy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ExtractResult {
-    /// The extracted payload as a lowercase hex string, or `None`.
-    pub extracted_hex: Option<String>,
-    /// Whether the extracted payload matches a reference, when one was given.
-    pub matches: Option<bool>,
-    /// Extraction confidence in [0, 1].
-    pub confidence: f64,
-    /// Human-readable status message.
-    pub message: String,
+pub struct WatermarkCheck {
+    pub state: WatermarkState,
+    /// Always [`SOFT_BINDING_ALG`].
+    pub algorithm: String,
+    /// The mark matches a `c2pa.soft-binding` in the active manifest. Says
+    /// nothing about whether that manifest is valid; read with
+    /// `c2paValid`.
+    pub in_manifest: bool,
+    /// The register entry the mark matches, when this computer made it.
+    /// Shown on screen and in the REST reply, never in exports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register: Option<RegisterLink>,
+    /// The mark's ID, 16 hex characters. Only when matched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark_id: Option<String>,
+    /// Bits the error correction fixed. Only when matched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bits_corrected: Option<u32>,
+    /// Why the check did not run. Only when `notRun`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_run_reason: Option<NotRunReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WatermarkState {
+    /// A mark was read and matches the credentials or the register.
+    Matched,
+    /// A possible mark was read but matches neither. No ID is given.
+    NotMatched,
+    /// The reader ran and found no mark.
+    NoMark,
+    /// The reader did not run; see `notRunReason`.
+    NotRun,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NotRunReason {
+    /// The TrustMark weights are not installed.
+    ModelsUnavailable,
+    /// Not an image format the reader takes.
+    UnsupportedFormat,
+    /// The Analysis Engine is not running.
+    SidecarUnavailable,
+    /// The read failed, or came back in a form that cannot be used.
+    ReadFailed,
+}
+
+/// A matched mark's entry in the local register. Only what the person who
+/// holds this computer needs to recognise the file: no path, no
+/// credentials. `file_name` comes from the register itself, not from the
+/// asset library, because entries outlive deleted assets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisterLink {
+    pub mark_id: String,
+    /// Base name of the marked copy when it was made.
+    pub file_name: String,
+    /// When the copy was marked (RFC 3339).
+    pub marked_at: String,
+    /// When the marked copy was signed, if it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_at: Option<String>,
+    /// The register keeps a copy of the credentials signed into it.
+    pub has_credentials: bool,
+}
+
+impl RegisterLink {
+    fn from_entry(entry: &crate::db::WatermarkRegisterEntry) -> Self {
+        // Split on both separators: a register moved between Windows and
+        // macOS must still show a base name, never a full path.
+        let file_name = entry
+            .marked_path
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        RegisterLink {
+            mark_id: entry.mark_id.clone(),
+            file_name,
+            marked_at: entry.created_at.clone(),
+            signed_at: entry.signed_at.clone(),
+            has_credentials: entry.credentials_json.is_some(),
+        }
+    }
+}
+
+impl WatermarkCheck {
+    /// A check that did not run.
+    pub fn not_run(reason: NotRunReason) -> Self {
+        Self::with_state(WatermarkState::NotRun, Some(reason))
+    }
+
+    fn with_state(state: WatermarkState, not_run_reason: Option<NotRunReason>) -> Self {
+        WatermarkCheck {
+            state,
+            algorithm: SOFT_BINDING_ALG.into(),
+            in_manifest: false,
+            register: None,
+            mark_id: None,
+            bits_corrected: None,
+            not_run_reason,
+        }
+    }
+}
+
+/// What a read gave, before matching.
+enum Reading {
+    NotRun(NotRunReason),
+    NoMark,
+    Candidate {
+        id: MarkId,
+        bits_corrected: Option<u32>,
+    },
+}
+
+fn reading(read: &Result<crate::sidecar::TrustmarkReadResult, String>) -> Reading {
+    match read {
+        Err(_) => Reading::NotRun(NotRunReason::ReadFailed),
+        Ok(r) if !r.models_available => Reading::NotRun(NotRunReason::ModelsUnavailable),
+        Ok(r) => match r.candidate.as_deref() {
+            None => Reading::NoMark,
+            // Bits the reader should never send: treated as a failed read,
+            // not as "no mark", which would be a claim.
+            Some(bits) => match MarkId::from_bits(bits) {
+                Some(id) => Reading::Candidate {
+                    id,
+                    bits_corrected: r.bits_corrected,
+                },
+                None => Reading::NotRun(NotRunReason::ReadFailed),
+            },
+        },
+    }
+}
+
+/// Whether the reader ran on the file: the result is matched, notMatched or
+/// noMark. Decides the `watermark` entry in `detectors_run`, which is fixed
+/// before the register is looked at; the register only splits matched from
+/// notMatched, so the answer does not depend on it.
+pub fn mark_read_ran(read: &Result<crate::sidecar::TrustmarkReadResult, String>) -> bool {
+    !matches!(reading(read), Reading::NotRun(_))
+}
+
+/// Match a read against the file's active manifest and the register.
+///
+/// `lookup` is called at most once, with the candidate's 16-hex ID, and
+/// only when there is a candidate. The pipeline passes a register lookup
+/// while it holds the state lock; without the lock it passes `|_| None`,
+/// which leaves a manifest-only result.
+pub fn check_mark(
+    read: Result<crate::sidecar::TrustmarkReadResult, String>,
+    manifest: Option<&crate::c2pa::ManifestInfo>,
+    lookup: impl FnOnce(&str) -> Option<crate::db::WatermarkRegisterEntry>,
+) -> WatermarkCheck {
+    let (id, bits_corrected) = match reading(&read) {
+        Reading::NotRun(reason) => return WatermarkCheck::not_run(reason),
+        Reading::NoMark => return WatermarkCheck::with_state(WatermarkState::NoMark, None),
+        Reading::Candidate { id, bits_corrected } => (id, bits_corrected),
+    };
+    let in_manifest = manifest.is_some_and(|m| {
+        crate::c2pa::soft_binding_values(m, SOFT_BINDING_ALG)
+            .iter()
+            .any(|v| MarkId::from_soft_binding_value(v) == Some(id))
+    });
+    let hex = id.to_hex();
+    let register = lookup(&hex)
+        .filter(|e| e.mark_id == hex)
+        .map(|e| RegisterLink::from_entry(&e));
+    if !in_manifest && register.is_none() {
+        return WatermarkCheck::with_state(WatermarkState::NotMatched, None);
+    }
+    WatermarkCheck {
+        state: WatermarkState::Matched,
+        algorithm: SOFT_BINDING_ALG.into(),
+        in_manifest,
+        register,
+        mark_id: Some(hex),
+        bits_corrected,
+        not_run_reason: None,
+    }
 }
 
 // ===== Format support =====
@@ -593,6 +770,250 @@ mod tests {
         assert_eq!(a.len(), 1000);
     }
 
+    // ── check_mark ──────────────────────────────────────────────────────
+
+    use crate::sidecar::TrustmarkReadResult;
+
+    fn read_of(candidate: Option<String>) -> Result<TrustmarkReadResult, String> {
+        Ok(TrustmarkReadResult {
+            models_available: true,
+            candidate,
+            bits_corrected: Some(2),
+        })
+    }
+
+    fn entry_for(id: MarkId) -> crate::db::WatermarkRegisterEntry {
+        crate::db::WatermarkRegisterEntry {
+            mark_id: id.to_hex(),
+            asset_id: "a1".into(),
+            source_sha256: "0".repeat(64),
+            marked_sha256: "1".repeat(64),
+            marked_path: "/Users/someone/Pictures/photo_wm.jpg".into(),
+            algorithm: SOFT_BINDING_ALG.into(),
+            created_at: "2026-12-02T10:00:00+00:00".into(),
+            credentials_json: Some("{}".into()),
+            signed_at: Some("2026-12-02T10:05:00+00:00".into()),
+        }
+    }
+
+    #[test]
+    fn register_link_shows_only_the_base_name() {
+        let id = MarkId::from_bits(&"1".repeat(61)).unwrap();
+        let mut entry = entry_for(id);
+        assert_eq!(RegisterLink::from_entry(&entry).file_name, "photo_wm.jpg");
+        entry.marked_path = r"C:\Users\someone\Pictures\photo_wm.png".into();
+        assert_eq!(RegisterLink::from_entry(&entry).file_name, "photo_wm.png");
+    }
+
+    /// A manifest with one TrustMark-Q soft binding for `id`, in the json_b64
+    /// form the reader gives.
+    fn manifest_binding(id: MarkId) -> crate::c2pa::ManifestInfo {
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(id.soft_binding_value());
+        let binding = serde_json::json!({
+            "alg": SOFT_BINDING_ALG,
+            "blocks": [{ "scope": {}, "value": format!("b64'{b64}'") }],
+        });
+        serde_json::from_value(serde_json::json!({
+            "assertions": [{ "label": "c2pa.soft-binding", "value": binding.to_string() }],
+            "isValid": true,
+        }))
+        .unwrap()
+    }
+
+    /// Every state, with the `detectors_run` rule checked against it: the
+    /// reader ran exactly when the state is not notRun.
+    fn check(
+        read: Result<TrustmarkReadResult, String>,
+        manifest: Option<&crate::c2pa::ManifestInfo>,
+        lookup: impl FnOnce(&str) -> Option<crate::db::WatermarkRegisterEntry>,
+    ) -> WatermarkCheck {
+        let ran = mark_read_ran(&read);
+        let c = check_mark(read, manifest, lookup);
+        assert_eq!(ran, c.state != WatermarkState::NotRun, "{c:?}");
+        assert_eq!(c.algorithm, SOFT_BINDING_ALG);
+        c
+    }
+
+    fn assert_no_details(c: &WatermarkCheck) {
+        assert!(!c.in_manifest && c.register.is_none());
+        assert!(c.mark_id.is_none() && c.bits_corrected.is_none());
+    }
+
+    #[test]
+    fn check_without_weights_is_not_run() {
+        let read = Ok(TrustmarkReadResult {
+            models_available: false,
+            candidate: None,
+            bits_corrected: None,
+        });
+        let c = check(read, None, |_| panic!("no lookup"));
+        assert_eq!(c.state, WatermarkState::NotRun);
+        assert_eq!(c.not_run_reason, Some(NotRunReason::ModelsUnavailable));
+        assert_no_details(&c);
+    }
+
+    #[test]
+    fn check_after_a_failed_read_is_not_run() {
+        let c = check(Err("HTTP 400".into()), None, |_| panic!("no lookup"));
+        assert_eq!(c.state, WatermarkState::NotRun);
+        assert_eq!(c.not_run_reason, Some(NotRunReason::ReadFailed));
+        assert_no_details(&c);
+    }
+
+    #[test]
+    fn check_with_no_candidate_is_no_mark() {
+        let c = check(read_of(None), None, |_| panic!("no lookup"));
+        assert_eq!(c.state, WatermarkState::NoMark);
+        assert_eq!(c.not_run_reason, None);
+        assert_no_details(&c);
+    }
+
+    #[test]
+    fn malformed_bits_are_a_failed_read_not_no_mark() {
+        for bad in ["0101", &"1".repeat(62), &format!("{}2", "0".repeat(60))] {
+            let c = check(read_of(Some(bad.to_string())), None, |_| {
+                panic!("no lookup")
+            });
+            assert_eq!(c.state, WatermarkState::NotRun, "{bad}");
+            assert_eq!(c.not_run_reason, Some(NotRunReason::ReadFailed));
+            assert_no_details(&c);
+        }
+    }
+
+    #[test]
+    fn a_mark_in_the_manifest_only_matches() {
+        let id = MarkId::random();
+        let m = manifest_binding(id);
+        let c = check(read_of(Some(id.to_bits())), Some(&m), |_| None);
+        assert_eq!(c.state, WatermarkState::Matched);
+        assert!(c.in_manifest);
+        assert!(c.register.is_none());
+        assert_eq!(c.mark_id.as_deref(), Some(id.to_hex().as_str()));
+        assert_eq!(c.bits_corrected, Some(2));
+    }
+
+    #[test]
+    fn a_mark_in_the_register_only_matches() {
+        let id = MarkId::random();
+        let mut asked = None;
+        let c = check(read_of(Some(id.to_bits())), None, |h| {
+            asked = Some(h.to_string());
+            Some(entry_for(id))
+        });
+        assert_eq!(asked, Some(id.to_hex()));
+        assert_eq!(c.state, WatermarkState::Matched);
+        assert!(!c.in_manifest);
+        let r = c.register.unwrap();
+        assert_eq!(r.mark_id, id.to_hex());
+        assert_eq!(r.file_name, "photo_wm.jpg");
+        assert_eq!(r.marked_at, "2026-12-02T10:00:00+00:00");
+        assert_eq!(r.signed_at.as_deref(), Some("2026-12-02T10:05:00+00:00"));
+        assert!(r.has_credentials);
+    }
+
+    #[test]
+    fn a_mark_in_both_matches_both() {
+        let id = MarkId::random();
+        let m = manifest_binding(id);
+        let c = check(read_of(Some(id.to_bits())), Some(&m), |_| {
+            Some(entry_for(id))
+        });
+        assert_eq!(c.state, WatermarkState::Matched);
+        assert!(c.in_manifest && c.register.is_some());
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""state":"matched""#), "{json}");
+        assert!(json.contains(r#""inManifest":true"#), "{json}");
+        // The register link carries no path and no credentials.
+        assert!(!json.contains("/Users/"), "{json}");
+        assert!(!json.contains("credentialsJson"), "{json}");
+    }
+
+    #[test]
+    fn a_candidate_that_matches_nothing_gives_no_id() {
+        let id = MarkId::random();
+        // The manifest binds another mark, and the register answers with an
+        // entry for another ID: neither counts.
+        let other = MarkId(id.0 ^ 1);
+        let m = manifest_binding(other);
+        let c = check(read_of(Some(id.to_bits())), Some(&m), |_| {
+            Some(entry_for(other))
+        });
+        assert_eq!(c.state, WatermarkState::NotMatched);
+        assert_no_details(&c);
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""state":"notMatched""#), "{json}");
+        assert!(!json.contains(&id.to_hex()), "{json}");
+        assert!(!json.contains(&id.to_bits()), "{json}");
+        assert!(
+            !json.contains("markId") && !json.contains("bitsCorrected"),
+            "{json}"
+        );
+        // No run of 16 hex digits and no run of 61 bits anywhere.
+        let hexish = json
+            .as_bytes()
+            .windows(16)
+            .any(|w| w.iter().all(u8::is_ascii_hexdigit));
+        assert!(!hexish, "{json}");
+    }
+
+    #[test]
+    fn a_register_match_survives_deleting_the_asset() {
+        use crate::db::{AssetRow, Database};
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let marked = dir.path().join("holiday_wm.jpg");
+        db.insert_asset(&AssetRow {
+            asset_id: "a1".into(),
+            file_path: dir.path().join("holiday.jpg").to_string_lossy().into(),
+            file_name: "holiday.jpg".into(),
+            content_type: "image".into(),
+            mime_type: "image/jpeg".into(),
+            file_size: 1,
+            width: None,
+            height: None,
+            metadata_json: None,
+            c2pa_signed: false,
+            watermarked: false,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            sha256_hash: None,
+        })
+        .unwrap();
+        let id = MarkId::random();
+        let mut entry = entry_for(id);
+        entry.marked_path = marked.to_string_lossy().into();
+        entry.credentials_json = None;
+        entry.signed_at = None;
+        db.register_watermark(&entry, None).unwrap();
+        db.delete_asset("a1").unwrap();
+        assert!(db.get_asset_by_id("a1").unwrap().is_none());
+
+        let c = check(read_of(Some(id.to_bits())), None, |h| {
+            db.get_watermark_entry(h).unwrap()
+        });
+        assert_eq!(c.state, WatermarkState::Matched);
+        let r = c.register.unwrap();
+        assert_eq!(r.file_name, "holiday_wm.jpg");
+        assert!(!r.has_credentials && r.signed_at.is_none());
+    }
+
+    #[test]
+    fn not_run_serialises_with_its_reason_only() {
+        let c = WatermarkCheck::not_run(NotRunReason::UnsupportedFormat);
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "state": "notRun",
+                "algorithm": SOFT_BINDING_ALG,
+                "inManifest": false,
+                "notRunReason": "unsupportedFormat",
+            })
+        );
+        let back: WatermarkCheck = serde_json::from_value(v).unwrap();
+        assert_eq!(back, c);
+    }
+
     /// End to end against a running sidecar with the Q weights: mark a real
     /// photo, sign the marked copy, and check the register. Run with
     /// JURA_TEST_SIDECAR_URL and JURA_SIDECAR_KEY set:
@@ -699,6 +1120,29 @@ mod tests {
             MarkId::from_hex(&res.mark_id)
         );
 
+        // Verify's match, with the manifest as the pipeline reads it from the
+        // signed file: in the credentials and in the register.
+        let chain = crate::c2pa::read_manifest_chain(&signed, false)
+            .unwrap()
+            .expect("signed file has credentials");
+        let verify = |db: &Database| {
+            check_mark(sidecar.trustmark_read(&signed), Some(&chain.active), |h| {
+                db.get_watermark_entry(h).unwrap()
+            })
+        };
+        let c = verify(&db);
+        assert_eq!(c.state, WatermarkState::Matched, "{c:?}");
+        assert!(c.in_manifest);
+        assert_eq!(c.mark_id.as_deref(), Some(res.mark_id.as_str()));
+        let link = c.register.expect("register link");
+        assert_eq!(link.file_name, "photo_wm.jpg");
+        assert!(link.has_credentials && link.signed_at.is_some());
+        // The unmarked original has no mark.
+        let original_check = check_mark(sidecar.trustmark_read(&photo), None, |h| {
+            db.get_watermark_entry(h).unwrap()
+        });
+        assert_eq!(original_check.state, WatermarkState::NoMark);
+
         // A file that already has credentials is refused.
         db.insert_asset(&row("a2", &signed)).unwrap();
         let err = watermark_asset(&db, &sidecar, "a2").unwrap_err();
@@ -706,5 +1150,11 @@ mod tests {
             format!("{err:?}").contains("Content Credentials"),
             "{err:?}"
         );
+
+        // Deleting the asset keeps the register entry, so the match stays.
+        db.delete_asset("a1").unwrap();
+        let c = verify(&db);
+        assert_eq!(c.state, WatermarkState::Matched);
+        assert_eq!(c.register.unwrap().file_name, "photo_wm.jpg");
     }
 }

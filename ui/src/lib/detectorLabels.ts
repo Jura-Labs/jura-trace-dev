@@ -20,7 +20,7 @@ export const DETECTOR_ID_LABELS: Record<string, string> = {
   segmented_ela:      'Segmented ELA',
   colour_temperature: 'Colour Temperature',
   clip:               'CLIP Detection',
-  watermark:          'Watermark Extraction',
+  watermark:          'Watermark',
   video_deepfake:     'Video Deepfake Analysis',
   transcription:      'Audio/Video Transcription',
   // On-demand detectors — only populated when the user manually triggers them

@@ -469,36 +469,6 @@ pub struct TrustmarkReadResult {
     pub bits_corrected: Option<u32>,
 }
 
-/// Watermark extraction result from the sidecar.
-///
-/// Attempts to extract an invisible watermark payload from an image file.
-/// Returns the decoded hex payload when extraction succeeds, along with a
-/// confidence score in [0, 1].
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WatermarkExtractResult {
-    /// The extracted payload as a UTF-8 string, if decoding succeeded.
-    #[serde(default, alias = "extracted_payload")]
-    pub extracted_payload: Option<String>,
-    /// The extracted payload as a lowercase hex string, if decoding succeeded.
-    #[serde(default, alias = "extracted_hex")]
-    pub extracted_hex: Option<String>,
-    /// Number of bytes decoded.
-    #[serde(alias = "payload_length")]
-    pub payload_length: u32,
-    /// Watermark algorithm used for extraction (e.g. `"DWT-DCT-SVD"`).
-    pub algorithm: String,
-    /// Whether a watermark was detected in the image.
-    #[serde(alias = "has_watermark")]
-    pub has_watermark: bool,
-    /// Extraction confidence in [0, 1].
-    pub confidence: f64,
-    /// Whether the extraction operation completed without error.
-    pub success: bool,
-    /// Human-readable status message.
-    pub message: String,
-}
-
 /// Video metadata result from the sidecar.
 ///
 /// Basic container and codec information extracted from a video file.
@@ -1434,37 +1404,6 @@ impl SidecarClient {
         }
         resp.json::<TrustmarkReadResult>()
             .map_err(|e| format!("Failed to parse watermark read response: {e}"))
-    }
-
-    /// Attempt to extract an invisible watermark payload from an image file.
-    ///
-    /// Sends the file as a multipart upload to `POST /forensics/watermark/extract`.
-    /// Returns a [`WatermarkExtractResult`] indicating whether a watermark was
-    /// found and what payload was decoded.
-    pub fn check_watermark_extract(
-        &self,
-        image_path: &Path,
-    ) -> Result<WatermarkExtractResult, String> {
-        let form = self.build_image_form(image_path)?;
-
-        let resp = self
-            .client
-            .post(format!("{}/forensics/watermark/extract", self.base_url))
-            .multipart(form)
-            .timeout(Duration::from_secs(30))
-            .send()
-            .map_err(|e| format!("Sidecar watermark extract request failed: {e}"))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().unwrap_or_default();
-            return Err(format!(
-                "Sidecar watermark extract returned {status}: {body}"
-            ));
-        }
-
-        resp.json::<WatermarkExtractResult>()
-            .map_err(|e| format!("Failed to parse watermark extract response: {e}"))
     }
 
     /// Extract basic metadata from a video file.
@@ -2543,70 +2482,6 @@ mod tests {
         let none: TrustmarkReadResult =
             serde_json::from_str(r#"{"models_available":false}"#).unwrap();
         assert!(!none.models_available && none.candidate.is_none());
-    }
-
-    #[test]
-    fn test_watermark_extract_result_deserialise_snake_case() {
-        // Python sidecar returns snake_case; alias annotations translate it
-        let json = r#"{
-            "extracted_payload": "juralabs-cic",
-            "extracted_hex": "6a7572616c6162732d636963",
-            "payload_length": 12,
-            "algorithm": "DWT-DCT-SVD",
-            "has_watermark": true,
-            "confidence": 0.94,
-            "success": true,
-            "message": "Watermark extracted successfully"
-        }"#;
-        let result: WatermarkExtractResult = serde_json::from_str(json).unwrap();
-        assert!(result.has_watermark);
-        assert!(result.success);
-        assert_eq!(result.payload_length, 12);
-        assert_eq!(result.algorithm, "DWT-DCT-SVD");
-        assert_eq!(result.extracted_payload, Some("juralabs-cic".to_string()));
-        assert_eq!(
-            result.extracted_hex,
-            Some("6a7572616c6162732d636963".to_string())
-        );
-        assert!((result.confidence - 0.94).abs() < 0.001);
-        assert_eq!(result.message, "Watermark extracted successfully");
-    }
-
-    #[test]
-    fn test_watermark_extract_result_no_watermark() {
-        // No watermark found: has_watermark=false, payload fields None
-        let json = r#"{
-            "payload_length": 0,
-            "algorithm": "DWT-DCT-SVD",
-            "has_watermark": false,
-            "confidence": 0.0,
-            "success": true,
-            "message": "No watermark detected"
-        }"#;
-        let result: WatermarkExtractResult = serde_json::from_str(json).unwrap();
-        assert!(!result.has_watermark);
-        assert!(result.success);
-        assert_eq!(result.extracted_payload, None);
-        assert_eq!(result.extracted_hex, None);
-        assert_eq!(result.payload_length, 0);
-        assert!((result.confidence - 0.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_watermark_extract_result_failure() {
-        // Sidecar returns success=false when extraction errors
-        let json = r#"{
-            "payload_length": 0,
-            "algorithm": "DWT-DCT-SVD",
-            "has_watermark": false,
-            "confidence": 0.0,
-            "success": false,
-            "message": "Image too small for DWT-DCT-SVD extraction"
-        }"#;
-        let result: WatermarkExtractResult = serde_json::from_str(json).unwrap();
-        assert!(!result.success);
-        assert!(!result.has_watermark);
-        assert!(result.message.contains("too small"));
     }
 
     #[test]

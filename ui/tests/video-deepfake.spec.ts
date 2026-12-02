@@ -27,7 +27,7 @@ const MOCK_VIDEO_RESULT = {
   shadowConsistencyResult: null,
   colourTemperatureResult: null,
   spliceBoundaryResult: null,
-  watermarkExtractResult: null,
+  watermarkCheck: null,
   transcriptionResult: null,
   aiGenerator: null,
   videoFramesResult: {

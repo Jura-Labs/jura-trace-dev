@@ -30,7 +30,7 @@
 //! - [`exif_anomaly`] — EXIF consistency rules, injection-detection, XMP AI-provenance checks
 //! - [`format_router`] — MIME detection, format-specific processing dispatch
 //! - [`metadata`] — EXIF/XMP read and normalisation helpers
-//! - [`watermark`] — DWT-DCT-SVD invisible watermark embed and extract
+//! - [`watermark`] — TrustMark-Q invisible watermarks: marking, the local register, the Verify match
 //! - [`error`] — `AppError` enum, structured IPC serialisation `{ code, message }`
 //! - [`api`] — Axum REST wrapper on port 8300 (feature-gated: `#[cfg(feature = "api")]`)
 //!
