@@ -17,7 +17,7 @@
 #
 # Heavy optional dependencies excluded here (and from requirements.txt):
 #   open-clip-torch (~2 GB PyTorch stack) — moved to requirements-build.txt
-#   invisible-watermark                  — v1.1; see jura-sidecar.spec comment
+#   invisible-watermark                  — pulls in torch; see jura-sidecar.spec
 #
 # All excluded packages are lazy-loaded at runtime and degrade gracefully.
 # Transitive dependencies are pinned explicitly to prevent version drift
@@ -39,10 +39,8 @@ opencv-python-headless==5.0.0.93
 scikit-learn==1.8.0
 scikit-image==0.26.0
 scipy==1.18.1
-# invisible-watermark removed from CI bundle 2026-05-21 — see jura-sidecar.spec
-# for rationale. Watermark feature gated behind V1_SHOW_WATERMARK=false in
-# frontend; backend code stays in tree for v1.1 unhide. Library remains in
-# requirements.txt for dev testing.
+# invisible-watermark removed from CI bundle 2026-05-21; see jura-sidecar.spec
+# for rationale. Jura Trace's own marks are TrustMark-Q, which does not need it.
 pillow-heif==1.8.0
 # AVIF support added rc.31 (2026-06-09) — see requirements.txt for rationale.
 pillow-avif-plugin==1.6.0

@@ -13,9 +13,10 @@
 # Usage:
 #   pip install -r requirements-build.txt
 #
-# invisible-watermark is deliberately omitted: the v1.1 watermark path will use
-# the pure-Rust DWT-DCT-SVD implementation rather than imwatermark + torch.
-# Add it back here if you need to reproduce v1.0 watermark benchmarks locally.
+# invisible-watermark is deliberately omitted: it pulls in torch. Jura Trace's
+# own marks are TrustMark-Q (ONNX weights, no torch); the only remaining user
+# of imwatermark is the optional AI generator watermark check in
+# app/services/deepfake.py, which skips itself when the library is absent.
 
 -r requirements.txt
 

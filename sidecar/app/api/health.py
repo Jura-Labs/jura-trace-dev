@@ -22,6 +22,7 @@ Two endpoints are provided:
 from fastapi import APIRouter, Request, Response
 
 from app.models.schemas import CapabilitiesResponse, HealthResponse
+from app.services.trustmark import codec as trustmark_codec
 
 router = APIRouter()
 
@@ -76,11 +77,10 @@ async def health(request: Request) -> HealthResponse:
             noise=True,
             copy_move=True,
             deepfake=True,
-            # watermark deferred to v1.1 (V1_SHOW_WATERMARK=false in frontend).
-            # invisible-watermark removed from CI bundle 2026-05-21 to keep
-            # the JTV-184 onedir size envelope safe. Surface stays false so
-            # callers (CLI, Tauri command, REST API) reflect the bundle state.
-            watermark=False,
+            # TrustMark-Q (B1): true when the Q weights are installed, which
+            # is what /forensics/trustmark/embed and /read need. A file
+            # check, cheap enough for every probe.
+            watermark=trustmark_codec.models_present(),
             clip_detect=clip_available,
             # JTV-138 v1.0 drop — these stay False until JTV-139 re-add.
             video_metadata=False,

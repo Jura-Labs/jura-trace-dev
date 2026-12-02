@@ -65,7 +65,7 @@ CAPABILITY_TO_ENDPOINT = {
     "colour_temperature": "/forensics/colour-temperature",
     "splice_boundary": "/forensics/splice-boundary",
     "clip_detect": "/forensics/clip-detect",
-    "watermark": "/forensics/watermark/extract",
+    "watermark": "/forensics/trustmark/read",
 }
 
 # Strings in the response message that indicate a bundle-import failure.

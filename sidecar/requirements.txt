@@ -69,9 +69,9 @@ regex==2026.9.29
 # AI watermark detection: invisible-watermark removed from runtime.
 # imwatermark eagerly imports rivaGan -> torch at module load; including it
 # here would drag torch into the lock (and the PyInstaller bundle) despite the
-# spec excludes. Watermark UI is gated behind V1_SHOW_WATERMARK=false for v1.0;
-# v1.1 plan is a pure-Rust DWT-DCT-SVD path. See requirements-build.txt if you
-# need the watermark tooling for local development.
+# spec excludes. Only the optional AI generator watermark check in
+# app/services/deepfake.py uses it, and skips itself without it. Jura Trace's
+# own marks are TrustMark-Q (app/services/trustmark), which does not need it.
 
 # CLIP / torch: moved to requirements-build.txt — not needed at runtime.
 # The production binary loads CLIP via onnxruntime (see onnxruntime pin above).
