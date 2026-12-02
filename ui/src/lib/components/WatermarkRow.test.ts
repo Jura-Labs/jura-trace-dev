@@ -17,6 +17,7 @@ import {
   WATERMARK_NO_MARK,
   WATERMARK_NO_PREVIEW,
   WATERMARK_NO_THUMBNAIL,
+  WATERMARK_MANIFEST_ONLY_NOTE,
   WATERMARK_NOT_MATCHED,
   WATERMARK_NOT_RUN,
 } from '$lib/resultWording';
@@ -106,9 +107,11 @@ describe('WatermarkRow', () => {
     expect(getByText(WATERMARK_IN_MANIFEST)).toBeInTheDocument();
     expect(getByText('Signed with a certificate on the C2PA trust list.')).toBeInTheDocument();
     expect(queryByText(WATERMARK_MANIFEST_NOT_VALID)).toBeNull();
-    // No register entry: no lookup, and the fallback shows.
+    // No register entry: no lookup and no side-by-side, only the score note.
     expect(loadThumbnail).not.toHaveBeenCalled();
-    expect(getByText(WATERMARK_NO_THUMBNAIL)).toBeInTheDocument();
+    expect(queryByText(WATERMARK_NO_THUMBNAIL)).toBeNull();
+    expect(queryByText(WATERMARK_COMPARE_NOTE)).toBeNull();
+    expect(getByText(WATERMARK_MANIFEST_ONLY_NOTE)).toBeInTheDocument();
   });
 
   it('says when the credentials that record the mark are not valid', () => {

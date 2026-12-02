@@ -145,7 +145,7 @@ export const WATERMARK_IN_MANIFEST =
 /** Anyone can write a binding into a self-signed manifest, so say when the record is weak. */
 export const WATERMARK_MANIFEST_NOT_VALID = 'The Content Credentials that record it are not valid.';
 export const WATERMARK_MANIFEST_NOT_TRUSTED =
-  'The Content Credentials that record it are signed by a certificate this computer does not trust.';
+  'The Content Credentials that record it are not signed with a certificate on a trust list, so anyone could have written them.';
 
 export const WATERMARK_COMPARE_NOTE =
   'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the trust score.';
@@ -165,6 +165,9 @@ export const WATERMARK_NOT_RUN = {
 export const WATERMARK_THIS_FILE = 'This file';
 export const WATERMARK_REGISTER_THUMBNAIL = 'Register thumbnail';
 export const WATERMARK_NO_PREVIEW = 'Preview not available';
+/** A match found only in the credentials: there is no register picture to compare. */
+export const WATERMARK_MANIFEST_ONLY_NOTE = 'A match does not change the trust score.';
+
 export const WATERMARK_NO_THUMBNAIL = 'No thumbnail on this computer';
 
 /** A register date in words, like the rest of the Verify page; the raw value if it does not parse. */

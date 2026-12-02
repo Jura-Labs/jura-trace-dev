@@ -13,6 +13,7 @@
   import ImageZoom from './ImageZoom.svelte';
   import {
     WATERMARK_COMPARE_NOTE,
+    WATERMARK_MANIFEST_ONLY_NOTE,
     WATERMARK_IN_MANIFEST,
     WATERMARK_NO_MARK,
     WATERMARK_NO_PREVIEW,
@@ -118,6 +119,9 @@
           {#if registerLine}
             <p class="text-xs text-obsidian dark:text-quartz leading-relaxed {check.inManifest ? 'mt-1' : ''}">{registerLine}</p>
           {/if}
+          {#if !check.register}
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">{WATERMARK_MANIFEST_ONLY_NOTE}</p>
+          {:else}
           <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">{WATERMARK_COMPARE_NOTE}</p>
 
           <div class="grid grid-cols-2 gap-3 mt-3" data-testid="watermark-compare">
@@ -148,6 +152,7 @@
               {/if}
             </figure>
           </div>
+          {/if}
         {:else if check.state === 'notMatched'}
           <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{WATERMARK_NOT_MATCHED}</p>
         {:else if check.state === 'noMark'}

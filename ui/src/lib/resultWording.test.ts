@@ -108,6 +108,7 @@ describe('watermark wording', () => {
     W.WATERMARK_REGISTER_THUMBNAIL,
     W.WATERMARK_NO_PREVIEW,
     W.WATERMARK_NO_THUMBNAIL,
+    W.WATERMARK_MANIFEST_ONLY_NOTE,
     W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', true),
     W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', false),
   ];
