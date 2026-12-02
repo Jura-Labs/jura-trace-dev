@@ -183,14 +183,18 @@ export function watermarkRegisterLine(fileName: string, markedAt: string, signed
 }
 
 /**
- * What to say about the credentials that record a manifest match: null when
- * they are valid and the signer is trusted or its trust is not known.
+ * What to say about the credentials that record a manifest match: null only
+ * when they are valid and a trust list vouches for the signer. As on the
+ * rest of the page, only positive trust counts: an absent trust source
+ * (c2pa-rs said nothing about the signer) reads as not trusted.
  */
 export function watermarkManifestCaveat(
   c2paValid: boolean | null | undefined,
   trustSource: string | null | undefined
 ): string | null {
   if (c2paValid !== true) return WATERMARK_MANIFEST_NOT_VALID;
-  if (trustSource === 'none') return WATERMARK_MANIFEST_NOT_TRUSTED;
-  return null;
+  if (trustSource === 'c2pa-trust-list' || trustSource === 'interim-trust-list' || trustSource === 'other') {
+    return null;
+  }
+  return WATERMARK_MANIFEST_NOT_TRUSTED;
 }

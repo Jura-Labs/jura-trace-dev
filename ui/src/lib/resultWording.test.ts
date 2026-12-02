@@ -136,6 +136,9 @@ describe('watermark wording', () => {
     expect(W.watermarkManifestCaveat(undefined, undefined)).toBe(W.WATERMARK_MANIFEST_NOT_VALID);
     expect(W.watermarkManifestCaveat(true, 'none')).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
     expect(W.watermarkManifestCaveat(true, 'c2pa-trust-list')).toBeNull();
-    expect(W.watermarkManifestCaveat(true, undefined)).toBeNull();
+    expect(W.watermarkManifestCaveat(true, 'interim-trust-list')).toBeNull();
+    expect(W.watermarkManifestCaveat(true, 'other')).toBeNull();
+    // Only positive trust counts, as elsewhere on the page.
+    expect(W.watermarkManifestCaveat(true, undefined)).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
   });
 });

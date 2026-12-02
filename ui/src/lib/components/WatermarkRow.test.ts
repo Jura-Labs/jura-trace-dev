@@ -126,6 +126,15 @@ describe('WatermarkRow', () => {
     expect(getByText(WATERMARK_MANIFEST_NOT_TRUSTED)).toBeInTheDocument();
   });
 
+  it('never shows a manifest match on its own when trust is not known', () => {
+    const { getByText } = setup(check({ state: 'matched', inManifest: true, markId: MARK }), {
+      c2paValid: true,
+      trustSource: null,
+    });
+    expect(getByText(WATERMARK_IN_MANIFEST)).toBeInTheDocument();
+    expect(getByText(WATERMARK_MANIFEST_NOT_TRUSTED)).toBeInTheDocument();
+  });
+
   it('falls back when there is no preview of this file', () => {
     const { getByText } = setup(check({ state: 'matched', register, markId: MARK }), {
       checkedSrc: null,
