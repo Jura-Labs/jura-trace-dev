@@ -10,6 +10,8 @@
  * use the same sentences.
  */
 
+import type { MonitorWatermarkLink } from './types';
+
 export type ScoreCapKind =
   | 'lowResolution'
   | 'deepfakeInconclusive'
@@ -183,6 +185,26 @@ export function watermarkRegisterLine(fileName: string, markedAt: string, signed
   return signed
     ? `Watermark found. It is linked to signed file ${fileName}, marked on ${date}.`
     : `Watermark found. It is linked to ${fileName}, marked on ${date}. That copy was not signed.`;
+}
+
+// ── Watched Locations watermark (B4 part 2) ───────────────────────────
+// Shown only for a mark that matched this computer's register or the
+// picture's own Content Credentials. Never an ID.
+
+export const MONITOR_WATERMARK_IN_MANIFEST =
+  'The watermark in this picture matches its own Content Credentials.';
+
+export const MONITOR_WATERMARK_NOTE =
+  "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing.";
+
+/** The sentence for a Watched Locations event's watermark link; null when there is none. */
+export function monitorWatermarkLine(link: MonitorWatermarkLink | null | undefined): string | null {
+  if (!link) return null;
+  if ('inManifest' in link) return link.inManifest ? MONITOR_WATERMARK_IN_MANIFEST : null;
+  const date = watermarkDate(link.markedAt);
+  return link.signed
+    ? `Your marked picture is at this address. It is linked to signed file ${link.fileName}, marked on ${date}.`
+    : `Your marked picture is at this address. It is linked to ${link.fileName}, marked on ${date}. That copy was not signed.`;
 }
 
 /**

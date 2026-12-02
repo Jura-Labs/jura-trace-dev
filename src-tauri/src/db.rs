@@ -1791,7 +1791,7 @@ impl Database {
             "SELECT event_id, url_id, event_type, checked_at,
                     content_hash, c2pa_valid, watermark_uuid, watermark_confidence,
                     http_status, response_time_ms,
-                    case_status, case_notes, case_updated_at
+                    case_status, case_notes, case_updated_at, detail_json
              FROM monitor_events
              WHERE url_id = ?1
              ORDER BY checked_at DESC
@@ -1812,6 +1812,8 @@ impl Database {
                 case_status: row.get(10)?,
                 case_notes: row.get(11)?,
                 case_updated_at: row.get(12)?,
+                detail_json: row.get(13)?,
+                watermark_link: None,
             })
         })?;
         rows.collect()
@@ -1987,6 +1989,8 @@ impl Database {
             case_status: "new".to_string(),
             case_notes: None,
             case_updated_at: None,
+            detail_json: detail_json.map(str::to_string),
+            watermark_link: None,
         })
     }
 
@@ -2055,7 +2059,7 @@ impl Database {
             "SELECT event_id, url_id, event_type, checked_at,
                     content_hash, c2pa_valid, watermark_uuid, watermark_confidence,
                     http_status, response_time_ms,
-                    case_status, case_notes, case_updated_at
+                    case_status, case_notes, case_updated_at, detail_json
              FROM monitor_events
              WHERE url_id = ?1
              ORDER BY checked_at DESC
@@ -2076,6 +2080,8 @@ impl Database {
                 case_status: row.get(10)?,
                 case_notes: row.get(11)?,
                 case_updated_at: row.get(12)?,
+                detail_json: row.get(13)?,
+                watermark_link: None,
             })
         })?;
         rows.next().transpose()
@@ -2106,8 +2112,7 @@ impl Database {
         rows.next().transpose()
     }
 
-    /// The `detail_json` of one monitor event (tests only; the UI reads
-    /// nothing from it yet).
+    /// The `detail_json` of one monitor event (tests only).
     #[cfg(test)]
     pub fn get_monitor_event_detail(&self, event_id: &str) -> SqliteResult<Option<String>> {
         let conn = self
@@ -2253,7 +2258,11 @@ pub struct MonitorEvent {
     pub content_hash: Option<String>,
     /// Whether the C2PA manifest was valid at this check.
     pub c2pa_valid: Option<bool>,
-    /// Extracted watermark UUID, if any.
+    /// The TrustMark mark ID (16 hex), stored only when the mark matched
+    /// this computer's register or the file's own Content Credentials.
+    /// Kept in the database and never sent to the webview: the screen gets
+    /// [`MonitorEvent::watermark_link`] instead.
+    #[serde(skip)]
     pub watermark_uuid: Option<String>,
     /// Watermark extraction confidence 0.0–1.0.
     pub watermark_confidence: Option<f64>,
@@ -2267,6 +2276,32 @@ pub struct MonitorEvent {
     pub case_notes: Option<String>,
     /// ISO 8601 timestamp of the most recent `case_status` change.
     pub case_updated_at: Option<String>,
+    /// The stored detail (credentials ID, watermark source, error). Read
+    /// on the Rust side only.
+    #[serde(skip)]
+    pub detail_json: Option<String>,
+    /// What a matched watermark links to, looked up at read time from this
+    /// computer's watermark register (`monitor_scheduler::resolve_watermark_links`).
+    /// Absent unless the mark matched. Never carries the mark ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watermark_link: Option<MonitorWatermarkLink>,
+}
+
+/// A matched watermark as Watched Locations shows it. Either the register
+/// entry this computer made (base file name, when it was marked, whether
+/// the marked copy was signed) or a match with the picture's own Content
+/// Credentials. No mark ID, no path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum MonitorWatermarkLink {
+    #[serde(rename_all = "camelCase")]
+    Register {
+        file_name: String,
+        marked_at: String,
+        signed: bool,
+    },
+    #[serde(rename_all = "camelCase")]
+    InManifest { in_manifest: bool },
 }
 
 /// What a new Watched Locations check is compared with: the content hash,

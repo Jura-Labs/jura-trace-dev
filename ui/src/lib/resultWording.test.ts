@@ -111,6 +111,10 @@ describe('watermark wording', () => {
     W.WATERMARK_MANIFEST_ONLY_NOTE,
     W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', true),
     W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', false),
+    W.MONITOR_WATERMARK_IN_MANIFEST,
+    W.MONITOR_WATERMARK_NOTE,
+    W.monitorWatermarkLine({ fileName: 'photo.jpg', markedAt: '2026-11-30T12:00:00Z', signed: true })!,
+    W.monitorWatermarkLine({ fileName: 'photo.jpg', markedAt: '2026-11-30T12:00:00Z', signed: false })!,
   ];
 
   it.each(all)('keeps to the wording rules: %s', (line) => {
@@ -126,6 +130,55 @@ describe('watermark wording', () => {
     expect(W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', false)).toBe(
       'Watermark found. It is linked to photo.jpg, marked on 30 November 2026. That copy was not signed.'
     );
+  });
+
+  describe('Watched Locations watermark (B4 part 2)', () => {
+    const at = '2026-11-30T12:00:00Z';
+
+    it('says a signed marked picture is at this address', () => {
+      expect(W.monitorWatermarkLine({ fileName: 'harbour_wm.jpg', markedAt: at, signed: true })).toBe(
+        'Your marked picture is at this address. It is linked to signed file harbour_wm.jpg, marked on 30 November 2026.'
+      );
+    });
+
+    it('says when the marked copy was not signed', () => {
+      expect(W.monitorWatermarkLine({ fileName: 'harbour_wm.jpg', markedAt: at, signed: false })).toBe(
+        'Your marked picture is at this address. It is linked to harbour_wm.jpg, marked on 30 November 2026. That copy was not signed.'
+      );
+    });
+
+    it('says when the mark matches the picture’s own credentials', () => {
+      expect(W.monitorWatermarkLine({ inManifest: true })).toBe(
+        'The watermark in this picture matches its own Content Credentials.'
+      );
+    });
+
+    it('says nothing without a link', () => {
+      expect(W.monitorWatermarkLine(undefined)).toBeNull();
+      expect(W.monitorWatermarkLine(null)).toBeNull();
+    });
+
+    it('keeps the note exact', () => {
+      expect(W.MONITOR_WATERMARK_NOTE).toBe(
+        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing."
+      );
+    });
+
+    it('never shows a mark ID', () => {
+      // Whatever extra fields reach the helper, only the file name and date are used.
+      const withId = { fileName: 'harbour_wm.jpg', markedAt: at, signed: true, markId: '0123456789abcdef' };
+      const lines = [
+        W.monitorWatermarkLine(withId),
+        W.monitorWatermarkLine({ ...withId, signed: false }),
+        W.monitorWatermarkLine({ inManifest: true, markId: '0123456789abcdef' } as { inManifest: true }),
+        W.MONITOR_WATERMARK_NOTE,
+      ];
+      for (const line of lines) {
+        expect(line).not.toBeNull();
+        expect(line).not.toMatch(/[0-9a-f]{16}/i);
+        expect(line).not.toContain('0123456789abcdef');
+      }
+    });
   });
 
   it('keeps a date it cannot read as it is', () => {

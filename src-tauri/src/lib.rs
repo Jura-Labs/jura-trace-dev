@@ -2582,9 +2582,7 @@ fn get_monitor_events(
     let app = state
         .lock()
         .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    app.db
-        .get_monitor_events(&url_id, limit.unwrap_or(50))
-        .map_err(Into::into)
+    monitor_scheduler::events_for_ui(&app.db, &url_id, limit.unwrap_or(50))
 }
 
 /// Update the case management status and optional notes on a monitor event.

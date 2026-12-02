@@ -239,7 +239,7 @@ pub struct RegisterLink {
 }
 
 impl RegisterLink {
-    fn from_entry(entry: &crate::db::WatermarkRegisterEntry) -> Self {
+    pub(crate) fn from_entry(entry: &crate::db::WatermarkRegisterEntry) -> Self {
         // Split on both separators: a register moved between Windows and
         // macOS must still show a base name, never a full path.
         let file_name = entry
