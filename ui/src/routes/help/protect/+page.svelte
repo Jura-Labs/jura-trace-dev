@@ -360,8 +360,8 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Protect can hide an invisible watermark in a picture. Jura Trace uses Adobe's open
     TrustMark method. The watermark is a random ID that carries no name, no organisation and
-    no other details. Anyone with the open TrustMark reader can read the ID, but only your
-    computer knows which file it belongs to.
+    no other details. Anyone with the open TrustMark reader can read the ID; the ID itself
+    says nothing about who added it.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
@@ -402,9 +402,9 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Verify reports a watermark only when it matches the file's own Content Credentials or this
-    computer's register. A match never changes the trust score, and Verify shows the file
-    beside the register's thumbnail so you can compare them, because someone could copy a
-    watermark onto a different picture. Heavy editing, cropping or deliberate removal can take
+    computer's register. A match never changes the trust score. For a register match,
+    Verify shows the file beside the register's thumbnail so you can compare them, because
+    someone could copy a watermark onto a different picture. Heavy editing, cropping or deliberate removal can take
     a watermark out, so a missing watermark proves nothing.
   </p>
 

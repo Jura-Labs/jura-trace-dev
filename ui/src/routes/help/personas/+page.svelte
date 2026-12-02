@@ -263,9 +263,9 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     You create original photographs or illustrations and want to prove your
-    authorship before publishing. C2PA provenance
-    deposit a durable record of your creative origin: one that survives the compression
-    and cropping common across social media platforms.
+    authorship before publishing. C2PA provenance records your creative origin inside
+    the file. Many platforms remove that record when they compress an upload; an optional
+    invisible watermark adds a random ID that can stay in the picture when it does.
   </p>
 
   <!-- Recommended workflow -->
@@ -278,13 +278,14 @@
       <strong class="text-text-light dark:text-text-dark">Protect</strong> page.
     </li>
     <li>
-      Sign with C2PA provenance. This embeds your creator information and a
-      verifiable timestamp into the file.
+      Optionally add an invisible
+      <a href="/help/protect#watermarking" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">watermark</a>
+      first: a random ID that carries no name. Leave it off if the picture must not be
+      traceable to you or to a source.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Medium</strong> strength is
-      recommended for web distribution: it balances visual quality against resilience to
-      social media compression.
+      Sign with C2PA provenance. This embeds your creator information and a
+      verifiable timestamp into the file.
     </li>
     <li>
       Publish the signed version.
