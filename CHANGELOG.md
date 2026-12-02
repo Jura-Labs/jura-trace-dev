@@ -183,12 +183,12 @@ Watched Locations is on (B4, BL-MON-001):
 - Scheduled checks run only in Enhanced network mode. In Standard mode the
   section says they are off and keeps the list. Check now checks one
   address straight away, in either mode.
-- The scheduler now runs on every install; before, it idled unless a paid
-  tier was set, which no release had. A stripped manifest is reported as
+- The scheduler now runs on every install. A stripped manifest is reported as
   removed credentials even though the file bytes changed too. The first
   check is a baseline and raises no alert, and a failed check never
   becomes the baseline.
-- Only image addresses are accepted: a web page is refused with "This
+- Only image addresses are checked: when an address answers with a web
+  page, the check is recorded as an error and the address shows "This
   address is a web page. Add the address of the image itself." Addresses
   must be http or https and public, and a label is up to 200 characters.
 - Each check downloads at most 50 MB with the User-Agent
@@ -199,6 +199,7 @@ Watched Locations is on (B4, BL-MON-001):
   marked on this computer or the picture's own Content Credentials, and
   never with its ID.
 - New IPC commands `check_monitor_url_now` and `get_monitor_alert_counts`.
+  Monitor events carry `errorMessage` on a failed check, saying why.
 
 Saying how a file was made:
 

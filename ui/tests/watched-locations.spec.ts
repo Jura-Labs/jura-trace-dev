@@ -23,7 +23,7 @@ async function installFakeTauri(page: Page, networkMode: 'standard' | 'enhanced'
       localStorage.setItem('jura-whats-new-seen', '9.9.9');
 
       const now = '2026-12-02T10:00:00Z';
-      const urls = [
+      const urls: Record<string, unknown>[] = [
         {
           urlId: 'u1',
           assetId: null,
@@ -90,8 +90,63 @@ async function installFakeTauri(page: Page, networkMode: 'standard' | 'enhanced'
           },
         ],
         u2: [],
+        // One alert behind twelve newer checks: beyond the first page.
+        u3: [
+          ...Array.from({ length: 12 }, (_, i) => ({
+            eventId: `ok${i}`,
+            urlId: 'u3',
+            eventType: 'check_ok',
+            checkedAt: `2026-11-${String(30 - i).padStart(2, '0')}T10:00:00Z`,
+            contentHash: null,
+            c2paValid: true,
+            watermarkConfidence: null,
+            httpStatus: 200,
+            responseTimeMs: 100,
+            caseStatus: 'new',
+            caseNotes: null,
+            caseUpdatedAt: null,
+          })),
+          {
+            eventId: 'old-alert',
+            urlId: 'u3',
+            eventType: 'c2pa_changed',
+            checkedAt: '2026-11-01T10:00:00Z',
+            contentHash: null,
+            c2paValid: true,
+            watermarkConfidence: null,
+            httpStatus: 200,
+            responseTimeMs: 100,
+            caseStatus: 'new',
+            caseNotes: null,
+            caseUpdatedAt: null,
+          },
+        ],
+        u4: [
+          {
+            eventId: 'err1',
+            urlId: 'u4',
+            eventType: 'error',
+            checkedAt: now,
+            contentHash: null,
+            c2paValid: null,
+            watermarkConfidence: null,
+            errorMessage: 'This address is a web page. Add the address of the image itself.',
+            httpStatus: null,
+            responseTimeMs: null,
+            caseStatus: 'new',
+            caseNotes: null,
+            caseUpdatedAt: null,
+          },
+        ],
       };
-      let alertCounts = [{ urlId: 'u1', count: 1 }];
+      urls.push(
+        { ...urls[1], urlId: 'u3', url: 'https://example.com/images/old.jpg', label: 'Old alert', checkFrequency: 'hourly', lastStatus: 'check_ok', lastCheckedAt: now },
+        { ...urls[1], urlId: 'u4', url: 'https://example.com/gallery', label: 'Gallery page', lastStatus: 'error', lastCheckedAt: now },
+      );
+      let alertCounts = [
+        { urlId: 'u1', count: 1 },
+        { urlId: 'u3', count: 1 },
+      ];
       const calls: string[] = [];
       (window as unknown as { __fakeTauriCalls: string[] }).__fakeTauriCalls = calls;
 
@@ -109,7 +164,7 @@ async function installFakeTauri(page: Page, networkMode: 'standard' | 'enhanced'
             case 'list_monitor_urls':
               return urls;
             case 'get_monitor_events':
-              return events[args.urlId as string] ?? [];
+              return (events[args.urlId as string] ?? []).slice(0, (args.limit as number) ?? 50);
             case 'get_monitor_alert_counts':
               return alertCounts;
             case 'check_monitor_url_now':
@@ -120,7 +175,16 @@ async function installFakeTauri(page: Page, networkMode: 'standard' | 'enhanced'
                   if (ev.eventId === args.eventId) ev.caseStatus = args.status as string;
                 }
               }
-              alertCounts = [];
+              {
+                const remaining: Record<string, number> = {};
+                for (const [u, list] of Object.entries(events)) {
+                  const n = (list as { eventType: string; caseStatus: string }[]).filter(
+                    (e) => (e.eventType === 'c2pa_stripped' || e.eventType === 'c2pa_changed') && e.caseStatus === 'new',
+                  ).length;
+                  if (n > 0) remaining[u] = n;
+                }
+                alertCounts = Object.entries(remaining).map(([urlId, count]) => ({ urlId, count }));
+              }
               return null;
             case 'get_audit_log':
               return [];
@@ -169,7 +233,7 @@ for (const mode of ['enhanced', 'standard'] as const) {
 
     test('list is kept and every row has Check now', async ({ page }) => {
       const rows = page.getByTestId('watched-row');
-      await expect(rows).toHaveCount(2);
+      await expect(rows).toHaveCount(4);
       await expect(page.getByRole('button', { name: 'Check Harbour photo now' })).toBeEnabled();
       await expect(
         page.getByRole('button', { name: 'Check https://example.com/images/market.png now' }),
@@ -180,7 +244,25 @@ for (const mode of ['enhanced', 'standard'] as const) {
       const statuses = page.getByTestId('watched-row-status');
       await expect(statuses.nth(0)).toHaveText('Stripped');
       await expect(statuses.nth(1)).toHaveText('Not checked');
-      await expect(page.getByTestId('watched-row-alerts')).toHaveText('1 alert to review');
+      await expect(statuses.nth(2)).toHaveText('OK');
+      await expect(statuses.nth(3)).toHaveText('Error');
+      await expect(page.getByTestId('watched-row-alerts')).toHaveText(['1 alert to review', '1 alert to review']);
+    });
+
+    test('a failed check says why, from the list and from Check now', async ({ page }) => {
+      const refusal = 'This address is a web page. Add the address of the image itself.';
+      await page.getByRole('button', { name: /Gallery page/, expanded: false }).click();
+      await expect(page.getByTestId('watched-event-error')).toHaveText(refusal);
+      await page.getByRole('button', { name: 'Check Gallery page now' }).click();
+      await expect(page.getByRole('alert').filter({ hasText: refusal })).toBeVisible();
+    });
+
+    test('an unreviewed alert older than the newest checks can still be reviewed', async ({ page }) => {
+      await page.getByRole('button', { name: /Old alert/, expanded: false }).click();
+      const events = page.getByTestId('watched-event');
+      await expect(events).toHaveCount(13);
+      const old = events.filter({ hasText: 'Content Credentials changed since the last check.' });
+      await expect(old.getByRole('button', { name: 'Dismiss' })).toBeVisible();
     });
 
     test('Check now calls the backend', async ({ page }) => {
@@ -240,11 +322,18 @@ test.describe('Monitor nav count', () => {
     await openMonitor(page);
     const badge = page.getByTestId('monitor-alert-count');
     await expect(badge).toBeVisible();
-    await expect(badge).toContainText('1');
-    await expect(badge).toContainText('1 Content Credentials alert to review');
+    await expect(badge).toContainText('2 Content Credentials alerts to review');
 
     await page.getByRole('button', { name: /Harbour photo/, expanded: false }).click();
     await page.getByTestId('watched-event').nth(0).getByRole('button', { name: 'Dismiss' }).click();
+    await expect(badge).toContainText('1 Content Credentials alert to review');
+
+    await page.getByRole('button', { name: /Old alert/, expanded: false }).click();
+    await page
+      .getByTestId('watched-event')
+      .filter({ hasText: 'Content Credentials changed since the last check.' })
+      .getByRole('button', { name: 'Resolve' })
+      .click();
     await expect(badge).toHaveCount(0);
   });
 

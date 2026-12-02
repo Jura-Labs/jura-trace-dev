@@ -1571,6 +1571,8 @@ export interface MonitorEvent {
    * the webview.
    */
   watermarkLink?: MonitorWatermarkLink;
+  /** Why an "error" check failed, for example the web page refusal. Absent on other events. */
+  errorMessage?: string;
   httpStatus: number | null;
   responseTimeMs: number | null;
   /** Case state: "new" | "investigating" | "resolved" | "escalated" | "dismissed" */

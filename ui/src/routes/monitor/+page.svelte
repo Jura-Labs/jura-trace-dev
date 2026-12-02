@@ -17,6 +17,7 @@
     eventTypeTone,
     frequencyLabel,
     isCredentialAlert,
+    isUnreviewedAlert,
     monitorAlertCounts,
     rowAlertText,
   } from '$lib/watchedLocations';
@@ -188,7 +189,12 @@
     const { [urlId]: _cleared, ...rest } = checkErrors;
     checkErrors = rest;
     try {
-      await checkMonitorUrlNow(urlId);
+      const ev = await checkMonitorUrlNow(urlId);
+      // A failed fetch (a web page, a file over 50 MB) is recorded as an
+      // error event rather than rejected; say why straight away.
+      if (ev?.eventType === 'error') {
+        checkErrors = { ...checkErrors, [urlId]: ev.errorMessage ?? eventTypeSentence('error') ?? '' };
+      }
     } catch (err) {
       checkErrors = { ...checkErrors, [urlId]: parseAppError(err).message };
     } finally {
@@ -196,10 +202,42 @@
     }
     // A failed check is recorded as an error event too, so refresh either way.
     watchlistUrls = await listMonitorUrls();
-    if (expandedUrlId === urlId) {
-      expandedEvents = await getMonitorEvents(urlId, 10);
-    }
     await refreshAlertCounts();
+    if (expandedUrlId === urlId) {
+      await loadEvents(urlId, eventsLimit);
+    }
+  }
+
+  // Events shown for the expanded address. The nav count covers every
+  // event, so an unreviewed alert older than the newest few must still be
+  // reachable: load further back until every unreviewed alert is on screen.
+  const EVENTS_PAGE = 10;
+  const EVENTS_MAX = 1000;
+  let eventsLimit = $state(EVENTS_PAGE);
+
+  async function loadEvents(urlId: string, limit: number) {
+    const want = alertsByUrl[urlId] ?? 0;
+    let evs = await getMonitorEvents(urlId, limit);
+    while (
+      evs.length === limit &&
+      limit < EVENTS_MAX &&
+      evs.filter(isUnreviewedAlert).length < want
+    ) {
+      limit = Math.min(limit * 5, EVENTS_MAX);
+      evs = await getMonitorEvents(urlId, limit);
+    }
+    if (expandedUrlId !== urlId) return;
+    eventsLimit = limit;
+    expandedEvents = evs;
+  }
+
+  async function showEarlierChecks(urlId: string) {
+    eventsLoading = true;
+    try {
+      await loadEvents(urlId, Math.min(eventsLimit + 50, EVENTS_MAX));
+    } finally {
+      eventsLoading = false;
+    }
   }
 
   async function setCaseStatus(eventId: string, status: string) {
@@ -238,7 +276,7 @@
     expandedEvents = [];
     eventsLoading = true;
     try {
-      expandedEvents = await getMonitorEvents(urlId, 10);
+      await loadEvents(urlId, EVENTS_PAGE);
     } finally {
       eventsLoading = false;
     }
@@ -972,6 +1010,9 @@
                               {#if sentence}
                                 <p class="text-xs text-text-light dark:text-quartz mt-1.5 leading-relaxed">{sentence}</p>
                               {/if}
+                              {#if ev.eventType === 'error' && ev.errorMessage}
+                                <p class="text-xs text-text-light dark:text-quartz mt-1 leading-relaxed" data-testid="watched-event-error">{ev.errorMessage}</p>
+                              {/if}
                               {#if watermarkLine}
                                 <p class="text-xs text-text-light dark:text-quartz mt-1 leading-relaxed" data-testid="watched-event-watermark">{watermarkLine}</p>
                               {/if}
@@ -1020,6 +1061,14 @@
                         </li>
                       {/each}
                     </ul>
+                    {#if expandedEvents.length === eventsLimit && eventsLimit < EVENTS_MAX}
+                      <button
+                        onclick={() => showEarlierChecks(entry.urlId)}
+                        class="mt-2 min-h-[44px] px-3 py-1 text-xs rounded-full border border-border-light dark:border-[rgba(122,119,112,0.3)] text-flint-dark dark:text-flint-light hover:bg-gray-100 dark:hover:bg-graphite-light/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                      >
+                        Show earlier checks
+                      </button>
+                    {/if}
                   {/if}
                 </div>
               {/if}

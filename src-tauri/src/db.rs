@@ -1814,6 +1814,7 @@ impl Database {
                 case_updated_at: row.get(12)?,
                 detail_json: row.get(13)?,
                 watermark_link: None,
+                error_message: None,
             })
         })?;
         rows.collect()
@@ -1991,6 +1992,7 @@ impl Database {
             case_updated_at: None,
             detail_json: detail_json.map(str::to_string),
             watermark_link: None,
+            error_message: None,
         })
     }
 
@@ -2082,6 +2084,7 @@ impl Database {
                 case_updated_at: row.get(12)?,
                 detail_json: row.get(13)?,
                 watermark_link: None,
+                error_message: None,
             })
         })?;
         rows.next().transpose()
@@ -2319,6 +2322,11 @@ pub struct MonitorEvent {
     /// Absent unless the mark matched. Never carries the mark ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watermark_link: Option<MonitorWatermarkLink>,
+    /// Why an `error` check failed, read from `detail_json` when the events
+    /// are read (`monitor_scheduler::fill_error_message`), for example the
+    /// web page refusal. Absent on every other event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
 }
 
 /// A matched watermark as Watched Locations shows it. Either the register

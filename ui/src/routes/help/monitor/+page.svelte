@@ -573,8 +573,8 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Watched Locations tells you if the Content Credentials of an image you have published
     are removed or changed. Add the address of the image itself (for example
-    <code>https://example.com/images/photo.jpg</code>), not the web page it appears on. A
-    web page address is refused.
+    <code>https://example.com/images/photo.jpg</code>), not the web page it appears on. If
+    an address answers with a web page, the check shows an error that says so.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
