@@ -188,7 +188,9 @@ pub(crate) fn check_now(state: &Mutex<AppState>, url_id: &str) -> Result<Monitor
             .find(|u| u.url_id == url_id)
     }
     .ok_or_else(|| AppError::Validation("This watched address is no longer on the list.".into()))?;
-    check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)
+    let mut event = check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)?;
+    fill_error_message(&mut event);
+    Ok(event)
 }
 
 /// A new watched address after validation.
@@ -878,7 +880,20 @@ pub(crate) fn events_for_ui(
 ) -> Result<Vec<MonitorEvent>, AppError> {
     let mut events = db.get_monitor_events(url_id, limit)?;
     resolve_watermark_links(db, &mut events);
+    events.iter_mut().for_each(fill_error_message);
     Ok(events)
+}
+
+/// Copy the reason an `error` check failed (the `error` field of its
+/// `detail_json`, written by `check_and_record`) to `error_message`, so the
+/// screen can say why, for example that the address is a web page. Leaves
+/// every other event alone.
+pub(crate) fn fill_error_message(event: &mut MonitorEvent) {
+    if event.event_type != EVENT_ERROR {
+        return;
+    }
+    event.error_message = detail_value(event.detail_json.as_deref())
+        .and_then(|v| v.get("error")?.as_str().map(str::to_string));
 }
 
 // ── Pure helpers (testable without I/O) ──────────────────────────────────────
@@ -1904,6 +1919,51 @@ mod tests {
             assert_eq!(ev.event_type, EVENT_ERROR);
             assert_eq!(error_detail(&state, &ev), WEB_PAGE_REFUSAL);
         }
+    }
+
+    #[test]
+    fn web_page_refusal_reaches_the_screen() {
+        let (state, _dir) = test_state();
+        let watched = add_url(&state, "https://example.org/article");
+        let fetcher = fake_fetcher(
+            move |_| Ok(response(200, "text/html", b"<html></html>".to_vec(), None)),
+            MAX_BODY_BYTES,
+        );
+        let mut ev = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        fill_error_message(&mut ev);
+        assert_eq!(ev.error_message.as_deref(), Some(WEB_PAGE_REFUSAL));
+
+        let guard = state.lock().unwrap();
+        let events = events_for_ui(&guard.db, &watched.url_id, 10).unwrap();
+        assert_eq!(events[0].error_message.as_deref(), Some(WEB_PAGE_REFUSAL));
+        let json = serde_json::to_value(&events[0]).unwrap();
+        assert_eq!(json["errorMessage"], WEB_PAGE_REFUSAL);
+    }
+
+    #[test]
+    fn only_error_events_carry_an_error_message() {
+        let mut ev = MonitorEvent {
+            event_id: "e".into(),
+            url_id: "u".into(),
+            event_type: EVENT_CHECK_OK.into(),
+            checked_at: "2026-12-02T00:00:00Z".into(),
+            content_hash: None,
+            c2pa_valid: None,
+            watermark_uuid: None,
+            watermark_confidence: None,
+            http_status: None,
+            response_time_ms: None,
+            case_status: "new".into(),
+            case_notes: None,
+            case_updated_at: None,
+            detail_json: Some(r#"{"error":"not this"}"#.into()),
+            watermark_link: None,
+            error_message: None,
+        };
+        fill_error_message(&mut ev);
+        assert!(ev.error_message.is_none());
+        let json = serde_json::to_value(&ev).unwrap();
+        assert!(json.get("errorMessage").is_none());
     }
 
     #[test]

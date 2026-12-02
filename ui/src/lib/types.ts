@@ -1541,7 +1541,7 @@ export interface MonitorUrl {
   label: string | null;
   checkFrequency: string;
   lastCheckedAt: string | null;
-  /** Outcome of the most recent check: "ok" | "changed" | "missing" | "error" */
+  /** Event type of the most recent check: "check_ok" | "content_changed" | "c2pa_stripped" | "c2pa_changed" | "error" */
   lastStatus: string | null;
   lastContentHash: string | null;
   lastC2paValid: boolean | null;
@@ -1549,6 +1549,12 @@ export interface MonitorUrl {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Unreviewed credential alerts for one watched address (B4 part 3). */
+export interface MonitorAlertCount {
+  urlId: string;
+  count: number;
 }
 
 /** What a Watched Locations watermark match links to (B4 part 2). */
@@ -1560,7 +1566,7 @@ export type MonitorWatermarkLink =
 export interface MonitorEvent {
   eventId: string;
   urlId: string;
-  /** Categorised outcome: "check_ok" | "content_changed" | "c2pa_stripped" | etc. */
+  /** "check_ok" | "content_changed" | "c2pa_stripped" | "c2pa_changed" | "error" */
   eventType: string;
   checkedAt: string;
   contentHash: string | null;
@@ -1573,6 +1579,8 @@ export interface MonitorEvent {
    * the webview.
    */
   watermarkLink?: MonitorWatermarkLink;
+  /** Why an "error" check failed, for example the web page refusal. Absent on other events. */
+  errorMessage?: string;
   httpStatus: number | null;
   responseTimeMs: number | null;
   /** Case state: "new" | "investigating" | "resolved" | "escalated" | "dismissed" */

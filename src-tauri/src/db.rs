@@ -1814,6 +1814,7 @@ impl Database {
                 case_updated_at: row.get(12)?,
                 detail_json: row.get(13)?,
                 watermark_link: None,
+                error_message: None,
             })
         })?;
         rows.collect()
@@ -1991,6 +1992,7 @@ impl Database {
             case_updated_at: None,
             detail_json: detail_json.map(str::to_string),
             watermark_link: None,
+            error_message: None,
         })
     }
 
@@ -2082,6 +2084,7 @@ impl Database {
                 case_updated_at: row.get(12)?,
                 detail_json: row.get(13)?,
                 watermark_link: None,
+                error_message: None,
             })
         })?;
         rows.next().transpose()
@@ -2159,6 +2162,39 @@ impl Database {
         )?;
         Ok(())
     }
+
+    /// Credential alerts not yet reviewed, per watched address: the
+    /// `c2pa_stripped` and `c2pa_changed` events whose case status is still
+    /// `new`. Any other case status counts as reviewed. Feeds the count on
+    /// the Monitor nav item and the per-address note on the list.
+    pub fn count_unreviewed_credential_alerts(&self) -> SqliteResult<Vec<MonitorAlertCount>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT url_id, COUNT(*)
+             FROM monitor_events
+             WHERE event_type IN ('c2pa_stripped', 'c2pa_changed')
+               AND case_status = 'new'
+             GROUP BY url_id",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(MonitorAlertCount {
+                url_id: row.get(0)?,
+                count: row.get(1)?,
+            })
+        })?;
+        rows.collect()
+    }
+}
+
+/// Unreviewed credential alerts for one watched address.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorAlertCount {
+    pub url_id: String,
+    pub count: u32,
 }
 
 /// One mark this install made (table `watermark_register`).
@@ -2226,7 +2262,8 @@ pub struct MonitorUrl {
     pub check_frequency: String,
     /// ISO 8601 timestamp of the most recent check.
     pub last_checked_at: Option<String>,
-    /// Outcome of the most recent check: `"ok"` | `"changed"` | `"missing"` | `"error"`.
+    /// Event type of the most recent check: `"check_ok"` | `"content_changed"` |
+    /// `"c2pa_stripped"` | `"c2pa_changed"` | `"error"`.
     pub last_status: Option<String>,
     /// SHA-256 hex of content at the last check.
     pub last_content_hash: Option<String>,
@@ -2285,6 +2322,11 @@ pub struct MonitorEvent {
     /// Absent unless the mark matched. Never carries the mark ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watermark_link: Option<MonitorWatermarkLink>,
+    /// Why an `error` check failed, read from `detail_json` when the events
+    /// are read (`monitor_scheduler::fill_error_message`), for example the
+    /// web page refusal. Absent on every other event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
 }
 
 /// A matched watermark as Watched Locations shows it. Either the register
@@ -4118,6 +4160,71 @@ mod tests {
             Some("Checking with rights holder")
         );
         assert!(events[0].case_updated_at.is_some());
+    }
+
+    #[test]
+    fn unreviewed_credential_alerts_are_counted_per_address() {
+        let db = open_temp_db();
+        let a = db
+            .add_monitor_url("https://example.com/a.jpg", None, None, "daily")
+            .unwrap()
+            .url_id;
+        let b = db
+            .add_monitor_url("https://example.com/b.jpg", None, None, "daily")
+            .unwrap()
+            .url_id;
+        let reviewed = uuid::Uuid::new_v4().to_string();
+        {
+            let conn = db
+                .conn
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let rows: [(&str, &str); 6] = [
+                (&a, "c2pa_stripped"),
+                (&a, "c2pa_changed"),
+                (&a, "content_changed"),
+                (&a, "check_ok"),
+                (&b, "error"),
+                (&b, "c2pa_stripped"),
+            ];
+            for (url_id, event_type) in rows {
+                conn.execute(
+                    "INSERT INTO monitor_events
+                     (event_id, url_id, event_type, checked_at, case_status)
+                     VALUES (?1, ?2, ?3, datetime('now'), 'new')",
+                    params![uuid::Uuid::new_v4().to_string(), url_id, event_type],
+                )
+                .unwrap();
+            }
+            conn.execute(
+                "INSERT INTO monitor_events
+                 (event_id, url_id, event_type, checked_at, case_status)
+                 VALUES (?1, ?2, 'c2pa_changed', datetime('now'), 'new')",
+                params![reviewed, b],
+            )
+            .unwrap();
+        }
+        db.update_case_status(&reviewed, "dismissed", None).unwrap();
+
+        let mut counts = db.count_unreviewed_credential_alerts().unwrap();
+        counts.sort_by(|x, y| x.url_id.cmp(&y.url_id));
+        let mut expected = vec![
+            MonitorAlertCount {
+                url_id: a.clone(),
+                count: 2,
+            },
+            MonitorAlertCount {
+                url_id: b.clone(),
+                count: 1,
+            },
+        ];
+        expected.sort_by(|x, y| x.url_id.cmp(&y.url_id));
+        assert_eq!(counts, expected);
+
+        db.remove_monitor_url(&a).unwrap();
+        let counts = db.count_unreviewed_credential_alerts().unwrap();
+        assert_eq!(counts.len(), 1);
+        assert_eq!(counts[0].url_id, b);
     }
 
     #[test]

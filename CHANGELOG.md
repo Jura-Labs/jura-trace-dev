@@ -170,6 +170,37 @@ Invisible watermarks:
   confirmation that the weights are MIT. A test keeps Adobe's `bchecc.py`
   and the `trustmark` Python package out of the Analysis Engine.
 
+Watched Locations is on (B4, BL-MON-001):
+
+- The Monitor tab's Watched Locations section is back. Add the address of
+  an image you have published; while Jura Trace is open it fetches that
+  address hourly, daily or weekly (daily by default) and tells you if the
+  image's Content Credentials have been removed or changed. It checks
+  only the addresses on the list. It is not a web search.
+- Alerts are in the app only: the address shows its status, and the
+  Monitor menu item shows how many removed or changed credentials are
+  waiting for review. There are no system notifications.
+- Scheduled checks run only in Enhanced network mode. In Standard mode the
+  section says they are off and keeps the list. Check now checks one
+  address straight away, in either mode.
+- The scheduler now runs on every install. A stripped manifest is reported as
+  removed credentials even though the file bytes changed too. The first
+  check is a baseline and raises no alert, and a failed check never
+  becomes the baseline.
+- Only image addresses are checked: when an address answers with a web
+  page, the check is recorded as an error and the address shows "This
+  address is a web page. Add the address of the image itself." Addresses
+  must be http or https and public, and a label is up to 200 characters.
+- Each check downloads at most 50 MB with the User-Agent
+  `JuraTrace/<version> (Watched Locations)`, checks every redirect, and
+  reads the file on this computer. Scheduled checks are not added to
+  Verify history or the Activity record.
+- A watermark in a watched image is shown only when it matches a picture
+  marked on this computer or the picture's own Content Credentials, and
+  never with its ID.
+- New IPC commands `check_monitor_url_now` and `get_monitor_alert_counts`.
+  Monitor events carry `errorMessage` on a failed check, saying why.
+
 Saying how a file was made:
 
 - Signing a file you created now asks how it was made: a camera or

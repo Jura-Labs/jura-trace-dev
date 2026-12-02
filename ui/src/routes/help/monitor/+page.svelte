@@ -87,7 +87,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Monitor is the observational layer of Jura Trace. While Protect and Verify are active
     operations, Monitor gives you a view of what has already happened across your entire
-    collection and over time. It answers three questions at a glance:
+    collection and over time. It answers four questions at a glance:
   </p>
 
   <ul class="space-y-3 mb-6">
@@ -113,6 +113,14 @@
         <strong class="text-text-light dark:text-text-dark">What actions were taken, and when?</strong>
         The Activity Record is a filterable log of every protect and verify action, drawn
         from the local audit database.
+      </span>
+    </li>
+    <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>
+        <strong class="text-text-light dark:text-text-dark">Are my published images still carrying their Content Credentials?</strong>
+        Watched Locations checks the image addresses you list and tells you if the Content
+        Credentials have been removed or changed. See <a href="#url-watchlist" class="text-lapis dark:text-lapis-light underline hover:no-underline">section 7</a>.
       </span>
     </li>
   </ul>
@@ -515,11 +523,15 @@
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Republication of the original file on a website</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ Via Watched Locations: re-verify registered URLs on demand</td>
+          <td class="py-2 text-cinnabar-dark dark:text-cinnabar-light">✗ Not searched for: Watched Locations checks only the image addresses you list</td>
+        </tr>
+        <tr class="border-b border-border-light/50 dark:border-border-dark/50">
+          <td class="py-2 pr-4">Content Credentials removed or changed at an address you list</td>
+          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ Via Watched Locations: an alert on the Monitor tab</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Metadata stripping before redistribution</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ C2PA verification will show manifest missing</td>
+          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ Verify shows the Content Credentials are missing from a file you open</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Use of your image to train an AI model</td>
@@ -559,37 +571,93 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Watched Locations is hidden in the current release. It is planned to return as two
-    distinct features, with no release date yet.
+    Watched Locations tells you if the Content Credentials of an image you have published
+    are removed or changed. Add the address of the image itself (for example
+    <code>https://example.com/images/photo.jpg</code>), not the web page it appears on. If
+    an address answers with a web page, the check shows an error that says so.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    Content Credentials integrity monitor
+    When it checks
   </h3>
 
+  <ul class="space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-4 ml-4 list-disc">
+    <li>
+      Each address is checked hourly, daily or weekly, as you choose when you add it.
+      Daily is the default.
+    </li>
+    <li>
+      Checks run only while Jura Trace is open. If the app is closed, nothing is checked,
+      and the next check runs after you open it again.
+    </li>
+    <li>
+      Scheduled checks run only when Network Access is set to Enhanced. In Standard mode
+      they are off, and your list is kept.
+    </li>
+    <li>
+      <strong class="text-text-light dark:text-text-dark">Check now</strong> checks one
+      address straight away. It works in Standard mode too, because you asked for it.
+    </li>
+  </ul>
+
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
+    What a check records
+  </h3>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
+    Jura Trace downloads the file at the address, up to 50 MB, over your own connection and
+    reads it on this computer. Nothing is sent anywhere else. The first check records how
+    the image is now; later checks compare with the last successful one.
+  </p>
+
+  <ul class="space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-4 ml-4 list-disc">
+    <li>
+      <strong class="text-text-light dark:text-text-dark">Stripped:</strong> the image had
+      valid Content Credentials at the last check and has none now.
+    </li>
+    <li>
+      <strong class="text-text-light dark:text-text-dark">Changed:</strong> the Content
+      Credentials are different from the last check.
+    </li>
+    <li>
+      <strong class="text-text-light dark:text-text-dark">Content changed:</strong> the file
+      is different, but its Content Credentials are the same as before.
+    </li>
+    <li>
+      <strong class="text-text-light dark:text-text-dark">OK:</strong> no change since the
+      last check.
+    </li>
+    <li>
+      <strong class="text-text-light dark:text-text-dark">Error:</strong> the address could
+      not be checked. Jura Trace tries again at the next scheduled time.
+    </li>
+  </ul>
+
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Add a public URL where a signed asset of yours is published. Jura Trace re-fetches the
-    file on a schedule you choose and re-runs Content Credentials validation against it. If
-    the manifest is stripped or altered, the event is logged and surfaced in the audit trail.
-    All checking runs entirely on your device, with no cloud infrastructure involved.
+    Stripped and Changed are alerts. The Monitor item in the menu shows how many are waiting
+    for review, and the address shows them in its list. Choose Investigate, Resolve or
+    Dismiss on an alert to mark it reviewed. Alerts appear only in the app: there are no
+    system notifications. Scheduled checks are not added to Verify history or the Activity
+    record.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    Provenance breadcrumb
+    Watermarks
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Record where and when an asset was first published as part of its evidence trail. The
-    URL and date are stored locally as asset metadata and included in the PDF and ZIP
-    verification report. No network call is made.
+    If the image carries a watermark that this computer added, or one that its own Content
+    Credentials record, the check says so and names the file it is linked to. A watermark
+    is shown only when it matches a picture marked on this computer or the picture's own
+    Content Credentials. A missing watermark proves nothing, and a watermark never changes
+    an alert.
   </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">Not available in this release.</strong>
-      Watched Locations is hidden in this release. Protect can now add an invisible
-      watermark, and Verify can read one from a file you open, but the URL watcher does
-      not yet show watermark results. This section will return in a future release.
+      <strong class="text-text-light dark:text-text-dark">What it does not do.</strong>
+      Watched Locations checks only the addresses on your list. It is not a web search and
+      cannot find copies of your image anywhere else.
     </p>
   </div>
 </section>

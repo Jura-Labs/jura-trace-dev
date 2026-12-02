@@ -75,26 +75,20 @@ export const V1_SHOW_WATERMARK = true;
 
 
 /**
- * Watched Locations section on the Monitor tab (add-URL form, watchlist
- * rows, expanded events panel, AI-training notice, RIS roadmap callout).
+ * Watched Locations section on the Monitor tab (add form, list of watched
+ * image addresses, events per address, Check now) and the count of
+ * unreviewed credential alerts on the Monitor nav item.
  *
- * v1.0:  false  — hide the entire Watched Locations section. The feature
- *                 was originally a watermark-tracking surface built on
- *                 the old DWT-DCT-SVD mark. The v1.3.0 TrustMark mark
- *                 does not change this flag: the scheduler records a
- *                 watermark match per check, but nothing on Monitor
- *                 shows it yet.
- *                 The scheduler still ships and idles for Community tier
- *                 (Pro/Enterprise gate prevents accidental polling).
- *                 Backend (monitor_scheduler.rs, 4 IPC commands,
- *                 monitor_urls + monitor_events tables, 23 tests) stays
- *                 in tree behind the flag.
- * v1.1:  true   — re-enable via JTV-206, reframed as "C2PA Manifest
- *                 Integrity Monitor" (the scheduler's c2pa_stripped /
- *                 c2pa_changed events are already implemented) plus the
- *                 "first published at URL X on date Y" provenance
- *                 breadcrumb annotation field (Option 2 from the 5-persona
- *                 review 2026-05-23). Coordinates with JTV-197 audio/video
- *                 fingerprint URL check.
+ * v1.0 to v1.2: false. The section was hidden: the scheduler idled on
+ *         Community and nothing showed its results.
+ * v1.3.0: true (B4, BL-MON-001). The scheduler runs on every install,
+ *         in Enhanced network mode, only while the app is open. It fetches
+ *         each listed image address hourly, daily or weekly and records
+ *         when the image's Content Credentials are removed (c2pa_stripped)
+ *         or changed (c2pa_changed). Alerts are in the app only: the row
+ *         status and the nav count. Check now works in either mode. A
+ *         watermark match is shown only when it links to this computer's
+ *         register or the picture's own Content Credentials, never its ID.
+ *         It checks only the listed addresses; it is not a web search.
  */
-export const V1_SHOW_WATCHED_LOCATIONS = false;
+export const V1_SHOW_WATCHED_LOCATIONS = true;
