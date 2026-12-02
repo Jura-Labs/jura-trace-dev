@@ -98,9 +98,11 @@ If you skipped the first screen's sample, the empty **Verify** page has a
 2. Drop a photo onto the panel, or click it to choose a file.
 3. Wait for the result. A Standard check takes about 15 seconds.
 
-Jura Trace checks JPEG, PNG, TIFF, WebP, HEIC and AVIF images. It does not
-check video, audio or PDF files. The in-app **Help** page "Format Support"
-shows which checks run on each format.
+Jura Trace checks JPEG, PNG, TIFF, WebP, HEIC and AVIF images. It also reads
+PDF files, read only: it checks their structure, their recorded history and
+any Content Credentials, but the image checks do not run on them. It does not
+check video or audio files, or other documents. The in-app **Help** page
+"Format Support" shows which checks run on each format.
 
 You can also paste the address of an image on the web, in the **URL** tab.
 Jura Trace downloads that image and checks it on your computer.

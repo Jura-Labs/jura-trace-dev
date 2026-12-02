@@ -47,6 +47,15 @@
       coverage: 'partial',
       note: 'iPhone photos arrive as HEIC. HEIC and AVIF support ships inside the analysis engine on macOS, Windows and Linux, so nothing extra needs installing.',
     },
+    {
+      family: 'Documents',
+      formats: 'PDF',
+      protect: 'Not supported. Jura Trace does not sign or watermark PDF files.',
+      verify:
+        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials alone (see Document Mode on the How Analysis Works page).",
+      coverage: 'provenance-only',
+      note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
+    },
   ];
 
   const excludedRows: Row[] = [
@@ -54,7 +63,7 @@
       family: 'Camera video',
       formats: 'MP4, MOV',
       protect: 'Not supported',
-      verify: 'Not supported. Video files are left out of the Verify file picker. Jura Trace analyses still images only, and video analysis is not in the app.',
+      verify: 'Not supported. Video files are left out of the Verify file picker. The image checks run on still images only, and video analysis is not in the app.',
       coverage: 'none',
     },
     {
@@ -73,17 +82,10 @@
       coverage: 'none',
     },
     {
-      family: 'Documents',
-      formats: 'PDF',
+      family: 'Office and text documents',
+      formats: 'DOCX, DOC, ODT, RTF, EPUB, TXT, CSV, spreadsheets and presentations',
       protect: 'Not supported',
-      verify: 'Not offered in the Verify file picker, because the pixel-level checks need an image. The REST API and the jura command line accept a PDF and score it from its Content Credentials alone (see Document Scoring on the How Analysis Works page).',
-      coverage: 'none',
-    },
-    {
-      family: 'Office documents',
-      formats: 'DOCX, ODT, EPUB, TXT',
-      protect: 'Not supported',
-      verify: 'No detector path, so these are left out of the file picker.',
+      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only.',
       coverage: 'none',
     },
     {

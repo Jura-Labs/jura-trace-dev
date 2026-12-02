@@ -273,47 +273,61 @@
       EXIF is.
     </p>
 
-    <!-- Document scoring -->
-    <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight">
-      Document Scoring
+    <!-- Document mode (B5): the band rule is pinned by helpNumbers.test.ts -->
+    <h3 id="document-mode" class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight scroll-mt-20">
+      Document Mode (PDF)
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      PDFs and other documents cannot be put through pixel-level analysis. The
-      app does not accept them, but the REST API and the
-      <code class="font-mono text-xs">jura</code> command line do (see
+      A PDF is analysed read only, in single and bulk verify, the
+      <code class="font-mono text-xs">jura</code> command line and the REST API
+      (see
       <a href="/help/format-support" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Format Support</a>).
-      For documents the score comes from Content Credentials alone:
+      Jura Trace checks the file's structure and its recorded history, and reads
+      its Content Credentials if it has any. The image checks above do not run,
+      and images inside the PDF are not examined. Other document types, such as
+      DOCX, TXT and CSV, are refused.
     </p>
 
-    <div class="overflow-x-auto mb-6">
-      <table class="w-full text-sm border-collapse" aria-label="PDF document scoring rules">
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      A PDF gets no score. Its band comes from its Content Credentials alone,
+      and nothing else about the file moves it:
+    </p>
+
+    <div class="overflow-x-auto mb-4">
+      <table class="w-full text-sm border-collapse" aria-label="How the band is set for a PDF">
         <thead>
           <tr class="border-b border-border-light dark:border-border-dark">
-            <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Condition</th>
-            <th class="text-left py-2 font-medium text-text-light dark:text-quartz">Score</th>
+            <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Content Credentials</th>
+            <th class="text-left py-2 font-medium text-text-light dark:text-quartz">Band</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
-            <td class="py-2.5 pr-6 muted-help">Content Credentials declare AI generation</td>
-            <td class="py-2.5 tabular-nums text-cinnabar-dark dark:text-cinnabar-light font-medium">10%</td>
+            <td class="py-2.5 pr-6 muted-help">Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too</td>
+            <td class="py-2.5 text-cinnabar-dark dark:text-cinnabar-light font-medium">Low Trust</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 muted-help">Valid C2PA manifest present</td>
-            <td class="py-2.5 tabular-nums text-malachite-dark dark:text-malachite-light font-medium">82%</td>
+            <td class="py-2.5 pr-6 muted-help">Valid, from a signer on a C2PA trust list</td>
+            <td class="py-2.5 text-amber-dark dark:text-amber-light font-medium">Uncertain</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 muted-help">C2PA manifest present but invalid signature</td>
-            <td class="py-2.5 tabular-nums text-cinnabar-dark dark:text-cinnabar-light font-medium">25%</td>
-          </tr>
-          <tr>
-            <td class="py-2.5 pr-6 muted-help">No C2PA manifest (no analysis was possible)</td>
-            <td class="py-2.5 tabular-nums text-amber-dark dark:text-amber-light font-medium">50%</td>
+            <td class="py-2.5 pr-6 muted-help">Anything else: none, valid from a signer on no trust list, or could not be read</td>
+            <td class="py-2.5 text-flint-dark dark:text-flint-light font-medium">Inconclusive</td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      A declaration of AI generation, or credentials that fail validation, give
+      Low Trust even when the signer is on a trust list. A PDF never reaches High
+      Trust, and a signer on no trust list adds nothing. Signature fields in the
+      PDF are listed, but Jura Trace does not check the signature, so they do not
+      move the band. A PDF with more than one set of Content Credentials cannot be
+      read yet, and the result says so. Jura Trace is a C2PA Conformant Validator
+      for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
+    </p>
 
     <!-- Not legal proof callout -->
     <div
@@ -418,8 +432,9 @@
       <em>Active in modes</em> line. Their findings feed into the numeric trust
       score. A twelfth entry (Video Deepfake) is included for reference only: it is
       <strong class="text-text-light dark:text-quartz font-medium">not available in this release</strong>.
-      Jura Trace analyses still images only; video files are not supported in the
-      Verify pipeline. Below the automatic detectors, an amber-tinted panel
+      These detectors run on still images only. Video files are not supported in
+      the Verify pipeline, and PDFs take document mode (see
+      <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document Mode</a>). Below the automatic detectors, an amber-tinted panel
       lists the three
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:
       these are available in Expert View and can be triggered manually when the

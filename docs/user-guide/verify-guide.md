@@ -19,7 +19,7 @@ The VERIFY section of Jura Trace analyses a file and gives you a structured pict
 4. [Forensic signals](#forensic-signals)
 5. [C2PA provenance](#c2pa-provenance-in-verification)
 6. [Video and audio verification](#video-and-audio-verification)
-7. [Document verification](#document-verification)
+7. [PDF documents](#pdf-documents)
 8. [Exporting results](#exporting-results)
 9. [Investigate further](#investigate-further)
 10. [Limitations and honest disclaimers](#limitations-and-honest-disclaimers)
@@ -219,23 +219,35 @@ For audio files and the audio tracks in video files, Jura Trace reports codec, s
 
 ---
 
-## Document verification
+## PDF documents
 
-Jura Trace can analyse PDF files, but the analysis is more limited than for images or video.
+Jura Trace analyses PDF files read only, in a document mode. PDFs are accepted in single and bulk verify, the `jura` command line and the REST API. Other document types (DOCX, TXT, CSV, RTF, Office spreadsheets and presentations) are refused, and so are PDFs over 200 MB.
 
-**What runs on PDF files:**
-- C2PA credential check
-- Metadata analysis (title, author, creation date, software used)
-- Perceptual fingerprinting for duplicate detection
+**What runs on a PDF:**
+- A check of the file's structure.
+- Its recorded history: the software it names as its producer and creator, the dates it gives, whether it was saved more than once, whether it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.
+- Its Content Credentials, if it has any.
 
-**What does not run on PDF files:**
-- Image forensics (ELA, noise, copy-move, deepfake)
-- Watermark check
-- Regional analysis
+**What does not run on a PDF:**
+- The image checks (ELA, noise, copy-move, the AI checks, JPEG Ghost, CLIP and the others).
+- The watermark check.
+- Images inside the PDF are not examined.
 
-The trust score for a PDF reflects only the metadata and credential signals. If the PDF contains embedded images, those images are not extracted and analysed individually in the current version.
+**No score.** A PDF gets a band but no score. The band comes from its Content Credentials alone:
 
-> **Note**: Deeper document analysis — including embedded image forensics and text authenticity checking — is planned for a future release.
+| Content Credentials | Band |
+|---|---|
+| Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too | Low Trust |
+| Valid, from a signer on a C2PA trust list | Uncertain |
+| Anything else: none, valid from a signer on no trust list, or could not be read | Inconclusive |
+
+A PDF never reaches High Trust. A signer on no trust list adds nothing.
+
+**Limits:**
+- Signature fields in the PDF are listed, but Jura Trace does not check the signature.
+- A PDF with more than one set of Content Credentials cannot be read yet. The result says the credentials could not be read.
+- Jura Trace never signs or watermarks PDF files.
+- Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
 
 ---
 

@@ -258,7 +258,7 @@
           originally referred to face-swapped video but now broadly covers AI-generated
           images, video, and audio. Jura Trace's AI detection ensemble combines the GBM v4
           classifier with the UnivFD v10onnx probe to produce a continuous score from 0
-          to 1. Jura Trace analyses still images only.
+          to 1. The AI check runs on still images only.
         </dd>
       </div>
 
