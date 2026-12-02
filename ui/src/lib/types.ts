@@ -1181,6 +1181,13 @@ export interface BatchItem {
    * — e.g. after the lightweight batch session is restored from navigation.
    */
   overallTrust: number | null;
+  /**
+   * B5: a PDF in document mode has no score, only a band. Held next to
+   * `overallTrust` for the same reason: the row must still show it after
+   * the lightweight batch session is restored. Absent on older sessions.
+   */
+  documentMode?: boolean;
+  band?: VerdictBand | null;
   error: string | null;
   startedAt: number | null;
   finishedAt: number | null;

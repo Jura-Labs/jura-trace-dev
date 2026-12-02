@@ -98,6 +98,10 @@ export interface BatchListCacheItem {
   status: 'done' | 'error';
   /** Overall trust (0–1) for done items, or null. */
   overallTrust: number | null;
+  /** B5: true for a PDF in document mode, which shows a band and no score. */
+  documentMode?: boolean;
+  /** The verdict band, kept so a document-mode row can show it after restore. */
+  band?: import('../types').VerdictBand | null;
   error: string | null;
   startedAt: number | null;
   finishedAt: number | null;

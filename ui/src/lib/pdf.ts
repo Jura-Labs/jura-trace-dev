@@ -26,6 +26,12 @@ import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
 import { NO_CREDENTIALS_NOTE, scoreCapLines, trustSourceLine } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
+import {
+  DOCUMENT_MODE_HEADLINE,
+  PDF_CONFORMANCE_NOTE,
+  documentReportSection,
+  isDocumentMode,
+} from './documentMode';
 
 /**
  * Resolve the expected detector IDs for a given mode and content-type string.
@@ -233,6 +239,20 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     const lines = doc.splitTextToSize(text, CONTENT_WIDTH);
     doc.text(lines, MARGIN, y);
     y += lines.length * (fontSize * 0.4) + 2;
+  }
+
+  /** A label and a value that may wrap, for rows that can be long. */
+  function wrappedRowEarly(labelText: string, valueText: string) {
+    checkPage(LINE_HEIGHT + 1);
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    const labelLines = doc.splitTextToSize(labelText, 43);
+    doc.text(labelLines, MARGIN, y);
+    doc.setFontSize(9);
+    doc.setTextColor(40);
+    const valLines = doc.splitTextToSize(valueText, CONTENT_WIDTH - 45);
+    doc.text(valLines, MARGIN + 45, y);
+    y += Math.max(LINE_HEIGHT, Math.max(labelLines.length, valLines.length) * 4 + 1);
   }
 
   /** Render the four-column header for a signal score table. */
@@ -551,7 +571,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   const trustPercent = Math.round(result.overallTrust * 100);
   row('File', meta.fileName);
   row('File Size', formatBytes(meta.fileSize));
-  row('Trust Score', `${trustPercent}% (${trustLevelLabel(result)})`);
+  // B5: a PDF has no score. Its band comes from Content Credentials only.
+  const documentMode = isDocumentMode(result);
+  if (documentMode) {
+    row('Result', `${DOCUMENT_MODE_HEADLINE}, ${trustLevelLabel(result)}. No score.`);
+  } else {
+    row('Trust Score', `${trustPercent}% (${trustLevelLabel(result)})`);
+  }
   row('Source Type', result.sourceType);
   row('Content Type', result.contentType);
   if (result.aiGenerator) {
@@ -563,6 +589,20 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   }
 
   y += SECTION_GAP;
+
+  // ── Document provenance (B5 document mode) ─────────────────
+  // What a PDF records about itself, what document mode checked, and the
+  // scope of the conformance listing. No score.
+  const docSection = documentReportSection(result);
+  if (docSection) {
+    heading(docSection.heading);
+    paragraph(docSection.sentence);
+    if (docSection.readError) paragraph(docSection.readError);
+    for (const r of docSection.rows) wrappedRowEarly(r.label, r.value);
+    if (docSection.producerNote) paragraph(docSection.producerNote, 7);
+    paragraph(docSection.conformanceNote, 7);
+    y += SECTION_GAP;
+  }
 
   // ── Partial Analysis Notice (Niamh fix, 2026-05-12) ─────────
   // When fewer detectors ran than expected for this mode + content-type,
@@ -583,8 +623,11 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   const expectedCount = expectedIdsForNotice.length;
   const actualCount = (result.detectorsRun ?? []).filter((id) => !outOfScope(id)).length;
   const failedNote = failedDetectorsNote(result.failedDetectors);
+  // A PDF expects only the credential read, and a read error is reported in
+  // the Document provenance section, so document mode never shows this
+  // notice for a missing detector.
   const isPartialAnalysis =
-    (expectedCount > 0 && actualCount < expectedCount) || failedNote !== null;
+    (!documentMode && expectedCount > 0 && actualCount < expectedCount) || failedNote !== null;
   const noticeModeLabel =
     (result.mode ?? 'standard') === 'archival' || (result.mode ?? 'standard') === 'deep'
       ? 'Deep' : 'Standard';
@@ -981,12 +1024,17 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       }
     }
 
+  } else if (result.c2paReadError) {
+    // B5: the credentials could not be read, so this report cannot say
+    // whether the file has any.
+    paragraph(result.c2paReadError);
   } else {
     paragraph(
       'No C2PA provenance manifest found in this file.' +
         (result.contentType === 'image' ? ` ${NO_CREDENTIALS_NOTE}` : '')
     );
   }
+  if (documentMode) paragraph(PDF_CONFORMANCE_NOTE, 7);
   y += SECTION_GAP;
 
   // ── EXIF Analysis ───────────────────────────────────────────
@@ -1541,7 +1589,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       citationKey: 'exifAnomaly',
     },
     {
-      text: 'C2PA Provenance: Verifies cryptographically signed provenance manifests embedded in the file, following the Coalition for Content Provenance and Authenticity specification.',
+      text:
+        'C2PA Provenance: Verifies cryptographically signed provenance manifests embedded in the file, following the Coalition for Content Provenance and Authenticity specification.' +
+        (documentMode ? ` ${PDF_CONFORMANCE_NOTE}` : ''),
       citationKey: 'c2pa',
     },
     {
@@ -1552,7 +1602,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   for (const entry of methodologyEntries) {
     paragraph(entry.text, 7);
     if (entry.citationKey) {
-      const cit = DETECTOR_CITATIONS[entry.citationKey];
+      const baseCit = DETECTOR_CITATIONS[entry.citationKey];
+      // For a PDF the specification is cited as the reference read, not as
+      // something the file or the tool conforms to.
+      const cit =
+        baseCit && documentMode && entry.citationKey === 'c2pa'
+          ? { ...baseCit, prefix: 'Specification' }
+          : baseCit;
       if (cit) {
         checkPage(5);
         doc.setFontSize(6.5);

@@ -10,9 +10,9 @@
  * not produce signed output we cannot claim is conformant.
  *
  * Verify keeps a wider image set (HEIC / HEIF / AVIF included) because
- * forensic analysis runs without signing. PDF + video dropped from both
- * surfaces for v1.0 (PDF deferred to v1.1; video + audio deferred to
- * v1.0.1 per project_v1_video_audio_drop).
+ * forensic analysis runs without signing. Video + audio dropped from both
+ * surfaces (deferred per project_v1_video_audio_drop). PDF is on Verify
+ * only, as read only document mode (B5); Protect never lists it.
  *
  * The 2026-04-28 format-support truth-grid (JTV-105) earlier excluded
  * formats with no detector path; that exclusion list is unchanged:
@@ -36,9 +36,6 @@ const PROHIBITED_FOR_V1_0 = [
   'wav', 'mp3', 'flac', 'ogg', 'aac', 'm4a',
   // 3D — no detector path
   'stl', 'obj', 'gltf', 'glb',
-  // Dropped from BOTH surfaces in v1.0:
-  // PDF deferred to v1.1 (Generator-track audit narrowed scope)
-  'pdf',
   // Video deferred to v1.0.1 per project_v1_video_audio_drop
   'mp4', 'mov',
 ];
@@ -53,11 +50,15 @@ const REQUIRED_VERIFY_V1_0 = [
   // C2PA validator conformance.
   'jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp',
   'heic', 'heif', 'avif',
+  // B5: PDFs are read in document mode (bulk verify uses this list).
+  'pdf',
 ];
 
 const PROHIBITED_FOR_PROTECT_V1_0 = [
   // Signable by c2pa-rs but outside our Validator-conformant scope.
   'heic', 'heif', 'avif', 'bmp',
+  // B5: Jura Trace does not sign or watermark PDF files.
+  'pdf',
 ];
 
 const flatten = (

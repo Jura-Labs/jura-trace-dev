@@ -17,7 +17,17 @@
     runNprOnDemand, runShadowConsistencyOnDemand, runSpliceBoundaryOnDemand,
     findCatalogueMatches, getWatermarkThumbnail,
   } from '$lib/api';
-  import { getTrustLevel, verdictTrustLevel, formatFileSize, formatDuration } from '$lib/types';
+  import { getTrustLevel, verdictTrustLevel, trustLevelLabel, formatFileSize, formatDuration } from '$lib/types';
+  import {
+    DOCUMENT_MODE_HEADLINE,
+    DOCUMENT_MODE_SENTENCE,
+    PDF_CONFORMANCE_NOTE,
+    PDF_PANEL_SCOPE_NOTE,
+    PDF_PRODUCER_NOTE,
+    bandLabel,
+    isDocumentMode,
+    pdfProvenanceRows,
+  } from '$lib/documentMode';
   import type {
     VerificationResult, SidecarHealth, VerifyMode, LicenceTier,
     AnomalyFinding, InputQualityAssessment, ManifestInfo,
@@ -322,6 +332,11 @@
   // ── Derived ────────────────────────────────────────────────────────
 
   const rawTrustLevel = $derived(result ? getTrustLevel(result.overallTrust) : null);
+
+  // B5 document mode: a PDF. The band comes from Content Credentials only,
+  // there is no score, and the image checks did not run, so the ring, the
+  // Integrity and AI cards and the image-only panels are not shown.
+  const documentMode = $derived(isDocumentMode(result));
 
   // A deepfake verdict only counts when AI detection was not suppressed for
   // the content type. On a screenshot or document the backend already leaves
@@ -1220,6 +1235,8 @@
   // Auto-expand the card with findings when result arrives
   $effect(() => {
     if (!result) { openCard = null; return; }
+    // A PDF shows only the provenance card, so open it.
+    if (documentMode) { openCard = 'provenance'; return; }
     if (integrityFindings > 0) { openCard = 'integrity'; return; }
     if (provenanceFindings > 0) { openCard = 'provenance'; return; }
     if (aiFindings > 0) { openCard = 'ai'; return; }
@@ -1248,7 +1265,7 @@
     const lower = message.toLowerCase();
     if (lower.includes('unsupported') || lower.includes('format') || lower.includes('mime')) {
       errorType = 'format';
-      error = 'Unsupported file format. Jura Trace supports JPEG, PNG, TIFF, WebP, HEIC and AVIF. Video and PDF are not supported yet.';
+      error = `Unsupported file format. Jura Trace supports ${SUPPORTED_FORMATS_LABEL}. Video and audio are not supported yet.`;
     } else if (lower.includes('sidecar') || lower.includes('connection refused')) {
       errorType = 'sidecar';
       error = 'The Analysis Engine is not running. Core checks are still available.';
@@ -1447,6 +1464,8 @@
           status: ci.status as BatchItemStatus,
           result: null,
           overallTrust: ci.overallTrust,
+          documentMode: ci.documentMode ?? false,
+          band: ci.band ?? null,
           error: ci.error,
           startedAt: ci.startedAt,
           finishedAt: ci.finishedAt,
@@ -1483,7 +1502,7 @@
     error =
       `"${name}" is not a format Jura Trace can verify. ` +
       `Supported formats are ${SUPPORTED_FORMATS_LABEL}. ` +
-      'Video, audio and PDF are not supported yet.';
+      'Video and audio are not supported yet.';
   }
 
   // ── Drag and drop ─────────────────────────────────────────────────
@@ -1862,7 +1881,15 @@
     batchDragOver = false;
     const files = e.dataTransfer?.files;
     if (!files?.length) return;
-    addBatchFiles(Array.from(files).map(f => ({ filePath: (f as any).path || f.name, fileName: f.name })));
+    // Same gate as the picker and the single drops: a file Jura Trace says
+    // it does not verify never enters the queue.
+    const all = Array.from(files);
+    const supported = all.filter(f => isSupportedFile(f.name));
+    const rejected = all.find(f => !isSupportedFile(f.name));
+    if (rejected) rejectUnsupported(rejected.name);
+    if (supported.length) {
+      addBatchFiles(supported.map(f => ({ filePath: (f as any).path || f.name, fileName: f.name })));
+    }
   }
 
   async function handleBatchBrowse() {
@@ -1879,7 +1906,10 @@
       try {
         const res = await verifyFile(item.filePath, verifyMode);
         noteCheckResult(res);
-        batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'done' as BatchItemStatus, result: res, overallTrust: res.overallTrust, finishedAt: Date.now() } : i);
+        batchItems = batchItems.map(i => i.id === item.id ? {
+          ...i, status: 'done' as BatchItemStatus, result: res, overallTrust: res.overallTrust,
+          documentMode: isDocumentMode(res), band: res.verdict?.band ?? null, finishedAt: Date.now(),
+        } : i);
       } catch (err: any) {
         batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'error' as BatchItemStatus, error: err?.message ?? 'Unknown error', finishedAt: Date.now() } : i);
       }
@@ -1904,6 +1934,8 @@
         filePath: i.filePath,
         status: i.status as 'done' | 'error',
         overallTrust: i.overallTrust,
+        documentMode: i.documentMode ?? false,
+        band: i.band ?? null,
         error: i.error,
         startedAt: i.startedAt,
         finishedAt: i.finishedAt,
@@ -1974,8 +2006,12 @@
     const csvHeaders = 'Filename,Verdict,Trust Score,Mode,Date\n';
     const csvRows = completed.map(item => {
       const r = item.result!;
-      const verdict = r.deepfakeResult?.verdictLevel ?? (r.overallTrust >= 0.7 ? 'authentic' : r.overallTrust >= 0.4 ? 'inconclusive' : 'synthetic');
-      const trust = Math.round(r.overallTrust * 100);
+      // B5: a PDF has no score and no AI verdict, only its band.
+      const docMode = isDocumentMode(r);
+      const verdict = docMode
+        ? `document mode, ${trustLevelLabel(r).toLowerCase()}`
+        : r.deepfakeResult?.verdictLevel ?? (r.overallTrust >= 0.7 ? 'authentic' : r.overallTrust >= 0.4 ? 'inconclusive' : 'synthetic');
+      const trust = docMode ? '' : Math.round(r.overallTrust * 100);
       const mode = (r as any).mode ?? verifyMode;
       const date = item.finishedAt ? new Date(item.finishedAt).toISOString().slice(0, 10) : dateStr;
       const name = item.fileName.replace(/"/g, '""');
@@ -2383,7 +2419,7 @@
                 </svg>
                 <p class="text-obsidian dark:text-quartz font-medium">Drop a file to verify</p>
                 <p class="text-xs muted-help">or click to browse</p>
-                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF</p>
+                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
                 <p class="text-xs muted-help mt-2">
                   Detection accuracy varies by image type and source device. For high-stakes or
                   evidentiary work, read
@@ -2469,7 +2505,7 @@
               </svg>
               <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to verify</p>
               <p class="text-xs muted-help">or click to browse (files are queued for sequential verification)</p>
-              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF</p>
+              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
             </div>
           </button>
 
@@ -2545,6 +2581,8 @@
                           <span class="w-3 h-3 border-2 border-lapis-light border-t-transparent rounded-full motion-safe:animate-spin" role="status" aria-label="Verifying"></span>
                           <span class="text-lapis dark:text-lapis-light">Running</span>
                         </span>
+                      {:else if item.status === 'done' && item.documentMode}
+                        <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">Document mode</span>
                       {:else if item.status === 'done'}
                         {@const lv = getTrustLevel(item.overallTrust ?? 0)}
                         <span class="font-medium px-1.5 py-0.5 rounded
@@ -2556,7 +2594,12 @@
                       {/if}
                     </span>
                     <span class="text-xs tabular-nums self-center">
-                      {#if item.status === 'done' && item.overallTrust !== null}
+                      {#if item.status === 'done' && item.documentMode}
+                        <!-- B5: no score for a PDF, the band only. -->
+                        <span class="{item.band === 'trusted' ? 'text-malachite-dark dark:text-malachite-light' : item.band === 'uncertain' ? 'text-amber-dark dark:text-amber-light' : item.band === 'untrusted' ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}" data-testid="batch-document-band">
+                          {bandLabel(item.band)}
+                        </span>
+                      {:else if item.status === 'done' && item.overallTrust !== null}
                         {@const lv = getTrustLevel(item.overallTrust)}
                         <span class="{lv === 'high' ? 'text-malachite-dark dark:text-malachite-light' : lv === 'medium' ? 'text-amber-dark dark:text-amber-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
                           {Math.round(item.overallTrust * 100)}%
@@ -2585,7 +2628,12 @@
                   <!-- Expanded result row -->
                   {#if expandedBatchId === item.id}
                     <div class="px-4 py-3 border-t border-border-light dark:border-border-dark/40 bg-gray-50 dark:bg-obsidian/50 text-xs space-y-2">
-                      {#if item.result}
+                      {#if item.result && item.documentMode}
+                        <p class="text-flint-dark dark:text-flint-light">{DOCUMENT_MODE_SENTENCE}</p>
+                        {#if item.result.c2paReadError}
+                          <p class="text-flint-dark dark:text-flint-light">{item.result.c2paReadError}</p>
+                        {/if}
+                      {:else if item.result}
                         <p class="text-flint-dark dark:text-flint-light">
                           Detectors:
                           {[item.result.exifAnalysis, item.result.elaResult, item.result.noiseResult, item.result.copyMoveResult, item.result.deepfakeResult].filter(Boolean).length} ran
@@ -2756,13 +2804,18 @@
               <line x1="9" y1="21" x2="9" y2="9" />
             </svg>
             <p class="text-[11px] muted-help leading-tight">
-              Preview unavailable for this codec.<br />Analysis still ran.
+              {#if documentMode}
+                No preview for PDF files.
+              {:else}
+                Preview unavailable for this codec.<br />Analysis still ran.
+              {/if}
             </p>
           </div>
         {/if}
 
-        <!-- Trust ring -->
-        <div class="flex-shrink-0 relative w-[110px] h-[110px]" role="img" aria-label="Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'pending'}.">
+        <!-- Trust ring. Not shown in document mode: a PDF has no score. -->
+        {#if !documentMode}
+        <div class="flex-shrink-0 relative w-[110px] h-[110px]" data-testid="score-ring" role="img" aria-label="Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'pending'}.">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9"/>
             <circle
@@ -2784,6 +2837,7 @@
             <span class="font-serif text-2xl leading-none {trustColorClass()}">{trustScorePercent}<span class="text-sm">%</span></span>
           </div>
         </div>
+        {/if}
 
         <!-- Screen-reader live summary: announces the complete settled result
              once, after the reveal animation completes (or immediately under
@@ -2800,7 +2854,11 @@
           aria-atomic="true"
         >
           {#if scoreRevealVisible && result}
-            Verification complete. Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'unknown'}. {detectorsRun()} of {detectorsAvailable()} detectors ran.
+            {#if documentMode}
+              Verification complete. {DOCUMENT_MODE_HEADLINE}. Verdict: {trustLevelLabel(result)}. No score.
+            {:else}
+              Verification complete. Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'unknown'}. {detectorsRun()} of {detectorsAvailable()} detectors ran.
+            {/if}
           {/if}
         </div>
 
@@ -2813,6 +2871,16 @@
           class="flex-1 min-w-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-out"
           style="opacity: {scoreRevealVisible ? 1 : 0}"
         >
+          {#if documentMode}
+            <!-- B5 document mode: no score, the band from Content Credentials. -->
+            <div class="flex items-center gap-2 mb-1 flex-wrap">
+              <h2 class="font-serif text-xl text-obsidian dark:text-quartz" data-testid="document-mode-headline">{DOCUMENT_MODE_HEADLINE}</h2>
+              <span class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-full border {verdictBadgeClass()}" data-testid="document-mode-band">
+                {trustLevelLabel(result)}
+              </span>
+            </div>
+            <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="document-mode-sentence">{DOCUMENT_MODE_SENTENCE}</p>
+          {:else}
           <div class="flex items-center gap-2 mb-1 flex-wrap">
             <h2 class="font-serif text-xl text-obsidian dark:text-quartz">{trustLabelText()}</h2>
             {#if trustLevel()}
@@ -2838,6 +2906,7 @@
           >
             How this score is calculated
           </a>
+          {/if}
 
           <!-- Reliance note (JTV-208). Always shown with the verdict and never
                dismissible: it used to be a first-run card above the input panel
@@ -2865,11 +2934,11 @@
             </div>
           {/if}
 
-          {#if verdictBasis()}
+          {#if !documentMode && verdictBasis()}
             <p class="text-xs text-obsidian/80 dark:text-quartz/80 mb-2" data-testid="verdict-basis">{verdictBasis()}</p>
           {/if}
 
-          {#if capLines().length > 0}
+          {#if !documentMode && capLines().length > 0}
             <!-- v1.3.0 A5 (BL-UX-007): information, not a warning colour. -->
             <div class="text-xs text-obsidian/80 dark:text-quartz/80 mb-2 space-y-0.5" data-testid="score-caps">
               {#if capLead()}<p class="font-medium">{capLead()}</p>{/if}
@@ -2881,7 +2950,14 @@
             {fileName}{#if imageDimensions()} · {imageDimensions()}{/if}
           </p>
 
-          {#if isDegradedRun()}
+          {#if documentMode}
+            {#if result.c2paReadError}
+              <!-- B5: the backend's read error, ready to show. -->
+              <p role="status" class="mb-3 px-3 py-2 rounded-lg border border-flint/30 bg-flint/5 text-xs text-obsidian/90 dark:text-quartz/90 leading-relaxed" data-testid="c2pa-read-error">
+                {result.c2paReadError}
+              </p>
+            {/if}
+          {:else if isDegradedRun()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
               <strong class="text-text-light dark:text-quartz">Partial check only.</strong>
               Based on C2PA and EXIF checks only. The Analysis Engine was not running during this verification, so the forensic and AI detection checks did not run. Treat this as a partial check.
@@ -2958,6 +3034,7 @@
 
           <!-- Breakdown row -->
           <div class="flex items-center gap-4 flex-wrap border-t border-border-light dark:border-border-dark/60 pt-3" role="list" aria-label="Verification summary">
+            {#if !documentMode}
             <div role="listitem" class="flex flex-col gap-0.5">
               <span class="text-[10px] {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'} uppercase tracking-wider">
                 Detectors run{insufficientSignal() ? ' (partial)' : ''}
@@ -2981,6 +3058,7 @@
               </div>
             {/if}
             <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
+            {/if}
             <div role="listitem" class="flex flex-col gap-0.5">
               <span class="text-[10px] section-label uppercase tracking-wider">Content Credentials</span>
               <!--
@@ -3011,7 +3089,8 @@
               >
                 {result.c2paValid === true
                   ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
-                  : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT : 'Not attached'}
+                  : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
+                  : result.c2paReadError ? 'Could not be read' : 'Not attached'}
               </span>
             </div>
           </div>
@@ -3027,7 +3106,7 @@
          Inconclusive / insufficient-signal states are excluded: the existing
          insufficient-signal banner inside the trust card already handles that
          state and duplicating it would add noise. -->
-    {#if !insufficientSignal() && trustLevel() && trustLevel() !== 'inconclusive'}
+    {#if !documentMode && !insufficientSignal() && trustLevel() && trustLevel() !== 'inconclusive'}
       <div
         class="mb-4 px-4 py-3 rounded-xl border
                {trustLevel() === 'high'
@@ -3080,6 +3159,8 @@
     {/if}
 
     <!-- ── 2. Signal Map Strip ────────────────────────────────────── -->
+    <!-- Image detectors only, so not shown in document mode. -->
+    {#if !documentMode}
     <section aria-label="Signal overview, all detectors at a glance" class="mb-5">
       <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
         <p class="text-[10px] section-label uppercase tracking-widest mb-3">Signal Map: select any detector to jump to its detail below</p>
@@ -3159,6 +3240,7 @@
         </div>
       </div>
     </section>
+    {/if}
 
     <!-- ── 3. Four Forensic Question Cards ────────────────────────── -->
     <section aria-label="Forensic analysis by question" class="space-y-2 mb-5">
@@ -3656,9 +3738,21 @@
                       <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
                         Content Credential unavailable or invalid. The record may have been altered.
                       </p>
+                    {:else if result.c2paReadError}
+                      <!-- B5: unread is not the same as absent. -->
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
+                        {result.c2paReadError}
+                      </p>
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
                         No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
+                      </p>
+                    {/if}
+
+                    {#if documentMode}
+                      <!-- B5: the conformance listing does not cover PDF. -->
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-conformance-note">
+                        {PDF_CONFORMANCE_NOTE}
                       </p>
                     {/if}
 
@@ -4241,69 +4335,44 @@
                 />
               {/if}
 
-              <!-- PDF Provenance -->
+              <!-- PDF Provenance (B5). The rows come from the fields, not the
+                   backend's summary string, so the wording follows the copy
+                   rules in $lib/documentMode: Producer is what the file says
+                   made it, and a signature field has not been checked. -->
               {#if result.pdfProvenance}
                 {@const pdf = result.pdfProvenance}
-                <li class="px-5 py-4">
+                <li class="px-5 py-4" data-testid="pdf-provenance">
                   <div class="flex items-start gap-3">
                     <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-lapis dark:text-lapis-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                     </svg>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 mb-2 flex-wrap">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">PDF Provenance</span>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-lapis/15 text-lapis-dark dark:text-lapis-light border border-lapis/30">Origin metadata only</span>
+                        <span class="text-sm font-medium text-obsidian dark:text-quartz">What the PDF records about itself</span>
                         {#if pdf.hasDigitalSignature}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">Digitally Signed</span>
-                        {/if}
-                        {#if pdf.isPdfA}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">PDF/A</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Signature field</span>
                         {/if}
                         {#if pdf.hasIncrementalSaves}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Incremental Saves</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Saved more than once</span>
                         {/if}
                         {#if pdf.hasRedactionAnnotations}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redactions</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
                         {/if}
                       </div>
-                      <p class="text-[11px] text-flint-dark dark:text-flint-light italic mb-1.5" data-testid="pdf-scope-note">
-                        Origin metadata only. Image manipulation detection is not available for PDF files.
+                      <p class="text-[11px] text-flint-dark dark:text-flint-light italic mb-2" data-testid="pdf-scope-note">
+                        {PDF_PANEL_SCOPE_NOTE}
                       </p>
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-2">{pdf.summary}</p>
-                      <dl class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-                        {#if pdf.producer}
+                      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+                        {#each pdfProvenanceRows(pdf) as row (row.label)}
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Producer</dt>
-                            <dd class="text-obsidian dark:text-quartz">{pdf.producer}</dd>
+                            <dt class="text-[10px] section-label uppercase tracking-wider">{row.label}</dt>
+                            <dd class="text-obsidian dark:text-quartz break-words">{row.value}</dd>
                           </div>
-                        {/if}
-                        {#if pdf.creator}
-                          <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Creator</dt>
-                            <dd class="text-obsidian dark:text-quartz">{pdf.creator}</dd>
-                          </div>
-                        {/if}
-                        {#if pdf.creationDate}
-                          <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Created</dt>
-                            <dd class="text-obsidian dark:text-quartz">{pdf.creationDate}</dd>
-                          </div>
-                        {/if}
-                        {#if pdf.modDate}
-                          <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Modified</dt>
-                            <dd class="text-obsidian dark:text-quartz">{pdf.modDate}</dd>
-                          </div>
-                        {/if}
-                        <div>
-                          <dt class="text-[10px] section-label uppercase tracking-wider">Pages</dt>
-                          <dd class="text-obsidian dark:text-quartz tabular-nums">{pdf.pageCount}</dd>
-                        </div>
-                        <div>
-                          <dt class="text-[10px] section-label uppercase tracking-wider">PDF Version</dt>
-                          <dd class="text-obsidian dark:text-quartz font-mono">{pdf.pdfVersion}</dd>
-                        </div>
+                        {/each}
                       </dl>
+                      {#if pdf.producer || pdf.creator}
+                        <p class="text-[11px] text-flint-dark dark:text-flint-light mt-2">{PDF_PRODUCER_NOTE}</p>
+                      {/if}
                     </div>
                   </div>
                 </li>
@@ -4323,6 +4392,9 @@
         {/if}
       </div>
 
+      <!-- Cards 2 and 3 are image checks; document mode does not show them,
+           or the on-demand footer inside card 2. -->
+      {#if !documentMode}
       <!-- Card 2: Is the content intact? -->
       <div
         id="card-integrity"
@@ -5214,9 +5286,11 @@
           </div>
         {/if}
       </div>
+      {/if}
     </section>
 
     <!-- ── Signal Agreement Table ────────────────────────────────────── -->
+    {#if !documentMode}
     <section class="mb-4" aria-label="Signal agreement across all detectors">
       <details class="group bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl overflow-hidden">
         <summary class="list-none flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-white/[0.02] transition-colors min-h-[56px]
@@ -5233,12 +5307,15 @@
         </div>
       </details>
     </section>
+    {/if}
 
     <!-- ── Catalogue check (on-demand, non-scoring) ─────────────────
          Strictly informational: does not affect overallTrust or any
          detector result.  Placed outside the forensic-question card
          stack so the non-scoring status is unambiguous.
          role="note" signals supplementary information to screen readers. -->
+    <!-- Compares image fingerprints, so not shown in document mode. -->
+    {#if !documentMode}
     <section
       class="mb-4 bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl overflow-hidden"
       role="note"
@@ -5364,6 +5441,7 @@
         {/if}
       </div>
     </section>
+    {/if}
 
     <!-- ── Actions footer ──────────────────────────────────────────── -->
     <div class="flex items-center gap-3 flex-wrap bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">

@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { test, expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+/**
+ * B5 document mode: a PDF on Verify, in bulk verify and on Protect.
+ *
+ * DOM assertions only. No screenshots, and no snapshot baselines.
+ *
+ * The result is injected through the dev-only `__juraSetVerifyResult` hook,
+ * the same mocked-IPC pattern the card specs use. The backend contract (B5
+ * part 1): every PDF carries `verdict.ceilingApplied === 'documentMode'`,
+ * the band comes from Content Credentials only, and `c2paReadError` is a
+ * ready-to-show string when the credentials could not be read.
+ */
+
+const SENTENCE =
+  'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
+  'The image checks did not run, and images inside the PDF were not examined.';
+const CONFORMANCE_NOTE =
+  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.';
+const READ_ERROR =
+  'Content Credentials could not be read from this PDF, so this result cannot say whether it has any.';
+
+function pdfResult(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    mode: 'standard',
+    sourceType: 'file',
+    contentType: 'document',
+    overallTrust: 0.5,
+    metadataFlags: [],
+    elaResult: null,
+    noiseResult: null,
+    copyMoveResult: null,
+    jpegGhostResult: null,
+    segmentedElaResult: null,
+    colourTemperatureResult: null,
+    shadowConsistencyResult: null,
+    spliceBoundaryResult: null,
+    nprResult: null,
+    dctAnalysisResult: null,
+    fourierAnalysisResult: null,
+    deepfakeResult: null,
+    clipResult: null,
+    exifAnalysis: null,
+    c2paManifest: null,
+    c2paValid: null,
+    watermarkCheck: null,
+    aiGenerator: null,
+    inputQuality: null,
+    contentTypeResult: null,
+    filenameAnalysis: null,
+    imageMetadata: null,
+    detectorsRun: ['c2pa'],
+    verdict: {
+      band: 'inconclusive',
+      score: 0.5,
+      ceilingApplied: 'documentMode',
+      bandBoundaries: { trusted: 0.7, uncertain: 0.4 },
+    },
+    pdfProvenance: {
+      producer: 'Example PDF Library 15.0',
+      creator: 'Example Writer',
+      creationDate: 'D:20261201120000Z',
+      modDate: null,
+      pageCount: 4,
+      hasDigitalSignature: true,
+      hasIncrementalSaves: true,
+      hasRedactionAnnotations: false,
+      pdfVersion: '1.7',
+      isPdfA: true,
+      embeddedFontCount: 2,
+      summary: 'Produced by: Example PDF Library 15.0. PDF/A archival compliance declared.',
+    },
+    ...over,
+  };
+}
+
+async function onboarded(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('jura-onboarded', 'true');
+    localStorage.setItem('jura-setup-complete', 'true');
+    localStorage.setItem('jura-verify-intro-dismissed', 'true');
+  });
+}
+
+async function injectResult(page: Page, result: Record<string, unknown>) {
+  await page.goto('/verify');
+  await page.waitForSelector('h1');
+  await page.waitForFunction(() => !!(window as any).__juraSetVerifyResult, { timeout: 5000 });
+  await page.evaluate((r) => (window as any).__juraSetVerifyResult(r), result);
+  await page.getByTestId('document-mode-headline').waitFor({ state: 'visible', timeout: 8000 });
+}
+
+/** Dispatch a drop of small files with these names on the element. */
+async function dropFiles(target: Locator, names: string[]) {
+  const dataTransfer = await target.page().evaluateHandle((names) => {
+    const dt = new DataTransfer();
+    for (const n of names) dt.items.add(new File(['x'], n));
+    return dt;
+  }, names);
+  await target.dispatchEvent('drop', { dataTransfer });
+}
+
+test.describe('Verify, document mode', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await onboarded(page);
+  });
+
+  test('shows the headline, the sentence and the band, and no score ring', async ({ page }) => {
+    await injectResult(page, pdfResult());
+
+    await expect(page.getByTestId('document-mode-headline')).toHaveText('Document mode');
+    await expect(page.getByTestId('document-mode-sentence')).toHaveText(SENTENCE);
+    await expect(page.getByTestId('document-mode-band')).toHaveText('Inconclusive');
+
+    await expect(page.getByTestId('score-ring')).toHaveCount(0);
+    await expect(page.getByText('How this score is calculated')).toHaveCount(0);
+    await expect(page.getByText('Detectors run')).toHaveCount(0);
+  });
+
+  test('hides the Integrity and AI cards, the on-demand tools and the image-only panels', async ({ page }) => {
+    await injectResult(page, pdfResult());
+
+    await expect(page.locator('#card-integrity')).toHaveCount(0);
+    await expect(page.locator('#card-ai')).toHaveCount(0);
+    await expect(page.getByText('Is the content intact?')).toHaveCount(0);
+    await expect(page.getByText('Is this AI-generated?')).toHaveCount(0);
+    await expect(page.getByText('Further investigation')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Run NPR|Run Shadow|Run Splice/ })).toHaveCount(0);
+    await expect(page.getByLabel('Signal overview, all detectors at a glance')).toHaveCount(0);
+    await expect(page.getByText('Catalogue Check')).toHaveCount(0);
+
+    // The provenance card stays, and opens by itself.
+    await expect(page.locator('#card-provenance-body')).toBeVisible();
+  });
+
+  test('shows the conformance note and makes no other conformance claim', async ({ page }) => {
+    await injectResult(page, pdfResult());
+
+    await expect(page.getByTestId('pdf-conformance-note')).toHaveText(CONFORMANCE_NOTE);
+    // The only "Conformant" anywhere on the result is the note that says the
+    // listing does not cover PDF.
+    await expect(page.getByText(/Conformant/)).toHaveCount(1);
+    await expect(page.getByText(/Validator-Conformant|Conforming Products/)).toHaveCount(0);
+  });
+
+  test('the PDF panel words Producer as what the file states and says the signature is unchecked', async ({ page }) => {
+    await injectResult(page, pdfResult());
+
+    const panel = page.getByTestId('pdf-provenance');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('Producer, as the file states');
+    await expect(panel).toContainText('Example PDF Library 15.0');
+    await expect(panel).toContainText('Jura Trace has not checked this signature.');
+    await expect(panel).not.toContainText('Digitally Signed');
+    await expect(panel).not.toContainText('Origin metadata only');
+    await expect(panel).not.toContainText(/compliance|compliant/i);
+    await expect(panel).not.toContainText('Produced by:');
+    await expect(page.getByTestId('pdf-scope-note')).not.toContainText(
+      'Image manipulation detection is not available',
+    );
+  });
+
+  test('shows the read error, and does not say the PDF has no credentials', async ({ page }) => {
+    await injectResult(page, pdfResult({ c2paReadError: READ_ERROR }));
+
+    await expect(page.getByTestId('c2pa-read-error')).toHaveText(READ_ERROR);
+    await expect(page.getByText('No Content Credentials attached.')).toHaveCount(0);
+    await expect(page.getByText('Not attached', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Could not be read', { exact: true })).toBeVisible();
+  });
+
+  test('shows the band the backend set, e.g. Untrusted for AI declared', async ({ page }) => {
+    await injectResult(
+      page,
+      pdfResult({
+        verdict: { band: 'untrusted', score: 0.2, ceilingApplied: 'documentMode', bandBoundaries: { trusted: 0.7, uncertain: 0.4 } },
+      }),
+    );
+    await expect(page.getByTestId('document-mode-band')).toHaveText('Low Trust');
+    await expect(page.getByTestId('score-ring')).toHaveCount(0);
+  });
+});
+
+test.describe('Verify, image results keep the score ring', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('an image still shows the ring and no document mode', async ({ page }) => {
+    await onboarded(page);
+    await page.goto('/verify');
+    await page.waitForSelector('h1');
+    await page.waitForFunction(() => !!(window as any).__juraSetVerifyResult, { timeout: 5000 });
+    await page.evaluate(
+      (r) => (window as any).__juraSetVerifyResult(r),
+      pdfResult({ contentType: 'image', pdfProvenance: null, verdict: null }),
+    );
+    await expect(page.getByTestId('score-ring')).toBeVisible();
+    await expect(page.getByTestId('document-mode-headline')).toHaveCount(0);
+    await expect(page.locator('#card-integrity')).toHaveCount(1);
+    await expect(page.locator('#card-ai')).toHaveCount(1);
+  });
+});
+
+test.describe('Bulk verify, document mode', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('a PDF row shows the band and a Document mode tag, and no score', async ({ page }) => {
+    await onboarded(page);
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'jura-verify-batch-session',
+        JSON.stringify({
+          items: [
+            {
+              id: 'pdf-1', fileName: 'report.pdf', filePath: '/tmp/report.pdf', status: 'done',
+              overallTrust: 0.5, documentMode: true, band: 'uncertain', error: null,
+              startedAt: 1000, finishedAt: 2000,
+            },
+            {
+              id: 'img-1', fileName: 'photo.jpg', filePath: '/tmp/photo.jpg', status: 'done',
+              overallTrust: 0.82, error: null, startedAt: 1000, finishedAt: 2000,
+            },
+          ],
+          mode: 'standard',
+          savedAt: '2026-12-02T12:00:00.000Z',
+        }),
+      );
+    });
+    await page.goto('/verify');
+    await page.waitForSelector('h1');
+    await page.getByRole('tab', { name: 'Batch' }).click();
+
+    const pdfRow = page.getByRole('button').filter({ hasText: 'report.pdf' });
+    await expect(pdfRow.getByTestId('batch-document-mode-tag')).toHaveText('Document mode');
+    await expect(pdfRow.getByTestId('batch-document-band')).toHaveText('Uncertain');
+    await expect(pdfRow).not.toContainText('%');
+
+    const imageRow = page.getByRole('button').filter({ hasText: 'photo.jpg' });
+    await expect(imageRow).toContainText('82%');
+    await expect(imageRow.getByTestId('batch-document-mode-tag')).toHaveCount(0);
+  });
+
+  test('the batch drop takes PDFs and refuses formats Jura Trace does not verify', async ({ page }) => {
+    await onboarded(page);
+    await page.goto('/verify');
+    await page.waitForSelector('h1');
+    await page.getByRole('tab', { name: 'Batch' }).click();
+    const dropZone = page.getByRole('button').filter({ hasText: 'Drop multiple files to verify' });
+    await dropZone.waitFor();
+
+    await dropFiles(dropZone, ['report.pdf', 'setup.exe']);
+
+    await expect(page.getByText('report.pdf')).toBeVisible();
+    await expect(page.getByText('setup.exe', { exact: true })).toHaveCount(0);
+    const banner = page.getByTestId('error-banner');
+    await expect(banner).toContainText('"setup.exe" is not a format Jura Trace can verify.');
+    await expect(banner).toContainText('Video and audio are not supported yet.');
+    await expect(banner).not.toContainText('PDF are not supported');
+  });
+});
+
+test.describe('Protect refuses PDFs', () => {
+  test('dropping a PDF says Jura Trace does not sign or watermark it', async ({ page }) => {
+    await onboarded(page);
+    await page.goto('/protect');
+    await page.waitForSelector('h1');
+
+    await dropFiles(page.getByRole('button', { name: 'Drop files here or click to browse and import files' }), ['report.pdf']);
+
+    await expect(page.getByRole('alert').filter({ hasText: 'Jura Trace does not sign or watermark PDF files.' })).toBeVisible();
+  });
+});
