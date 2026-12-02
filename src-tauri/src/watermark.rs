@@ -405,6 +405,11 @@ pub fn watermark_asset(
         .get_asset_by_id(asset_id)?
         .ok_or_else(|| AppError::Validation(format!("Asset not found: {asset_id}")))?;
 
+    if asset.mime_type == "application/pdf" {
+        return Err(AppError::Validation(
+            crate::c2pa::PDF_SIGNING_REFUSAL.into(),
+        ));
+    }
     if !supports_watermarking(&asset.mime_type) {
         return Err(AppError::Validation(format!(
             "Watermarks are not supported for {} ({})",

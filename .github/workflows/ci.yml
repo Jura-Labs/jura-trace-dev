@@ -165,6 +165,12 @@ jobs:
       - name: cargo test
         run: cd src-tauri && cargo test
 
+      # B5: PDFs are read, never signed. Every PDF test has "pdf" in its
+      # name, so this step runs them all, with the API routes compiled in,
+      # and shows by name in the checks list.
+      - name: cargo test (PDF document mode)
+        run: cd src-tauri && cargo test --features api,cli pdf
+
       # Design section 11, assertions A4 and A5 against a real server: the
       # built `jura` against jura-trace-api with no sidecar (exit codes from
       # real responses), then against a sidecar that answers its health

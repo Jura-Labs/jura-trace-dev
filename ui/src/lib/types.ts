@@ -502,7 +502,9 @@ export type VerdictCeiling =
   | 'credentialRejected'
   | 'credentialPartlyUnsigned'
   | 'deepfakeInconclusive'
-  | 'deepfakeSynthetic';
+  | 'deepfakeSynthetic'
+  /** A PDF: the band comes from Content Credentials only; show no score. */
+  | 'documentMode';
 
 /** The `verdict` block on a verification result (v1.2.0). */
 export interface Verdict {
@@ -626,6 +628,12 @@ export interface VerificationResult {
    * documents.
    */
   pdfProvenance?: PdfProvenance | null;
+  /**
+   * Set for a PDF whose Content Credentials could not be read (B5), in
+   * plain English, ready to show. Absent when they were read or the PDF has
+   * none (`c2paManifest` says which).
+   */
+  c2paReadError?: string | null;
   /**
    * Social media / platform processing fingerprint.
    * Identifies whether the image has been processed through a known platform

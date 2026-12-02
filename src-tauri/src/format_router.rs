@@ -73,6 +73,33 @@ pub fn detect(path: &Path) -> FormatInfo {
     }
 }
 
+/// The largest PDF Jura Trace opens (B5). The PDF provenance check and the
+/// Content Credentials reader both load the whole document into memory, so
+/// a larger file is refused before either runs.
+pub const MAX_PDF_BYTES: u64 = 200 * 1024 * 1024;
+
+/// Why a file is refused before analysis, in plain English, or `None` when
+/// the pipeline accepts it (B5, decided 2 December 2026).
+///
+/// Among documents only PDF is analysed. DOCX, ODT, EPUB, plain text, CSV,
+/// spreadsheets and the rest are refused in every entry point: single and
+/// bulk verify in the app, the REST API and the CLI.
+pub fn document_refusal(info: &FormatInfo) -> Option<String> {
+    if info.content_type == ContentType::Document && !is_pdf(info) {
+        Some(format!(
+            "{} is not supported. Among documents, Jura Trace reads PDF files only.",
+            info.mime_type
+        ))
+    } else {
+        None
+    }
+}
+
+/// True for a PDF.
+pub fn is_pdf(info: &FormatInfo) -> bool {
+    info.content_type == ContentType::Document && info.mime_type == "application/pdf"
+}
+
 /// Should ELA run on this MIME type?
 ///
 /// ELA is JPEG-DCT-specific: it works by re-saving an image at a known
@@ -106,11 +133,24 @@ fn classify_mime(mime: &str) -> ContentType {
         ContentType::Video
     } else if mime.starts_with("audio/") {
         ContentType::Audio
-    } else if mime == "application/pdf"
-        || mime == "application/epub+zip"
-        || mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        || mime == "application/vnd.oasis.opendocument.text"
-    {
+    } else if matches!(
+        mime,
+        "application/pdf"
+            | "application/epub+zip"
+            | "application/rtf"
+            | "application/msword"
+            | "application/vnd.ms-excel"
+            | "application/vnd.ms-powerpoint"
+            | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            | "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            | "application/vnd.oasis.opendocument.text"
+            | "application/vnd.oasis.opendocument.spreadsheet"
+            | "application/vnd.oasis.opendocument.presentation"
+    ) {
+        // Office and e-book formats count as documents so that
+        // `document_refusal` names them, rather than letting them through
+        // as unknown content (B5).
         ContentType::Document
     } else {
         ContentType::Unknown

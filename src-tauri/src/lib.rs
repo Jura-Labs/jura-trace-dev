@@ -1066,6 +1066,9 @@ fn sign_asset(
     // REST API and future "Resign with parent provenance" UX are the
     // intended re-signing entry points.
 
+    if asset.mime_type == "application/pdf" {
+        return Err(AppError::Validation(c2pa::PDF_SIGNING_REFUSAL.into()));
+    }
     if !c2pa::supports_signing(&asset.content_type, &asset.mime_type) {
         return Err(AppError::Validation(format!(
             "C2PA signing not supported for {} ({})",
@@ -2139,6 +2142,24 @@ fn analyse_video_deepfake(
 // /forensics/shadow-consistency, /forensics/splice-boundary) have
 // shipped since v0.6 and are exercised by the sidecar test suite.
 
+/// The checked path for an on-demand check. These checks are image
+/// forensics, so anything that is not an image (a PDF above all, B5) is
+/// refused here and never reaches the sidecar.
+pub(crate) fn on_demand_image_path(file_path: &str) -> Result<std::path::PathBuf, AppError> {
+    if file_path.contains('\0') {
+        return Err(AppError::Validation("Invalid file path".into()));
+    }
+    let path = std::path::PathBuf::from(file_path)
+        .canonicalize()
+        .map_err(|_| AppError::Validation("File not found or inaccessible".into()))?;
+    if format_router::detect(&path).content_type != format_router::ContentType::Image {
+        return Err(AppError::Validation(
+            "This check runs on images only.".into(),
+        ));
+    }
+    Ok(path)
+}
+
 /// Run NPR (Neighbouring Pixel Relationships) analysis on demand.
 #[tauri::command]
 fn run_npr_on_demand(
@@ -2146,12 +2167,7 @@ fn run_npr_on_demand(
     app_handle: tauri::AppHandle,
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<sidecar::NprResult, AppError> {
-    if file_path.contains('\0') {
-        return Err(AppError::Validation("Invalid file path".into()));
-    }
-    let path = std::path::PathBuf::from(&file_path)
-        .canonicalize()
-        .map_err(|_| AppError::Validation("File not found or inaccessible".into()))?;
+    let path = on_demand_image_path(&file_path)?;
 
     let mut result = {
         let app = state
@@ -2186,12 +2202,7 @@ fn run_shadow_consistency_on_demand(
     app_handle: tauri::AppHandle,
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<sidecar::ShadowConsistencyResult, AppError> {
-    if file_path.contains('\0') {
-        return Err(AppError::Validation("Invalid file path".into()));
-    }
-    let path = std::path::PathBuf::from(&file_path)
-        .canonicalize()
-        .map_err(|_| AppError::Validation("File not found or inaccessible".into()))?;
+    let path = on_demand_image_path(&file_path)?;
 
     let mut result = {
         let app = state
@@ -2226,12 +2237,7 @@ fn run_splice_boundary_on_demand(
     app_handle: tauri::AppHandle,
     state: State<'_, Arc<Mutex<AppState>>>,
 ) -> Result<sidecar::SpliceBoundaryResult, AppError> {
-    if file_path.contains('\0') {
-        return Err(AppError::Validation("Invalid file path".into()));
-    }
-    let path = std::path::PathBuf::from(&file_path)
-        .canonicalize()
-        .map_err(|_| AppError::Validation("File not found or inaccessible".into()))?;
+    let path = on_demand_image_path(&file_path)?;
 
     let mut result = {
         let app = state
@@ -5513,5 +5519,36 @@ mod tests {
             !insufficient,
             "A document (no image sidecar detectors expected) must not be flagged insufficient"
         );
+    }
+}
+
+#[cfg(test)]
+mod on_demand_pdf_tests {
+    use super::*;
+
+    /// NPR, shadow and splice share this guard: a PDF never reaches the
+    /// sidecar (B5).
+    #[test]
+    fn on_demand_checks_refuse_a_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("doc.pdf");
+        c2pa::pdf_fixtures::write_tiny_pdf(&pdf);
+        // Named as an image, it is still a PDF.
+        let disguised = dir.path().join("doc.jpg");
+        std::fs::copy(&pdf, &disguised).unwrap();
+        for p in [&pdf, &disguised] {
+            match on_demand_image_path(&p.to_string_lossy()) {
+                Err(AppError::Validation(msg)) => {
+                    assert_eq!(msg, "This check runs on images only.")
+                }
+                other => panic!("expected a refusal, got {other:?}"),
+            }
+        }
+
+        let jpg = dir.path().join("photo.jpg");
+        image::RgbImage::from_fn(16, 16, |x, y| image::Rgb([x as u8, y as u8, 9]))
+            .save(&jpg)
+            .unwrap();
+        assert!(on_demand_image_path(&jpg.to_string_lossy()).is_ok());
     }
 }

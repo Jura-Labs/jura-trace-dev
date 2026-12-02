@@ -15,10 +15,22 @@ use super::types::{
 use crate::error::AppError;
 use crate::verify::input_quality::assess_input_quality;
 use crate::verify::trust::{compute_trust_with_caps, document_trust};
-use crate::verify::verdict::{compute_verdict, VerdictInputs};
+use crate::verify::verdict::{compute_verdict, DocumentEvidence, VerdictInputs};
 use crate::AppState;
 use crate::{c2pa, exif_anomaly, filename_analysis, fingerprint, format_router, heatmap};
 use crate::{metadata, pdf_provenance, sidecar};
+
+/// The refusal for a PDF over `cap` bytes, or `None` when it is within it.
+/// The PDF checks load the whole document into memory, so a huge one is
+/// refused with a message rather than opened.
+pub(crate) fn pdf_size_refusal(file_size: u64, cap: u64) -> Option<String> {
+    (file_size > cap).then(|| {
+        format!(
+            "This PDF is larger than {} MB, so Jura Trace did not open it.",
+            cap / (1024 * 1024)
+        )
+    })
+}
 
 // ===== SSRF host validation =====
 
@@ -596,6 +608,17 @@ pub fn verify_content_inner_with(
     let info = format_router::detect(&path);
     log::info!("PERF: format routing took {:?}", t_format.elapsed());
 
+    // Among documents only PDF is analysed (B5), in every entry point.
+    if let Some(refusal) = format_router::document_refusal(&info) {
+        return Err(AppError::Validation(refusal));
+    }
+    let is_pdf = format_router::is_pdf(&info);
+    if is_pdf {
+        if let Some(refusal) = pdf_size_refusal(file_size, format_router::MAX_PDF_BYTES) {
+            return Err(AppError::Validation(refusal));
+        }
+    }
+
     // Content-type booleans — used throughout the verify pipeline.
     let is_image = info.content_type == format_router::ContentType::Image;
     let is_video = info.content_type == format_router::ContentType::Video;
@@ -838,10 +861,7 @@ pub fn verify_content_inner_with(
     // non-PDF files gracefully by returning Err, so no MIME guard is needed,
     // but we restrict to the document content type to avoid the parsing cost
     // on image/video/audio files.
-    let pdf_provenance_result: Option<pdf_provenance::PdfProvenance> = if info.content_type
-        == format_router::ContentType::Document
-        && info.mime_type.contains("pdf")
-    {
+    let pdf_provenance_result: Option<pdf_provenance::PdfProvenance> = if is_pdf {
         match pdf_provenance::analyse_pdf(&path) {
             Some(p) => Some(p),
             None => {
@@ -859,7 +879,24 @@ pub fn verify_content_inner_with(
     // The Tauri read_manifest / read_manifest_chain commands read the
     // actual network mode and forward it correctly.
     let t_c2pa = std::time::Instant::now();
-    let c2pa_chain = c2pa::read_manifest_chain(&path, false).ok().flatten();
+    //
+    // For a PDF a read error is kept, not swallowed (B5): without it a PDF
+    // whose credentials cannot be read would show as one with none. Images
+    // keep their behaviour.
+    let (c2pa_chain, c2pa_read_error) = if is_pdf {
+        match c2pa::read_pdf_manifest_chain(&path) {
+            Ok(chain) => (chain, None),
+            Err(e) => {
+                log::warn!(
+                    "Content Credentials could not be read from {}: {e:?}",
+                    path.display()
+                );
+                (None, Some(e))
+            }
+        }
+    } else {
+        (c2pa::read_manifest_chain(&path, false).ok().flatten(), None)
+    };
     let c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
     // A manifest whose data hash leaves part of the file unsigned
     // (BL-C2PA-004) is not valid provenance for that file, even when
@@ -1474,7 +1511,11 @@ pub fn verify_content_inner_with(
 
     let (overall_trust, score_caps) = if !is_image && !is_video && !is_audio {
         (
-            document_trust(c2pa_valid, ai_declared_by_c2pa || ai_declared_by_xmp),
+            document_trust(
+                c2pa_valid,
+                ai_declared_by_c2pa || ai_declared_by_xmp,
+                c2pa_signer_trusted,
+            ),
             Vec::new(),
         )
     } else {
@@ -1728,6 +1769,10 @@ pub fn verify_content_inner_with(
         c2pa_chain: c2pa_chain.as_ref(),
         deepfake_result: deepfake_result.as_ref(),
         ai_detection_suitable,
+        document: is_pdf.then_some(DocumentEvidence {
+            ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp,
+            signer_trusted: c2pa_signer_trusted,
+        }),
     });
 
     Ok(VerificationResult {
@@ -1775,6 +1820,7 @@ pub fn verify_content_inner_with(
         platform_fingerprint_result,
         filename_analysis: filename_analysis_result,
         pdf_provenance: pdf_provenance_result,
+        c2pa_read_error: c2pa_read_error.map(|e| e.user_message().to_string()),
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
         score_caps,
@@ -2498,5 +2544,170 @@ mod tests {
         let ok: std::thread::Result<Result<u8, String>> = Ok(Ok(7));
         assert_eq!(detector_outcome("noise", ok, &mut failed), Some(7));
         assert_eq!(failed, vec!["dct", "segmented_ela"]);
+    }
+}
+
+/// PDF document mode through the whole pipeline (B5). No sidecar runs: the
+/// state points at a port nothing listens on, and a PDF never asks for one.
+#[cfg(test)]
+mod pdf_pipeline_tests {
+    use super::*;
+    use crate::c2pa::pdf_fixtures::{write_corrupt_pdf, write_signed_pdf, write_tiny_pdf};
+    use crate::verify::verdict::{Band, Ceiling};
+
+    fn state(dir: &std::path::Path) -> Mutex<AppState> {
+        let db_path = dir.join("pdf_test.db");
+        Mutex::new(AppState {
+            db: crate::db::Database::open(&db_path).expect("open db"),
+            sidecar: sidecar::SidecarClient::new("http://127.0.0.1:19998", ""),
+            db_path: db_path.to_string_lossy().to_string(),
+            licence_tier: crate::LicenceTier::Community,
+            sidecar_process: None,
+            classifier_model_hash: None,
+            univfd_probe_model_hash: None,
+            scheduler_handle: None,
+            last_heatmap_session: None,
+            last_sidecar_request_ts: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            power_saver_mode: false,
+            respawn_in_progress: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            sidecar_port: 19998,
+            sidecar_startup_status: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            sidecar_startup_started_at: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            sidecar_status_since: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        })
+    }
+
+    fn verify(
+        path: &std::path::Path,
+        dir: &std::path::Path,
+    ) -> Result<VerificationResult, AppError> {
+        verify_content_inner(&path.to_string_lossy(), "file", Some("deep"), &state(dir))
+    }
+
+    fn band(r: &VerificationResult) -> (Band, Option<Ceiling>) {
+        let v = r.verdict.as_ref().expect("verdict");
+        (v.band, v.ceiling_applied)
+    }
+
+    #[test]
+    fn verify_pdf_self_signed_reads_manifest_and_is_inconclusive() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = write_signed_pdf(dir.path(), "signed", "digitalCapture");
+        let r = verify(&pdf, dir.path()).expect("verify");
+        assert_eq!(r.content_type, "document");
+        let m = r.c2pa_manifest.as_ref().expect("manifest read");
+        assert!(m.is_valid);
+        assert_eq!(r.c2pa_valid, Some(true));
+        assert!(r.pdf_provenance.is_some(), "pdfProvenance runs too");
+        assert_eq!(r.c2pa_read_error, None);
+        // Valid, but the signer is on no trust list: it adds nothing.
+        assert_eq!(band(&r), (Band::Inconclusive, Some(Ceiling::DocumentMode)));
+        assert_eq!(r.overall_trust, 0.50);
+        assert_eq!(r.detectors_run, vec!["c2pa".to_string()]);
+        assert!(!r.is_degraded());
+    }
+
+    #[test]
+    fn verify_pdf_altered_after_signing_is_untrusted() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = write_signed_pdf(dir.path(), "altered", "digitalCapture");
+        let mut bytes = std::fs::read(&pdf).unwrap();
+        let needle = b"Jura Trace test PDF";
+        let at = bytes
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .expect("page text is stored uncompressed");
+        // Same length, so only the hash can notice.
+        bytes[at..at + needle.len()].copy_from_slice(b"Jura Trace test XYZ");
+        std::fs::write(&pdf, bytes).unwrap();
+
+        let r = verify(&pdf, dir.path()).expect("verify");
+        assert_eq!(r.c2pa_read_error, None, "a failed hash is not a read error");
+        assert!(r.c2pa_manifest.is_some());
+        assert_eq!(r.c2pa_valid, Some(false));
+        assert_eq!(band(&r), (Band::Untrusted, Some(Ceiling::DocumentMode)));
+    }
+
+    #[test]
+    fn verify_pdf_declaring_ai_is_untrusted() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = write_signed_pdf(dir.path(), "ai", "trainedAlgorithmicMedia");
+        let r = verify(&pdf, dir.path()).expect("verify");
+        assert!(r.c2pa_manifest.is_some());
+        assert_eq!(band(&r), (Band::Untrusted, Some(Ceiling::DocumentMode)));
+    }
+
+    #[test]
+    fn verify_pdf_unsigned_has_no_manifest_and_is_inconclusive() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("plain.pdf");
+        write_tiny_pdf(&pdf);
+        let r = verify(&pdf, dir.path()).expect("verify");
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(r.c2pa_valid, None);
+        assert_eq!(r.c2pa_read_error, None);
+        assert!(r.pdf_provenance.is_some());
+        assert_eq!(band(&r), (Band::Inconclusive, Some(Ceiling::DocumentMode)));
+    }
+
+    #[test]
+    fn verify_pdf_corrupt_reports_the_read_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("broken.pdf");
+        write_corrupt_pdf(&pdf);
+        let r = verify(&pdf, dir.path()).expect("verify");
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(
+            r.c2pa_read_error.as_deref(),
+            Some(c2pa::DocumentReadError::Unreadable(String::new()).user_message())
+        );
+        assert_eq!(band(&r), (Band::Inconclusive, Some(Ceiling::DocumentMode)));
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["c2paReadError"].is_string(), "{json}");
+    }
+
+    #[test]
+    fn verify_refuses_non_pdf_documents() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, bytes) in [
+            (
+                "notes.txt",
+                b"just some plain text, nothing else".as_slice(),
+            ),
+            ("table.csv", b"a,b,c\n1,2,3\n4,5,6\n".as_slice()),
+            ("story.md", b"# A heading\n\nSome words here.\n".as_slice()),
+            // Detected by magic bytes, whatever the name says.
+            (
+                "memo.bin",
+                b"{\\rtf1\\ansi Hello there, this is RTF.}".as_slice(),
+            ),
+        ] {
+            let p = dir.path().join(name);
+            std::fs::write(&p, bytes).unwrap();
+            match verify(&p, dir.path()) {
+                Err(AppError::Validation(msg)) => {
+                    assert!(msg.contains("reads PDF files only"), "{name}: {msg}")
+                }
+                other => panic!(
+                    "{name}: expected a refusal, got {:?}",
+                    other.map(|r| r.content_type)
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn pdf_size_refusal_applies_over_the_cap_only() {
+        assert_eq!(pdf_size_refusal(100, 100), None);
+        let msg = pdf_size_refusal(101, 100).expect("refused");
+        assert!(msg.contains("did not open it"), "{msg}");
+        assert_eq!(
+            pdf_size_refusal(
+                format_router::MAX_PDF_BYTES + 1,
+                format_router::MAX_PDF_BYTES
+            )
+            .as_deref(),
+            Some("This PDF is larger than 200 MB, so Jura Trace did not open it.")
+        );
     }
 }

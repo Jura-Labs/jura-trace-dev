@@ -2301,3 +2301,122 @@ async fn test_sign_requires_made_with() {
         .expect("request");
     assert!(resp.status().is_client_error(), "{}", resp.status());
 }
+
+// ── B5: PDFs are read, never signed; other documents are refused ────────────
+
+/// A one-page PDF, built with lopdf.
+fn tiny_pdf_bytes() -> Vec<u8> {
+    use lopdf::{dictionary, Document, Object, Stream};
+    let mut doc = Document::with_version("1.7");
+    let pages_id = doc.new_object_id();
+    let content_id = doc.add_object(Stream::new(dictionary! {}, b"BT ET".to_vec()));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let mut out = Vec::new();
+    doc.save_to(&mut out).expect("save PDF");
+    out
+}
+
+/// The first ZIP entry of a DOCX: enough for magic-byte detection to call
+/// it a Word document.
+fn docx_bytes() -> Vec<u8> {
+    let name = b"word/document.xml";
+    let body = b"<w:document/>";
+    let mut v = b"PK\x03\x04".to_vec();
+    v.extend([20, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // version, flags, method, time, date
+    v.extend([0u8; 4]); // crc (not checked by detection)
+    v.extend((body.len() as u32).to_le_bytes());
+    v.extend((body.len() as u32).to_le_bytes());
+    v.extend((name.len() as u16).to_le_bytes());
+    v.extend(0u16.to_le_bytes());
+    v.extend(name);
+    v.extend(body);
+    v
+}
+
+#[tokio::test]
+async fn test_sign_refuses_a_pdf_as_unsupported_format() {
+    let (base_url, auth, _) = server_with_key().await;
+    let form = reqwest::multipart::Form::new()
+        .part(
+            "file",
+            reqwest::multipart::Part::bytes(tiny_pdf_bytes()).file_name("report.pdf"),
+        )
+        .text("creator_name", "Test Creator")
+        .text("made_with", "capture")
+        .text("timestamp", "no");
+    let resp = reqwest::Client::new()
+        .post(format!("{base_url}/api/v1/protect/sign"))
+        .header("Authorization", auth)
+        .multipart(form)
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: Value = resp.json().await.expect("json");
+    assert_eq!(body["code"], "UnsupportedFormat", "{body}");
+    assert_eq!(
+        body["message"], "Jura Trace does not sign or watermark PDF files.",
+        "{body}"
+    );
+}
+
+#[tokio::test]
+async fn test_verify_refuses_docx_but_reads_a_pdf() {
+    let (base_url, auth, _) = server_with_key().await;
+    let client = reqwest::Client::new();
+
+    let resp = client
+        .post(format!("{base_url}/api/v1/verify?mode=quick"))
+        .header("Authorization", &auth)
+        .multipart(reqwest::multipart::Form::new().part(
+            "file",
+            reqwest::multipart::Part::bytes(docx_bytes()).file_name("letter.docx"),
+        ))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: Value = resp.json().await.expect("json");
+    assert_eq!(body["code"], "UnsupportedFormat", "{body}");
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("wordprocessingml"),
+        "refused as a Word document, not as unknown bytes: {body}"
+    );
+
+    let resp = client
+        .post(format!("{base_url}/api/v1/verify?mode=quick"))
+        .header("Authorization", &auth)
+        .multipart(reqwest::multipart::Form::new().part(
+            "file",
+            reqwest::multipart::Part::bytes(tiny_pdf_bytes()).file_name("report.pdf"),
+        ))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.expect("json");
+    let data = &body["data"];
+    assert_eq!(data["contentType"], "document", "{body}");
+    assert_eq!(data["verdict"]["ceilingApplied"], "documentMode", "{body}");
+    assert_eq!(data["verdict"]["band"], "inconclusive", "{body}");
+    assert!(data["pdfProvenance"].is_object(), "{body}");
+    assert!(data["c2paManifest"].is_null(), "{body}");
+}

@@ -580,7 +580,7 @@ the app's own screen and reports read the same field:
 | `trusted` | High Trust | Score at or above 0.7 and no ceiling applies |
 | `uncertain` | Uncertain | Score from 0.4 up to 0.7, or a higher score with a ceiling |
 | `untrusted` | Low Trust | Score below 0.4 |
-| `inconclusive` | Inconclusive | Image content where neither ELA nor the deepfake detector ran, at any score |
+| `inconclusive` | Inconclusive | Image content where neither ELA nor the deepfake detector ran, at any score. For a PDF, see `documentMode` below |
 
 `score` is `overallTrust` again. `ceilingApplied` is `null` when the band is
 simply the score's band, and otherwise says why it is not:
@@ -593,6 +593,7 @@ simply the score's band, and otherwise says why it is not:
 | `credentialPartlyUnsigned` | **(v1.3.0)** The score alone would be `trusted`, but the file's own Content Credentials leave part of the file outside the signature (`c2paManifest.unsignedBytes` is set). Applies whatever the other detectors found |
 | `deepfakeInconclusive` | The score alone would be `trusted`, but the deepfake detector was inconclusive. **(v1.3.0)** Not applied to screenshots and documents (`contentTypeResult.aiDetectionSuitable` is `false`) |
 | `deepfakeSynthetic` | The score alone would be `trusted`, but the deepfake detector judged the image synthetic. **(v1.3.0)** Not applied to screenshots and documents |
+| `documentMode` | The file is a PDF. Its band comes from its Content Credentials alone, not from the score, and no score should be shown. AI declared, or credentials that fail validation, give `untrusted`. Valid credentials from a signer on a trust list give `uncertain` at most. Anything else (no credentials, a signer on no trust list, credentials that could not be read) gives `inconclusive`. Set on every PDF result. When the credentials could not be read, `c2paReadError` says so in plain English |
 
 A ceiling only ever lowers `trusted` to `uncertain`, or replaces the band
 with `inconclusive`. Do not band `overallTrust` yourself: a score of 0.82 can
