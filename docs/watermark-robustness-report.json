@@ -1,887 +1,3595 @@
 {
-  "generated_at": "2026-03-21T01:06:56.806387",
-  "corpus_dir": "corpus/authentic",
-  "corpus_size": 20,
-  "payload": "JuralabsCIC",
-  "payload_length_bytes": 11,
-  "strength": "medium",
-  "summary": [
+ "generated_at": "2026-12-02T09:16:57+00:00",
+ "watermark": "TrustMark variant Q, BCH_5 (61-bit ID), strength 0.95",
+ "implementation": "sidecar routes /forensics/trustmark/embed and /read",
+ "pass_rule": "the read candidate equals the embedded 61-bit ID exactly",
+ "environment": {
+  "platform": "Darwin arm64",
+  "python": "3.13.5",
+  "onnxruntime": "1.23.2",
+  "pillow": "11.2.1",
+  "opencv": "4.11.0"
+ },
+ "privacy": "No ID or candidate value is stored. Images are identified by folder name, index and size only.",
+ "survival": {
+  "headline_set": {
+   "images": 20,
+   "refused_at_embed": 1,
+   "psnr_db": {
+    "mean": 42.95,
+    "min": 37.55,
+    "under_40": 3,
+    "under_38": 1
+   },
+   "rows": [
     {
-      "degradation": "Original (PNG)",
-      "survived": 20,
-      "total": 20,
-      "rate_pct": 100.0
+     "degradation": "Original (PNG)",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "JPEG Q95",
-      "survived": 20,
-      "total": 20,
-      "rate_pct": 100.0
+     "degradation": "JPEG Q95",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "JPEG Q85",
-      "survived": 20,
-      "total": 20,
-      "rate_pct": 100.0
+     "degradation": "JPEG Q85",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "JPEG Q70",
-      "survived": 0,
-      "total": 20,
-      "rate_pct": 0.0
+     "degradation": "JPEG Q75",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "JPEG Q60",
-      "survived": 0,
-      "total": 20,
-      "rate_pct": 0.0
+     "degradation": "JPEG Q70",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "Resize 50%->100%",
-      "survived": 20,
-      "total": 20,
-      "rate_pct": 100.0
+     "degradation": "JPEG Q60",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "Resize 75%",
-      "survived": 0,
-      "total": 20,
-      "rate_pct": 0.0
+     "degradation": "Resize 50% and back",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "Crop 20%",
-      "survived": 0,
-      "total": 20,
-      "rate_pct": 0.0
+     "degradation": "Resize 75%",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
     },
     {
-      "degradation": "Screenshot sim",
-      "survived": 0,
-      "total": 20,
-      "rate_pct": 0.0
+     "degradation": "Crop 20% (10% each edge)",
+     "id_read_back": 18,
+     "no_candidate": 1,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Crop 30% (15% each edge)",
+     "id_read_back": 0,
+     "no_candidate": 19,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Crop 40% (20% each edge)",
+     "id_read_back": 0,
+     "no_candidate": 19,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Screenshot, March (95% + Q80)",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Screenshot, screen scale (1200 px, colour shift, PNG)",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Screenshot, phone app, whole screen (ours)",
+     "id_read_back": 5,
+     "no_candidate": 14,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Screenshot, phone app, cropped back + Q80 (ours)",
+     "id_read_back": 18,
+     "no_candidate": 1,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Horizontal flip",
+     "id_read_back": 19,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 19
+    },
+    {
+     "degradation": "Rotate 90",
+     "id_read_back": 0,
+     "no_candidate": 19,
+     "wrong_candidate": 0,
+     "marked_images": 19
     }
-  ],
+   ]
+  },
+  "wide_set": {
+   "images": 106,
+   "refused_at_embed": 2,
+   "psnr_db": {
+    "mean": 43.42,
+    "min": 37.55,
+    "under_40": 6,
+    "under_38": 1
+   },
+   "rows": [
+    {
+     "degradation": "Original (PNG)",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "JPEG Q95",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "JPEG Q85",
+     "id_read_back": 102,
+     "no_candidate": 2,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "JPEG Q75",
+     "id_read_back": 103,
+     "no_candidate": 1,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "JPEG Q70",
+     "id_read_back": 103,
+     "no_candidate": 1,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "JPEG Q60",
+     "id_read_back": 102,
+     "no_candidate": 2,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Resize 50% and back",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Resize 75%",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Crop 20% (10% each edge)",
+     "id_read_back": 101,
+     "no_candidate": 3,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Crop 30% (15% each edge)",
+     "id_read_back": 0,
+     "no_candidate": 104,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Crop 40% (20% each edge)",
+     "id_read_back": 0,
+     "no_candidate": 104,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Screenshot, March (95% + Q80)",
+     "id_read_back": 103,
+     "no_candidate": 1,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Screenshot, screen scale (1200 px, colour shift, PNG)",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Screenshot, phone app, whole screen (ours)",
+     "id_read_back": 25,
+     "no_candidate": 79,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Screenshot, phone app, cropped back + Q80 (ours)",
+     "id_read_back": 97,
+     "no_candidate": 7,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Horizontal flip",
+     "id_read_back": 104,
+     "no_candidate": 0,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    },
+    {
+     "degradation": "Rotate 90",
+     "id_read_back": 0,
+     "no_candidate": 104,
+     "wrong_candidate": 0,
+     "marked_images": 104
+    }
+   ]
+  },
   "per_image": [
-    {
-      "file": "2026feb01_3285e542.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jurala`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr`labsC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": "\u0000\u0000\u0000\u0000 \u0000\u0000@\ufffd\u0004"
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb02_636b5cf9.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr\u0000la\u0000sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb03_a8e213eb.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ndr\u0000la\u0000sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb04_e674d465.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ndr\u0000ha qC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb05_8e81145a.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr`la`sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb06_5ffadf5a.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "\bq0ah!B\u0012CHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ba0!\b B\"\u0002\bB"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb06_bf2f4b17.jpg",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "\bq0al B3CHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ba0aH\u0000B\u0001CHC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "\u0000\u0000\u0000\u0000\b"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb08_d9e44198.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr`la`3C\bB"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000 "
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb09_ffdcf073.jpg",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "J4r\u0000ha 1C\b\u0002"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\b\u0000`\u0000H!\u0000!B\b"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb10_561f5925.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr\u0000la`sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb11_24090510.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ndr\u0000la\u00001C\b\u0002"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb12_ad193a10.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ndr\u0000ha\u00001C\b\u0002"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb13_1729f475.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "\bqral!B\u0013CHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "Hq2al BsC\tC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "H\u0000\ufffd\u0000@\u0000\u0000\u0000\u0000\u0000B"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": "\ufffd\b\u0000\f\u0004\u0000\u001c\u0000\u0000@0"
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": "\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\ufffd \u0001"
-        }
-      }
-    },
-    {
-      "file": "2026feb13_b55ae003.jpg",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "\bq0al!B2CHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ba0a\f B\"\u0002HC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "\u0004\u0000\u0010T\u0004\u0000\u0000\u0000\u0002\u0018"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": "\ufffd\ufffd\ufffd\u0014@@@\ufffd\u0016\u000bb"
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": "\u00120\u0002@\ufffd\u0002 R\u0000 \ufffd"
-        }
-      }
-    },
-    {
-      "file": "2026feb15_bdd63b26.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ndr la sC\b\u0003"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb16_312526bc.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\n$r\u0000ha\u0000sC\b\u0002"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb17_7d367989.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\n4r ha`sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "\u0000\u0000\u0000\u0000\u0000\u001e"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": "\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\b"
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb18_69d3ac75.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr la sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb19_1caab246.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "Jur!la`sCHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\ntr\u0000la\u0000sC\bC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": null
-        }
-      }
-    },
-    {
-      "file": "2026feb20_23162658.png",
-      "degradations": {
-        "Original (PNG)": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q95": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q85": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "JPEG Q70": {
-          "survived": false,
-          "extracted": "\bq0ah!B\u0013CHC"
-        },
-        "JPEG Q60": {
-          "survived": false,
-          "extracted": "\bq2al b3CHC"
-        },
-        "Resize 50%->100%": {
-          "survived": true,
-          "extracted": "JuralabsCIC"
-        },
-        "Resize 75%": {
-          "survived": false,
-          "extracted": "\u0000\ufffd"
-        },
-        "Crop 20%": {
-          "survived": false,
-          "extracted": null
-        },
-        "Screenshot sim": {
-          "survived": false,
-          "extracted": "\u0000\b\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001"
-        }
-      }
+   {
+    "bucket": "sample",
+    "index": 0,
+    "headline": true,
+    "width": 3072,
+    "height": 4080,
+    "embed": "ok",
+    "psnr_db": 47.31,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
     }
+   },
+   {
+    "bucket": "phone",
+    "index": 0,
+    "headline": true,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 42.94,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 1,
+    "headline": true,
+    "width": 352,
+    "height": 230,
+    "embed": "refused (HTTP 400)"
+   },
+   {
+    "bucket": "phone",
+    "index": 2,
+    "headline": true,
+    "width": 640,
+    "height": 428,
+    "embed": "ok",
+    "psnr_db": 40.93,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 3,
+    "headline": true,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 43.04,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 4,
+    "headline": true,
+    "width": 640,
+    "height": 388,
+    "embed": "ok",
+    "psnr_db": 41.05,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 5,
+    "headline": true,
+    "width": 640,
+    "height": 511,
+    "embed": "ok",
+    "psnr_db": 46.48,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 6,
+    "headline": true,
+    "width": 427,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 45.28,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 7,
+    "headline": true,
+    "width": 375,
+    "height": 500,
+    "embed": "ok",
+    "psnr_db": 39.44,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 8,
+    "headline": true,
+    "width": 640,
+    "height": 426,
+    "embed": "ok",
+    "psnr_db": 42.25,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 9,
+    "headline": true,
+    "width": 351,
+    "height": 500,
+    "embed": "ok",
+    "psnr_db": 44.76,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 10,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 40.98,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 11,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.25,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 12,
+    "headline": false,
+    "width": 500,
+    "height": 423,
+    "embed": "ok",
+    "psnr_db": 41.02,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 13,
+    "headline": false,
+    "width": 375,
+    "height": 500,
+    "embed": "ok",
+    "psnr_db": 43.61,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 14,
+    "headline": false,
+    "width": 640,
+    "height": 500,
+    "embed": "ok",
+    "psnr_db": 44.28,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 15,
+    "headline": false,
+    "width": 640,
+    "height": 462,
+    "embed": "ok",
+    "psnr_db": 44.09,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 16,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.64,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 17,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 43.88,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 18,
+    "headline": false,
+    "width": 461,
+    "height": 500,
+    "embed": "ok",
+    "psnr_db": 39.66,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "phone",
+    "index": 19,
+    "headline": false,
+    "width": 640,
+    "height": 425,
+    "embed": "ok",
+    "psnr_db": 45.2,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 0,
+    "headline": true,
+    "width": 1200,
+    "height": 801,
+    "embed": "ok",
+    "psnr_db": 45.64,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 1,
+    "headline": true,
+    "width": 1200,
+    "height": 799,
+    "embed": "ok",
+    "psnr_db": 41.8,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 2,
+    "headline": true,
+    "width": 1200,
+    "height": 800,
+    "embed": "ok",
+    "psnr_db": 43.04,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 3,
+    "headline": true,
+    "width": 1200,
+    "height": 1800,
+    "embed": "ok",
+    "psnr_db": 44.67,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 4,
+    "headline": true,
+    "width": 1200,
+    "height": 800,
+    "embed": "ok",
+    "psnr_db": 39.4,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 5,
+    "headline": true,
+    "width": 1200,
+    "height": 1797,
+    "embed": "ok",
+    "psnr_db": 37.55,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "none",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 6,
+    "headline": true,
+    "width": 1200,
+    "height": 800,
+    "embed": "ok",
+    "psnr_db": 43.2,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 7,
+    "headline": true,
+    "width": 1200,
+    "height": 1800,
+    "embed": "ok",
+    "psnr_db": 43.76,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 8,
+    "headline": true,
+    "width": 640,
+    "height": 426,
+    "embed": "ok",
+    "psnr_db": 43.53,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 9,
+    "headline": false,
+    "width": 640,
+    "height": 429,
+    "embed": "ok",
+    "psnr_db": 44.87,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 10,
+    "headline": false,
+    "width": 500,
+    "height": 338,
+    "embed": "ok",
+    "psnr_db": 43.4,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 11,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 43.29,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 12,
+    "headline": false,
+    "width": 480,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 42.55,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 13,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.91,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 14,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 40.33,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 15,
+    "headline": false,
+    "width": 640,
+    "height": 426,
+    "embed": "ok",
+    "psnr_db": 43.22,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 16,
+    "headline": false,
+    "width": 427,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 44.44,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 17,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 40.95,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 18,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 41.34,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 19,
+    "headline": false,
+    "width": 500,
+    "height": 375,
+    "embed": "ok",
+    "psnr_db": 45.03,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 20,
+    "headline": false,
+    "width": 640,
+    "height": 555,
+    "embed": "ok",
+    "psnr_db": 42.99,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 21,
+    "headline": false,
+    "width": 443,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 44.3,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "none",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "stock",
+    "index": 22,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 40.71,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 0,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.69,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 1,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 41.92,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 2,
+    "headline": false,
+    "width": 640,
+    "height": 428,
+    "embed": "ok",
+    "psnr_db": 45.44,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 3,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.64,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 4,
+    "headline": false,
+    "width": 388,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 41.5,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 5,
+    "headline": false,
+    "width": 640,
+    "height": 440,
+    "embed": "ok",
+    "psnr_db": 41.31,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 6,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 42.73,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 7,
+    "headline": false,
+    "width": 640,
+    "height": 480,
+    "embed": "ok",
+    "psnr_db": 43.57,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 8,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 41.25,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 9,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 38.44,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 10,
+    "headline": false,
+    "width": 500,
+    "height": 331,
+    "embed": "ok",
+    "psnr_db": 41.95,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 11,
+    "headline": false,
+    "width": 640,
+    "height": 428,
+    "embed": "ok",
+    "psnr_db": 41.23,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 12,
+    "headline": false,
+    "width": 426,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 44.73,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 13,
+    "headline": false,
+    "width": 640,
+    "height": 390,
+    "embed": "ok",
+    "psnr_db": 41.17,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "none",
+     "JPEG Q75": "none",
+     "JPEG Q70": "none",
+     "JPEG Q60": "none",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "none",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 14,
+    "headline": false,
+    "width": 640,
+    "height": 425,
+    "embed": "ok",
+    "psnr_db": 41.56,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 15,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 43.83,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 16,
+    "headline": false,
+    "width": 640,
+    "height": 426,
+    "embed": "ok",
+    "psnr_db": 43.77,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 17,
+    "headline": false,
+    "width": 640,
+    "height": 425,
+    "embed": "ok",
+    "psnr_db": 44.3,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 18,
+    "headline": false,
+    "width": 621,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 39.54,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 19,
+    "headline": false,
+    "width": 640,
+    "height": 427,
+    "embed": "ok",
+    "psnr_db": 42.69,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "social_media",
+    "index": 20,
+    "headline": false,
+    "width": 320,
+    "height": 240,
+    "embed": "refused (HTTP 400)"
+   },
+   {
+    "bucket": "social_media",
+    "index": 21,
+    "headline": false,
+    "width": 427,
+    "height": 640,
+    "embed": "ok",
+    "psnr_db": 44.17,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 0,
+    "headline": false,
+    "width": 1700,
+    "height": 2403,
+    "embed": "ok",
+    "psnr_db": 40.93,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 1,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 42.95,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 2,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 40.17,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 3,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 42.11,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "none",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "none",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 4,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 41.41,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 5,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 40.8,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "none",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 6,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 42.71,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 7,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 43.2,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 8,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 42.54,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 9,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 42.26,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 10,
+    "headline": false,
+    "width": 1700,
+    "height": 2403,
+    "embed": "ok",
+    "psnr_db": 40.16,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 11,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 41.27,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 12,
+    "headline": false,
+    "width": 1700,
+    "height": 2403,
+    "embed": "ok",
+    "psnr_db": 41.08,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 13,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 42.28,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 14,
+    "headline": false,
+    "width": 1700,
+    "height": 2403,
+    "embed": "ok",
+    "psnr_db": 41.29,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 15,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 42.24,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 16,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 41.22,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 17,
+    "headline": false,
+    "width": 1700,
+    "height": 2403,
+    "embed": "ok",
+    "psnr_db": 40.7,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 18,
+    "headline": false,
+    "width": 2100,
+    "height": 2969,
+    "embed": "ok",
+    "psnr_db": 42.71,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "scans",
+    "index": 19,
+    "headline": false,
+    "width": 2480,
+    "height": 3506,
+    "embed": "ok",
+    "psnr_db": 43.52,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "ok",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 0,
+    "headline": false,
+    "width": 1660,
+    "height": 870,
+    "embed": "ok",
+    "psnr_db": 45.47,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 1,
+    "headline": false,
+    "width": 1000,
+    "height": 632,
+    "embed": "ok",
+    "psnr_db": 48.02,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 2,
+    "headline": false,
+    "width": 946,
+    "height": 747,
+    "embed": "ok",
+    "psnr_db": 44.93,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 3,
+    "headline": false,
+    "width": 1860,
+    "height": 879,
+    "embed": "ok",
+    "psnr_db": 50.3,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 4,
+    "headline": false,
+    "width": 1601,
+    "height": 779,
+    "embed": "ok",
+    "psnr_db": 46.54,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 5,
+    "headline": false,
+    "width": 943,
+    "height": 668,
+    "embed": "ok",
+    "psnr_db": 48.97,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 6,
+    "headline": false,
+    "width": 1147,
+    "height": 789,
+    "embed": "ok",
+    "psnr_db": 44.9,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 7,
+    "headline": false,
+    "width": 1537,
+    "height": 905,
+    "embed": "ok",
+    "psnr_db": 50.54,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 8,
+    "headline": false,
+    "width": 1901,
+    "height": 672,
+    "embed": "ok",
+    "psnr_db": 46.67,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "none",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 9,
+    "headline": false,
+    "width": 889,
+    "height": 919,
+    "embed": "ok",
+    "psnr_db": 48.09,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 10,
+    "headline": false,
+    "width": 1397,
+    "height": 1121,
+    "embed": "ok",
+    "psnr_db": 44.92,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 11,
+    "headline": false,
+    "width": 1736,
+    "height": 1174,
+    "embed": "ok",
+    "psnr_db": 50.06,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 12,
+    "headline": false,
+    "width": 1614,
+    "height": 1122,
+    "embed": "ok",
+    "psnr_db": 47.22,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 13,
+    "headline": false,
+    "width": 828,
+    "height": 748,
+    "embed": "ok",
+    "psnr_db": 47.0,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 14,
+    "headline": false,
+    "width": 1693,
+    "height": 1049,
+    "embed": "ok",
+    "psnr_db": 47.78,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 15,
+    "headline": false,
+    "width": 853,
+    "height": 646,
+    "embed": "ok",
+    "psnr_db": 47.71,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 16,
+    "headline": false,
+    "width": 1371,
+    "height": 934,
+    "embed": "ok",
+    "psnr_db": 44.34,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 17,
+    "headline": false,
+    "width": 1592,
+    "height": 1123,
+    "embed": "ok",
+    "psnr_db": 49.23,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 18,
+    "headline": false,
+    "width": 806,
+    "height": 1058,
+    "embed": "ok",
+    "psnr_db": 43.73,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   },
+   {
+    "bucket": "screenshots",
+    "index": 19,
+    "headline": false,
+    "width": 1771,
+    "height": 1112,
+    "embed": "ok",
+    "psnr_db": 49.75,
+    "results": {
+     "Original (PNG)": "ok",
+     "JPEG Q95": "ok",
+     "JPEG Q85": "ok",
+     "JPEG Q75": "ok",
+     "JPEG Q70": "ok",
+     "JPEG Q60": "ok",
+     "Resize 50% and back": "ok",
+     "Resize 75%": "ok",
+     "Crop 20% (10% each edge)": "ok",
+     "Crop 30% (15% each edge)": "none",
+     "Crop 40% (20% each edge)": "none",
+     "Screenshot, March (95% + Q80)": "ok",
+     "Screenshot, screen scale (1200 px, colour shift, PNG)": "ok",
+     "Screenshot, phone app, whole screen (ours)": "none",
+     "Screenshot, phone app, cropped back + Q80 (ours)": "ok",
+     "Horizontal flip": "ok",
+     "Rotate 90": "none"
+    }
+   }
   ],
-  "errors": []
+  "seconds": 357.1
+ },
+ "unmarked": {
+  "buckets": [
+   {
+    "bucket": "sample_pack",
+    "kind": "independent",
+    "files": 3,
+    "duplicates_skipped": 0,
+    "unreadable": 0,
+    "read": 3,
+    "candidates": 0
+   },
+   {
+    "bucket": "test_set",
+    "kind": "independent",
+    "files": 213,
+    "duplicates_skipped": 0,
+    "unreadable": 0,
+    "read": 213,
+    "candidates": 0
+   },
+   {
+    "bucket": "authentic",
+    "kind": "independent",
+    "files": 361,
+    "duplicates_skipped": 1,
+    "unreadable": 0,
+    "read": 360,
+    "candidates": 0
+   },
+   {
+    "bucket": "ai_generated",
+    "kind": "independent",
+    "files": 552,
+    "duplicates_skipped": 0,
+    "unreadable": 0,
+    "read": 552,
+    "candidates": 0
+   },
+   {
+    "bucket": "sprint29_validation",
+    "kind": "independent",
+    "files": 339,
+    "duplicates_skipped": 9,
+    "unreadable": 0,
+    "read": 330,
+    "candidates": 0
+   },
+   {
+    "bucket": "training",
+    "kind": "independent",
+    "files": 12114,
+    "duplicates_skipped": 1243,
+    "unreadable": 1,
+    "read": 10870,
+    "candidates": 4
+   },
+   {
+    "bucket": "training_platform_forwarded",
+    "kind": "derived",
+    "files": 32232,
+    "duplicates_skipped": 1573,
+    "unreadable": 0,
+    "read": 30659,
+    "candidates": 19
+   },
+   {
+    "bucket": "training_avif_low_res",
+    "kind": "derived",
+    "files": 37822,
+    "duplicates_skipped": 7414,
+    "unreadable": 0,
+    "read": 30408,
+    "candidates": 17
+   }
+  ],
+  "independent": {
+   "read": 12328,
+   "candidates": 4
+  },
+  "derived": {
+   "read": 61067,
+   "candidates": 36
+  },
+  "seconds": 5479.8
+ },
+ "matrix": {
+  "source": "one camera photograph from the sample pack",
+  "cases": [
+   {
+    "input": "panorama 3:1 (crop of a photo), 3072x1024 PNG",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     3072,
+     1024
+    ],
+    "kept_alpha": false,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 49.78,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "centre cut away (first third of the long side kept)": "none",
+     "crop to 1.9:1 around the centre": "none",
+     "crop to 2.5:1 around the centre (centre kept)": "ok"
+    },
+    "psnr_centre_square_db": 44.62,
+    "psnr_outside_square_db": 99.0,
+    "outside_square_max_pixel_change": 0
+   },
+   {
+    "input": "tall 1:2.4 (crop of a photo, screenshot shape), 1700x4080 PNG",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1700,
+     4080
+    ],
+    "kept_alpha": false,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 49.53,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "centre cut away (first third of the long side kept)": "none",
+     "crop to 1.9:1 around the centre": "none",
+     "crop to 2.5:1 around the centre (centre kept)": "ok"
+    }
+   },
+   {
+    "input": "wide 2.2:1 (crop of a photo), 3072x1396 PNG",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     3072,
+     1396
+    ],
+    "kept_alpha": false,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 48.91,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "centre cut away (first third of the long side kept)": "none",
+     "crop to 1.9:1 around the centre": "none",
+     "crop to 2.5:1 around the centre (centre kept)": "ok"
+    }
+   },
+   {
+    "input": "wide 1.9:1 (crop of a photo), 3072x1617 PNG",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     3072,
+     1617
+    ],
+    "kept_alpha": false,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 46.79,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "crop to 2.2:1 around the centre": "none"
+    }
+   },
+   {
+    "input": "real screenshot 1901x672 (ratio 2.83)",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1901,
+     672
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 46.71,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "centre cut away (first third of the long side kept)": "none",
+     "crop to 1.9:1 around the centre": "none",
+     "crop to 2.5:1 around the centre (centre kept)": "ok"
+    }
+   },
+   {
+    "input": "PNG with transparency",
+    "note": "",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGBA",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": true,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 47.05,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "JPEG with a Display P3 profile",
+    "note": "PSNR against the decoded JPEG input, so it measures the mark plus one Q95 save",
+    "embed": "ok",
+    "output_format": "jpeg",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": true,
+    "orientation_tag": null,
+    "psnr_db": 46.53,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "CMYK JPEG with a CMYK profile",
+    "note": "PSNR against the CMYK input converted to sRGB through its profile",
+    "embed": "ok",
+    "output_format": "jpeg",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 43.45,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok",
+     "marked copy converted back to CMYK JPEG (profile kept)": "ok"
+    }
+   },
+   {
+    "input": "16-bit RGB PNG",
+    "note": "reference is the 8-bit picture the 16-bit file was made from",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 47.4,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "16-bit greyscale PNG",
+    "note": "reference is the 8-bit greyscale picture the 16-bit file was made from",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 8.39,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "JPEG stored sideways with EXIF orientation 6",
+    "note": "PSNR against the upright decoded input",
+    "embed": "ok",
+    "output_format": "jpeg",
+    "converted": false,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 45.33,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "HEIC 1536x2040",
+    "note": "made with macOS sips from a half-size copy of the photograph",
+    "embed": "ok",
+    "output_format": "png",
+    "converted": true,
+    "output_mode": "RGB",
+    "output_size": [
+     1536,
+     2040
+    ],
+    "kept_alpha": false,
+    "kept_icc": false,
+    "orientation_tag": null,
+    "psnr_db": 47.12,
+    "read_back": {
+     "original": "ok",
+     "JPEG Q75": "ok",
+     "crop 20% (10% each edge)": "ok"
+    }
+   },
+   {
+    "input": "small JPEG 360x240",
+    "note": "",
+    "embed": "refused (HTTP 400): image is too small to mark: the shorter side must be at least 256 px"
+   }
+  ],
+  "seconds": 24.7
+ },
+ "forge": {
+  "pairs": 5,
+  "copied_id_read_back_on_other_picture": 5,
+  "method": "mark a picture with a random ID, read the ID back with /read, embed that ID into a different unmarked picture, read it",
+  "seconds": 5.0
+ },
+ "previous": {
+  "note": "The previous content of this file was the March 2026 run of the DWT-DCT-SVD watermark (imwatermark), on a different set of 20 images. Headline numbers from that run, as quoted in docs/release/spike-trustmark-2026-12.md (Q4):",
+  "method": "DWT-DCT-SVD",
+  "of_20": {
+   "Original PNG": 20,
+   "JPEG Q95": 20,
+   "JPEG Q85": 20,
+   "JPEG Q70": 0,
+   "JPEG Q60": 0,
+   "Resize 50% and back": 20,
+   "Resize 75%": 0,
+   "Crop 20%": 0,
+   "Screenshot, March (95% + Q80)": 0
+  }
+ }
 }
