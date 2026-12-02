@@ -934,12 +934,9 @@ impl Database {
             "DELETE FROM fingerprints WHERE asset_id = ?1",
             params![asset_id],
         )?;
-        // The register entry goes with the asset, thumbnail and copy of the
-        // credentials included. Copies already shared keep their mark.
-        conn.execute(
-            "DELETE FROM watermark_register WHERE asset_id = ?1",
-            params![asset_id],
-        )?;
+        // The watermark register entry stays (Paul, 2 December 2026): copies
+        // already shared keep their mark, and this computer can still say
+        // which file it came from.
         conn.execute("DELETE FROM assets WHERE asset_id = ?1", params![asset_id])?;
         Ok(())
     }
@@ -959,7 +956,6 @@ impl Database {
         conn.execute("DELETE FROM annotations", [])?;
         conn.execute("DELETE FROM verifications", [])?;
         conn.execute("DELETE FROM fingerprints", [])?;
-        conn.execute("DELETE FROM watermark_register", [])?;
         conn.execute("DELETE FROM assets", [])?;
         Ok(count)
     }
@@ -4377,10 +4373,13 @@ mod tests {
         );
         assert_eq!(db.get_watermark_entry("ffffffffffffffff").unwrap(), None);
 
-        // Deleting the asset removes its register entry and thumbnail.
+        // Deleting the asset keeps its register entry and thumbnail.
         db.delete_asset("a1").unwrap();
-        assert!(!db.watermark_id_exists(&entry.mark_id).unwrap());
-        assert_eq!(db.get_watermark_thumbnail(&entry.mark_id).unwrap(), None);
+        assert!(db.watermark_id_exists(&entry.mark_id).unwrap());
+        assert!(db
+            .get_watermark_thumbnail(&entry.mark_id)
+            .unwrap()
+            .is_some());
     }
 
     #[test]
