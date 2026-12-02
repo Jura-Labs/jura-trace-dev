@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { VerificationResult, SidecarHealth, DeepfakeSignal } from '$lib/types';
+  import { isDocumentMode } from '$lib/documentMode';
 
   // ── Props ────────────────────────────────────────────────────────────
   interface Props {
@@ -23,13 +24,17 @@
     paper: string;
   }
 
+  // B5: a PDF in document mode runs none of the image stages, and its
+  // backend result carries them as null, which `!== undefined` reads as ran.
+  const documentMode = $derived(isDocumentMode(result));
+
   /** Which pipeline stages ran, derived from presence of result sub-objects */
   const stages = $derived([
     {
       id: 'exif',
       label: 'EXIF Analysis',
       description: 'Reads embedded metadata fields and checks for anomalies, inconsistencies, and signs of editing.',
-      ran: true, // Always runs
+      ran: !documentMode, // Always runs on images
       citation: { authors: 'Kee, E. & Farid, H.', year: 2011, paper: 'Digital Forensics of EXIF Metadata Inconsistencies in Digital Photographs' } as StageCitation,
     },
     {
@@ -43,28 +48,28 @@
       id: 'ela',
       label: 'Error Level Analysis',
       description: 'Re-compresses the image at a known quality and measures pixel-level differences to detect regions that have been edited at a different compression history.',
-      ran: result.elaResult !== undefined,
+      ran: !documentMode && result.elaResult !== undefined,
       citation: { authors: 'Krawetz, N.', year: 2007, paper: "A Picture's Worth: Digital Image Analysis and Forensics" } as StageCitation,
     },
     {
       id: 'noise',
       label: 'Noise Analysis',
       description: 'Analyses block-wise noise variance across the image. Inconsistent noise patterns between regions can indicate splicing, inpainting, or compositing.',
-      ran: result.noiseResult !== undefined,
+      ran: !documentMode && result.noiseResult !== undefined,
       citation: { authors: 'Mahdian, B. & Saic, S.', year: 2009, paper: 'Noise Inconsistencies in Digital Photographs' } as StageCitation,
     },
     {
       id: 'copymove',
       label: 'Copy-Move Detection',
       description: 'Searches for duplicated regions within the image using feature matching. A high number of matched pairs may indicate content has been cloned from one area to another.',
-      ran: result.copyMoveResult !== undefined,
+      ran: !documentMode && result.copyMoveResult !== undefined,
       citation: { authors: 'Lowe, D.G.', year: 2004, paper: 'Distinctive Image Features from Scale-Invariant Keypoints' } as StageCitation,
     },
     {
       id: 'deepfake',
       label: 'AI Generation Detection',
       description: 'Applies a weighted ensemble of statistical signals — frequency spectrum analysis, colour distribution, texture regularity — to assess whether the image is likely AI-generated.',
-      ran: result.deepfakeResult !== undefined,
+      ran: !documentMode && result.deepfakeResult !== undefined,
       citation: { authors: 'Ojha, U. et al.', year: 2023, paper: 'Towards Universal Fake Image Detectors that Generalise Across Generative Models' } as StageCitation,
     },
   ]);

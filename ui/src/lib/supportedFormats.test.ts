@@ -7,7 +7,7 @@
  * Run with: cd ui && npm test
  */
 import { describe, expect, it } from 'vitest';
-import { SUPPORTED_EXTENSIONS, isSupportedFile } from './supportedFormats';
+import { SUPPORTED_EXTENSIONS, SUPPORTED_FORMATS_LABEL, isSupportedFile } from './supportedFormats';
 
 describe('isSupportedFile — accepts what v1.0 verifies', () => {
   it('accepts every extension in the supported list', () => {
@@ -28,15 +28,20 @@ describe('isSupportedFile — accepts what v1.0 verifies', () => {
   });
 });
 
-describe('isSupportedFile — rejects what v1.0 does not verify', () => {
-  // The case that matters. A dropped PDF used to run the whole pipeline
-  // while the help page said PDFs were excluded, and lopdf 0.34 has a known
-  // stack overflow on deeply nested documents (RUSTSEC-2026-0187).
-  it('rejects PDFs', () => {
-    expect(isSupportedFile('report.pdf')).toBe(false);
-    expect(isSupportedFile('/tmp/hostile.PDF')).toBe(false);
+describe('isSupportedFile — PDFs (B5 document mode)', () => {
+  // PDFs returned in B5 as read only document mode. The picker, both single
+  // drops and the batch drop all read this rule.
+  it('accepts PDFs, in any case', () => {
+    expect(isSupportedFile('report.pdf')).toBe(true);
+    expect(isSupportedFile('/tmp/scan.PDF')).toBe(true);
   });
 
+  it('labels PDF in the user-facing list', () => {
+    expect(SUPPORTED_FORMATS_LABEL).toContain('PDF');
+  });
+});
+
+describe('isSupportedFile — rejects what Jura Trace does not verify', () => {
   it('rejects video and audio, which were dropped under JTV-138', () => {
     for (const name of ['clip.mp4', 'clip.mov', 'clip.mkv', 'take.wav', 'take.mp3']) {
       expect(isSupportedFile(name)).toBe(false);
@@ -67,8 +72,9 @@ describe('isSupportedFile — rejects what v1.0 does not verify', () => {
   });
 
   it('judges by the final extension, not an earlier one', () => {
-    // A file called photo.png.pdf is a PDF.
-    expect(isSupportedFile('photo.png.pdf')).toBe(false);
+    // A file called photo.exe.pdf is a PDF, and photo.pdf.exe is not.
+    expect(isSupportedFile('photo.exe.pdf')).toBe(true);
+    expect(isSupportedFile('photo.pdf.exe')).toBe(false);
     // And archive.zip.png is, as far as this gate is concerned, a PNG. The
     // Rust format router sniffs the real content afterwards; this gate only
     // decides which pipeline the file is offered to.

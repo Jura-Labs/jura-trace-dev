@@ -92,8 +92,8 @@ export async function getStats(): Promise<AppStats> {
 //     the Rust side still allows them), but they are NOT in our validator-
 //     conformance scope, so signing them produces output that we cannot
 //     claim is conformant. Out of Protect; still accepted on Verify.
-//   * pdf — provenance-only path deferred to v1.1 (Generator-track
-//     submission targets image scope first).
+//   * pdf — never signed or watermarked. Verify reads it in document mode
+//     (B5); the backend refuses to sign it.
 //   * mp4, mov — video deepfake + C2PA experimental dropped from v1.0
 //     per project_v1_video_audio_drop, returns in v1.0.1.
 // Generator-track audit (2026-05-22) recommended restricting Protect's
@@ -109,14 +109,15 @@ export const PROTECT_FILE_FILTERS: { name: string; extensions: string[] }[] = [
 
 export const VERIFY_FILE_FILTERS: { name: string; extensions: string[] }[] = [
   {
-    // v1.0 = images only. PDF + video dropped 2026-05-21 / 2026-05-22 per
-    // project_v1_video_audio_drop and the Generator-track audit. The
+    // Video dropped 2026-05-22 per project_v1_video_audio_drop. The
     // Verify pipeline accepts the wider image set (HEIC / HEIF / AVIF
-    // included) because forensic analysis runs without signing.
+    // included) because forensic analysis runs without signing. PDF
+    // returned in B5 as read only document mode (no signing, no image
+    // checks); Protect still refuses it.
     name: 'Supported Files',
     extensions: [
       'jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp', 'avif',
-      'heic', 'heif',
+      'heic', 'heif', 'pdf',
     ],
   },
 ];

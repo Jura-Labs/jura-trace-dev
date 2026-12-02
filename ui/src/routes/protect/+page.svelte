@@ -7,6 +7,7 @@
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
+  import { PDF_SIGN_REFUSAL, splitOutPdfs } from '$lib/documentMode';
 
   // ── Tauri event listener types ────────────────────────────────────
   interface ImportProgressEvent {
@@ -121,13 +122,14 @@
           dragOver = false;
         } else if (event.payload.type === 'drop') {
           dragOver = false;
-          const paths = event.payload.paths;
-          if (paths && paths.length > 0) {
+          // B5: PDFs are never imported for signing or watermarking.
+          const { accepted: paths, refusedPdfs } = splitOutPdfs(event.payload.paths ?? []);
+          error = refusedPdfs.length > 0 ? PDF_SIGN_REFUSAL : null;
+          if (paths.length > 0) {
             importingCount = paths.length;
             importProgressDone  = 0;
             importProgressTotal = paths.length;
             currentImportFile   = '';
-            error = null;
             importFiles(paths).then((imported) => {
               if (imported.length) {
                 assets = [...imported, ...assets];
@@ -616,16 +618,19 @@
     if (!files?.length) return;
 
     // Browser File objects don't have .path in Tauri v2 — Tauri drag-drop listener handles this
-    const paths = Array.from(files).map((f) => (f as any).path || f.name);
-    if (paths.every(p => !p.includes('/') && !p.includes('\\')) && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    const allPaths = Array.from(files).map((f) => (f as any).path || f.name);
+    if (allPaths.every(p => !p.includes('/') && !p.includes('\\')) && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
       // In Tauri but no full paths — the Tauri drag-drop listener should handle
       return;
     }
+    // B5: PDFs are never imported for signing or watermarking.
+    const { accepted: paths, refusedPdfs } = splitOutPdfs(allPaths);
+    error = refusedPdfs.length > 0 ? PDF_SIGN_REFUSAL : null;
+    if (paths.length === 0) return;
     importingCount = paths.length;
     importProgressDone  = 0;
     importProgressTotal = paths.length;
     currentImportFile   = '';
-    error = null;
     try {
       const imported = await importFiles(paths);
       if (imported.length) {
