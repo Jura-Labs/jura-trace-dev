@@ -45,6 +45,11 @@ pub const MIN_SIDE_PX: u32 = 256;
 /// minimum of 36.1 dB and 3 of 20 images under 40 dB.
 pub const LOW_PSNR_DB: f64 = 38.0;
 
+/// Below this PSNR (dB) the copy is not kept: the picture changed visibly.
+/// The robustness re-run of December 2026 found a 16-bit greyscale PNG at
+/// 8.4 dB that still read back, so read-back alone does not catch it.
+pub const REFUSE_PSNR_DB: f64 = 30.0;
+
 /// Added to the result message when the PSNR is under [`LOW_PSNR_DB`].
 pub const LOW_PSNR_WARNING: &str = "The watermark changed this picture more than usual. \
      Compare the copy with the original before you share it.";
@@ -482,6 +487,17 @@ pub fn watermark_asset(
         ));
     }
 
+    if is_refused_psnr(embed.psnr) {
+        log::error!(
+            "Watermark PSNR {:?} dB under {REFUSE_PSNR_DB} for asset {asset_id}",
+            embed.psnr
+        );
+        let _ = std::fs::remove_file(&output);
+        return Err(AppError::Validation(
+            "Adding the watermark changed this picture too much, so the copy was not kept.".into(),
+        ));
+    }
+
     let hex = |bytes: &[u8]| -> String {
         Sha256::digest(bytes)
             .iter()
@@ -546,6 +562,11 @@ pub fn watermark_asset(
         success: true,
         message: result_message(embed.converted, low_psnr, embed.centre_only),
     })
+}
+
+/// The PSNR is known and under [`REFUSE_PSNR_DB`]: the copy is not kept.
+pub fn is_refused_psnr(psnr: Option<f64>) -> bool {
+    matches!(psnr, Some(db) if db < REFUSE_PSNR_DB)
 }
 
 /// The PSNR is known and under [`LOW_PSNR_DB`].
@@ -816,6 +837,9 @@ mod tests {
         assert!(is_low_psnr(Some(36.1)));
         assert!(is_low_psnr(Some(37.99)));
         assert!(!is_low_psnr(Some(LOW_PSNR_DB)));
+        assert!(is_refused_psnr(Some(8.4)));
+        assert!(!is_refused_psnr(Some(REFUSE_PSNR_DB)));
+        assert!(!is_refused_psnr(None));
         assert!(!is_low_psnr(Some(46.9)));
         assert!(!is_low_psnr(None));
     }
