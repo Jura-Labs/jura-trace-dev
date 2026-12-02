@@ -181,7 +181,7 @@ A credential proves the file has not been altered since signing. Anyone can sign
 The credential is embedded in the file's metadata. Most image editors, social media platforms, and messaging apps strip metadata when processing or compressing images. A stripped credential is not the same as an invalid one — it simply means the credential is no longer present. The watermark provides a secondary signal that does not depend on metadata.
 
 **Watermarks can be lost.**
-Heavy cropping, rotating, AI editing or deliberate removal can take a watermark out, so a missing watermark proves nothing. Someone could also copy the ID onto a different picture, which is why Verify shows the two pictures side by side.
+In our tests a watermark usually survived saving again as a JPEG, resizing, flipping left to right and trimming about a tenth off each edge. It was often lost when a picture was cropped further, rotated or captured in a screenshot, and AI editing or deliberate removal can take it out, so a missing watermark proves nothing. Someone could also copy the ID onto a different picture, which is why Verify shows the two pictures side by side.
 
 **The watermark ID alone does not identify you.**
 The ID is a random number. It only means something on a computer whose register holds it, or in Content Credentials that record it.

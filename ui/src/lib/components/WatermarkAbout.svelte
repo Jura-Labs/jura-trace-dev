@@ -10,11 +10,11 @@
   the parent binds through `confirmed` and resets each time the panel opens.
   Copy from the TrustMark approach review, suggested app copy.
 
-  Limits: screenshots are left out on purpose (review, "Screenshots are
-  left out of the limits line"). The spike's screenshot simulation passed,
-  but the benchmark's harsher screenshot test defeated the mark. Add them
-  back only when our own harsher re-run passes
-  (scripts/test_watermark_robustness.py, docs/watermark-robustness-report.json).
+  Limits follow the December 2026 robustness re-run
+  (scripts/test_watermark_robustness.py, docs/watermark-robustness-report.json):
+  JPEG Q95 to Q60, resizing and flips read back on 102 to 104 of 104 images,
+  a 20% crop on 101; 30% and 40% crops and rotation on none; a whole phone
+  screenshot on 25 of 104. So screenshots are named as a way it is lost.
 -->
 <script lang="ts">
   let {
@@ -43,10 +43,12 @@
   <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light space-y-2">
     <p>
       <strong class="font-semibold">Limits.</strong>
-      In our tests the watermark survived JPEG re-saves, resizing and
-      trimming 10% from each edge. Heavier cropping, rotating, AI
-      editing or deliberate removal can take it out, so a missing watermark
-      proves nothing. Someone could also copy the ID onto a different picture.
+      In our tests the watermark usually survived saving again as a JPEG,
+      resizing, flipping left to right and trimming about a tenth off each
+      edge. It was often lost when a picture was cropped further, rotated or
+      captured in a screenshot, and AI editing or deliberate removal can take
+      it out, so a missing watermark proves nothing. Someone could also copy
+      the ID onto a different picture.
     </p>
     <p>
       <strong class="font-semibold">Sensitive work.</strong>

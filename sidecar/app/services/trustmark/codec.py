@@ -106,7 +106,18 @@ def _crop_box(width: int, height: int) -> tuple[int, int, int, int]:
 
 
 def _to_rgb(img: Image.Image) -> Image.Image:
-    return img if img.mode == "RGB" else img.convert("RGB")
+    if img.mode == "RGB":
+        return img
+    # Pillow converts 16-bit and 32-bit integer greyscale to RGB by clipping
+    # at 255, so a 16-bit PNG came out almost white (8.4 dB in the December
+    # 2026 robustness re-run). Scale to 8 bits first.
+    if img.mode.startswith("I;16") or img.mode == "I":
+        a = np.asarray(img, dtype=np.float64)
+        scale = 257.0 if img.mode.startswith("I;16") or a.max() > 255 else 1.0
+        img = Image.fromarray(
+            np.clip(np.round(a / scale), 0, 255).astype(np.uint8), "L"
+        )
+    return img.convert("RGB")
 
 
 def model_input(img: Image.Image) -> np.ndarray:
