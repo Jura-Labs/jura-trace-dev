@@ -8,7 +8,7 @@
  * UI can be developed without the Rust backend running.
  */
 
-import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
+import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
 import type { VerificationRecordExport } from './verificationRecord';
 import type { HowMade } from './howMade';
 
@@ -696,6 +696,19 @@ export async function getMonitorEvents(urlId: string, limit?: number): Promise<M
       urlId,
       limit: limit ?? null,
     });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Unreviewed credential alerts (removed or changed Content Credentials not
+ * yet reviewed) per watched address. Empty outside the desktop app.
+ */
+export async function getMonitorAlertCounts(): Promise<MonitorAlertCount[]> {
+  if (!isTauri) return [];
+  try {
+    return await invoke<MonitorAlertCount[]>('get_monitor_alert_counts');
   } catch {
     return [];
   }

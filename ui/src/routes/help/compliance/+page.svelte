@@ -175,10 +175,11 @@
       All communication between the desktop application and the Analysis Engine occurs over
       the loopback interface and never leaves the device. There is no telemetry, no usage
       analytics, and no crash reporting. The external connections Jura Trace can make are
-      listed below. Standard network mode (Settings) turns off the automatic update check
-      and the weather lookup, and asks before signing timestamps are requested. Checking for
-      updates by hand and verifying a URL make their connections in either mode. Enhanced
-      mode is the default.
+      listed below. Standard network mode (Settings) turns off the automatic update check,
+      the weather lookup and the scheduled checks of Watched Locations, and asks before
+      signing timestamps are requested. Checking for updates by hand, verifying a URL and
+      Check now in Watched Locations make their connections in either mode. Enhanced mode
+      is the default.
     </p>
     <ul class="space-y-2 text-sm muted-help mb-3 ml-4 list-disc">
       <li>
@@ -199,6 +200,13 @@
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Verifying a URL:</strong>
         when you verify a web address, the app downloads the content at that address.
+      </li>
+      <li>
+        <strong class="font-semibold text-text-light dark:text-text-dark">Watched Locations:</strong>
+        in Enhanced mode, while Jura Trace is open, each image address on your Monitor list
+        is downloaded hourly, daily or weekly, as you choose, up to 50 MB, and read on this
+        computer. Check now downloads one address in either mode. Nothing is sent anywhere
+        else.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Signing timestamps:</strong>

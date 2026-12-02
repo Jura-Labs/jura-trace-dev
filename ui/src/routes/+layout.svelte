@@ -1,14 +1,16 @@
 <script lang="ts">
   import '../app.css';
   import { onMount, onDestroy } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { goto, afterNavigate } from '$app/navigation';
   import FirstRun from '$lib/components/FirstRun.svelte';
   import { FIRST_SAMPLE } from '$lib/samples';
   import SetupWizard from '$lib/components/SetupWizard.svelte';
   import LogoMark from '$lib/components/LogoMark.svelte';
   import FeedbackPanel from '$lib/components/FeedbackPanel.svelte';
   import WhatsNewDialog from '$lib/components/WhatsNewDialog.svelte';
-  import { getSkipWizard, getVersion } from '$lib/api';
+  import { getSkipWizard, getVersion, getMonitorAlertCounts } from '$lib/api';
+  import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
+  import { monitorAlertCounts, totalAlertCount, navBadgeText, navBadgeLabel } from '$lib/watchedLocations';
   import { engineReminderVisible, hideEngineReminder, dismissEngineReminderForGood } from '$lib/engineReminder';
   import { DONATE_URL, DONATE_FOOTER_LABEL } from '$lib/donate';
   import { shouldShowWhatsNew, markWhatsNewSeen, openUserGroupPage } from '$lib/userGroup';
@@ -79,11 +81,29 @@
   // Populated in onMount (Tauri env only), cleaned up in onDestroy.
   let menuUnlisteners: Array<() => void> = [];
 
+  // Watched Locations alerts (B4 part 3): a count on the Monitor nav item of
+  // removed or changed Content Credentials not yet reviewed. In the app
+  // only; no OS notification. Refreshed on every navigation and once a
+  // minute, since the scheduler sends nothing to the webview.
+  const monitorAlertTotal = $derived(totalAlertCount($monitorAlertCounts));
+  const monitorBadge = $derived(V1_SHOW_WATCHED_LOCATIONS ? navBadgeText(monitorAlertTotal) : null);
+  let monitorAlertTimer: ReturnType<typeof setInterval> | null = null;
+
+  async function refreshMonitorAlerts() {
+    if (!V1_SHOW_WATCHED_LOCATIONS) return;
+    monitorAlertCounts.set(await getMonitorAlertCounts());
+  }
+
+  afterNavigate(() => {
+    void refreshMonitorAlerts();
+  });
+
   onDestroy(() => {
     for (const off of menuUnlisteners) {
       off();
     }
     menuUnlisteners = [];
+    if (monitorAlertTimer) clearInterval(monitorAlertTimer);
   });
 
   // Record "seen" as soon as the screen is actually on screen, so it is shown
@@ -109,6 +129,10 @@
     }
 
     currentPath = window.location.pathname;
+
+    if (V1_SHOW_WATCHED_LOCATIONS) {
+      monitorAlertTimer = setInterval(() => void refreshMonitorAlerts(), 60_000);
+    }
 
     let reportedVersion: string | null = null;
     try {
@@ -416,6 +440,12 @@
             aria-current={currentPath === item.href ? 'page' : undefined}
           >
             {item.label}
+            {#if item.href === '/monitor' && monitorBadge}
+              <span
+                class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white align-middle"
+                data-testid="monitor-alert-count"
+              ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
+            {/if}
           </a>
         {/each}
 
@@ -481,6 +511,12 @@
               aria-current={currentPath === item.href ? 'page' : undefined}
             >
               {item.label}
+              {#if item.href === '/monitor' && monitorBadge}
+                <span
+                  class="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white"
+                  data-testid="monitor-alert-count-mobile"
+                ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
+              {/if}
             </a>
           {/each}
         </nav>

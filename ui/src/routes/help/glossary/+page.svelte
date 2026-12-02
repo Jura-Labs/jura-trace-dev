@@ -930,9 +930,11 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Watched Locations</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Web pages you register so Jura Trace can check, when you ask, whether an image
-          published there still carries its Content Credentials. It is not a reverse
-          image search. Watched Locations is hidden in this release.
+          Addresses of images you have published, listed on the Monitor tab. While Jura
+          Trace is open and Network Access is set to Enhanced, it fetches each address
+          hourly, daily or weekly and tells you if the image's Content Credentials have been
+          removed or changed. Check now checks an address straight away, in either mode. It
+          checks only the addresses on the list. It is not a reverse image search.
         </dd>
       </div>
 

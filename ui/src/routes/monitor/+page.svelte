@@ -1,9 +1,25 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getMonitorOverview, getAuditLog, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus } from '$lib/api';
-  import type { MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent } from '$lib/types';
+  import { getMonitorOverview, getAuditLog, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
+  import type { MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent, NetworkMode } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
+  import { monitorWatermarkLine, MONITOR_WATERMARK_NOTE } from '$lib/resultWording';
+  import {
+    CHECK_FREQUENCIES,
+    DEFAULT_CHECK_FREQUENCY,
+    WATCHED_LOCATIONS_INTRO,
+    WATCHED_LOCATIONS_STANDARD_MODE,
+    alertCountsByUrl,
+    caseStatusLabel,
+    eventTypeLabel,
+    eventTypeSentence,
+    eventTypeTone,
+    frequencyLabel,
+    isCredentialAlert,
+    monitorAlertCounts,
+    rowAlertText,
+  } from '$lib/watchedLocations';
 
   // ── State ──────────────────────────────────────────────────────
 
@@ -26,7 +42,7 @@
   let showAddForm = $state(false);
   let newUrl = $state('');
   let newLabel = $state('');
-  let newFrequency = $state('daily');
+  let newFrequency = $state(DEFAULT_CHECK_FREQUENCY);
   let addingUrl = $state(false);
   let addError = $state<string | null>(null);
 
@@ -34,6 +50,19 @@
   let expandedUrlId = $state<string | null>(null);
   let expandedEvents = $state<MonitorEvent[]>([]);
   let eventsLoading = $state(false);
+
+  // Network mode: scheduled checks run only in Enhanced. Read the way
+  // Settings reads it.
+  let networkMode = $state<NetworkMode>('enhanced');
+  // Check now: the address being checked and the last error per address.
+  let checkingUrlId = $state<string | null>(null);
+  let checkErrors = $state<Record<string, string>>({});
+
+  const alertsByUrl = $derived(alertCountsByUrl($monitorAlertCounts));
+
+  async function refreshAlertCounts() {
+    monitorAlertCounts.set(await getMonitorAlertCounts());
+  }
 
   // ── Lifecycle ──────────────────────────────────────────────────
 
@@ -43,10 +72,12 @@
       getAuditLog(PAGE_SIZE),
     ];
     if (V1_SHOW_WATCHED_LOCATIONS) {
-      const [ov, audit, urls] = await Promise.all([...tasks, listMonitorUrls()]);
+      const [ov, audit, urls, mode] = await Promise.all([...tasks, listMonitorUrls(), getNetworkMode()]);
       overview = ov;
       auditEntries = audit;
       watchlistUrls = urls;
+      networkMode = mode;
+      void refreshAlertCounts();
     } else {
       const [ov, audit] = await Promise.all(tasks);
       overview = ov;
@@ -126,13 +157,13 @@
   async function handleAddUrl() {
     const trimmed = newUrl.trim();
     if (!trimmed) {
-      addError = 'Please enter a URL.';
+      addError = 'Enter the address of an image.';
       return;
     }
     try {
       new URL(trimmed);
     } catch {
-      addError = 'Please enter a valid URL including the scheme (e.g. https://…).';
+      addError = 'Enter the full address, starting with https:// or http://.';
       return;
     }
     addingUrl = true;
@@ -142,13 +173,45 @@
       watchlistUrls = [added, ...watchlistUrls];
       newUrl = '';
       newLabel = '';
-      newFrequency = 'daily';
+      newFrequency = DEFAULT_CHECK_FREQUENCY;
       showAddForm = false;
     } catch (err) {
-      addError = err instanceof Error ? err.message : String(err);
+      addError = parseAppError(err).message;
     } finally {
       addingUrl = false;
     }
+  }
+
+  /** Check one address now. Works in either network mode: the person asked. */
+  async function handleCheckNow(urlId: string) {
+    checkingUrlId = urlId;
+    const { [urlId]: _cleared, ...rest } = checkErrors;
+    checkErrors = rest;
+    try {
+      await checkMonitorUrlNow(urlId);
+    } catch (err) {
+      checkErrors = { ...checkErrors, [urlId]: parseAppError(err).message };
+    } finally {
+      checkingUrlId = null;
+    }
+    // A failed check is recorded as an error event too, so refresh either way.
+    watchlistUrls = await listMonitorUrls();
+    if (expandedUrlId === urlId) {
+      expandedEvents = await getMonitorEvents(urlId, 10);
+    }
+    await refreshAlertCounts();
+  }
+
+  async function setCaseStatus(eventId: string, status: string) {
+    try {
+      await updateMonitorCaseStatus(eventId, status);
+      expandedEvents = expandedEvents.map(e =>
+        e.eventId === eventId ? { ...e, caseStatus: status } : e
+      );
+    } catch (err) {
+      watchlistError = parseAppError(err).message;
+    }
+    await refreshAlertCounts();
   }
 
   async function handleRemoveUrl(urlId: string) {
@@ -159,8 +222,9 @@
         expandedUrlId = null;
         expandedEvents = [];
       }
+      await refreshAlertCounts();
     } catch (err) {
-      watchlistError = err instanceof Error ? err.message : String(err);
+      watchlistError = parseAppError(err).message;
     }
   }
 
@@ -180,36 +244,14 @@
     }
   }
 
+  // The row's lastStatus is the event type of its latest check.
   function statusBadgeClass(status: string | null): string {
-    switch (status) {
-      case 'ok':      return 'bg-malachite/15 text-malachite-dark dark:bg-malachite/20 dark:text-malachite-light';
-      case 'changed': return 'bg-amber/15 text-amber-dark dark:bg-amber/20 dark:text-amber-light';
-      case 'missing':
-      case 'error':   return 'bg-cinnabar/15 text-cinnabar-dark dark:bg-cinnabar/20 dark:text-cinnabar-light';
-      default:        return 'bg-graphite/30 text-flint-dark dark:bg-graphite-light/30 dark:text-flint-light';
+    switch (eventTypeTone(status)) {
+      case 'ok':    return 'bg-malachite/15 text-malachite-dark dark:bg-malachite/20 dark:text-malachite-light';
+      case 'warn':  return 'bg-amber/15 text-amber-dark dark:bg-amber/20 dark:text-amber-light';
+      case 'alert': return 'bg-cinnabar/15 text-cinnabar-dark dark:bg-cinnabar/20 dark:text-cinnabar-light';
+      default:      return 'bg-graphite/30 text-flint-dark dark:bg-graphite-light/30 dark:text-flint-light';
     }
-  }
-
-  function statusLabel(status: string | null): string {
-    switch (status) {
-      case 'ok':      return 'OK';
-      case 'changed': return 'Changed';
-      case 'missing': return 'Missing';
-      case 'error':   return 'Error';
-      default:        return 'Not checked';
-    }
-  }
-
-  function eventTypelabel(et: string): string {
-    const labels: Record<string, string> = {
-      check_ok:        'Content unchanged',
-      content_changed: 'Content changed',
-      c2pa_stripped:   'C2PA credentials removed',
-      watermark_lost:  'Watermark not found',
-      http_error:      'HTTP error',
-      timeout:         'Request timed out',
-    };
-    return labels[et] ?? et;
   }
 
   function caseStatusBadgeClass(cs: string): string {
@@ -270,9 +312,9 @@
       What this machine knows about your content
     </h1>
     <p class="text-base muted-help max-w-xl mx-auto mb-3 leading-relaxed">
-      Monitor shows what Jura Trace has done here — files protected, claims examined, and any
-      URLs you have asked it to watch. It does not scan the open web or detect whether your
-      content has been reused without your knowledge.
+      Monitor shows what Jura Trace has done here: files protected, claims examined, and any
+      image addresses you have asked it to watch. It does not search the web or detect whether
+      your content has been reused without your knowledge.
     </p>
     <p class="text-sm muted-help max-w-sm mx-auto italic leading-relaxed">
       Everything stored locally. Nothing leaves this machine.
@@ -600,13 +642,13 @@
     user-effort needed (the user must already know which URLs to
     seed). "Watched locations" is neutral and human-scaled.
 
-    Hidden behind V1_SHOW_WATCHED_LOCATIONS. The feature was first built
-    to track the old DWT-DCT-SVD watermark. The v1.3.0 TrustMark mark is
-    on (V1_SHOW_WATERMARK), and the scheduler stores a watermark match per
-    check (true only when matched; the mark ID only when matched), but
-    nothing here shows it yet. Scheduler + DB + IPC remain in tree.
-    Re-enabled in v1.1 (JTV-206) reframed as C2PA manifest integrity
-    monitor + provenance breadcrumb.
+    On from v1.3.0 (B4, BL-MON-001): the scheduler fetches each listed
+    image address on its schedule, in Enhanced mode, while the app is open,
+    and records when the Content Credentials are removed or changed. Alerts
+    are in the app only (row status and the Monitor nav count). It checks
+    only the listed addresses; never describe it as finding copies
+    elsewhere. A watermark match is shown only through monitorWatermarkLine,
+    never with its mark ID.
   -->
   {#if V1_SHOW_WATCHED_LOCATIONS}
   <section
@@ -632,41 +674,45 @@
       </div>
     </div>
 
-    <p class="text-sm muted-help leading-relaxed pl-24 max-w-2xl mb-6">
-      You tell Jura Trace where your protected content is published. It checks those locations
-      on a schedule you set, and alerts you if credentials or watermarks have changed. This
-      does not scan the open web — you must know the URL in advance.
+    <p class="text-sm muted-help leading-relaxed pl-24 max-w-2xl mb-6" data-testid="watched-locations-intro">
+      {WATCHED_LOCATIONS_INTRO}
     </p>
 
     <div class="pl-24">
 
-      <!-- How URL monitoring works explanation -->
-      <div class="rounded-lg border border-lapis/20 bg-lapis/5 px-4 py-3 mb-6 max-w-2xl">
-        <p class="text-sm text-lapis dark:text-lapis-light font-medium mb-1">How URL Monitoring Works</p>
-        <p class="text-xs muted-help leading-relaxed">
-          Add URLs where your protected content is published (for example, your website, social media profiles,
-          or any page hosting your images). Jura Trace will periodically check each URL for changes
-          and verify that your C2PA provenance manifest and perceptual fingerprints remain intact.
-        </p>
-        <p class="text-xs muted-help leading-relaxed mt-1">
-          <span class="font-medium">Note:</span> Domain-wide monitoring (scanning every page on a website)
-          is planned for a future release. Currently, each URL is monitored individually.
-        </p>
-      </div>
+      {#if networkMode === 'standard'}
+        <div
+          role="note"
+          aria-label="Watched Locations is off in Standard mode"
+          data-testid="watched-locations-standard"
+          class="rounded-lg border border-amber/30 bg-amber/5 px-4 py-3 mb-6 max-w-2xl"
+        >
+          <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+            {WATCHED_LOCATIONS_STANDARD_MODE}
+          </p>
+          <p class="text-xs muted-help leading-relaxed mt-1.5">
+            Check now still checks an address when you press it.
+            <a
+              href="/settings#network-access"
+              class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded-sm"
+            >Open Network Access settings</a>.
+          </p>
+        </div>
+      {/if}
 
-      <!-- Add URL button / inline form -->
+      <!-- Add an address button / inline form -->
       {#if !showAddForm}
         <button
           onclick={() => { showAddForm = true; addError = null; }}
           class="min-h-[44px] px-5 py-2.5 text-sm rounded-full border border-lapis/40 text-lapis dark:text-lapis-light dark:border-lapis-light/40 hover:bg-lapis/10 dark:hover:bg-lapis-light/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian mb-6"
         >
-          Add a location to watch
+          Add an image address
         </button>
       {:else}
         <div
           class="mb-6 rounded-lg border border-border-light dark:border-[rgba(122,119,112,0.2)] bg-white dark:bg-graphite p-5 max-w-2xl"
           role="form"
-          aria-label="Add URL form"
+          aria-label="Add an image address"
         >
           <div class="space-y-3">
             <div>
@@ -674,18 +720,19 @@
                 for="watchlist-url"
                 class="block text-xs muted-help mb-1.5"
               >
-                URL <span class="text-cinnabar-dark dark:text-cinnabar-light" aria-hidden="true">*</span>
+                Image address <span class="text-cinnabar-dark dark:text-cinnabar-light" aria-hidden="true">*</span>
               </label>
-              <p class="text-xs muted-help mb-1.5">
-                Enter the exact URL of a page or image you want to monitor
+              <p id="watchlist-url-hint" class="text-xs muted-help mb-1.5">
+                The address of the image file itself, not the web page it appears on.
               </p>
               <input
                 id="watchlist-url"
                 type="url"
                 bind:value={newUrl}
-                placeholder="https://example.com/gallery/my-photo.jpg"
+                placeholder="https://example.com/images/my-photo.jpg"
                 class="w-full rounded-md border border-border-light dark:border-[rgba(122,119,112,0.3)] bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 aria-required="true"
+                aria-describedby="watchlist-url-hint"
                 autocomplete="url"
               />
             </div>
@@ -700,14 +747,30 @@
                 id="watchlist-label"
                 type="text"
                 bind:value={newLabel}
-                placeholder="e.g. Museum collection page"
+                maxlength="200"
+                placeholder="For example, Museum collection photo"
                 class="w-full rounded-md border border-border-light dark:border-[rgba(122,119,112,0.3)] bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 autocomplete="off"
               />
             </div>
             <div>
-              <p class="text-xs muted-help mt-1 leading-relaxed">
-                URLs are saved for manual checking. Automated monitoring is planned for a future release.
+              <label
+                for="watchlist-frequency"
+                class="block text-xs muted-help mb-1.5"
+              >
+                How often to check
+              </label>
+              <select
+                id="watchlist-frequency"
+                bind:value={newFrequency}
+                class="min-h-[44px] rounded-md border border-border-light dark:border-[rgba(122,119,112,0.3)] bg-transparent dark:bg-graphite px-3 py-2 text-sm text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+              >
+                {#each CHECK_FREQUENCIES as f (f.value)}
+                  <option value={f.value}>{f.label}</option>
+                {/each}
+              </select>
+              <p class="text-xs muted-help mt-1.5 leading-relaxed">
+                Checks run only while Jura Trace is open, and only in Enhanced mode.
               </p>
             </div>
           </div>
@@ -722,10 +785,10 @@
               disabled={addingUrl}
               class="min-h-[44px] px-5 py-2 text-sm rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
             >
-              {addingUrl ? 'Adding…' : 'Add URL'}
+              {addingUrl ? 'Adding…' : 'Add address'}
             </button>
             <button
-              onclick={() => { showAddForm = false; addError = null; newUrl = ''; newLabel = ''; newFrequency = 'daily'; }}
+              onclick={() => { showAddForm = false; addError = null; newUrl = ''; newLabel = ''; newFrequency = DEFAULT_CHECK_FREQUENCY; }}
               class="min-h-[44px] px-5 py-2 text-sm rounded-full text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz border border-border-light dark:border-[rgba(122,119,112,0.3)] hover:border-flint/40 dark:hover:border-flint-light/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
             >
               Cancel
@@ -738,7 +801,7 @@
         <p class="mb-4 text-sm text-cinnabar-dark dark:text-cinnabar-light" role="alert">{watchlistError}</p>
       {/if}
 
-      <!-- Watchlist table -->
+      <!-- Watched addresses -->
       {#if watchlistUrls.length === 0}
         <div
           class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-10 text-center max-w-md"
@@ -747,23 +810,23 @@
             class="font-heading text-lg font-normal text-text-light dark:text-quartz mb-3"
             style="letter-spacing: -0.01em;"
           >
-            No locations added yet
+            No addresses added yet
           </h3>
           <div class="earth-line mb-5" aria-hidden="true"></div>
           <p class="text-sm muted-help leading-relaxed mb-2">
-            Add the URL of any page where your protected content is published.
-            Jura Trace will track changes and verify that your content
-            credentials remain intact.
+            Add the address of an image you have published with Content Credentials.
+            Jura Trace will tell you if they are removed or changed at that address.
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
-            Use the button above to add your first location.
+            Use the button above to add your first address.
           </p>
         </div>
       {:else}
-        <ul class="list-none p-0 m-0 max-w-4xl" aria-label="Monitored URLs">
+        <ul class="list-none p-0 m-0 max-w-4xl" aria-label="Watched addresses">
           {#each watchlistUrls as entry (entry.urlId)}
-            <li class="border-b border-border-light dark:border-[rgba(122,119,112,0.12)] last:border-0">
-              <!-- URL row -->
+            {@const alertText = rowAlertText(alertsByUrl[entry.urlId] ?? 0)}
+            <li class="border-b border-border-light dark:border-[rgba(122,119,112,0.12)] last:border-0" data-testid="watched-row">
+              <!-- Address row -->
               <div class="py-4">
                 <div class="flex items-start gap-3 flex-wrap">
                   <!-- Expand/collapse button -->
@@ -805,13 +868,20 @@
                     </div>
                   </button>
 
-                  <!-- Status badge + meta + remove -->
-                  <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                  <!-- Status badge + meta + Check now + remove -->
+                  <div class="flex items-center gap-2 flex-wrap max-w-full">
                     <span
                       class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {statusBadgeClass(entry.lastStatus)}"
+                      data-testid="watched-row-status"
                     >
-                      {statusLabel(entry.lastStatus)}
+                      {eventTypeLabel(entry.lastStatus)}
                     </span>
+
+                    {#if alertText}
+                      <span class="text-xs font-medium text-cinnabar-dark dark:text-cinnabar-light" data-testid="watched-row-alerts">
+                        {alertText}
+                      </span>
+                    {/if}
 
                     {#if entry.lastCheckedAt}
                       <span class="text-xs muted-help">
@@ -822,13 +892,23 @@
                     {/if}
 
                     <span class="text-xs muted-help">
-                      {entry.checkFrequency}
+                      {frequencyLabel(entry.checkFrequency)}
                     </span>
+
+                    <button
+                      onclick={() => handleCheckNow(entry.urlId)}
+                      disabled={checkingUrlId !== null}
+                      aria-busy={checkingUrlId === entry.urlId}
+                      aria-label="Check {entry.label ?? entry.url} now"
+                      class="min-h-[44px] px-3 py-1 text-xs rounded-full border border-lapis/40 text-lapis dark:text-lapis-light dark:border-lapis-light/40 hover:bg-lapis/10 dark:hover:bg-lapis-light/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                    >
+                      {checkingUrlId === entry.urlId ? 'Checking…' : 'Check now'}
+                    </button>
 
                     <button
                       onclick={() => handleRemoveUrl(entry.urlId)}
                       class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded text-flint-dark dark:text-flint-light hover:text-cinnabar-dark dark:text-cinnabar-light dark:hover:text-cinnabar-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar"
-                      aria-label="Remove {entry.label ?? entry.url} from watchlist"
+                      aria-label="Remove {entry.label ?? entry.url} from Watched Locations"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -846,6 +926,11 @@
                     </button>
                   </div>
                 </div>
+                {#if checkErrors[entry.urlId]}
+                  <p class="mt-2 text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">
+                    {checkErrors[entry.urlId]}
+                  </p>
+                {/if}
               </div>
 
               <!-- Expanded events panel -->
@@ -853,30 +938,43 @@
                 <div
                   id="events-{entry.urlId}"
                   class="pb-4 pl-5"
-                  aria-label="Recent check events for {entry.label ?? entry.url}"
+                  aria-label="Recent checks of {entry.label ?? entry.url}"
                 >
                   {#if eventsLoading}
-                    <p class="text-xs muted-help py-2">Loading events…</p>
+                    <p class="text-xs muted-help py-2">Loading checks…</p>
                   {:else if expandedEvents.length === 0}
                     <p class="text-xs muted-help py-2">
-                      No check events recorded yet. Events will appear here once Jura Trace has performed its first check.
+                      Not checked yet. The first check records how the image is now, so later checks have something to compare with.
                     </p>
                   {:else}
-                    <ul class="list-none p-0 m-0 space-y-2" aria-label="Check events">
+                    <ul class="list-none p-0 m-0 space-y-2" aria-label="Checks">
                       {#each expandedEvents as ev (ev.eventId)}
-                        <li class="rounded-md border border-border-light dark:border-[rgba(122,119,112,0.15)] bg-gray-50 dark:bg-graphite/50 px-4 py-3">
+                        {@const sentence = eventTypeSentence(ev.eventType)}
+                        {@const watermarkLine = monitorWatermarkLine(ev.watermarkLink)}
+                        {@const alert = isCredentialAlert(ev.eventType)}
+                        <li class="rounded-md border border-border-light dark:border-[rgba(122,119,112,0.15)] bg-gray-50 dark:bg-graphite/50 px-4 py-3" data-testid="watched-event">
                           <div class="flex items-start gap-3 flex-wrap">
                             <div class="flex-1 min-w-0">
                               <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-xs font-medium text-text-light dark:text-quartz">
-                                  {eventTypelabel(ev.eventType)}
-                                </span>
                                 <span
-                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs {caseStatusBadgeClass(ev.caseStatus)}"
+                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {statusBadgeClass(ev.eventType)}"
                                 >
-                                  {ev.caseStatus}
+                                  {eventTypeLabel(ev.eventType)}
                                 </span>
+                                {#if alert}
+                                  <span
+                                    class="inline-flex items-center px-2 py-0.5 rounded-full text-xs {caseStatusBadgeClass(ev.caseStatus)}"
+                                  >
+                                    {caseStatusLabel(ev.caseStatus)}
+                                  </span>
+                                {/if}
                               </div>
+                              {#if sentence}
+                                <p class="text-xs text-text-light dark:text-quartz mt-1.5 leading-relaxed">{sentence}</p>
+                              {/if}
+                              {#if watermarkLine}
+                                <p class="text-xs text-text-light dark:text-quartz mt-1 leading-relaxed" data-testid="watched-event-watermark">{watermarkLine}</p>
+                              {/if}
                               <p class="text-xs muted-help mt-1">
                                 <time datetime={ev.checkedAt}>{formatDateTime(ev.checkedAt)}</time>
                                 {#if ev.httpStatus}
@@ -893,40 +991,25 @@
                               {/if}
                             </div>
 
-                            <!-- Case status controls -->
-                            {#if ev.caseStatus === 'new' || ev.caseStatus === 'investigating'}
+                            <!-- Review controls, for credential alerts only -->
+                            {#if alert && (ev.caseStatus === 'new' || ev.caseStatus === 'investigating')}
                               <div class="flex gap-1.5 flex-shrink-0 flex-wrap">
                                 {#if ev.caseStatus === 'new'}
                                   <button
-                                    onclick={async () => {
-                                      await updateMonitorCaseStatus(ev.eventId, 'investigating');
-                                      expandedEvents = expandedEvents.map(e =>
-                                        e.eventId === ev.eventId ? { ...e, caseStatus: 'investigating' } : e
-                                      );
-                                    }}
+                                    onclick={() => setCaseStatus(ev.eventId, 'investigating')}
                                     class="min-h-[44px] px-3 py-1 text-xs rounded-full border border-amber/40 text-amber-dark dark:text-amber-light hover:bg-amber/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
                                   >
                                     Investigate
                                   </button>
                                 {/if}
                                 <button
-                                  onclick={async () => {
-                                    await updateMonitorCaseStatus(ev.eventId, 'resolved');
-                                    expandedEvents = expandedEvents.map(e =>
-                                      e.eventId === ev.eventId ? { ...e, caseStatus: 'resolved' } : e
-                                    );
-                                  }}
+                                  onclick={() => setCaseStatus(ev.eventId, 'resolved')}
                                   class="min-h-[44px] px-3 py-1 text-xs rounded-full border border-malachite/40 text-malachite-dark dark:text-malachite-light hover:bg-malachite/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-malachite"
                                 >
                                   Resolve
                                 </button>
                                 <button
-                                  onclick={async () => {
-                                    await updateMonitorCaseStatus(ev.eventId, 'dismissed');
-                                    expandedEvents = expandedEvents.map(e =>
-                                      e.eventId === ev.eventId ? { ...e, caseStatus: 'dismissed' } : e
-                                    );
-                                  }}
+                                  onclick={() => setCaseStatus(ev.eventId, 'dismissed')}
                                   class="min-h-[44px] px-3 py-1 text-xs rounded-full border border-border-light dark:border-[rgba(122,119,112,0.3)] text-flint-dark dark:text-flint-light hover:bg-gray-100 dark:hover:bg-graphite-light/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                                 >
                                   Dismiss
@@ -945,95 +1028,36 @@
         </ul>
       {/if}
 
-      <!-- AI training notice — moved here from a page-level banner.
-           The limit is specifically about what URL polling and
-           watermark / C2PA detection can surface, so it belongs in
-           context with the watchlist rather than as a global alarm. -->
+      <!-- Watermark note: once per section (B4 part 2 wording). -->
+      <p class="mt-6 max-w-2xl text-xs muted-help leading-relaxed" data-testid="watched-locations-watermark-note">
+        {MONITOR_WATERMARK_NOTE}
+      </p>
+
+      <!-- What a watched address cannot show. -->
       <div
         role="note"
-        aria-label="AI training detection limitation"
-        class="mt-8 max-w-2xl rounded-lg border border-lapis/20 bg-lapis/5 px-4 py-3"
+        aria-label="What Watched Locations does not do"
+        class="mt-6 max-w-2xl rounded-lg border border-lapis/20 bg-lapis/5 px-4 py-3"
       >
+        <p class="text-sm font-medium text-lapis dark:text-lapis-light mb-1">
+          What Watched Locations does not do
+        </p>
         <p class="text-xs muted-help leading-relaxed">
-          <span class="font-medium text-lapis dark:text-lapis-light">Note:</span>
-          Watching a URL cannot detect whether your content has been used to train AI models.
-          Watermarks and C2PA provenance manifests do not survive AI model training — they are
-          designed to detect republication and unauthorised hosting, not extraction into training
-          datasets.
+          It does not search the web for your image. To look for copies published elsewhere,
+          on social media, news sites or image collections, use a reverse image search
+          service such as TinEye or Google Images yourself.
+        </p>
+        <p class="text-xs muted-help leading-relaxed mt-1.5">
+          It cannot tell whether your image has been used to train an AI model. Content
+          Credentials and watermarks do not survive that kind of use.
           <a
             href="/help/methodology"
             class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded-sm"
           >
-            Learn more about content monitoring limits
+            Learn more about these limits
           </a>.
         </p>
       </div>
-
-      <!-- Reverse-image-search roadmap callout (JTV-98 / backlog #19).
-           Pilot testers consistently arrive at this page expecting
-           open-web scanning; document the gap so the surprise is
-           addressed up front rather than encountered after they've
-           added URLs and seen no hits. -->
-      <div
-        role="note"
-        aria-label="Reverse image search availability"
-        class="mt-3 max-w-2xl rounded-lg border border-lapis/20 bg-lapis/5 px-4 py-3"
-      >
-        <p class="text-sm font-medium text-lapis dark:text-lapis-light mb-1">
-          What Monitor does not do yet
-        </p>
-        <p class="text-xs muted-help leading-relaxed">
-          Jura Trace cannot search the open web for your content. If you want to find out whether
-          an image has been republished without your knowledge — on social media, news sites, or
-          image aggregators — you currently need to use a reverse image search service such as
-          TinEye or Google Images manually.
-        </p>
-        <p class="text-xs muted-help leading-relaxed mt-1.5">
-          Automated reverse image search (BYOK API key) is planned for a future release.
-        </p>
-      </div>
-    </div>
-  </section>
-  {:else}
-  <!-- Placeholder while V1_SHOW_WATCHED_LOCATIONS is off. Keeps the Monitor
-       tab honest without surfacing the Watched Locations machinery, which
-       does not show watermark results yet. -->
-  <section
-    class="py-12 border-t border-border-light dark:border-[rgba(122,119,112,0.15)]"
-    aria-labelledby="watchlist-deferred-heading"
-  >
-    <div class="flex items-baseline gap-4 mb-2">
-      <span
-        class="text-xs section-label uppercase tracking-widest flex-shrink-0 w-20"
-        aria-hidden="true"
-      >
-        Watch
-      </span>
-      <h2
-        id="watchlist-deferred-heading"
-        class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
-        style="letter-spacing: -0.01em;"
-      >
-        Watched locations
-      </h2>
-    </div>
-    <div class="pl-24 max-w-2xl">
-      <p class="text-sm muted-help leading-relaxed mb-3">
-        Not yet available. Two features are planned here, with no release date yet.
-      </p>
-      <ul class="text-sm muted-help leading-relaxed list-disc pl-5 space-y-1.5">
-        <li>
-          <span class="text-text-light dark:text-quartz">Content Credentials integrity monitor.</span>
-          Add a URL where you publish signed content. Jura Trace re-checks the manifest on a schedule and alerts you if it is stripped or altered.
-        </li>
-        <li>
-          <span class="text-text-light dark:text-quartz">Provenance breadcrumb.</span>
-          Record where and when an asset was first published, as part of its evidence trail.
-        </li>
-      </ul>
-      <p class="text-xs muted-help leading-relaxed mt-4">
-        Automated reverse image search and audio or video fingerprint URL checks are planned separately, with no release date yet.
-      </p>
     </div>
   </section>
   {/if}

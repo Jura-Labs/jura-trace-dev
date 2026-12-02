@@ -2585,6 +2585,21 @@ fn get_monitor_events(
     monitor_scheduler::events_for_ui(&app.db, &url_id, limit.unwrap_or(50))
 }
 
+/// Unreviewed credential alerts per watched address (`c2pa_stripped` and
+/// `c2pa_changed` events still at case status `new`). Local read only, so it
+/// runs in either network mode. Drives the count on the Monitor nav item.
+#[tauri::command]
+fn get_monitor_alert_counts(
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<Vec<db::MonitorAlertCount>, AppError> {
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    app.db
+        .count_unreviewed_credential_alerts()
+        .map_err(Into::into)
+}
+
 /// Update the case management status and optional notes on a monitor event.
 ///
 /// Also stamps `case_updated_at` with the current UTC time.
@@ -4733,6 +4748,7 @@ pub fn run() {
             remove_monitor_url,
             list_monitor_urls,
             get_monitor_events,
+            get_monitor_alert_counts,
             update_monitor_case_status,
             embed_watermark_asset,
             get_watermark_thumbnail,

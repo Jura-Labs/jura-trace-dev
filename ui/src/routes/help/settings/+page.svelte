@@ -518,8 +518,9 @@
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The full Jura Trace application: C2PA Validator-Conformant verification, Local
         Signing, 13 forensic detectors, perceptual fingerprinting, EXIF anomaly detection
-        with injection-detection and XMP AI-provenance sub-checks, Watched Locations folder
-        monitoring, PDF trust reports, ZIP case exports. Free for everyone under
+        with injection-detection and XMP AI-provenance sub-checks, Watched Locations (alerts
+        when the Content Credentials of an image at an address you list are removed or
+        changed), PDF trust reports, ZIP case exports. Free for everyone under
         AGPL-3.0-or-later. Permanent: the CIC's asset-locked status guarantees a free
         Community release in perpetuity.
       </p>
