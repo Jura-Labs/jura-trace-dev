@@ -1543,6 +1543,11 @@ export interface MonitorUrl {
   updatedAt: string;
 }
 
+/** What a Watched Locations watermark match links to (B4 part 2). */
+export type MonitorWatermarkLink =
+  | { fileName: string; markedAt: string; signed: boolean }
+  | { inManifest: true };
+
 /** One recorded check result for a monitored URL */
 export interface MonitorEvent {
   eventId: string;
@@ -1552,8 +1557,14 @@ export interface MonitorEvent {
   checkedAt: string;
   contentHash: string | null;
   c2paValid: boolean | null;
-  watermarkUuid: string | null;
   watermarkConfidence: number | null;
+  /**
+   * A matched watermark, looked up when the events are read: the register
+   * entry this computer made, or a match with the picture's own Content
+   * Credentials. Absent unless the mark matched. The mark ID never reaches
+   * the webview.
+   */
+  watermarkLink?: MonitorWatermarkLink;
   httpStatus: number | null;
   responseTimeMs: number | null;
   /** Case state: "new" | "investigating" | "resolved" | "escalated" | "dismissed" */

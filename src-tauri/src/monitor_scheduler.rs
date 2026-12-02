@@ -49,7 +49,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
 
-use crate::db::{MonitorBaseline, MonitorEvent, MonitorUrl};
+use crate::db::{Database, MonitorBaseline, MonitorEvent, MonitorUrl, MonitorWatermarkLink};
 use crate::error::AppError;
 use crate::net_guard::HostCheck;
 use crate::verify::pipeline::{verify_content_inner_with, Record};
@@ -484,11 +484,8 @@ pub(crate) struct Snapshot {
 
 impl Snapshot {
     fn from_baseline(b: MonitorBaseline) -> Self {
-        let credentials_id = b
-            .detail_json
-            .as_deref()
-            .and_then(|d| serde_json::from_str::<serde_json::Value>(d).ok())
-            .and_then(|v| v.get("credentials_id")?.as_str().map(str::to_string));
+        let credentials_id = detail_value(b.detail_json.as_deref())
+            .and_then(|v| v.get(DETAIL_CREDENTIALS_ID)?.as_str().map(str::to_string));
         Self {
             content_hash: b.content_hash,
             c2pa_valid: b.c2pa_valid,
@@ -599,12 +596,12 @@ pub(crate) fn check_and_record(
     let event_type = determine_event_type(&now, baseline.as_ref());
     let (watermark_uuid, watermark_confidence, watermark_match) =
         watermark_monitor_fields(result.watermark_check.as_ref());
-    let detail = now
-        .credentials_id
-        .as_ref()
-        .map(|id| serde_json::json!({ "credentials_id": id }).to_string());
+    let detail = event_detail(
+        now.credentials_id.as_deref(),
+        result.watermark_check.as_ref(),
+    );
 
-    let event = db.insert_monitor_event(
+    let mut event = db.insert_monitor_event(
         url_id,
         event_type,
         now.content_hash.as_deref(),
@@ -626,6 +623,7 @@ pub(crate) fn check_and_record(
         "Watched Locations: {url_id} event_type={event_type}, c2pa={:?}",
         now.c2pa_valid
     );
+    resolve_watermark_links(db, std::slice::from_mut(&mut event));
     Ok(event)
 }
 
@@ -802,6 +800,85 @@ fn watermark_monitor_fields(
         Some((WatermarkState::NotMatched | WatermarkState::NoMark, _)) => (None, None, Some(false)),
         Some((WatermarkState::NotRun, _)) | None => (None, None, None),
     }
+}
+
+/// `detail_json` key: the manifest digest compared between checks.
+const DETAIL_CREDENTIALS_ID: &str = "credentials_id";
+/// `detail_json` key: `true` when a matched watermark matches a soft
+/// binding in the file's own Content Credentials. Written only for a match.
+const DETAIL_WATERMARK_IN_MANIFEST: &str = "watermark_in_manifest";
+
+fn detail_value(detail: Option<&str>) -> Option<serde_json::Value> {
+    detail.and_then(|d| serde_json::from_str(d).ok())
+}
+
+/// The `detail_json` for a check that reached the file: the credentials
+/// digest and, for a matched watermark only, whether the match came from
+/// the file's own Content Credentials. One object, so neither field ever
+/// replaces the other. `None` when there is nothing to keep.
+fn event_detail(
+    credentials_id: Option<&str>,
+    check: Option<&crate::watermark::WatermarkCheck>,
+) -> Option<String> {
+    use crate::watermark::WatermarkState;
+    let mut detail = serde_json::Map::new();
+    if let Some(id) = credentials_id {
+        detail.insert(DETAIL_CREDENTIALS_ID.into(), id.into());
+    }
+    if let Some(c) = check.filter(|c| c.state == WatermarkState::Matched) {
+        detail.insert(DETAIL_WATERMARK_IN_MANIFEST.into(), c.in_manifest.into());
+    }
+    (!detail.is_empty()).then(|| serde_json::Value::Object(detail).to_string())
+}
+
+/// What a stored event's watermark links to, for the screen. Only an event
+/// whose mark matched has a mark ID, so notMatched, noMark and notRun give
+/// nothing. A register entry this computer still holds comes first; with
+/// none (never made here, or deleted since), a match with the file's own
+/// Content Credentials. A link never changes the event type.
+fn watermark_link_for(
+    event: &MonitorEvent,
+    lookup: impl FnOnce(&str) -> Option<crate::db::WatermarkRegisterEntry>,
+) -> Option<MonitorWatermarkLink> {
+    let mark_id = event.watermark_uuid.as_deref()?;
+    if let Some(entry) = lookup(mark_id).filter(|e| e.mark_id == mark_id) {
+        let link = crate::watermark::RegisterLink::from_entry(&entry);
+        return Some(MonitorWatermarkLink::Register {
+            file_name: link.file_name,
+            marked_at: link.marked_at,
+            signed: link.signed_at.is_some(),
+        });
+    }
+    let in_manifest = detail_value(event.detail_json.as_deref())
+        .and_then(|v| v.get(DETAIL_WATERMARK_IN_MANIFEST)?.as_bool())
+        .unwrap_or(false);
+    in_manifest.then_some(MonitorWatermarkLink::InManifest { in_manifest: true })
+}
+
+/// Fill in `watermark_link` on events read from the database, from this
+/// computer's watermark register as it is now. A failed lookup is logged
+/// and leaves the link out.
+pub(crate) fn resolve_watermark_links(db: &Database, events: &mut [MonitorEvent]) {
+    for event in events.iter_mut() {
+        event.watermark_link = watermark_link_for(event, |id| {
+            db.get_watermark_entry(id)
+                .map_err(|e| log::warn!("Watched Locations: register lookup failed: {e}"))
+                .ok()
+                .flatten()
+        });
+    }
+}
+
+/// The events for one watched address, newest first, as the screen gets
+/// them: the mark ID stays behind and a matched watermark carries its link.
+pub(crate) fn events_for_ui(
+    db: &Database,
+    url_id: &str,
+    limit: u32,
+) -> Result<Vec<MonitorEvent>, AppError> {
+    let mut events = db.get_monitor_events(url_id, limit)?;
+    resolve_watermark_links(db, &mut events);
+    Ok(events)
 }
 
 // ── Pure helpers (testable without I/O) ──────────────────────────────────────
@@ -1053,6 +1130,229 @@ mod tests {
         let not_run = WatermarkCheck::not_run(NotRunReason::SidecarUnavailable);
         assert_eq!(watermark_monitor_fields(Some(&not_run)), (None, None, None));
         assert_eq!(watermark_monitor_fields(None), (None, None, None));
+    }
+
+    // ── Watermark links for the screen (B4 part 2) ───────────────────────────
+
+    const MARK: &str = "0123456789abcdef";
+
+    fn register_entry(signed: bool) -> crate::db::WatermarkRegisterEntry {
+        crate::db::WatermarkRegisterEntry {
+            mark_id: MARK.into(),
+            asset_id: "a1".into(),
+            source_sha256: "s".into(),
+            marked_sha256: "m".into(),
+            marked_path: r"C:\Users\someone\Pictures\harbour_wm.jpg".into(),
+            algorithm: crate::watermark::SOFT_BINDING_ALG.into(),
+            created_at: "2026-12-02T10:00:00Z".into(),
+            credentials_json: signed.then(|| "{}".to_string()),
+            signed_at: signed.then(|| "2026-12-02T10:05:00Z".to_string()),
+        }
+    }
+
+    fn check_of(
+        state: crate::watermark::WatermarkState,
+        in_manifest: bool,
+    ) -> crate::watermark::WatermarkCheck {
+        use crate::watermark::{NotRunReason, WatermarkCheck, WatermarkState};
+        match state {
+            WatermarkState::NotRun => WatermarkCheck::not_run(NotRunReason::ModelsUnavailable),
+            WatermarkState::Matched => WatermarkCheck {
+                state,
+                algorithm: crate::watermark::SOFT_BINDING_ALG.into(),
+                in_manifest,
+                register: None,
+                mark_id: Some(MARK.into()),
+                bits_corrected: Some(0),
+                not_run_reason: None,
+            },
+            _ => WatermarkCheck {
+                state,
+                algorithm: crate::watermark::SOFT_BINDING_ALG.into(),
+                in_manifest: false,
+                register: None,
+                mark_id: None,
+                bits_corrected: None,
+                not_run_reason: None,
+            },
+        }
+    }
+
+    /// Record an event the way `check_and_record` does once the file has
+    /// been read, then read it back the way `get_monitor_events` does.
+    fn record_and_read(
+        db: &Database,
+        check: &crate::watermark::WatermarkCheck,
+        credentials_id: Option<&str>,
+    ) -> MonitorEvent {
+        let url_id = db
+            .add_monitor_url("https://example.com/a.jpg", None, None, "daily")
+            .unwrap()
+            .url_id;
+        let (uuid, confidence, _) = watermark_monitor_fields(Some(check));
+        let detail = event_detail(credentials_id, Some(check));
+        db.insert_monitor_event(
+            &url_id,
+            EVENT_CHECK_OK,
+            Some("h"),
+            Some(true),
+            uuid.as_deref(),
+            confidence,
+            Some(200),
+            None,
+            detail.as_deref(),
+        )
+        .unwrap();
+        let mut events = events_for_ui(db, &url_id, 50).unwrap();
+        assert_eq!(events.len(), 1);
+        events.remove(0)
+    }
+
+    fn temp_db() -> (Database, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        (db, dir)
+    }
+
+    #[test]
+    fn matched_with_register_entry_gives_watermark_link() {
+        use crate::watermark::WatermarkState;
+        for signed in [true, false] {
+            let (db, _dir) = temp_db();
+            db.register_watermark(&register_entry(false), None).unwrap();
+            if signed {
+                db.attach_watermark_credentials(MARK, "{}").unwrap();
+            }
+            let event = record_and_read(&db, &check_of(WatermarkState::Matched, false), None);
+            let Some(MonitorWatermarkLink::Register {
+                file_name,
+                marked_at,
+                signed: got_signed,
+            }) = event.watermark_link.clone()
+            else {
+                panic!("expected a register link, got {:?}", event.watermark_link);
+            };
+            assert_eq!(file_name, "harbour_wm.jpg");
+            assert_eq!(marked_at, "2026-12-02T10:00:00Z");
+            assert_eq!(got_signed, signed);
+            // A match never changes the event type.
+            assert_eq!(event.event_type, EVENT_CHECK_OK);
+
+            let json = serde_json::to_string(&event).unwrap();
+            assert!(
+                json.contains(r#""watermarkLink":{"fileName":"harbour_wm.jpg""#),
+                "{json}"
+            );
+            assert!(json.contains(&format!(r#""signed":{signed}"#)), "{json}");
+            assert!(!json.contains(MARK), "{json}");
+            assert!(!json.contains("someone"), "{json}");
+        }
+    }
+
+    #[test]
+    fn register_entry_wins_when_both_match() {
+        use crate::watermark::WatermarkState;
+        let (db, _dir) = temp_db();
+        db.register_watermark(&register_entry(false), None).unwrap();
+        let event = record_and_read(&db, &check_of(WatermarkState::Matched, true), None);
+        assert!(matches!(
+            event.watermark_link,
+            Some(MonitorWatermarkLink::Register { .. })
+        ));
+    }
+
+    #[test]
+    fn matched_via_manifest_gives_in_manifest() {
+        use crate::watermark::WatermarkState;
+        let (db, _dir) = temp_db();
+        let event = record_and_read(&db, &check_of(WatermarkState::Matched, true), None);
+        assert_eq!(
+            event.watermark_link,
+            Some(MonitorWatermarkLink::InManifest { in_manifest: true })
+        );
+        let json = serde_json::to_string(&event).unwrap();
+        assert!(
+            json.contains(r#""watermarkLink":{"inManifest":true}"#),
+            "{json}"
+        );
+        assert!(!json.contains(MARK), "{json}");
+    }
+
+    #[test]
+    fn deleted_register_entry_without_manifest_match_gives_nothing() {
+        use crate::watermark::WatermarkState;
+        // Matched against the register when checked; the entry is gone now.
+        let (db, _dir) = temp_db();
+        let event = record_and_read(&db, &check_of(WatermarkState::Matched, false), None);
+        assert_eq!(event.watermark_link, None);
+        let json = serde_json::to_string(&event).unwrap();
+        assert!(!json.contains("watermarkLink"), "{json}");
+        assert!(!json.contains(MARK), "{json}");
+    }
+
+    #[test]
+    fn unmatched_absent_or_unrun_marks_give_no_field() {
+        use crate::watermark::WatermarkState;
+        for state in [
+            WatermarkState::NotMatched,
+            WatermarkState::NoMark,
+            WatermarkState::NotRun,
+        ] {
+            let (db, _dir) = temp_db();
+            // A register entry with the same ID must not turn these into links.
+            db.register_watermark(&register_entry(true), None).unwrap();
+            let event = record_and_read(&db, &check_of(state, false), Some("cred1"));
+            assert_eq!(event.watermark_link, None, "{state:?}");
+            assert_eq!(event.watermark_uuid, None, "{state:?}");
+            assert_eq!(
+                event.detail_json.as_deref(),
+                Some(r#"{"credentials_id":"cred1"}"#),
+                "{state:?}"
+            );
+            let json = serde_json::to_string(&event).unwrap();
+            assert!(!json.contains("watermarkLink"), "{state:?}: {json}");
+            assert!(!json.contains("inManifest"), "{state:?}: {json}");
+            assert!(!json.contains(MARK), "{state:?}: {json}");
+        }
+    }
+
+    #[test]
+    fn serialised_event_never_carries_the_mark_id() {
+        use crate::watermark::WatermarkState;
+        let (db, _dir) = temp_db();
+        db.register_watermark(&register_entry(true), None).unwrap();
+        let event = record_and_read(&db, &check_of(WatermarkState::Matched, true), Some("c"));
+        // The ID is kept in the database ...
+        assert_eq!(event.watermark_uuid.as_deref(), Some(MARK));
+        // ... and never reaches the webview, under any key.
+        let json = serde_json::to_string(&event).unwrap();
+        assert!(!json.contains(MARK), "{json}");
+        assert!(!json.contains("watermarkUuid"), "{json}");
+        assert!(!json.contains("detailJson"), "{json}");
+    }
+
+    #[test]
+    fn credentials_id_survives_alongside_the_watermark_detail() {
+        use crate::watermark::WatermarkState;
+        let (db, _dir) = temp_db();
+        let event = record_and_read(&db, &check_of(WatermarkState::Matched, true), Some("cred1"));
+        let detail: serde_json::Value =
+            serde_json::from_str(event.detail_json.as_deref().unwrap()).unwrap();
+        assert_eq!(detail[DETAIL_CREDENTIALS_ID], "cred1");
+        assert_eq!(detail[DETAIL_WATERMARK_IN_MANIFEST], true);
+        // The baseline still reads the credentials ID from the merged detail.
+        let baseline = Snapshot::from_baseline(MonitorBaseline {
+            content_hash: Some("h".into()),
+            c2pa_valid: Some(true),
+            detail_json: event.detail_json.clone(),
+        });
+        assert_eq!(baseline.credentials_id.as_deref(), Some("cred1"));
+
+        assert_eq!(event_detail(None, None), None);
+        assert_eq!(
+            event_detail(None, Some(&check_of(WatermarkState::Matched, false))).as_deref(),
+            Some(r#"{"watermark_in_manifest":false}"#)
+        );
     }
 
     // ── determine_event_type ──────────────────────────────────────────────────
