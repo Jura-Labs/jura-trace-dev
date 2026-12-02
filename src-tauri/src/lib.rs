@@ -2361,6 +2361,35 @@ fn embed_watermark_asset(
     watermark::watermark_asset(&app.db, &app.sidecar, &asset_id)
 }
 
+/// A mark ID as the register stores it: 16 lowercase hex characters.
+fn is_valid_mark_id(mark_id: &str) -> bool {
+    mark_id.len() == 16
+        && mark_id
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// The register's thumbnail of a marked copy, as base64 JPEG (B1 phase 4b).
+///
+/// For the Verify row's side by side view of a match. `None` when the
+/// register has no entry or no thumbnail for this mark. The UI shows it
+/// through a blob: URL, since the CSP blocks data: images.
+#[tauri::command]
+fn get_watermark_thumbnail(
+    mark_id: String,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<Option<String>, AppError> {
+    use ::base64::Engine;
+    if !is_valid_mark_id(&mark_id) {
+        return Err(AppError::Validation("Not a watermark ID".into()));
+    }
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    let thumb = app.db.get_watermark_thumbnail(&mark_id)?;
+    Ok(thumb.map(|bytes| ::base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 /// Record a false-positive report for a verification result.
 ///
 /// Stores the report in SQLite so that detection thresholds can be
@@ -4680,6 +4709,7 @@ pub fn run() {
             get_monitor_events,
             update_monitor_case_status,
             embed_watermark_asset,
+            get_watermark_thumbnail,
             analyse_video_deepfake,
             run_npr_on_demand,
             run_shadow_consistency_on_demand,
@@ -4756,6 +4786,22 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── Watermark thumbnail (B1 phase 4b) ─────────────────────────
+
+    #[test]
+    fn mark_id_validation_takes_only_16_lowercase_hex() {
+        assert!(is_valid_mark_id("0123456789abcdef"));
+        assert!(is_valid_mark_id("0000000000000000"));
+        assert!(!is_valid_mark_id("0123456789ABCDEF"), "uppercase");
+        assert!(!is_valid_mark_id("0123456789abcde"), "15 characters");
+        assert!(!is_valid_mark_id("0123456789abcdef0"), "17 characters");
+        assert!(!is_valid_mark_id(""), "empty");
+        assert!(!is_valid_mark_id("0123456789abcdeg"), "not hex");
+        assert!(!is_valid_mark_id("../../etc/passwd"), "path");
+        assert!(!is_valid_mark_id("0123456789abcdé"), "multibyte, 16 bytes");
+        assert!(!is_valid_mark_id("0123456789abcd%'"), "punctuation");
+    }
 
     // ── Restore validation (JTV-130 Phase 2) ──────────────────────
 

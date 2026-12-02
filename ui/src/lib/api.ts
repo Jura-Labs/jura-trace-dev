@@ -730,6 +730,19 @@ export async function embedWatermark(assetId: string): Promise<WatermarkEmbedRes
   };
 }
 
+/**
+ * The register's thumbnail of a marked copy, as base64 JPEG, or null when
+ * this computer holds none. Render it through a blob: URL; the CSP blocks
+ * data: images.
+ */
+export async function getWatermarkThumbnail(markId: string): Promise<string | null> {
+  if (isTauri) {
+    return invoke<string | null>('get_watermark_thumbnail', { markId });
+  }
+  // Browser mock: no register in the browser.
+  return null;
+}
+
 // ── Video / Audio Metadata ──────────────────────────────────────────
 
 /**
