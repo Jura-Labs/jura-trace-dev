@@ -85,7 +85,7 @@
       family: 'Office and text documents',
       formats: 'DOCX, DOC, ODT, RTF, EPUB, TXT, CSV, spreadsheets and presentations',
       protect: 'Not supported',
-      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only.',
+      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What This Does Not Prove on the How Analysis Works page).',
       coverage: 'none',
     },
     {

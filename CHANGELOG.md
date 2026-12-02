@@ -163,6 +163,12 @@ The help matches the code:
   Verification Record, trust lists and revocation.
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
+- What This Does Not Prove, on the How Analysis Works page, now says Jura
+  Trace does not say whether text was written by AI, and why: methods that
+  run privately on your own computer wrongly flag human writing far too
+  often or miss most text from current AI systems, worst for short,
+  translated and non-English text. Format Support points to it. For a
+  PDF, the Content Credentials are the text evidence Trace reads.
 
 Invisible watermarks:
 
