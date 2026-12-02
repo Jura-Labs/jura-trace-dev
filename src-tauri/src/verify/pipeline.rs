@@ -1585,7 +1585,7 @@ pub fn verify_content_inner(
         detectors_run_list.push("clip");
     }
     // The TrustMark reader ran on the file (B1 phase 4b). The Verify row
-    // stays behind V1_SHOW_WATERMARK until phase 5.
+    // shows it from phase 5 (V1_SHOW_WATERMARK); it never enters the score.
     if watermark_ran(watermark_input.as_ref()) {
         detectors_run_list.push("watermark");
     }

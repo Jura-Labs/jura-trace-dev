@@ -448,12 +448,12 @@
         9. Colour Temperature
         10. CLIP Detection (blends into the AI ensemble)
 
-      Watermark Extraction was the 11th automatic detector through rc.x.
-      Deferred on 2026-05-21 alongside the watermark embed UI
-      (feature-flag V1_SHOW_WATERMARK=false). Backend extract code path
-      stays in tree; sidecar bundle no longer includes invisible-watermark
-      (PyInstaller torch-import regression risk). To be re-enabled when
-      a torch-free implementation is in place.
+      Watermark Extraction was the 11th automatic detector through rc.x
+      (DWT-DCT-SVD), deferred on 2026-05-21 and later removed. From v1.3.0
+      (B1 phase 5, V1_SHOW_WATERMARK=true) the TrustMark-Q watermark check
+      runs on images as a provenance lookup, not a detector: it is listed
+      in detectors_run as `watermark` but is not counted here and never
+      changes the trust score. See /help/verify#watermark.
 
       Under evaluation (NOT in v1.0 trust scoring):
         Video Deepfake — dropped from v1.0 on 2 May 2026 pending Global

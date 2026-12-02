@@ -484,10 +484,10 @@
     <li class="flex gap-3">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>
-        Does not preserve frequency-domain signals. Invisible watermarks are embedded in
-        the DCT or DWT coefficient domain. Training pipelines typically decode images to
-        raw pixel data and apply augmentation (resize, crop, colour jitter) that erases
-        these signals before the model ever processes them.
+        Does not preserve invisible watermarks. A watermark is read from one picture.
+        Training turns many pictures into model weights, and augmentation (resize, crop,
+        colour jitter) changes each picture first, so no watermark carries through to what
+        the model makes.
       </span>
     </li>
     <li class="flex gap-3">
@@ -587,10 +587,9 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Not available in this release.</strong>
-      Watched Locations is hidden in v1.0. The URL watcher was originally paired with
-      invisible watermarking, which is also not in this release. Shipping the URL watcher
-      without its detection anchor would create a feature that monitors for changes it
-      cannot reliably observe. This section will return in a future release.
+      Watched Locations is hidden in this release. Protect can now add an invisible
+      watermark, and Verify can read one from a file you open, but the URL watcher does
+      not yet show watermark results. This section will return in a future release.
     </p>
   </div>
 </section>

@@ -77,68 +77,44 @@ A valid credential proves the file matches its signed version. It does not prove
 
 ## Invisible watermarking
 
+Since v1.3.0, Protect can hide an invisible watermark in a picture. Watermarking is optional and you choose it file by file.
+
 ### How it works
 
-The watermarking system uses a frequency-domain algorithm (DWT-DCT-SVD) to embed an invisible pattern into an image. The pattern encodes a 128-bit unique identifier — a UUID assigned to that specific asset.
+Jura Trace uses Adobe's open TrustMark method (variant Q). It hides a random 61-bit ID in the pixels of a new copy of the picture. The ID is a random number that carries no name, no organisation and no other details. Anyone with the open TrustMark reader can read it, and every copy of the marked file carries the same one.
 
-The pattern is embedded in the middle frequencies of the image, away from the edges that human vision is most sensitive to. It is invisible to the naked eye and survives common transformations because frequency-domain modifications tend to preserve mid-range information even as they discard high-frequency detail.
+This computer's watermark register links the ID to the file and keeps a small thumbnail of the marked copy. The register lives in your local database and is never sent anywhere.
 
-[Screenshot: Watermark strength selector showing Low, Medium, High options]
+### Mark first, then sign
 
-### Strength levels
-
-| Level | Image quality (PSNR) | What it survives | When to use |
-|---|---|---|---|
-| Low | ~48 dB (minimal impact) | Light JPEG compression, moderate resizing | Archival originals where image fidelity is paramount |
-| Medium | ~42 dB | JPEG Q70+, proportional resize, 30% crop | Most publishing and web use cases |
-| High | ~36 dB | Heavy JPEG compression, aggressive cropping, format conversion | Assets that will be widely shared or used commercially without your consent |
-
-PSNR (Peak Signal-to-Noise Ratio) measures image fidelity. A higher PSNR means a smaller difference between the original and the watermarked version. At Low strength, the difference is imperceptible in almost all contexts.
-
-### What the watermark contains
-
-The watermark encodes only a UUID — a unique identifier that Jura Trace assigned to the asset when it was added to your catalogue. It does not embed your name, organisation, or any personally identifiable information directly in the watermark pattern. The link between the UUID and your organisation exists only in your local database.
-
-This is intentional: it means the watermark cannot be used to identify you if the file is found somewhere unexpected, but you can confirm ownership by running a verification on a file and matching the extracted UUID against your catalogue.
+Add the watermark before you add Content Credentials, then sign the marked copy. The credentials then record the watermark, and the register keeps a copy of them. A file that already has Content Credentials cannot be watermarked, because new pixels would remove them.
 
 ### How to add a watermark
 
-1. Open **PROTECT** and import a file.
-2. In the watermark panel, select a strength level.
-3. Click **'Add watermark'**.
-4. Save the watermarked file.
+1. Open **PROTECT** and import an image.
+2. Open the asset and click **Watermark**.
+3. Read the panel. Tick the box only if the picture does not need to stay untraceable to you or to a source.
+4. Click **Embed Watermark**.
 
-You can apply a watermark at the same time as C2PA signing, or separately. Adding both provides the strongest protection: the credential proves the file's content at the time of signing, and the watermark persists even if the credential is stripped.
+The marked copy is saved beside the original, which is not changed. JPEG stays JPEG; other formats are saved as PNG, which may be larger. If the watermark changed the picture more than usual, or the picture is long and narrow so only the centre is marked, Protect says so.
+
+### What Verify reports
+
+Verify reports a watermark only when it matches the file's own Content Credentials or this computer's register. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture. A watermark never changes the trust score.
 
 ### Supported formats for watermarking
 
-Watermarking currently supports image files: JPEG, PNG, WebP, TIFF.
-
-> **Note**: Video watermarking is planned for a future release and is not yet available.
+Images only: JPEG, PNG, WebP, TIFF and BMP. Video and audio cannot be watermarked.
 
 ---
 
 ## Batch watermarking
 
-If you have a large collection of images to protect, you do not need to process them one at a time.
+1. In the asset library, select the images you want to mark.
+2. Click **Watermark Selected**. Images that are already marked or already signed are left out.
+3. Read the panel, tick the box, and click **Begin Watermarking**.
 
-### How to watermark multiple files
-
-1. Open **PROTECT** and go to the 'Batch' section.
-2. Select or drag in a folder of images.
-3. Choose a watermark strength level. This will be applied to all files in the batch.
-4. Click **'Watermark all images'**.
-
-A progress bar shows how many files have been processed. You can cancel the batch at any time — files already processed will retain their watermarks; unprocessed files will remain unchanged.
-
-[Screenshot: Batch watermarking UI showing progress bar and file count]
-
-When the batch completes, a summary shows:
-- How many files were successfully watermarked
-- How many were skipped (unsupported formats or errors)
-- Where the protected files were saved
-
-Batch watermarking uses Medium strength by default. You can change this in the dropdown before starting the batch.
+A progress bar shows how many files have been processed. You can stop after the current file; files already processed keep their watermarks and the rest are unchanged. When the batch completes, a summary lists any files that failed or need a second look.
 
 ### Batch C2PA signing
 
@@ -157,8 +133,7 @@ For each asset, Jura Trace stores:
 - The file's original path and filename
 - The file's format and content type
 - Three perceptual fingerprints (aHash, dHash, pHash) — these capture the visual content of an image in a compact form, allowing Jura Trace to recognise if a near-identical copy appears later, even after cropping, colour adjustment, or format conversion
-- The watermark UUID, if a watermark was applied
-- The watermark strength level
+- Whether a watermark was added; the watermark register holds its ID and a thumbnail
 - The date and time the asset was added
 
 ### What fingerprinting is for
@@ -178,19 +153,19 @@ The catalogue is available from the PROTECT section. You can search by filename,
 ### For museums and archives
 
 - Sign new digital acquisitions with C2PA at the point of ingest. This establishes an unbroken provenance chain from the moment the file enters your system.
-- Use Medium or High watermark strength for files that will be made available for public download or licensed for external use.
-- Keep your local database backed up. The watermark UUID links back to your catalogue — without the catalogue, the UUID cannot be matched to a specific asset.
+- Consider a watermark for files that will be made available for public download or licensed for external use. Add it before you sign.
+- Keep your local database backed up. The watermark register lives there. Without it, a watermark can only be matched through the file's own Content Credentials.
 - Use Deep mode when verifying files received from external sources. Every analysis writes a hash-chained audit-log entry to your local database that can be referenced in acquisition records.
 
 ### For journalists and documentary makers
 
 - Sign all original source material at the point of receipt. A C2PA credential on your copy of an image or video establishes when and how you received it.
-- Watermark any images you intend to publish with attribution — a High-strength watermark will persist through typical web publishing workflows.
+- Leave the watermark off any picture that must not be traceable to you or to a source. For other pictures you publish, a watermark added before signing can help you recognise your copy later.
 - Remember that a C2PA credential proves the file was not altered after signing. It does not prove the content is true or that it was captured in the circumstances claimed.
 
 ### For independent creators and photographers
 
-- Apply Low or Medium strength watermarks to work you publish online. The watermark will not be visible to viewers but will allow you to confirm ownership if your work appears without attribution.
+- A watermark on work you publish online is not visible to viewers. If a copy turns up without credit, Verify on this computer can match it to your register, as long as the watermark has not been lost.
 - Sign files before sharing with clients or publishers. If a dispute arises about the original content, the C2PA credential provides evidence.
 
 ---
@@ -205,14 +180,11 @@ A credential proves the file has not been altered since signing. Anyone can sign
 **C2PA credentials can be stripped.**
 The credential is embedded in the file's metadata. Most image editors, social media platforms, and messaging apps strip metadata when processing or compressing images. A stripped credential is not the same as an invalid one — it simply means the credential is no longer present. The watermark provides a secondary signal that does not depend on metadata.
 
-**Watermarks can be removed with sufficient effort.**
-The DWT-DCT-SVD watermark is robust against common transformations but is not indestructible. Extreme manipulation — heavy AI-based upscaling, frame reconstruction, or deliberate adversarial attacks — can degrade or remove the watermark. High strength provides more resilience, but no watermark is permanently unremovable.
+**Watermarks can be lost.**
+Heavy cropping, rotating, AI editing or deliberate removal can take a watermark out, so a missing watermark proves nothing. Someone could also copy the ID onto a different picture, which is why Verify shows the two pictures side by side.
 
-**The watermark UUID alone does not identify you.**
-The UUID only means something if you have your local catalogue to match it against. If the database is lost, the UUID cannot be traced back to your organisation without your records.
+**The watermark ID alone does not identify you.**
+The ID is a random number. It only means something on a computer whose register holds it, or in Content Credentials that record it.
 
-**Batch watermarking applies a uniform strength.**
-You cannot set different strength levels for different files in the same batch. Process files separately if you need to vary the strength.
-
-**Video and audio watermarking are not yet available.**
-These formats are supported for C2PA signing and forensic verification, but invisible watermarking for video and audio is planned for a future release.
+**Video and audio cannot be watermarked.**
+These formats are supported for C2PA signing and forensic verification, but not for watermarking.

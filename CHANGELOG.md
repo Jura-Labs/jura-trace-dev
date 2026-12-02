@@ -48,8 +48,7 @@ Verify reads Jura Trace watermarks (B1 phase 4b):
   `notMatched`, `noMark` or `notRun` `[schema]`. A mark that matches
   neither is reported as `notMatched` without its ID. `detectorsRun`
   includes `watermark` when the reader ran. The check does not change the
-  score, the verdict or `degraded`. The Verify screen keeps the watermark
-  row hidden until a later release.
+  score, the verdict or `degraded`.
 - **Changed:** `watermarkExtractResult` is replaced by `watermarkCheck` in
   the verification result `[schema]`. The old field was always `null` or
   carried the withdrawn DWT watermark, which was never shown.
@@ -63,7 +62,7 @@ Verify reads Jura Trace watermarks (B1 phase 4b):
   when the TrustMark weights are installed.
 - The Verify watermark row is built: each outcome in plain words, and for a
   match this file beside the register's thumbnail, so a copied watermark
-  can be spotted. It stays behind the flag until phase 5.
+  can be spotted.
 
 A failed Content Credential caps the verdict:
 
@@ -129,8 +128,10 @@ The help matches the code:
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
 
-Invisible watermarks, groundwork (still switched off in the app):
+Invisible watermarks:
 
+- The watermark is now on: Protect offers it file by file, and Verify shows
+  the watermark row and its signal dot (B1 phase 5).
 - Watermarks move to Adobe's TrustMark-Q, run by the Analysis Engine. Each
   marked file carries a random 61-bit number and nothing else: no name, no
   organisation. A new local watermark register links the number to the

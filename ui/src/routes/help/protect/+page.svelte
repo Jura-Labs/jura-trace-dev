@@ -57,15 +57,21 @@
       </a>
     </li>
     <li>
+      <a href="#watermarking"
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
+        3. Invisible Watermark
+      </a>
+    </li>
+    <li>
       <a href="#asset-management"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        3. Asset Management
+        4. Asset Management
       </a>
     </li>
     <li>
       <a href="#best-practices"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        4. Best Practices
+        5. Best Practices
       </a>
     </li>
   </ol>
@@ -92,6 +98,15 @@
         an open standard (Coalition for Content Provenance and Authenticity) that embeds a
         cryptographically signed manifest inside the file itself. The manifest records who
         created the asset, when it was signed, and a hash of the original content.
+      </span>
+    </li>
+    <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>
+        <strong class="text-text-light dark:text-text-dark font-semibold">Invisible watermark (images, optional):</strong>
+        a random ID hidden in the pixels of a new copy of the picture. It carries no
+        name. You choose it file by file. See
+        <a href="#watermarking" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Invisible Watermark</a>.
       </span>
     </li>
   </ul>
@@ -333,11 +348,81 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     3. Asset Management
+     3. Invisible Watermark (TrustMark-Q, B1 phase 5)
+     Survival details live only in WatermarkAbout.svelte, which shows them
+     in the app, so this page cannot drift from the watermark test re-run.
+     ══════════════════════════════════════════════════════════════════ -->
+<section id="watermarking" class="mb-12">
+  <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
+    3. Invisible Watermark
+  </h2>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Protect can hide an invisible watermark in a picture. Jura Trace uses Adobe's open
+    TrustMark method. The watermark is a random ID that carries no name, no organisation and
+    no other details. Anyone with the open TrustMark reader can read the ID; the ID itself
+    says nothing about who added it.
+  </p>
+
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
+    How it works
+  </h3>
+
+  <ul class="space-y-2 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">A new copy.</strong>
+      The watermark goes into a new copy saved beside the original, which is not changed.
+      JPEG stays JPEG; other formats are saved as PNG.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">A local register.</strong>
+      This computer's watermark register links the ID to the file and keeps a small
+      thumbnail of the marked copy. Nothing is sent anywhere.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Mark first, then sign.</strong>
+      Add the watermark before you add Content Credentials. The credentials then record the
+      watermark. A file that already has Content Credentials cannot be watermarked, because
+      new pixels would remove them.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Your choice, file by file.</strong>
+      Nothing is marked unless you ask. Leave the watermark off if a published picture must
+      not be traceable to you or to a source.</span>
+    </li>
+  </ul>
+
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
+    What Verify says
+  </h3>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Verify reports a watermark only when it matches the file's own Content Credentials or this
+    computer's register. A match never changes the trust score. For a register match,
+    Verify shows the file beside the register's thumbnail so you can compare them, because
+    someone could copy a watermark onto a different picture. Heavy editing, cropping or deliberate removal can take
+    a watermark out, so a missing watermark proves nothing.
+  </p>
+
+  <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+      <strong class="text-text-light dark:text-text-dark">Back up the database.</strong>
+      The register lives in the local database. Without it, a watermark can only be matched
+      through the file's own Content Credentials.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     4. Asset Management
      ══════════════════════════════════════════════════════════════════ -->
 <section id="asset-management" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    3. Asset Management
+    4. Asset Management
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -372,7 +457,8 @@
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
       <span><strong class="text-text-light dark:text-text-dark">Protection status:</strong>
-      whether the asset has been signed with C2PA, and the date of the operation.</span>
+      whether the asset has been signed with C2PA or watermarked, and the date of the
+      operation.</span>
     </li>
   </ul>
 
@@ -387,14 +473,22 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     4. Best Practices
+     5. Best Practices
      ══════════════════════════════════════════════════════════════════ -->
 <section id="best-practices" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    4. Best Practices
+    5. Best Practices
   </h2>
 
   <ul class="space-y-4 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-3">
+      <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
+      <span>
+        <strong class="text-text-light dark:text-text-dark">Watermark first, then sign.</strong>
+        If you want a watermark, add it before Content Credentials, then sign the marked copy.
+        Signing first rules the watermark out for that file.
+      </span>
+    </li>
     <li class="flex gap-3">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>

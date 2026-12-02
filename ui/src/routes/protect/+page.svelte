@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import HowMadeFields from '$lib/components/HowMadeFields.svelte';
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
-  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, type SignAction, type SigningDisclosure } from '$lib/api';
+  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
@@ -160,9 +160,25 @@
     }
   }
 
+  // Watermark actions show only when the Analysis Engine reports the
+  // TrustMark model files (Paul, 2 December 2026). The engine can still be
+  // starting when the page opens, so ask again for up to two minutes.
+  let watermarkReady = $state(false);
+  let _watermarkPoll: ReturnType<typeof setTimeout> | null = null;
+  const showWatermarkActions = $derived(V1_SHOW_WATERMARK && watermarkReady);
+
+  async function refreshWatermarkReady(triesLeft: number) {
+    const health = await checkSidecarHealth();
+    watermarkReady = health?.capabilities?.watermark === true;
+    if (!watermarkReady && health?.status !== 'ok' && triesLeft > 0) {
+      _watermarkPoll = setTimeout(() => refreshWatermarkReady(triesLeft - 1), 5000);
+    }
+  }
+
   onMount(() => {
     setupTauriProtectDragDrop();
     setupProtectEventListeners();
+    if (V1_SHOW_WATERMARK) refreshWatermarkReady(24);
   });
 
   onDestroy(() => {
@@ -172,6 +188,7 @@
     _unlistenFingerprintProgress?.();
     _unlistenFingerprintBatchComplete?.();
     if (importNoticeTimer) clearTimeout(importNoticeTimer);
+    if (_watermarkPoll) clearTimeout(_watermarkPoll);
   });
 
   // ── View layout ──────────────────────────────────────────────────
@@ -483,7 +500,8 @@
       .filter(a => {
         if (filterStatus === 'watermarked') return a.watermarked;
         // 'unsigned' replaces 'unprotected' — factually correct label for !signed assets
-        if (filterStatus === 'unsigned') return !a.c2paSigned && !a.watermarked;
+        // A marked copy that is not yet signed still counts: mark first, then sign.
+        if (filterStatus === 'unsigned') return !a.c2paSigned;
         // 'catalogued': fingerprinted but not yet signed (item 5)
         if (filterStatus === 'catalogued') return a.fingerprinted && !a.c2paSigned;
         return true;
@@ -1686,7 +1704,7 @@
         </button>
       {/if}
 
-      {#if V1_SHOW_WATERMARK && unwatermarkedImages.length > 0}
+      {#if showWatermarkActions && unwatermarkedImages.length > 0}
         <button
           class="text-xs px-3 py-2 min-h-[44px] inline-flex items-center gap-1.5 rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian flex-shrink-0"
@@ -2078,7 +2096,7 @@
   {/if}
 
   <!-- Batch watermark panel -->
-  {#if V1_SHOW_WATERMARK && showBatchWatermark}
+  {#if showWatermarkActions && showBatchWatermark}
     <div
       bind:this={batchWatermarkPanelEl}
       class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 shadow-sm overflow-hidden"
@@ -2090,7 +2108,7 @@
       <div class="px-5 py-4 border-b border-border-light dark:border-graphite-light/50 flex items-center justify-between gap-4">
         <div class="flex items-center gap-1.5">
           <h2 class="text-base text-text-light dark:text-quartz" tabindex="-1">
-            Watermark All Images
+            Watermark Selected Images
           </h2>
           <ContextualHelpLink href="/help/protect#watermarking" label="Learn about invisible watermarking" />
         </div>
@@ -2398,7 +2416,7 @@
               Add credentials to {unsignedAssets.length}
             </button>
           {/if}
-          {#if V1_SHOW_WATERMARK && unwatermarkedImages.length > 0}
+          {#if showWatermarkActions && unwatermarkedImages.length > 0}
             <button
               type="button"
               onclick={openBatchWatermark}
@@ -2529,7 +2547,7 @@
                       Sign
                     </button>
                   {/if}
-                  {#if V1_SHOW_WATERMARK && !asset.watermarked && canWatermark(asset)}
+                  {#if showWatermarkActions && !asset.watermarked && canWatermark(asset)}
                     <button
                       class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1"
@@ -3113,13 +3131,12 @@
                 >
                   {asset.c2paSigned ? 'Signed' : 'Unsigned'}
                 </span>
-                {#if V1_SHOW_WATERMARK || asset.watermarked}
-                <span
-                  class="text-xs px-2 py-0.5 rounded {asset.watermarked
-                    ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light'
-                    : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light'}"
-                >
-                  {asset.watermarked ? 'Watermarked' : 'No Watermark'}
+                <!-- Shown only for a copy this computer marked. No "not
+                     watermarked" badge: most files are never marked, and a
+                     missing mark says nothing about a file. -->
+                {#if asset.watermarked}
+                <span class="text-xs px-2 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light">
+                  Watermarked
                 </span>
                 {/if}
               </div>
@@ -3566,7 +3583,7 @@
               {/if}
 
               <!-- Watermark embedding -->
-              {#if V1_SHOW_WATERMARK && canWatermark(asset)}
+              {#if showWatermarkActions && canWatermark(asset)}
                 {#if watermarkAssetId === asset.assetId}
                   <!-- Watermark form -->
                   <div

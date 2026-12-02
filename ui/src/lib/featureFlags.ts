@@ -62,13 +62,16 @@ export const V1_SHOW_API_KEYS = true;
  *                 personas don't need it; the risk to JTV-184 onedir size
  *                 envelope is real; the manifest-strip-backstop value prop
  *                 is theoretical and not demanded by any pilot user.
- * v1.3.0: the DWT-DCT-SVD code and the blind_watermark crate are gone.
- *         Watermarks are Adobe TrustMark-Q in the sidecar (B1): a random
- *         61-bit ID per file, a local register, mark first then sign. The
- *         flag stays false until phase 5 (verify-side match, robustness
- *         re-run, help text).
+ * v1.3.0: true (B1 phase 5). The DWT-DCT-SVD code and the
+ *         blind_watermark crate are gone. Watermarks are Adobe TrustMark-Q
+ *         in the sidecar: a random 61-bit ID per file that carries no name,
+ *         a local register, mark first then sign. Protect offers marking
+ *         per file; Verify reports a mark only when it matches the file's
+ *         Content Credentials or this computer's register, and says that a
+ *         missing mark proves nothing. Needs the sidecar's `watermark`
+ *         capability (TrustMark model files present).
  */
-export const V1_SHOW_WATERMARK = false;
+export const V1_SHOW_WATERMARK = true;
 
 
 /**
@@ -76,8 +79,11 @@ export const V1_SHOW_WATERMARK = false;
  * rows, expanded events panel, AI-training notice, RIS roadmap callout).
  *
  * v1.0:  false  — hide the entire Watched Locations section. The feature
- *                 was originally a watermark-tracking surface; with
- *                 V1_SHOW_WATERMARK = false its primary premise is moot.
+ *                 was originally a watermark-tracking surface built on
+ *                 the old DWT-DCT-SVD mark. The v1.3.0 TrustMark mark
+ *                 does not change this flag: the scheduler records a
+ *                 watermark match per check, but nothing on Monitor
+ *                 shows it yet.
  *                 The scheduler still ships and idles for Community tier
  *                 (Pro/Enterprise gate prevents accidental polling).
  *                 Backend (monitor_scheduler.rs, 4 IPC commands,
