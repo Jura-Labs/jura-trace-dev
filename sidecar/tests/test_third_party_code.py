@@ -5,7 +5,7 @@ Third-party code that must stay out of the sidecar (B1 phase 5).
 Adobe's TrustMark repository ships ``bchecc.py``, its Python BCH error
 correction. Its header carries an Adobe notice rather than a plain MIT
 grant, and the TrustMark approach review (December 2026) notes that it
-resembles the Linux kernel's ``lib/bch.c``, which is GPL-2.0 only. That
+resembles the Linux kernel's ``lib/bch.c``, which is under the GPL version 2. That
 resemblance is not proven, but if it holds the file could not be combined
 with this AGPL-3.0-or-later code. So Jura Trace uses its own BCH
 (``app/services/trustmark/bch.py``, written from the textbook construction)
