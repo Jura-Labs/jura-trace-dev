@@ -580,18 +580,28 @@ pub(crate) fn compute_trust_with_caps(
 ///
 /// Forensic image/video detectors do not apply — trust is based solely on C2PA provenance.
 ///
-/// | `ai_declared` | `c2pa_valid`   | Score | Rationale                                        |
-/// |---------------|----------------|-------|--------------------------------------------------|
-/// | `true`        | any            | 0.10  | Manifest confirms AI generation — very low trust |
-/// | `false`       | `Some(true)`   | 0.82  | Valid manifest — strong provenance signal        |
-/// | `false`       | `Some(false)`  | 0.25  | Manifest present but invalid/tampered — suspect  |
-/// | `false`       | `None`         | 0.50  | No provenance data — genuinely inconclusive      |
-pub(crate) fn document_trust(c2pa_valid: Option<bool>, ai_declared: bool) -> f64 {
+/// | `ai_declared` | `c2pa_valid`   | signer trusted | Score | Rationale                          |
+/// |---------------|----------------|----------------|-------|------------------------------------|
+/// | `true`        | any            | any            | 0.10  | Manifest declares AI generation    |
+/// | `false`       | `Some(true)`   | yes            | 0.82  | Valid, from a trust-listed signer  |
+/// | `false`       | `Some(true)`   | no             | 0.50  | Scores as no credentials           |
+/// | `false`       | `Some(false)`  | any            | 0.25  | Present but invalid or tampered    |
+/// | `false`       | `None`         | any            | 0.50  | No provenance data                 |
+///
+/// A valid credential from a signer on no trust list adds nothing (Paul,
+/// 1 December 2026): anyone can make a self-signed certificate. For a PDF
+/// the band is set by the document rule in `verdict.rs`, not by this score.
+pub(crate) fn document_trust(
+    c2pa_valid: Option<bool>,
+    ai_declared: bool,
+    signer_trusted: bool,
+) -> f64 {
     if ai_declared {
-        return 0.10; // C2PA explicitly confirms AI generation — very low trust
+        return 0.10;
     }
     match c2pa_valid {
-        Some(true) => 0.82,
+        Some(true) if signer_trusted => 0.82,
+        Some(true) => 0.50,
         Some(false) => 0.25,
         None => 0.50,
     }
@@ -2071,17 +2081,17 @@ mod tests {
     fn trust_document_ai_declared_very_low() {
         // A document whose C2PA manifest declares AI generation must score very low.
         assert_eq!(
-            document_trust(Some(true), true),
+            document_trust(Some(true), true, true),
             0.10,
             "AI-declared document should yield 0.10 regardless of C2PA validity"
         );
         assert_eq!(
-            document_trust(Some(false), true),
+            document_trust(Some(false), true, true),
             0.10,
             "AI-declared document (invalid C2PA) should still yield 0.10"
         );
         assert_eq!(
-            document_trust(None, true),
+            document_trust(None, true, true),
             0.10,
             "AI-declared document (no C2PA) should still yield 0.10"
         );
@@ -2089,8 +2099,8 @@ mod tests {
 
     #[test]
     fn trust_document_ai_declared_lower_than_valid_c2pa() {
-        let ai_trust = document_trust(Some(true), true);
-        let clean_trust = document_trust(Some(true), false);
+        let ai_trust = document_trust(Some(true), true, true);
+        let clean_trust = document_trust(Some(true), false, true);
         assert!(
             ai_trust < clean_trust,
             "AI-declared document trust {ai_trust:.2} must be below valid C2PA trust {clean_trust:.2}"
@@ -2101,9 +2111,18 @@ mod tests {
     fn trust_document_with_valid_c2pa() {
         // A PDF with a valid C2PA manifest should receive a high-confidence score.
         assert_eq!(
-            document_trust(Some(true), false),
+            document_trust(Some(true), false, true),
             0.82,
             "Valid C2PA on a document should yield 0.82"
+        );
+    }
+
+    #[test]
+    fn trust_pdf_valid_c2pa_from_an_untrusted_signer_scores_as_none() {
+        // 1 December 2026 rule: a signer on no trust list adds nothing.
+        assert_eq!(
+            document_trust(Some(true), false, false),
+            document_trust(None, false, false)
         );
     }
 
@@ -2111,7 +2130,7 @@ mod tests {
     fn trust_document_with_invalid_c2pa() {
         // A PDF whose C2PA manifest fails validation is actively suspicious.
         assert_eq!(
-            document_trust(Some(false), false),
+            document_trust(Some(false), false, true),
             0.25,
             "Invalid C2PA on a document should yield 0.25"
         );
@@ -2121,7 +2140,7 @@ mod tests {
     fn trust_document_without_c2pa() {
         // A PDF with no C2PA data at all is genuinely inconclusive — not suspicious.
         assert_eq!(
-            document_trust(None, false),
+            document_trust(None, false, true),
             0.50,
             "Document with no C2PA data should yield 0.50"
         );

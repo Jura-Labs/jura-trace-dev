@@ -249,6 +249,12 @@ pub struct VerificationResult {
     /// digital signatures, redactions, PDF/A). Only populated for PDF documents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pdf_provenance: Option<pdf_provenance::PdfProvenance>,
+    /// Set for a PDF whose Content Credentials could not be read (B5): a
+    /// damaged file, or more than one manifest store. Plain English, ready
+    /// to show. `null` means they were read, or the PDF has none
+    /// (`c2paManifest` says which). Never set for other content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c2pa_read_error: Option<String>,
     /// Stable string identifiers for every detector that produced a result
     /// for this verification. Consumers (PDF / ZIP renderers, Expert View
     /// badges) use this as an authoritative list of what ran, so that
@@ -436,6 +442,7 @@ mod tests {
             platform_fingerprint_result: None,
             filename_analysis: None,
             pdf_provenance: None,
+            c2pa_read_error: None,
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
             score_caps: Vec::new(),

@@ -98,7 +98,7 @@ image = "0.25"
 # C2PA provenance manifests (Phase 1, Weeks 7-8)
 # 0.92 removed every API deprecated in 0.91. Move between minor versions by
 # hand and re-run the SR-34 re-check (docs/c2pa-conformance/).
-c2pa = { version = "0.92.3", features = ["file_io"] }
+c2pa = { version = "0.92.3", features = ["file_io", "pdf"] }
 
 # Certificate generation for C2PA signing.
 # x509-parser feature enables CertificateParams::from_ca_cert_pem, required for
@@ -135,7 +135,7 @@ tempfile = "3"
 base64 = "0.23"
 
 # PDF internal provenance parsing (Feature 4)
-lopdf = "0.42"
+lopdf = "0.45"
 
 # Invisible watermarks are TrustMark-Q in the sidecar (B1); see watermark.rs.
 

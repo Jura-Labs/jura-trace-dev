@@ -243,6 +243,10 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
             info.mime_type
         )));
     }
+    // Among documents only PDF is analysed (B5).
+    if let Some(refusal) = format_router::document_refusal(&info) {
+        return Err(ApiError::unsupported_format(refusal));
+    }
     Ok(())
 }
 
@@ -596,6 +600,12 @@ pub async fn protect_sign(
 
     let src_tmp = src_tmp.ok_or_else(|| ApiError::missing_field("Missing 'file' field"))?;
     let ext = sniffed_ext.ok_or_else(ApiError::empty_file)?;
+    // Before anything else is asked of the caller: a PDF, or any format
+    // Jura Trace does not sign, is refused as such (B5). `sign_file_how`
+    // refuses it too; this gives the caller the UnsupportedFormat code.
+    if let Some(refusal) = crate::c2pa::signing_refusal(src_tmp.path()) {
+        return Err(ApiError::unsupported_format(refusal));
+    }
     if creator_name.is_empty() {
         return Err(ApiError::missing_field("Missing 'creator_name' field"));
     }

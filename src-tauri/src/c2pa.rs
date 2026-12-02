@@ -818,6 +818,14 @@ pub fn sign_file_how(
     key: &[u8],
     tsa_url: Option<&str>,
 ) -> Result<ManifestInfo, String> {
+    // Every signing path comes through here: Protect, watermark signing,
+    // POST /api/v1/protect/sign and `jura sign`. c2pa-rs 0.92 with the `pdf`
+    // feature can write a PDF manifest, so the format is checked here
+    // rather than left to the library (B5).
+    if let Some(refusal) = signing_refusal(source) {
+        return Err(refusal);
+    }
+
     let file_name = source
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -2220,7 +2228,13 @@ const EXCLUSION_OVERHEAD_PER_KIB: u64 = 1;
 /// within container overhead. Fails closed: when exclusions are present but
 /// the manifest store cannot be measured, every excluded byte counts.
 fn measure_unsigned_bytes(reader: &c2pa::Reader, path: &Path) -> Option<u64> {
-    let (excluded, store_len) = data_hash_exclusion_sizes(reader, path)?;
+    measure_unsigned_bytes_as(reader, path, &path_ext(path))
+}
+
+/// [`measure_unsigned_bytes`] with the container format named by the
+/// caller (`"pdf"` for a PDF, whatever its file name).
+fn measure_unsigned_bytes_as(reader: &c2pa::Reader, path: &Path, ext: &str) -> Option<u64> {
+    let (excluded, store_len) = data_hash_exclusion_sizes(reader, path, ext)?;
     unsigned_gap(excluded, store_len)
 }
 
@@ -2235,7 +2249,7 @@ fn unsigned_gap(excluded: u64, store_len: u64) -> Option<u64> {
 /// `(bytes excluded by c2pa.hash.data, bytes of the manifest store)` for the
 /// active manifest, or `None` when it has no data hash or excludes nothing.
 /// The store length is 0 when it cannot be read, so the caller fails closed.
-fn data_hash_exclusion_sizes(reader: &c2pa::Reader, path: &Path) -> Option<(u64, u64)> {
+fn data_hash_exclusion_sizes(reader: &c2pa::Reader, path: &Path, ext: &str) -> Option<(u64, u64)> {
     let detailed: serde_json::Value = serde_json::from_str(&reader.detailed_json()).ok()?;
     let label = reader.active_label()?;
     let store = detailed
@@ -2262,14 +2276,9 @@ fn data_hash_exclusion_sizes(reader: &c2pa::Reader, path: &Path) -> Option<(u64,
         return None;
     }
 
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .unwrap_or_default();
     let store_len = std::fs::File::open(path)
         .ok()
-        .and_then(|mut f| c2pa::jumbf_io::load_jumbf_from_stream(&ext, &mut f).ok())
+        .and_then(|mut f| c2pa::jumbf_io::load_jumbf_from_stream(ext, &mut f).ok())
         .map(|b| b.len() as u64)
         .unwrap_or(0);
     Some((excluded, store_len))
@@ -2385,7 +2394,92 @@ pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<Manifes
         Some(r) => r,
         None => return Ok(None),
     };
+    manifest_chain_from_reader(&reader, path, &path_ext(path), enhanced)
+}
 
+/// The lower-case extension of `path`, or `""`.
+fn path_ext(path: &Path) -> String {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+/// Why Content Credentials could not be read from a PDF (B5). Distinct from
+/// "no Content Credentials": a PDF in either state may still carry them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DocumentReadError {
+    /// The PDF holds more than one manifest store, which c2pa-rs does not
+    /// read yet.
+    MultipleManifests,
+    /// The PDF or its manifest store could not be read. The detail is for
+    /// the log, not for the person reading the result.
+    Unreadable(String),
+}
+
+impl DocumentReadError {
+    /// What the result says, in plain English.
+    pub fn user_message(&self) -> &'static str {
+        match self {
+            Self::MultipleManifests => {
+                "This PDF holds more than one set of Content Credentials, which Jura Trace \
+                 cannot read yet, so this result cannot say whether they are valid."
+            }
+            Self::Unreadable(_) => {
+                "Content Credentials could not be read from this PDF, so this result \
+                 cannot say whether it has any."
+            }
+        }
+    }
+}
+
+/// Map a c2pa-rs error from reading a PDF. `None` means the PDF has no
+/// Content Credentials. Only the typed "not found" error counts as that:
+/// unlike [`open_reader`], no message text is matched for it, so a damaged
+/// PDF is never reported as an unsigned one.
+///
+/// c2pa-rs 0.92 reports more than one manifest store in a PDF as
+/// `NotImplemented("c2pa-rs only supports reading PDFs with one manifest")`
+/// (`pdf_io.rs`). Other `NotImplemented` errors are read errors.
+fn classify_document_read_error(e: c2pa::Error) -> Option<DocumentReadError> {
+    match e {
+        c2pa::Error::JumbfNotFound => None,
+        c2pa::Error::NotImplemented(msg) if msg.contains("with one manifest") => {
+            Some(DocumentReadError::MultipleManifests)
+        }
+        other => Some(DocumentReadError::Unreadable(other.to_string())),
+    }
+}
+
+/// Read the Content Credentials of a PDF (B5). Read only: Jura Trace never
+/// signs a PDF (see [`sign_file_how`]).
+///
+/// The format is given to c2pa-rs rather than taken from the file name, so
+/// a PDF downloaded to a temp file with no extension reads the same way.
+pub fn read_pdf_manifest_chain(path: &Path) -> Result<Option<ManifestChain>, DocumentReadError> {
+    let context = trust_context().map_err(DocumentReadError::Unreadable)?;
+    let file =
+        std::fs::File::open(path).map_err(|e| DocumentReadError::Unreadable(e.to_string()))?;
+    let reader = match c2pa::Reader::from_context(context).with_stream("application/pdf", file) {
+        Ok(r) => r,
+        Err(e) => {
+            return match classify_document_read_error(e) {
+                None => Ok(None),
+                Some(err) => Err(err),
+            }
+        }
+    };
+    manifest_chain_from_reader(&reader, path, "pdf", false).map_err(DocumentReadError::Unreadable)
+}
+
+/// The body of [`read_manifest_chain`], for a reader already open. `ext`
+/// names the container format, for measuring the manifest store.
+fn manifest_chain_from_reader(
+    reader: &c2pa::Reader,
+    path: &Path,
+    ext: &str,
+    enhanced: bool,
+) -> Result<Option<ManifestChain>, String> {
     let json_str = reader.json();
     let json: serde_json::Value = serde_json::from_str(&json_str)
         .map_err(|e| format!("Failed to parse manifest JSON: {e}"))?;
@@ -2422,7 +2516,7 @@ pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<Manifes
         active.cert_not_before = Some(v.not_before_rfc3339);
         active.cert_not_after = Some(v.not_after_rfc3339);
     }
-    active.unsigned_bytes = measure_unsigned_bytes(&reader, path);
+    active.unsigned_bytes = measure_unsigned_bytes_as(reader, path, ext);
     if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
         active.trust_source = trust_source(si.cert_chain(), &active.validation_checks);
     }
@@ -2515,6 +2609,30 @@ pub fn signed_output_path(source: &Path) -> PathBuf {
         None => format!("{stem}_c2pa"),
     };
     source.with_file_name(new_name)
+}
+
+/// The refusal for a PDF, word for word everywhere signing or watermarking
+/// is offered (B5).
+pub const PDF_SIGNING_REFUSAL: &str = "Jura Trace does not sign or watermark PDF files.";
+
+/// Why the file at `source` cannot be signed, or `None` when it can. The
+/// format is read from the file's bytes, not its name.
+pub fn signing_refusal(source: &Path) -> Option<String> {
+    let info = crate::format_router::detect(source);
+    if info.mime_type == "application/pdf" {
+        return Some(PDF_SIGNING_REFUSAL.to_string());
+    }
+    // Magic-byte detection names WAV `audio/x-wav`; the signing table, like
+    // the extension table, says `audio/wav`.
+    let mime = match info.mime_type.as_str() {
+        "audio/x-wav" => "audio/wav",
+        other => other,
+    };
+    if supports_signing(info.content_type.as_str(), mime) {
+        None
+    } else {
+        Some(format!("Jura Trace cannot sign {} files.", info.mime_type))
+    }
 }
 
 /// Check whether a content type + MIME type supports C2PA signing.
@@ -6656,5 +6774,262 @@ mod tests {
         .unwrap();
         assert_eq!(failed.status, CawgIdentityStatus::Failed);
         assert_eq!(cawg_identity_status(&[], &[]), None);
+    }
+}
+
+/// PDF fixtures for tests (B5). Jura Trace never signs a PDF, so the signed
+/// fixture is made with the c2pa-rs Builder directly, bypassing
+/// [`sign_file_how`] and its refusal.
+#[cfg(test)]
+pub(crate) mod pdf_fixtures {
+    use super::*;
+    use lopdf::{dictionary, Document, Object, Stream};
+
+    /// Write a one-page PDF with a line of text to `path`.
+    pub(crate) fn write_tiny_pdf(path: &Path) {
+        let mut doc = Document::with_version("1.7");
+        let pages_id = doc.new_object_id();
+        let font_id = doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "Type1",
+            "BaseFont" => "Helvetica",
+        });
+        let content = b"BT /F1 12 Tf 72 720 Td (Jura Trace test PDF) Tj ET".to_vec();
+        let content_id = doc.add_object(Stream::new(dictionary! {}, content));
+        let page_id = doc.add_object(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages_id,
+            "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+            "Contents" => content_id,
+            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font_id } },
+        });
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![page_id.into()],
+                "Count" => 1,
+            }),
+        );
+        let catalog_id = doc.add_object(dictionary! {
+            "Type" => "Catalog",
+            "Pages" => pages_id,
+        });
+        doc.trailer.set("Root", catalog_id);
+        doc.save(path).expect("save PDF");
+    }
+
+    /// A PDF signed with this install's local (self-signed, on no trust
+    /// list) certificate. `source_type` is the IPTC digital source type
+    /// term on the created action.
+    pub(crate) fn write_signed_pdf(dir: &Path, name: &str, source_type: &str) -> PathBuf {
+        let src = dir.join(format!("{name}-src.pdf"));
+        write_tiny_pdf(&src);
+        let out = dir.join(format!("{name}.pdf"));
+        let (cert, key) = ensure_certificate(dir).expect("cert");
+        let definition = serde_json::json!({
+            "claim_generator_info": [{ "name": "pdf fixture", "version": "0" }],
+            "title": format!("{name}.pdf"),
+            "assertions": [{
+                "label": "c2pa.actions",
+                "created": true,
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": format!("{IPTC_DST}{source_type}")
+                }] }
+            }]
+        });
+        let signer = c2pa::create_signer::from_keys(&cert, &key, c2pa::SigningAlg::Es256, None)
+            .expect("signer");
+        let mut builder = c2pa::Builder::from_context(trust_context().expect("context"))
+            .with_definition(definition.to_string())
+            .expect("definition");
+        builder
+            .sign_file(&*signer, &src, &out)
+            .expect("sign PDF fixture");
+        out
+    }
+
+    /// A file that starts like a PDF and is not one.
+    pub(crate) fn write_corrupt_pdf(path: &Path) {
+        let mut bytes = b"%PDF-1.7\n".to_vec();
+        bytes.extend((0..4096u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8));
+        std::fs::write(path, bytes).expect("write corrupt PDF");
+    }
+}
+
+#[cfg(test)]
+mod pdf_tests {
+    use super::pdf_fixtures::*;
+    use super::*;
+
+    #[test]
+    fn pdf_signed_fixture_reads_back_valid_and_fully_signed() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = write_signed_pdf(dir.path(), "signed", "digitalCapture");
+        let chain = read_pdf_manifest_chain(&pdf)
+            .expect("readable")
+            .expect("has a manifest");
+        assert!(
+            chain.active.is_valid,
+            "{:?}",
+            chain.active.validation_checks
+        );
+        // The exclusion is the manifest store and nothing else.
+        assert_eq!(chain.active.unsigned_bytes, None);
+        // A self-signed local certificate is on no trust list.
+        assert!(!matches!(
+            chain.active.trust_source,
+            Some(TrustSource::C2paTrustList) | Some(TrustSource::InterimTrustList)
+        ));
+    }
+
+    #[test]
+    fn pdf_is_read_whatever_its_file_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = write_signed_pdf(dir.path(), "named", "digitalCapture");
+        let bare = dir.path().join("download");
+        std::fs::copy(&pdf, &bare).unwrap();
+        let chain = read_pdf_manifest_chain(&bare).unwrap().expect("manifest");
+        assert!(chain.active.is_valid);
+        assert_eq!(chain.active.unsigned_bytes, None);
+    }
+
+    #[test]
+    fn pdf_without_credentials_reads_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("plain.pdf");
+        write_tiny_pdf(&pdf);
+        assert_eq!(
+            read_pdf_manifest_chain(&pdf).map(|c| c.is_some()),
+            Ok(false)
+        );
+    }
+
+    #[test]
+    fn pdf_corrupt_is_a_read_error_not_no_credentials() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("broken.pdf");
+        write_corrupt_pdf(&pdf);
+        match read_pdf_manifest_chain(&pdf) {
+            Err(DocumentReadError::Unreadable(_)) => {}
+            other => panic!(
+                "expected a read error, got {:?}",
+                other.map(|c| c.is_some())
+            ),
+        }
+    }
+
+    #[test]
+    fn pdf_read_errors_are_classified_by_type() {
+        assert_eq!(
+            classify_document_read_error(c2pa::Error::JumbfNotFound),
+            None
+        );
+        assert_eq!(
+            classify_document_read_error(c2pa::Error::NotImplemented(
+                "c2pa-rs only supports reading PDFs with one manifest".into()
+            )),
+            Some(DocumentReadError::MultipleManifests)
+        );
+        assert!(matches!(
+            classify_document_read_error(c2pa::Error::NotImplemented(
+                "PDF manifest is present but its byte range can't be located".into()
+            )),
+            Some(DocumentReadError::Unreadable(_))
+        ));
+        // A message that merely mentions "not found" is still an error here.
+        assert!(matches!(
+            classify_document_read_error(c2pa::Error::InvalidAsset("object not found".into())),
+            Some(DocumentReadError::Unreadable(_))
+        ));
+        assert!(matches!(
+            classify_document_read_error(c2pa::Error::PdfReadError),
+            Some(DocumentReadError::Unreadable(_))
+        ));
+    }
+
+    #[test]
+    fn pdf_read_error_messages_are_plain_english() {
+        assert_eq!(
+            DocumentReadError::Unreadable("x".into()).user_message(),
+            "Content Credentials could not be read from this PDF, so this result cannot \
+             say whether it has any."
+        );
+        assert_eq!(
+            DocumentReadError::MultipleManifests.user_message(),
+            "This PDF holds more than one set of Content Credentials, which Jura Trace \
+             cannot read yet, so this result cannot say whether they are valid."
+        );
+    }
+
+    #[test]
+    fn pdf_signing_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = dir.path().join("doc.pdf");
+        write_tiny_pdf(&pdf);
+        let out = dir.path().join("doc_signed.pdf");
+        let (cert, key) = ensure_certificate(dir.path()).unwrap();
+        for action in [SignAction::Created, SignAction::Published] {
+            let err = sign_file_how(
+                &pdf,
+                &out,
+                "Someone",
+                None,
+                action,
+                Some(&HowMade::new(SourceKind::Capture, None)),
+                None,
+                &cert,
+                &key,
+                None,
+            )
+            .unwrap_err();
+            assert_eq!(err, PDF_SIGNING_REFUSAL);
+            assert!(!out.exists());
+        }
+        // Renaming it does not help: the format is read from the bytes.
+        let renamed = dir.path().join("doc.jpg");
+        std::fs::copy(&pdf, &renamed).unwrap();
+        assert_eq!(
+            signing_refusal(&renamed).as_deref(),
+            Some(PDF_SIGNING_REFUSAL)
+        );
+    }
+
+    /// The PDF guard reads formats from magic bytes; the formats Jura Trace
+    /// signs must still pass it.
+    #[test]
+    fn pdf_signing_guard_still_passes_jpeg_and_wav() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = dir.path().join("a.jpg");
+        image::RgbImage::from_fn(16, 16, |x, y| image::Rgb([x as u8, y as u8, 1]))
+            .save(&jpg)
+            .unwrap();
+        assert_eq!(signing_refusal(&jpg), None);
+
+        // A canonical 44-byte header and a few silent samples.
+        let mut wav = b"RIFF".to_vec();
+        wav.extend(44u32.to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes()); // PCM
+        wav.extend(1u16.to_le_bytes()); // mono
+        wav.extend(8000u32.to_le_bytes());
+        wav.extend(16000u32.to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(8u32.to_le_bytes());
+        wav.extend([0u8; 8]);
+        let p = dir.path().join("a.wav");
+        std::fs::write(&p, wav).unwrap();
+        assert_eq!(signing_refusal(&p), None);
+
+        let gif = dir.path().join("a.gif");
+        std::fs::write(&gif, b"GIF89a\x01\x00\x01\x00\x00\x00\x00;").unwrap();
+        assert_eq!(
+            signing_refusal(&gif).as_deref(),
+            Some("Jura Trace cannot sign image/gif files.")
+        );
     }
 }

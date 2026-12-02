@@ -94,6 +94,10 @@ fn ceiling_note(ceiling: &str) -> String {
         "deepfakeSynthetic" => {
             "capped: the AI-image detector judged the image synthetic".to_string()
         }
+        "documentMode" => {
+            "PDF: the band comes from Content Credentials only; the image checks did not run"
+                .to_string()
+        }
         other => format!("capped: {other}"),
     }
 }
@@ -107,7 +111,10 @@ pub fn text(label: &str, body: &Value) -> String {
     let mut line = |k: &str, v: String| out.push_str(&format!("  {k:<12} {v}\n"));
 
     let score = data.get("overallTrust").and_then(Value::as_f64);
+    // A PDF's band comes from its Content Credentials, so no score is shown.
+    let document_mode = s("/verdict/ceilingApplied") == Some("documentMode");
     match (s("/verdict/band"), score) {
+        (Some(band), _) if document_mode => line("verdict", band.into()),
         (Some(band), Some(score)) => line("verdict", format!("{band} ({score:.2})")),
         (None, Some(score)) => line(
             "score",
@@ -138,6 +145,9 @@ pub fn text(label: &str, body: &Value) -> String {
     }
     if let Some(c) = s("/verdict/ceilingApplied") {
         line("note", ceiling_note(c));
+    }
+    if let Some(e) = s("/c2paReadError") {
+        line("credentials", e.into());
     }
     // v1.3.0 A5 (BL-UX-007): why a capped score is not higher.
     for cap in data
@@ -307,5 +317,25 @@ mod tests {
         );
         assert!(t.contains("AI-image detector was inconclusive"), "{t}");
         assert!(!t.contains("degraded"), "{t}");
+    }
+
+    #[test]
+    fn text_for_a_pdf_shows_no_score_and_the_read_error() {
+        let b = json!({
+            "data": {
+                "overallTrust": 0.5,
+                "verdict": { "band": "inconclusive", "score": 0.5, "ceilingApplied": "documentMode" },
+                "c2paReadError": "Content Credentials could not be read from this PDF, so this result cannot say whether it has any."
+            },
+            "apiVersion": "1.0", "degraded": false
+        });
+        let t = text("report.pdf", &b);
+        assert!(
+            t.starts_with("report.pdf\n  verdict      inconclusive\n"),
+            "{t}"
+        );
+        assert!(!t.contains("0.50"), "{t}");
+        assert!(t.contains("Content Credentials only"), "{t}");
+        assert!(t.contains("could not be read from this PDF"), "{t}");
     }
 }

@@ -62,6 +62,13 @@ pub struct PdfProvenance {
 /// All individual fields degrade gracefully — a partially parseable PDF still
 /// returns a `PdfProvenance` with whatever could be extracted.
 pub fn analyse_pdf(path: &std::path::Path) -> Option<PdfProvenance> {
+    // Document::load reads the whole file into memory. The pipeline refuses
+    // larger PDFs before this runs; this keeps the cap for any other caller.
+    let len = std::fs::metadata(path).ok()?.len();
+    if len > crate::format_router::MAX_PDF_BYTES {
+        log::warn!("PDF of {len} bytes is over the size cap; provenance not read");
+        return None;
+    }
     // lopdf::Document::load returns Err for non-PDF / corrupt files.
     let doc = Document::load(path).ok()?;
 

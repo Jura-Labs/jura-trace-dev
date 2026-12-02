@@ -64,6 +64,15 @@ pub enum Ceiling {
     /// The score alone would be `trusted`, but the deepfake detector
     /// returned `synthetic`.
     DeepfakeSynthetic,
+    /// A PDF (B5, decided 2 December 2026). The band is set by its Content
+    /// Credentials alone, not by the score: AI declared, or credentials that
+    /// fail validation, give `untrusted`; valid credentials from a signer on
+    /// a trust list give `uncertain` at most; anything else (none, a signer
+    /// on no trust list, credentials that could not be read) gives
+    /// `inconclusive`. Set on every PDF verdict, whatever the band, so a
+    /// reader knows the score is not a measure of the file and shows no
+    /// score ring.
+    DocumentMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -73,6 +82,16 @@ pub struct BandBoundaries {
     pub uncertain: f64,
 }
 
+/// What the document rule needs about a PDF's Content Credentials. The
+/// validity itself is [`VerdictInputs::c2pa_valid`].
+pub struct DocumentEvidence {
+    /// A manifest in the chain declares AI generation (for example a
+    /// `trainedAlgorithmicMedia` source type), or the XMP does.
+    pub ai_declared: bool,
+    /// The active manifest's signer is on the C2PA or interim trust list.
+    pub signer_trusted: bool,
+}
+
 /// The `verdict` block on every [`super::types::VerificationResult`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -80,7 +99,8 @@ pub struct Verdict {
     pub band: Band,
     /// The same number as `overallTrust`.
     pub score: f64,
-    /// `null` when the band is the score's own band.
+    /// `null` when the band is the score's own band. `documentMode` on every
+    /// PDF: the band comes from Content Credentials and no score is shown.
     pub ceiling_applied: Option<Ceiling>,
     pub band_boundaries: BandBoundaries,
 }
@@ -99,6 +119,20 @@ pub struct VerdictInputs<'a> {
     /// unreliable and is already left out of the score (BL-SILENT-002).
     /// Its verdict then does not cap the band either (Paul, 1 Dec 2026).
     pub ai_detection_suitable: bool,
+    /// `Some` for a PDF, which takes the document rule (B5) instead of the
+    /// score's band and the image caps.
+    pub document: Option<DocumentEvidence>,
+}
+
+/// The band for a PDF (B5): Content Credentials decide it, the score does not.
+fn document_band(c2pa_valid: Option<bool>, d: &DocumentEvidence) -> Band {
+    if d.ai_declared || c2pa_valid == Some(false) {
+        Band::Untrusted
+    } else if c2pa_valid == Some(true) && d.signer_trusted {
+        Band::Uncertain
+    } else {
+        Band::Inconclusive
+    }
 }
 
 pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
@@ -110,7 +144,9 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
         Band::Untrusted
     };
 
-    let (band, ceiling_applied) = if insufficient_signal(i) {
+    let (band, ceiling_applied) = if let Some(d) = &i.document {
+        (document_band(i.c2pa_valid, d), Some(Ceiling::DocumentMode))
+    } else if insufficient_signal(i) {
         (Band::Inconclusive, Some(Ceiling::InsufficientSignal))
     } else if let (Band::Trusted, Some(c)) = (raw, credential_ceiling(i)) {
         // Before the positive-signal check, so a file with a camera
@@ -321,7 +357,58 @@ mod tests {
             c2pa_chain: None,
             deepfake_result: None,
             ai_detection_suitable: true,
+            document: None,
         }
+    }
+
+    fn pdf_verdict(score: f64, valid: Option<bool>, ai: bool, trusted: bool) -> Verdict {
+        let mut i = inputs(score, &["c2pa"]);
+        i.c2pa_valid = valid;
+        i.document = Some(DocumentEvidence {
+            ai_declared: ai,
+            signer_trusted: trusted,
+        });
+        compute_verdict(&i)
+    }
+
+    #[test]
+    fn pdf_band_follows_content_credentials_only() {
+        let cases = [
+            // (valid, AI declared, signer trusted, band)
+            (Some(true), false, true, Band::Uncertain),
+            (Some(true), false, false, Band::Inconclusive),
+            (None, false, false, Band::Inconclusive),
+            (Some(false), false, false, Band::Untrusted),
+            (Some(false), false, true, Band::Untrusted),
+            (Some(true), true, true, Band::Untrusted),
+            (Some(true), true, false, Band::Untrusted),
+            (None, true, false, Band::Untrusted),
+        ];
+        for (valid, ai, trusted, band) in cases {
+            // The score never moves the band, high or low.
+            for score in [0.0, 0.5, 0.82, 1.0] {
+                let v = pdf_verdict(score, valid, ai, trusted);
+                assert_eq!(
+                    (v.band, v.ceiling_applied),
+                    (band, Some(Ceiling::DocumentMode)),
+                    "{valid:?} ai={ai} trusted={trusted} score={score}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pdf_is_never_trusted() {
+        let v = pdf_verdict(1.0, Some(true), false, true);
+        assert_ne!(v.band, Band::Trusted);
+    }
+
+    #[test]
+    fn pdf_document_mode_serialises_in_camel_case() {
+        assert_eq!(
+            serde_json::to_value(Ceiling::DocumentMode).unwrap(),
+            serde_json::json!("documentMode")
+        );
     }
 
     #[test]

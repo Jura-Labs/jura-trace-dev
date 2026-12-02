@@ -9354,7 +9354,7 @@ DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
 MIT License (MIT)
 Used by:
-  - lopdf 0.42.0  (https://github.com/J-F-Liu/lopdf.git)
+  - lopdf 0.45.0  (https://github.com/J-F-Liu/lopdf.git)
 --------------------------------------------------------------------------------
 MIT License
 
