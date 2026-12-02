@@ -114,9 +114,7 @@ def _to_rgb(img: Image.Image) -> Image.Image:
     if img.mode.startswith("I;16") or img.mode == "I":
         a = np.asarray(img, dtype=np.float64)
         scale = 257.0 if img.mode.startswith("I;16") or a.max() > 255 else 1.0
-        img = Image.fromarray(
-            np.clip(np.round(a / scale), 0, 255).astype(np.uint8), "L"
-        )
+        img = Image.fromarray(np.clip(np.round(a / scale), 0, 255).astype(np.uint8))
     return img.convert("RGB")
 
 

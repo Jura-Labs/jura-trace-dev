@@ -444,7 +444,7 @@ def test_sixteen_bit_greyscale_is_scaled_not_clipped():
     import numpy as np
 
     grey = np.full((8, 8), 32768, dtype=np.uint16)
-    img = Image.fromarray(grey, "I;16")
+    img = Image.frombytes("I;16", (8, 8), grey.astype("<u2").tobytes())
     rgb = np.asarray(codec._to_rgb(img))
     assert rgb.shape == (8, 8, 3)
     assert abs(int(rgb[0, 0, 0]) - 128) <= 1
