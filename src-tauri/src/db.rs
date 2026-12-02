@@ -2024,6 +2024,24 @@ impl Database {
         Ok(())
     }
 
+    /// Stamp a failed check on a `monitor_urls` row: the time and the
+    /// `error` status. The last good hash and C2PA state are kept.
+    pub fn mark_monitor_url_error(&self, url_id: &str) -> SqliteResult<()> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.execute(
+            "UPDATE monitor_urls
+             SET last_checked_at = datetime('now'),
+                 last_status     = 'error',
+                 updated_at      = datetime('now')
+             WHERE url_id = ?1",
+            params![url_id],
+        )?;
+        Ok(())
+    }
+
     /// Return the most recent monitor event for a given URL, if any.
     ///
     /// Used by the scheduler to compute the elapsed time since the last check
@@ -2061,6 +2079,46 @@ impl Database {
             })
         })?;
         rows.next().transpose()
+    }
+
+    /// The last check of a watched URL that reached the file: the latest
+    /// event that is not an `error`. Watched Locations compares each new
+    /// check with this, so a failed fetch never becomes the baseline.
+    pub fn get_monitor_baseline(&self, url_id: &str) -> SqliteResult<Option<MonitorBaseline>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT content_hash, c2pa_valid, detail_json
+             FROM monitor_events
+             WHERE url_id = ?1 AND event_type != 'error'
+             ORDER BY checked_at DESC
+             LIMIT 1",
+        )?;
+        let mut rows = stmt.query_map(params![url_id], |row| {
+            Ok(MonitorBaseline {
+                content_hash: row.get(0)?,
+                c2pa_valid: row.get::<_, Option<i32>>(1)?.map(|v| v != 0),
+                detail_json: row.get(2)?,
+            })
+        })?;
+        rows.next().transpose()
+    }
+
+    /// The `detail_json` of one monitor event (tests only; the UI reads
+    /// nothing from it yet).
+    #[cfg(test)]
+    pub fn get_monitor_event_detail(&self, event_id: &str) -> SqliteResult<Option<String>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT detail_json FROM monitor_events WHERE event_id = ?1",
+            params![event_id],
+            |row| row.get(0),
+        )
     }
 
     /// Update the case management status and optional notes on a monitor event.
@@ -2209,6 +2267,16 @@ pub struct MonitorEvent {
     pub case_notes: Option<String>,
     /// ISO 8601 timestamp of the most recent `case_status` change.
     pub case_updated_at: Option<String>,
+}
+
+/// What a new Watched Locations check is compared with: the content hash,
+/// the C2PA state and the stored detail of the last check that was not an
+/// error.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MonitorBaseline {
+    pub content_hash: Option<String>,
+    pub c2pa_valid: Option<bool>,
+    pub detail_json: Option<String>,
 }
 
 /// An analyst annotation attached to a verification run or an asset.

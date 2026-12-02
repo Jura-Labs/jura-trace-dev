@@ -107,7 +107,7 @@ pub struct AppState {
     /// (JTV-181) so the v1.0.1 `jura` CLI and external reproducibility tooling
     /// can pin the exact CLIP ensemble used to produce a given result.
     pub univfd_probe_model_hash: Option<String>,
-    /// Handle for the background URL watchlist scheduler (Monitor tab, paid tiers).
+    /// Handle for the background Watched Locations scheduler (Monitor tab).
     ///
     /// `None` before the scheduler has been started.  Used in the
     /// `RunEvent::Exit` handler to cleanly stop the task.

@@ -75,7 +75,7 @@ All modules live in `src-tauri/src/`. `lib.rs` is the entry point: it registers 
 | `sun_position` | — | NOAA solar position calculator (azimuth and elevation) for shadow geometry verification in the investigation tools |
 | `sidecar` | reqwest | HTTP client for the Python ML sidecar, with graceful degradation when the sidecar is offline |
 | `db` | rusqlite | SQLite database (schema v7, WAL mode): assets, fingerprints, verifications, hash-chained audit log, monitor URLs, annotations, API keys |
-| `monitor_scheduler` | tokio | Background URL watchlist scheduler for the Monitor tab; tier-gated, polite fetch cadence |
+| `monitor_scheduler` | tokio | Watched Locations scheduler for the Monitor tab: fetches each listed image address on its schedule, in Enhanced network mode only, and records when Content Credentials are removed or changed; polite fetch cadence, 50 MB cap |
 | `network_mode` | — | Product-wide network access control: Enhanced (online verification features) vs Standard (fully local); the single choke point for outbound requests |
 | `telemetry` | — | False-positive telemetry scaffold (Phase A, no network calls): builds privacy-stripped report payloads from local FP rows |
 | `menu` | tauri | Native OS menu bar replacing Tauri's default auto-menu; custom items emit Tauri events consumed by the frontend |

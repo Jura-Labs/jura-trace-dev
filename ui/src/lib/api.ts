@@ -655,6 +655,16 @@ export async function addMonitorUrl(
 }
 
 /**
+ * Check one watched address now and record the event. A check the person
+ * asks for, so it runs in Standard network mode too. Rejects with the
+ * backend's error when the address is no longer on the list.
+ * @param urlId  The URL record ID.
+ */
+export async function checkMonitorUrlNow(urlId: string): Promise<MonitorEvent> {
+  return invoke<MonitorEvent>('check_monitor_url_now', { urlId });
+}
+
+/**
  * Remove a monitored URL and all its associated events.
  */
 export async function removeMonitorUrl(urlId: string): Promise<void> {
