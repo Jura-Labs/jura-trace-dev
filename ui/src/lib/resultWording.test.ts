@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { aiCheckLead, basisLine, scoreCapLine, scoreCapLines, trustListLine, trustSourceLine } from './resultWording';
+import * as W from './resultWording';
 
 const base = { contentType: 'image', c2paValid: null, credentialsDeclareAi: false, insufficientSignal: false };
 
@@ -91,5 +92,50 @@ describe('trustSourceLine', () => {
   it('says nothing when untrusted or unknown', () => {
     expect(trustSourceLine('none')).toBeNull();
     expect(trustSourceLine(undefined)).toBeNull();
+  });
+});
+
+describe('watermark wording', () => {
+  const all = [
+    W.WATERMARK_IN_MANIFEST,
+    W.WATERMARK_MANIFEST_NOT_VALID,
+    W.WATERMARK_MANIFEST_NOT_TRUSTED,
+    W.WATERMARK_COMPARE_NOTE,
+    W.WATERMARK_NOT_MATCHED,
+    W.WATERMARK_NO_MARK,
+    ...Object.values(W.WATERMARK_NOT_RUN),
+    W.WATERMARK_THIS_FILE,
+    W.WATERMARK_REGISTER_THUMBNAIL,
+    W.WATERMARK_NO_PREVIEW,
+    W.WATERMARK_NO_THUMBNAIL,
+    W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', true),
+    W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', false),
+  ];
+
+  it.each(all)('keeps to the wording rules: %s', (line) => {
+    expect(line).not.toMatch(/verified|compliant|AI detection tool|AI Act/i);
+    expect(line).not.toContain('—');
+    expect(line).not.toContain(' - ');
+  });
+
+  it('names the file and the date in words', () => {
+    expect(W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', true)).toBe(
+      'Watermark found. It is linked to signed file photo.jpg, marked on 30 November 2026.'
+    );
+    expect(W.watermarkRegisterLine('photo.jpg', '2026-11-30T12:00:00Z', false)).toBe(
+      'Watermark found. It is linked to photo.jpg, marked on 30 November 2026. That copy was not signed.'
+    );
+  });
+
+  it('keeps a date it cannot read as it is', () => {
+    expect(W.watermarkDate('soon')).toBe('soon');
+  });
+
+  it('says when the credentials recording a mark are weak', () => {
+    expect(W.watermarkManifestCaveat(false, 'c2pa-trust-list')).toBe(W.WATERMARK_MANIFEST_NOT_VALID);
+    expect(W.watermarkManifestCaveat(undefined, undefined)).toBe(W.WATERMARK_MANIFEST_NOT_VALID);
+    expect(W.watermarkManifestCaveat(true, 'none')).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
+    expect(W.watermarkManifestCaveat(true, 'c2pa-trust-list')).toBeNull();
+    expect(W.watermarkManifestCaveat(true, undefined)).toBeNull();
   });
 });

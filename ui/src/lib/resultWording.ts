@@ -133,3 +133,64 @@ export function trustSourceLine(source: string | undefined | null): string | nul
       return null;
   }
 }
+
+// ── Watermark check (B1 phase 4b) ─────────────────────────────────────
+// The Verify row for the TrustMark-Q check. A mark counts only when it
+// matches the file's Content Credentials or this computer's register; a
+// read that matches neither never shows an ID.
+
+export const WATERMARK_IN_MANIFEST =
+  "The invisible watermark matches the one recorded in this file's Content Credentials.";
+
+/** Anyone can write a binding into a self-signed manifest, so say when the record is weak. */
+export const WATERMARK_MANIFEST_NOT_VALID = 'The Content Credentials that record it are not valid.';
+export const WATERMARK_MANIFEST_NOT_TRUSTED =
+  'The Content Credentials that record it are signed by a certificate this computer does not trust.';
+
+export const WATERMARK_COMPARE_NOTE =
+  'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the trust score.';
+
+export const WATERMARK_NOT_MATCHED =
+  "A possible watermark was read, but it could not be checked against this file's Content Credentials or this computer's register.";
+
+export const WATERMARK_NO_MARK =
+  'No watermark found. Watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.';
+
+export const WATERMARK_NOT_RUN = {
+  modelsUnavailable: 'The watermark check did not run because the watermark reader is not installed.',
+  sidecarUnavailable: 'The watermark check did not run because the Analysis Engine was not running.',
+  readFailed: 'The watermark check did not run because the picture could not be read.',
+} as const;
+
+export const WATERMARK_THIS_FILE = 'This file';
+export const WATERMARK_REGISTER_THUMBNAIL = 'Register thumbnail';
+export const WATERMARK_NO_PREVIEW = 'Preview not available';
+export const WATERMARK_NO_THUMBNAIL = 'No thumbnail on this computer';
+
+/** A register date in words, like the rest of the Verify page; the raw value if it does not parse. */
+export function watermarkDate(raw: string): string {
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** The sentence for a match found in this computer's register. */
+export function watermarkRegisterLine(fileName: string, markedAt: string, signed: boolean): string {
+  const date = watermarkDate(markedAt);
+  return signed
+    ? `Watermark found. It is linked to signed file ${fileName}, marked on ${date}.`
+    : `Watermark found. It is linked to ${fileName}, marked on ${date}. That copy was not signed.`;
+}
+
+/**
+ * What to say about the credentials that record a manifest match: null when
+ * they are valid and the signer is trusted or its trust is not known.
+ */
+export function watermarkManifestCaveat(
+  c2paValid: boolean | null | undefined,
+  trustSource: string | null | undefined
+): string | null {
+  if (c2paValid !== true) return WATERMARK_MANIFEST_NOT_VALID;
+  if (trustSource === 'none') return WATERMARK_MANIFEST_NOT_TRUSTED;
+  return null;
+}

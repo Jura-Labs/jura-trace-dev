@@ -1,6 +1,7 @@
 <script lang="ts">
   import { V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import { watermarkReaderRan } from '$lib/watermarkExport';
+  import WatermarkRow from '$lib/components/WatermarkRow.svelte';
   import {
     SUPPORTED_EXTENSIONS,
     SUPPORTED_FORMATS_LABEL,
@@ -14,7 +15,7 @@
     openBatchFileDialog,
     getNetworkMode, getPowerSaverMode,
     runNprOnDemand, runShadowConsistencyOnDemand, runSpliceBoundaryOnDemand,
-    findCatalogueMatches,
+    findCatalogueMatches, getWatermarkThumbnail,
   } from '$lib/api';
   import { getTrustLevel, verdictTrustLevel, formatFileSize, formatDuration } from '$lib/types';
   import type {
@@ -985,9 +986,11 @@
           ariaDetail: aiDetectionSuppressed ? 'Suppressed — content type' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
         }] : []),
         // Watermark dot gated behind V1_SHOW_WATERMARK until B1 phase 5.
+        // Always neutral when the reader ran: a match does not change the
+        // trust score and a missing mark proves nothing.
         ...(V1_SHOW_WATERMARK ? [{
           id: 'card-ai', label: 'Watermark',
-          state: dotState(false, watermarkReaderRan(result.watermarkCheck)),
+          state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
           ariaDetail:
             result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
             : result.watermarkCheck?.state === 'notMatched' ? 'Possible watermark, not linked'
@@ -4224,39 +4227,17 @@
 
               </li>
 
-              <!-- Watermark check (B1 phase 4b) — provenance signal.
-                   Hidden until B1 phase 5 flips V1_SHOW_WATERMARK; a later
-                   change replaces this row. Never shows a mark ID, and a
-                   notMatched read says only that it could not be checked. -->
-              {#if V1_SHOW_WATERMARK && result.watermarkCheck && watermarkReaderRan(result.watermarkCheck)}
-                {@const wc = result.watermarkCheck}
-                <li class="px-5 py-4 {wc.state === 'matched' ? 'bg-malachite/[0.03]' : ''}">
-                  <div class="flex items-start gap-3">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-malachite-dark dark:text-malachite-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-1">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Watermark</span>
-                      </div>
-                      {#if wc.state === 'matched' && wc.register}
-                        <p class="text-xs text-malachite-dark dark:text-malachite-light">
-                          Linked to {wc.register.signedAt ? 'signed file' : 'file'} {wc.register.fileName}.
-                        </p>
-                      {:else if wc.state === 'matched'}
-                        <p class="text-xs text-malachite-dark dark:text-malachite-light">
-                          The watermark matches this file's Content Credentials.
-                        </p>
-                      {:else if wc.state === 'notMatched'}
-                        <p class="text-xs text-flint-dark dark:text-flint-light">
-                          A possible watermark was read, but it could not be checked against this file's Content Credentials or this computer's register.
-                        </p>
-                      {:else}
-                        <p class="text-xs text-flint-dark dark:text-flint-light">No Jura Trace watermark was found. This is normal for files not marked with Jura Trace.</p>
-                      {/if}
-                    </div>
-                  </div>
-                </li>
+              <!-- Watermark check (B1 phase 4b): a provenance signal, kept out of
+                   provenanceFindings. Hidden until B1 phase 5 flips
+                   V1_SHOW_WATERMARK. Never shows a mark ID. -->
+              {#if V1_SHOW_WATERMARK && result.watermarkCheck && result.contentType === 'image'}
+                <WatermarkRow
+                  check={result.watermarkCheck}
+                  checkedSrc={currentPreviewKind === 'image' ? previewUrl : null}
+                  loadThumbnail={getWatermarkThumbnail}
+                  c2paValid={result.c2paValid ?? null}
+                  trustSource={result.c2paManifest?.trustSource ?? null}
+                />
               {/if}
 
               <!-- PDF Provenance -->

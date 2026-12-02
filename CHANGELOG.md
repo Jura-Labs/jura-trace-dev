@@ -61,6 +61,9 @@ Verify reads Jura Trace watermarks (B1 phase 4b):
   `POST /api/v1/protect/watermark/extract`, which was compiled out of
   release builds. The Analysis Engine reports the `watermark` capability
   when the TrustMark weights are installed.
+- The Verify watermark row is built: each outcome in plain words, and for a
+  match this file beside the register's thumbnail, so a copied watermark
+  can be spotted. It stays behind the flag until phase 5.
 
 A failed Content Credential caps the verdict:
 
