@@ -30,6 +30,11 @@ export const PDF_SIGNATURE_NOT_CHECKED = 'Jura Trace has not checked this signat
 
 export const PDF_SIGN_REFUSAL = 'Jura Trace does not sign or watermark PDF files.';
 
+/** How the band is set for a PDF (B5 decision Q1), for the report's methodology block. */
+export const DOCUMENT_BAND_RULE =
+  'No score. The band comes from Content Credentials only. Credentials that declare AI generation, or that are invalid, give Low Trust. ' +
+  'Valid credentials from a signer on a C2PA trust list give Uncertain at most. Anything else gives Inconclusive.';
+
 /** Scope note at the top of the PDF details panel. */
 export const PDF_PANEL_SCOPE_NOTE =
   'What the file records about itself. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.';
@@ -98,7 +103,9 @@ export function isConformanceListedFormat(fileName: string): boolean {
 
 /**
  * The methodology lines about the C2PA Validator conformance listing, scoped
- * to the file: the listing is claimed only for JPEG, PNG, TIFF and WebP.
+ * to the file: the listing is claimed only for JPEG, PNG, TIFF and WebP, a
+ * PDF is told it is not covered, and anything else (HEIC, AVIF, or a name
+ * with no extension, such as some URL downloads) gets no line at all.
  */
 export function conformanceMethodologyLines(
   fileName: string,
@@ -116,10 +123,7 @@ export function conformanceMethodologyLines(
       'Product for JPEG, PNG, TIFF and WebP (recordId 019d8d83-ed1c-787c-920c-8fad67b55cbe).',
     ];
   }
-  return [
-    'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP.',
-    "That listing does not cover this file's format.",
-  ];
+  return [];
 }
 
 export interface PdfProvenanceRow {

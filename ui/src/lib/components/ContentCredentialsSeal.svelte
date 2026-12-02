@@ -29,9 +29,14 @@
     state: 'valid' | 'invalid' | 'none';
     /** Icon size variant.  Default 'md'. */
     size?: 'sm' | 'md' | 'lg';
+    /**
+     * Replaces the tooltip and accessible name. B5: a PDF whose credentials
+     * could not be read is not the same as one with none attached.
+     */
+    label?: string | null;
   }
 
-  const { state, size = 'md' }: Props = $props();
+  const { state, size = 'md', label = null }: Props = $props();
 
   // Pixel sizes for each variant.  The official viewBox is 36×36; we scale
   // the rendered <svg> but retain the native coordinate system so the
@@ -45,7 +50,7 @@
     none:    'No Content Credentials attached',
   } as const;
 
-  const tooltip = $derived(TOOLTIP[state]);
+  const tooltip = $derived(label ?? TOOLTIP[state]);
 
   // Tailwind colour class for the wrapping span — drives `currentColor`
   // inside the SVG.  Using wrapper class (not inline fill) so dark-mode

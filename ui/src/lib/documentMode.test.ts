@@ -153,10 +153,8 @@ describe('conformanceMethodologyLines', () => {
     expect(text).not.toContain('recordId');
   });
 
-  it.each(['photo.heic', 'photo.avif'])('does not claim the listing for %s', (name) => {
-    const text = conformanceMethodologyLines(name, imageResult).join(' ');
-    expect(text).toContain("does not cover this file's format");
-    expect(text).not.toContain('recordId');
+  it.each(['photo.heic', 'photo.avif', 'download'])('says nothing about the listing for %s', (name) => {
+    expect(conformanceMethodologyLines(name, imageResult)).toEqual([]);
   });
 });
 

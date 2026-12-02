@@ -3271,6 +3271,14 @@
 
           <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Does the provenance hold?</span>
 
+          {#if documentMode}
+            <!-- B5: the EXIF check does not run on a PDF, so no pass count.
+                 Only failed credentials raise a concern here; the band above
+                 says the rest. -->
+            <span class="text-xs font-semibold {cardPassClass(result.c2paValid === false ? false : null)}" data-testid="provenance-card-status">
+              {result.c2paValid === false ? 'Concern' : '—'}
+            </span>
+          {:else}
           <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
             {provenanceFindings === 0 ? '2 of 2 passed' : `${2 - provenanceFindings} of 2 passed`}
           </span>
@@ -3278,6 +3286,7 @@
           <span class="text-xs font-semibold {cardPassClass(provenancePass())}">
             {provenancePass() === null ? '—' : provenancePass() ? 'Pass' : 'Concern'}
           </span>
+          {/if}
         </button>
 
         {#if openCard === 'provenance'}
@@ -3701,7 +3710,11 @@
                      the component itself from `c2paSealState`. -->
                 <div class="flex items-start gap-3">
                   <span class="mt-0.5 flex-shrink-0">
-                    <ContentCredentialsSeal state={c2paSealState()} size="sm" />
+                    <ContentCredentialsSeal
+                      state={c2paSealState()}
+                      size="sm"
+                      label={result.c2paValid == null && result.c2paReadError ? 'Content Credentials could not be read' : null}
+                    />
                   </span>
 
                   <div class="flex-1 min-w-0">

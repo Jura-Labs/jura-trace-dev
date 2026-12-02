@@ -94,6 +94,20 @@ describe('trust report for a PDF', () => {
     expect(written).not.toContain('Trust Score');
     expect(all).not.toMatch(/\b50%/);
     expect(all).not.toContain('PARTIAL ANALYSIS NOTICE');
+    // The methodology block gives the band rule, not the trust formula.
+    expect(written).toContain('Band rule:');
+    expect(written).not.toContain('Trust formula:');
+    expect(written).not.toContain('Classifier model:');
+    expect(all).toContain('The techniques below that examine images did not run on this file.');
+  });
+
+  it('the Berkeley format has no score either', async () => {
+    await generateTrustReport(pdfResult(), meta, { analystName: 'A' }, 'berkeley');
+    const all = written.join('\n');
+    expect(written).toContain('Document provenance');
+    expect(written).not.toContain('Trust Score');
+    expect(written).not.toContain('Trust formula:');
+    expect(all).toContain(PDF_CONFORMANCE_NOTE);
   });
 
   it('says the conformance listing does not cover PDF, and never cites conformance for it', async () => {

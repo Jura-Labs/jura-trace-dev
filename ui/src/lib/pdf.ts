@@ -27,6 +27,7 @@ import { failedDetectorsNote } from './failedDetectors';
 import { NO_CREDENTIALS_NOTE, scoreCapLines, trustSourceLine } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 import {
+  DOCUMENT_BAND_RULE,
   DOCUMENT_MODE_HEADLINE,
   PDF_CONFORMANCE_NOTE,
   documentReportSection,
@@ -1481,7 +1482,16 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     'synthetic-low 0.45, inconclusive 0.55). Full algorithm published under ' +
     'AGPL-3.0 in src-tauri/src/verify/trust.rs::compute_trust.';
 
-  const metaRows: [string, string][] = [
+  // B5: a PDF has no score, so it gets the band rule instead of the trust
+  // formula, and no classifier or CLIP rows (neither ran).
+  const metaRows: [string, string][] = documentMode ? [
+    ['Jura Trace version', `v${pipelineVer}`],
+    ['Analysis mode', `${DOCUMENT_MODE_HEADLINE} (PDF)`],
+    ['Analysis completeness', completenessLabel],
+    ['Band rule', DOCUMENT_BAND_RULE],
+    ['Detectors run', detectorsRunText],
+    ['Analysis date', analysedAtIso],
+  ] : [
     ['Jura Trace version', `v${pipelineVer}`],
     ...(sidecarVer ? [['Analysis Engine version', sidecarVer] as [string, string]] : []),
     ['Analysis mode', modeLabel],
@@ -1541,6 +1551,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
 
   // ── Methodology Disclosure (detector descriptions with citations) ────────
   heading('Methodology Disclosure');
+  if (documentMode) {
+    paragraph('The techniques below that examine images did not run on this file.', 7);
+  }
 
   // Each entry pairs a description with an optional citation key from DETECTOR_CITATIONS.
   const methodologyEntries: { text: string; citationKey?: string }[] = [

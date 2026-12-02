@@ -134,8 +134,12 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByLabel('Signal overview, all detectors at a glance')).toHaveCount(0);
     await expect(page.getByText('Catalogue Check')).toHaveCount(0);
 
-    // The provenance card stays, and opens by itself.
+    // The provenance card stays, and opens by itself. Its header claims no
+    // passes: the EXIF check does not run on a PDF.
     await expect(page.locator('#card-provenance-body')).toBeVisible();
+    const header = page.locator('button[aria-controls="card-provenance-body"]');
+    await expect(header).not.toContainText('passed');
+    await expect(header).not.toContainText('Pass');
   });
 
   test('shows the conformance note and makes no other conformance claim', async ({ page }) => {
@@ -172,6 +176,8 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByText('No Content Credentials attached.')).toHaveCount(0);
     await expect(page.getByText('Not attached', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Could not be read', { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'No Content Credentials attached' })).toHaveCount(0);
+    await expect(page.getByRole('img', { name: 'Content Credentials could not be read' })).toHaveCount(1);
   });
 
   test('shows the band the backend set, e.g. Untrusted for AI declared', async ({ page }) => {
