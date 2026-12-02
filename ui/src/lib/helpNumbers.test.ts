@@ -73,6 +73,29 @@ describe('help/methodology quotes the numbers the code uses', () => {
     );
   });
 
+  it('document mode: a PDF band comes from Content Credentials, with no score (B5)', () => {
+    // The rule as the code has it: AI declared or invalid first, then valid
+    // from a trusted signer, then everything else.
+    const fn = verdict.match(/fn document_band\([\s\S]*?\n\}\n/)?.[0];
+    if (!fn) throw new Error('document_band not found in verdict.rs');
+    expect(fn).toMatch(
+      /if d\.ai_declared \|\| c2pa_valid == Some\(false\) \{\s*Band::Untrusted\s*\} else if c2pa_valid == Some\(true\) && d\.signer_trusted \{\s*Band::Uncertain\s*\} else \{\s*Band::Inconclusive\s*\}/
+    );
+    // The page says the same, in the labels the app shows.
+    expect(page).toContain('id="document-mode"');
+    expect(page).toContain('A PDF gets no score. Its band comes from its Content Credentials alone');
+    const row = (cond: string, band: string) =>
+      new RegExp(`<td[^>]*>${cond}[^<]*</td>\\s*<td[^>]*>${band}</td>`);
+    expect(page).toMatch(row('Declare AI generation, or fail validation', 'Low Trust'));
+    expect(page).toMatch(row('Valid, from a signer on a C2PA trust list', 'Uncertain'));
+    expect(page).toMatch(row('Anything else: none, valid from a signer on no trust list, or could not be read', 'Inconclusive'));
+    expect(page).toMatch(/A PDF never reaches High\s+Trust, and a signer on no trust list adds nothing\./);
+    expect(page).toContain('That listing does not cover PDF.');
+    // The old percentage table, and the claim that the app refuses PDFs, are gone.
+    expect(page).not.toContain('PDF document scoring rules');
+    expect(page).not.toMatch(/app\s+does\s+not\s+accept\s+them/);
+  });
+
   it('never calls the middle band Moderate Trust', () => {
     expect(page).not.toContain('Moderate Trust');
   });

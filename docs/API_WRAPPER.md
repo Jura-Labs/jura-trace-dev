@@ -294,7 +294,7 @@ Other fields are ignored. Returns the envelope with a
 | `400` | No `file` field, an empty file, or malformed multipart. `BadRequest` for all three in v1.1.0; **(v1.2.0)** `MissingField`, `EmptyFile` and `BadRequest` respectively, plus `InvalidParameter` and `UnsupportedParameter` |
 | `401` | Key problem |
 | `413` | **(v1.2.0)** `PayloadTooLarge`: the body is over 200 MB. v1.1.0 answers `413` with no JSON body |
-| `422` | The file could not be read or processed (`FileSystem`, `C2pa`). **(v1.2.0)** Also `UnsupportedFormat`, for content that is not an image, video, audio or document type the pipeline analyses; v1.1.0 answers `200` with `contentType: "unknown"` and a score no detector stands behind |
+| `422` | The file could not be read or processed (`FileSystem`, `C2pa`). **(v1.2.0)** Also `UnsupportedFormat`, for content that is not an image, video, audio or document type the pipeline analyses; v1.1.0 answers `200` with `contentType: "unknown"` and a score no detector stands behind. **(v1.3.0)** Among documents only PDF is analysed: DOCX, ODT, EPUB, RTF and Office spreadsheets and presentations are `UnsupportedFormat` |
 | `429` | Rate limit |
 | `500` | Internal failure |
 | `503` | The analysis service failed in a way the pipeline could not degrade around (`ServiceUnavailable`) |
@@ -392,7 +392,7 @@ filename="<name>_signed.<ext>"`.
 | `200` | Signed file in the body |
 | `400` | Missing `file`, `creator_name` or **(v1.3.0)** `made_with`, an empty file, or an unknown `made_with` value |
 | `409` | `TimestampChoiceRequired`: the app is in Standard network mode and nobody has yet chosen whether signatures should carry a trusted timestamp. The API cannot ask, so it refuses. Send `timestamp` (v1.2.0), sign once in the app, or set it in Settings, Network Access, then retry |
-| `422` | `C2pa`: the format cannot be signed or the certificate failed |
+| `422` | `C2pa`: the format cannot be signed or the certificate failed. **(v1.3.0)** `UnsupportedFormat` for a PDF, or any other format Jura Trace does not sign, before the other fields are checked |
 
 ### POST /api/v1/protect/fingerprint
 
@@ -487,13 +487,14 @@ are omitted when absent.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `overallTrust` | number, 0 to 1 | The composite trust score. Higher means fewer concerns found. It is not a probability that the content is genuine |
+| `overallTrust` | number, 0 to 1 | The composite trust score. Higher means fewer concerns found. It is not a probability that the content is genuine. **(v1.3.0)** For a PDF (`verdict.ceilingApplied` is `documentMode`) it is not a measure of the file; show the band and no score |
 | `mode` | string | The mode that actually ran: `quick`, `standard` or `deep` |
 | `contentType` | string | `image`, `video`, `audio`, `document` or `unknown` |
 | `sourceType` | string | `upload` for uploads; the URL route records its own value |
 | `detectorsRun` | string[] | The detectors that produced a result for this file |
 | `c2paValid` | boolean or null | `null` when the file carries no Content Credentials |
 | `c2paManifest`, `c2paChain` | object or null | The active manifest, and the full chain including ingredients |
+| `c2paReadError` | string, absent when unset | **(v1.3.0)** PDFs only: why the Content Credentials could not be read (a damaged file, or more than one set of Content Credentials), in plain English. Absent when they were read or the PDF has none |
 | `exifAnalysis` | object or null | EXIF findings, each with a severity |
 | `metadataFlags` | string[] | Short metadata warnings |
 | `inputSha256` | string or null | SHA-256 of the bytes analysed |
@@ -727,7 +728,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`.
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |
 | `C2pa` | 422 | A Content Credentials operation failed |
-| `UnsupportedFormat` | 422 | Fingerprinting a non-image. **(v1.2.0)** Also verifying content of a type the pipeline does not analyse |
+| `UnsupportedFormat` | 422 | Fingerprinting a non-image. **(v1.2.0)** Also verifying content of a type the pipeline does not analyse. **(v1.3.0)** Also verifying a document that is not a PDF, and signing a PDF or another format Jura Trace does not sign |
 | `FingerprintFailed` | 422 | Fingerprinting could not decode the image |
 | `RateLimitExceeded` | 429 | See [Limits](#limits) |
 | `Internal` | 500 | An internal failure, including database errors |

@@ -106,6 +106,42 @@ Results say what they rest on:
   result in the Uncertain band could say "Low Trust" above a "Review"
   badge.
 
+PDF analysis, read only (B5):
+
+- Verify reads PDF files in a new document mode, in single and bulk
+  verify, the `jura` command line and the REST API. Jura Trace checks the
+  file's structure and its recorded history (producer, creator and dates
+  as the file states them, saves after the first, signature fields,
+  redaction marks, a PDF/A declaration, embedded fonts) and reads its
+  Content Credentials if it has any. The image checks do not run, and
+  images inside the PDF are not examined.
+- A PDF gets no score. Its band comes from its Content Credentials alone:
+  credentials that declare AI generation, or that fail validation, give
+  Low Trust; valid credentials from a signer on a C2PA trust list give
+  Uncertain at most; anything else gives Inconclusive. A signer on no
+  trust list adds nothing. `verdict.ceilingApplied` is the new value
+  `documentMode` on every PDF `[schema]`, additive. The app, bulk results,
+  the trust report, the CSV and the CLI show the band and no score.
+- When Content Credentials cannot be read from a PDF, the result says so
+  in a new `c2paReadError` field `[schema]`, additive, instead of
+  reporting that the file has none.
+- Signature fields in a PDF are listed, and the app says that Jura Trace
+  has not checked the signature.
+- The trust report has a "Document provenance" section for a PDF. The
+  case ZIP's `methodology.txt` states the C2PA conformance listing only for
+  JPEG, PNG, TIFF and WebP, and says it does not cover PDF.
+- **Changed:** other documents (DOCX, ODT, EPUB, RTF, Office spreadsheets
+  and presentations) are refused everywhere; the API answers
+  `422 UnsupportedFormat`. PDFs over 200 MB are refused before they are
+  opened.
+- **Changed:** Jura Trace never signs or watermarks PDF files. Protect,
+  `POST /api/v1/protect/sign` (`422 UnsupportedFormat`) and `jura sign`
+  refuse them. The on-demand tools (NPR, shadow, splice) refuse anything
+  that is not an image.
+- **Changed:** a PDF with valid Content Credentials from a signer on no
+  trust list now scores as one with none (0.50, was 0.82). The REST API
+  and the command line scored PDFs before this release.
+
 Screenshots and documents:
 
 - On a screenshot or document the AI check is already left out of the
@@ -410,6 +446,14 @@ Known limitations:
   and the shipped models are the v1.0.0 models.
 - Video and audio files get a Content Credentials check only, with no
   forensic or AI analysis.
+- PDF signatures are not checked. Signature fields are listed, but
+  Jura Trace does not check the signature.
+- Images inside a PDF are not examined.
+- A PDF with more than one set of Content Credentials cannot be read. The
+  result says the credentials could not be read.
+- PDFs over 200 MB are refused.
+- The C2PA conformance listing covers JPEG, PNG, TIFF and WebP. It does not
+  cover PDF.
 - Files signed in Published mode between 22 May 2026 and v1.2.0 show as
   not valid (`assertion.action.malformed`) and need re-signing. Carried
   from v1.2.0.

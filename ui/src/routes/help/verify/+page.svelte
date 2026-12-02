@@ -172,9 +172,10 @@
         Drag a file onto the drop area, or click <strong class="text-text-light dark:text-text-dark">Browse</strong>
         to open the file picker. Jura Trace detects the format from the file's magic bytes,
         not the extension, so a JPEG saved as <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">.png</span>
-        will still be handled correctly. v1.0 supports JPEG, PNG, TIFF, WebP, HEIC, and
-        AVIF on the Verify side. Video, audio, and PDF files are not supported in this
-        release.
+        will still be handled correctly. Verify accepts JPEG, PNG, TIFF, WebP, HEIC and
+        AVIF images, and PDF files in a read only document mode (see
+        <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File Scope</a>
+        below). Video and audio files are not supported in this release.
       </p>
     </div>
 
@@ -194,7 +195,7 @@
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-          <span>Results appear in a summary table showing the verdict, trust score, and key findings for each file.</span>
+          <span>Results appear in a summary table showing the verdict, trust score, and key findings for each file. A PDF shows its band and no score.</span>
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
@@ -612,11 +613,54 @@
     segmented ELA, colour temperature, CLIP) applies to these formats.
   </p>
 
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
+    PDF files: document mode
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    PDFs are accepted in single and bulk verify, the
+    <code class="font-mono text-xs">jura</code> command line and the REST API. A PDF is
+    analysed read only. Jura Trace checks the file's structure and its recorded history
+    (the software it names as its producer, whether it was saved more than once, whether
+    it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds),
+    and reads its Content Credentials if it has any. The image checks do not run, and
+    images inside the PDF are not examined.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    A PDF gets no score. Its band comes from its Content Credentials alone: credentials
+    that declare AI generation, or that fail validation, give Low Trust; valid
+    credentials from a signer on a C2PA trust list give Uncertain; anything else gives
+    Inconclusive. A signer on no trust list adds nothing. See
+    <a href="/help/methodology#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How Analysis Works</a>
+    for the full rule.
+  </p>
+  <ul class="space-y-2 mb-6">
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>Signature fields in the PDF are listed, but Jura Trace does not check the signature.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>A PDF with more than one set of Content Credentials cannot be read yet. The result says the credentials could not be read.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>PDFs over 200 MB are refused.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>Jura Trace never signs or watermarks PDF files.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span>Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.</span>
+    </li>
+  </ul>
+
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">Video, audio, and PDF files are not supported in this release.</strong>
-      Dropping an MP4, MOV, WAV, MP3, or PDF onto the Verify page will produce no result.
-      These formats are excluded from the file picker.
+      <strong class="text-text-light dark:text-text-dark">Video, audio and other documents are not supported in this release.</strong>
+      MP4, MOV, WAV, MP3, DOCX, TXT, CSV and other Office files are left out of the file
+      picker, and bulk verify, the command line and the REST API refuse them.
     </p>
   </div>
 </section>

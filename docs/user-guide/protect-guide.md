@@ -49,7 +49,7 @@ The credential does **not** contain your name or contact details unless you expl
 | Video | MP4 (H.264/H.265), MOV (QuickTime) | Requires FFmpeg for video metadata |
 | Audio | WAV, MP3 | Requires FFmpeg for audio metadata |
 
-PDF signing is not yet supported. Document verification is available (see the [Verify workflow guide](./verify-guide.md)), but PDF files cannot currently receive a C2PA credential.
+Jura Trace does not sign or watermark PDF files. It can read a PDF's Content Credentials on the Verify page (see the [Verify workflow guide](./verify-guide.md#pdf-documents)).
 
 > **Note**: 3D model support (GLB, OBJ) is planned for a future release and is not yet available.
 

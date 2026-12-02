@@ -100,7 +100,12 @@ The signature is ECDSA P-256 with SHA-256, in ASN.1 DER, over the bytes of
 - Desktop app only. The REST API and the `jura` CLI do not produce records.
 - Sovereign mode only.
 - No analyst name, case reference or notes. Those are in the PDF report.
-- Images only, as for the rest of the app.
+- Images and PDFs, as for the rest of the app. For a PDF,
+  `subject.contentType` is `document` and `summary.verdict.ceilingApplied`
+  is `documentMode`: the band comes from the PDF's Content Credentials
+  alone. `summary.overallTrust` is still present, but it is not a measure
+  of the PDF and the app shows no score for it. When the credentials could
+  not be read, `result.c2paReadError` says so in plain English.
 
 Source: `src-tauri/src/verification_record.rs`. Its tests run the two
 OpenSSL commands above against a real export, change one byte, and require
