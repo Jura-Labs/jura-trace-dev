@@ -41,7 +41,7 @@ use std::path::Path;
 
 /// Controls whether the application may make outbound HTTP calls.
 ///
-/// `Enhanced` (default): outbound calls allowed (FP telemetry, URL watchlist
+/// `Enhanced` (default): outbound calls allowed (FP telemetry, Watched Locations
 /// HTTP checks). OCSP/CRL revocation and remote manifest fetch are not
 /// implemented, so this mode does not enable them.
 ///
@@ -238,7 +238,7 @@ pub fn signing_timestamp(data_dir: &Path) -> SigningTimestamp {
 ///
 /// This is the single choke point for all external HTTP calls.  Call this
 /// before any request to an external host (OCSP, CRL, remote manifest, FP
-/// telemetry, URL watchlist fetch).  Localhost calls are always exempt.
+/// telemetry, Watched Locations fetch).  Localhost calls are always exempt.
 ///
 /// ```rust,ignore
 /// if !network_mode::is_enhanced(&data_dir) {

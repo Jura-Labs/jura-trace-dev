@@ -1,61 +1,127 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Automated URL watchlist scheduler for the Monitor tab.
+//! Watched Locations scheduler for the Monitor tab.
 //!
-//! This module polls the `monitor_urls` table on a fixed cadence and runs the
-//! full verify pipeline against each URL that is due for a check.  It is
-//! spawned as a background task on app startup and cancelled cleanly on exit.
+//! The person lists the addresses of images they have published. This
+//! module wakes every [`POLL_CADENCE_SECS`] seconds, fetches each address
+//! whose own `check_frequency` has come round, reads the file on this
+//! computer and records a `monitor_events` row. It checks only the
+//! addresses on the list; it is not a web search. It runs on every
+//! install, and only while the app is open.
 //!
-//! ## Tier gating
-//! The scheduler is **only active on Professional and Enterprise tiers**.
-//! On the Community tier it logs a single notice and then idles indefinitely.
-//! This enforcement is in-process and cannot be bypassed via the UI.
-//! (Team tier was retired 2026-05-04 per project_tier_simplification_locked.)
+//! ## What a check records
+//! Each check is compared with the baseline: the latest event for that
+//! address that is not an `error`, so a failed fetch never becomes the
+//! baseline. The first check is the baseline and raises nothing. See
+//! [`determine_event_type`] for the order of the comparisons.
 //!
-//! ## Politeness
-//! A [`INTER_URL_DELAY_SECS`]-second sleep is inserted between consecutive URL
-//! checks within one wake cycle so the scheduler does not hammer downstream
-//! servers when the watchlist is large.
+//! Scheduled checks do not write a `verifications` row or a `verify` audit
+//! entry ([`Record::MonitorOnly`]): they stay out of Verify history and
+//! Activity and keep their own record here.
 //!
-//! ## Cancellation
-//! Call [`SchedulerHandle::cancel`] to stop the background task.  The handle
-//! wraps an `Arc<AtomicBool>` flag; the scheduler loop checks it on every
-//! wake and terminates without panicking.
+//! ## Network mode
+//! A scheduled check is an automatic outbound connection, so it runs only
+//! in [`NetworkMode::Enhanced`](crate::network_mode::NetworkMode), the
+//! default since 25 April 2026. The mode and the cancellation flag are read
+//! before every address, so switching to Standard stops a cycle part way
+//! through. [`check_now`] is a check the person asks for, like verifying a
+//! URL, and runs in either mode.
 //!
-//! ## Network mode gating
-//! The URL watchlist scheduler makes outbound HTTP requests.  These are gated
-//! by [`crate::network_mode::is_enhanced`].  When the application is in
-//! `Standard` mode (the air-gapped default) the scheduler skips every check
-//! cycle without making any network call.  Only when the user has explicitly
-//! opted in to `Enhanced` mode are outbound HTTP checks performed.
+//! ## Fetch
+//! Image addresses only: a `text/html` answer is refused with
+//! [`WEB_PAGE_REFUSAL`]. The body is streamed to a temporary file and
+//! refused past [`MAX_BODY_BYTES`]. Every hop, redirects included, is
+//! checked by [`crate::net_guard::check_host`] and the connection is pinned
+//! to the addresses that passed. Requests carry [`USER_AGENT`].
+//!
+//! ## Politeness and cancellation
+//! A [`INTER_URL_DELAY_SECS`]-second sleep separates consecutive checks in
+//! one cycle. [`SchedulerHandle::cancel`] stops the task; a check already
+//! running finishes first.
 
+use std::io::{Read, Write};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use sha2::{Digest, Sha256};
 
-use crate::db::MonitorEvent;
-use crate::{network_mode, AppState, LicenceTier};
+use crate::db::{MonitorBaseline, MonitorEvent, MonitorUrl};
+use crate::error::AppError;
+use crate::net_guard::HostCheck;
+use crate::verify::pipeline::{verify_content_inner_with, Record};
+use crate::{network_mode, AppState};
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 /// How often the scheduler wakes to check which URLs are due.
-/// Individual URLs are only verified when their own `check_frequency` cadence
-/// has elapsed — this constant is just the resolution of the polling loop.
+/// Individual URLs are only checked when their own `check_frequency` cadence
+/// has elapsed; this constant is just the resolution of the polling loop.
 const POLL_CADENCE_SECS: u64 = 60;
 
 /// Politeness delay between consecutive URL checks within a single wake cycle.
-/// Prevents the scheduler from hammering downstream servers when the watchlist
-/// contains many entries.
 const INTER_URL_DELAY_SECS: u64 = 1;
+
+/// The largest file a watched address may return: 50 MB.
+pub(crate) const MAX_BODY_BYTES: u64 = 50 * 1024 * 1024;
+
+/// Redirects followed before a fetch is refused.
+const MAX_REDIRECTS: usize = 5;
+
+/// Timeout for one request and for each read of its body.
+const FETCH_TIMEOUT_SECS: u64 = 30;
+
+/// Wall-clock limit for reading a whole body, so a server that sends a
+/// little at a time cannot hold a check open for long.
+const DOWNLOAD_DEADLINE_SECS: u64 = 120;
+
+/// Sent with every Watched Locations request so a site owner can see what
+/// is fetching their file.
+pub(crate) const USER_AGENT: &str = concat!(
+    "JuraTrace/",
+    env!("CARGO_PKG_VERSION"),
+    " (Watched Locations)"
+);
+
+/// The verify mode for every Watched Locations check.
+const CHECK_MODE: &str = "standard";
+
+/// Recorded when a watched address answers with a web page (Paul,
+/// 2 December 2026: image addresses only).
+pub(crate) const WEB_PAGE_REFUSAL: &str =
+    "This address is a web page. Add the address of the image itself.";
+
+/// Recorded when a watched address returns more than [`MAX_BODY_BYTES`].
+pub(crate) const TOO_LARGE: &str =
+    "The file at this address is larger than 50 MB, so Jura Trace did not check it.";
+
+const PRIVATE_ADDRESS: &str = "This address points to this computer or a private network. \
+Watched Locations checks public addresses only.";
+
+const NOT_A_WEB_ADDRESS: &str = "Enter a full web address that starts with http:// or https://.";
+
+/// The check frequencies a watched address may have.
+pub(crate) const FREQUENCIES: [&str; 3] = ["hourly", "daily", "weekly"];
+
+/// The longest label a watched address may have, in characters.
+pub(crate) const MAX_LABEL_CHARS: usize = 200;
+
+/// Event types. The first check, and any check with nothing changed, is
+/// `check_ok`.
+pub(crate) const EVENT_CHECK_OK: &str = "check_ok";
+pub(crate) const EVENT_C2PA_STRIPPED: &str = "c2pa_stripped";
+pub(crate) const EVENT_C2PA_CHANGED: &str = "c2pa_changed";
+pub(crate) const EVENT_CONTENT_CHANGED: &str = "content_changed";
+pub(crate) const EVENT_ERROR: &str = "error";
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
 /// A handle that can be used to cancel the background scheduler task.
 ///
-/// Dropping the handle does **not** cancel the task — call [`cancel`] explicitly.
+/// Dropping the handle does **not** cancel the task; call [`cancel`] explicitly.
 ///
 /// [`cancel`]: SchedulerHandle::cancel
 #[derive(Clone)]
@@ -70,10 +136,9 @@ impl SchedulerHandle {
         }
     }
 
-    /// Signal the scheduler loop to stop on its next wake.
+    /// Signal the scheduler to stop before its next check.
     ///
-    /// This is a soft cancellation — the current in-progress check (if any)
-    /// runs to completion before the loop exits.
+    /// This is a soft cancellation: a check already running finishes first.
     pub fn cancel(&self) {
         self.cancel_flag.store(true, Ordering::Relaxed);
     }
@@ -83,318 +148,644 @@ impl SchedulerHandle {
     }
 }
 
-/// Spawn the monitor scheduler as a background Tauri async task.
+/// Spawn the Watched Locations scheduler as a background Tauri async task.
 ///
 /// Returns a [`SchedulerHandle`] that the caller (typically `lib.rs`'s
 /// `RunEvent::Exit` handler) can use to stop the task.
 ///
-/// The scheduler will not perform any checks on the [`LicenceTier::Community`]
-/// tier — it logs a single notice and idles until cancelled.
-///
-/// `data_dir` is the application data directory used to read the
-/// [`crate::network_mode::NetworkMode`] setting.  When the mode is `Standard`
-/// (the default / air-gapped setting) the scheduler skips all poll cycles
-/// without making any outbound HTTP request.
+/// `data_dir` is where the network mode setting lives. In Standard mode the
+/// scheduler makes no request at all.
 pub fn spawn_scheduler(state: Arc<Mutex<AppState>>, data_dir: PathBuf) -> SchedulerHandle {
     let handle = SchedulerHandle::new();
-    let handle_clone = handle.clone();
+    let env = CycleEnv {
+        state,
+        data_dir,
+        handle: handle.clone(),
+        fetcher: Fetcher::http(),
+        mode: CHECK_MODE,
+        inter_url_delay: Duration::from_secs(INTER_URL_DELAY_SECS),
+        poll_cadence: Duration::from_secs(POLL_CADENCE_SECS),
+    };
 
     tauri::async_runtime::spawn(async move {
-        run_scheduler(state, handle_clone, data_dir).await;
+        run_scheduler(env).await;
     });
 
     handle
 }
 
-// ── Core loop ────────────────────────────────────────────────────────────────
+/// Check one watched address now and record the event. This is a check the
+/// person asks for, so it runs in Standard mode too, like verifying a URL.
+pub(crate) fn check_now(state: &Mutex<AppState>, url_id: &str) -> Result<MonitorEvent, AppError> {
+    let monitor_url = {
+        let guard = state
+            .lock()
+            .map_err(|_| AppError::Internal("State lock failed".into()))?;
+        guard
+            .db
+            .list_monitor_urls(false)?
+            .into_iter()
+            .find(|u| u.url_id == url_id)
+    }
+    .ok_or_else(|| AppError::Validation("This watched address is no longer on the list.".into()))?;
+    check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)
+}
 
-/// Main scheduler loop.  Runs until [`SchedulerHandle::is_cancelled`] returns `true`.
-async fn run_scheduler(state: Arc<Mutex<AppState>>, handle: SchedulerHandle, data_dir: PathBuf) {
-    // Check the licence tier once at startup so we emit at most one log line.
-    let tier = {
-        match state.lock() {
-            Ok(guard) => guard.licence_tier,
-            Err(e) => {
-                log::error!("Monitor scheduler: AppState mutex poisoned on startup: {e}");
-                return;
-            }
-        }
-    };
+/// A new watched address after validation.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct NewWatch {
+    pub url: String,
+    pub label: Option<String>,
+    pub frequency: &'static str,
+}
 
-    match tier {
-        LicenceTier::Community => {
-            log::info!(
-                "Monitor scheduler: not active on the Community tier. \
-                 Upgrade to Professional or Enterprise to enable \
-                 automated URL watchlist checking."
-            );
-            // Idle until cancelled — keep the task alive so the handle remains valid.
-            loop {
-                if handle.is_cancelled() {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_secs(POLL_CADENCE_SECS)).await;
-            }
-        }
-        LicenceTier::Professional | LicenceTier::Enterprise => {
-            log::info!("Monitor scheduler: started (cadence {POLL_CADENCE_SECS}s, tier {tier:?}).");
-        }
+/// Validate what `add_monitor_url` was given: an http or https address
+/// whose host is not this computer or a private network, a frequency of
+/// hourly, daily or weekly (daily when none is given), and a label of at
+/// most [`MAX_LABEL_CHARS`] characters (an empty label is no label).
+///
+/// This can look the host up, so call it before taking the state lock.
+pub(crate) fn validate_new_watch(
+    url: &str,
+    label: Option<&str>,
+    frequency: Option<&str>,
+) -> Result<NewWatch, AppError> {
+    validate_new_watch_with(url, label, frequency, crate::net_guard::check_host)
+}
+
+fn validate_new_watch_with(
+    url: &str,
+    label: Option<&str>,
+    frequency: Option<&str>,
+    host_check: fn(&str) -> HostCheck,
+) -> Result<NewWatch, AppError> {
+    let url = url.trim();
+    let parsed =
+        url::Url::parse(url).map_err(|_| AppError::Validation(NOT_A_WEB_ADDRESS.into()))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(AppError::Validation(NOT_A_WEB_ADDRESS.into()));
+    }
+    let host = parsed
+        .host_str()
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| AppError::Validation(NOT_A_WEB_ADDRESS.into()))?;
+    if host_check(host) == HostCheck::Blocked {
+        return Err(AppError::Validation(PRIVATE_ADDRESS.into()));
     }
 
-    loop {
-        if handle.is_cancelled() {
-            log::info!("Monitor scheduler: cancelled, shutting down.");
-            return;
+    let frequency = match frequency.map(str::trim).filter(|f| !f.is_empty()) {
+        None => "daily",
+        Some(f) => FREQUENCIES
+            .iter()
+            .copied()
+            .find(|k| *k == f)
+            .ok_or_else(|| {
+                AppError::Validation("Choose how often to check: hourly, daily or weekly.".into())
+            })?,
+    };
+
+    let label = label.map(str::trim).filter(|l| !l.is_empty());
+    if label.is_some_and(|l| l.chars().count() > MAX_LABEL_CHARS) {
+        return Err(AppError::Validation(format!(
+            "Keep the label to {MAX_LABEL_CHARS} characters or fewer."
+        )));
+    }
+
+    Ok(NewWatch {
+        url: url.to_string(),
+        label: label.map(str::to_string),
+        frequency,
+    })
+}
+
+// ── Fetch ────────────────────────────────────────────────────────────────────
+
+/// One HTTP answer, before anything is read from its body.
+pub(crate) struct RawResponse {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub content_length: Option<u64>,
+    pub location: Option<String>,
+    pub body: Box<dyn Read + Send>,
+}
+
+/// The network seam: one GET of one URL, no redirects followed, connecting
+/// only to `pin` when it is not empty. Everything above it (the host check,
+/// redirects, the size cap, the web page refusal) is the same in tests.
+pub(crate) trait Transport: Send + Sync {
+    fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String>;
+}
+
+/// The real transport: reqwest, blocking.
+struct HttpTransport;
+
+impl Transport for HttpTransport {
+    fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String> {
+        let mut builder = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(USER_AGENT);
+        if let (false, Some(host)) = (pin.is_empty(), url.host_str()) {
+            builder = builder.resolve_to_addrs(host, pin);
         }
-
-        // Sleep first — on app start there is nothing urgent; real-time checks
-        // are initiated by the user directly via the Monitor tab.
-        tokio::time::sleep(Duration::from_secs(POLL_CADENCE_SECS)).await;
-
-        if handle.is_cancelled() {
-            log::info!("Monitor scheduler: cancelled, shutting down.");
-            return;
-        }
-
-        // Re-read the tier on every wake cycle in case it was changed at runtime.
-        let current_tier = {
-            match state.lock() {
-                Ok(guard) => guard.licence_tier,
-                Err(e) => {
-                    log::warn!("Monitor scheduler: state lock poisoned during poll: {e}");
-                    continue;
-                }
-            }
+        let client = builder.build().map_err(|e| {
+            log::error!("Watched Locations: could not build HTTP client: {e}");
+            "Jura Trace could not start the download.".to_string()
+        })?;
+        let resp = client.get(url.clone()).send().map_err(|e| {
+            log::warn!("Watched Locations: request to {url} failed: {e}");
+            "Could not reach this address.".to_string()
+        })?;
+        let header = |name: reqwest::header::HeaderName| {
+            resp.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)
         };
-
-        if matches!(current_tier, LicenceTier::Community) {
-            log::info!("Monitor scheduler: licence tier is now Community — skipping poll cycle.");
-            continue;
-        }
-
-        // Gate outbound HTTP on NetworkMode::Enhanced.  Standard mode is the
-        // air-gapped default — no external requests of any kind are made.
-        if !network_mode::is_enhanced(&data_dir) {
-            log::debug!(
-                "Monitor scheduler: network mode is Standard — skipping poll cycle. \
-                 Enable Enhanced mode in Settings to activate URL watchlist checks."
-            );
-            continue;
-        }
-
-        run_poll_cycle(&state).await;
+        Ok(RawResponse {
+            status: resp.status().as_u16(),
+            content_type: header(reqwest::header::CONTENT_TYPE),
+            content_length: resp.content_length(),
+            location: header(reqwest::header::LOCATION),
+            body: Box::new(resp),
+        })
     }
 }
 
-/// Execute one wake-up cycle: fetch enabled URLs, check which are due, verify
-/// each in turn with a politeness delay between requests.
-async fn run_poll_cycle(state: &Arc<Mutex<AppState>>) {
-    let urls = {
-        match state.lock() {
-            Ok(guard) => match guard.db.list_monitor_urls(true) {
-                Ok(v) => v,
-                Err(e) => {
-                    log::warn!("Monitor scheduler: failed to list monitor URLs: {e}");
-                    return;
-                }
-            },
-            Err(e) => {
-                log::warn!("Monitor scheduler: state lock error during poll: {e}");
-                return;
+/// A downloaded file, deleted when this is dropped.
+pub(crate) struct Fetched {
+    _dir: tempfile::TempDir,
+    pub path: PathBuf,
+    pub http_status: u16,
+}
+
+/// Fetches a watched address: host checks on every hop, redirects, the web
+/// page refusal and the size cap.
+#[derive(Clone)]
+pub(crate) struct Fetcher {
+    transport: Arc<dyn Transport>,
+    host_check: fn(&str) -> HostCheck,
+    max_bytes: u64,
+}
+
+impl Fetcher {
+    fn http() -> Self {
+        Self {
+            transport: Arc::new(HttpTransport),
+            host_check: crate::net_guard::check_host,
+            max_bytes: MAX_BODY_BYTES,
+        }
+    }
+
+    pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
+        let mut current = url::Url::parse(url).map_err(|_| NOT_A_WEB_ADDRESS.to_string())?;
+        for hop in 0..=MAX_REDIRECTS {
+            if !matches!(current.scheme(), "http" | "https") {
+                return Err(NOT_A_WEB_ADDRESS.to_string());
             }
+            let host = current
+                .host_str()
+                .ok_or_else(|| NOT_A_WEB_ADDRESS.to_string())?;
+            let pin = match (self.host_check)(host) {
+                HostCheck::Blocked => return Err(PRIVATE_ADDRESS.to_string()),
+                HostCheck::Public(addrs) => addrs,
+                HostCheck::Unresolved => Vec::new(),
+            };
+            let resp = self.transport.get(&current, &pin)?;
+            if (300..400).contains(&resp.status) {
+                if hop == MAX_REDIRECTS {
+                    break;
+                }
+                let location = resp
+                    .location
+                    .ok_or_else(|| "This address redirected without saying where.".to_string())?;
+                current = current.join(&location).map_err(|_| {
+                    "This address redirected to an address that is not valid.".to_string()
+                })?;
+                continue;
+            }
+            return self.read(resp);
+        }
+        Err("This address redirected too many times.".to_string())
+    }
+
+    fn read(&self, resp: RawResponse) -> Result<Fetched, String> {
+        if !(200..300).contains(&resp.status) {
+            return Err(format!("The server answered with status {}.", resp.status));
+        }
+        if is_web_page(resp.content_type.as_deref()) {
+            return Err(WEB_PAGE_REFUSAL.to_string());
+        }
+        if resp.content_length.is_some_and(|n| n > self.max_bytes) {
+            return Err(TOO_LARGE.to_string());
+        }
+
+        let dir = tempfile::tempdir().map_err(|e| {
+            log::error!("Watched Locations: temp dir: {e}");
+            "Jura Trace could not save the download.".to_string()
+        })?;
+        let path = dir.path().join(format!(
+            "watched.{}",
+            extension_for(resp.content_type.as_deref())
+        ));
+        let file = std::fs::File::create(&path).map_err(|e| {
+            log::error!("Watched Locations: temp file: {e}");
+            "Jura Trace could not save the download.".to_string()
+        })?;
+        let mut out = std::io::BufWriter::new(file);
+        // Read one byte past the cap, so a body without a Content-Length
+        // that runs over is caught without reading the rest of it.
+        let deadline = std::time::Instant::now() + Duration::from_secs(DOWNLOAD_DEADLINE_SECS);
+        let mut body = DeadlineReader {
+            inner: resp.body,
+            deadline,
+        }
+        .take(self.max_bytes + 1);
+        let written = std::io::copy(&mut body, &mut out).map_err(|e| {
+            log::warn!("Watched Locations: body read failed: {e}");
+            if e.kind() == std::io::ErrorKind::TimedOut {
+                "The download took too long, so Jura Trace stopped it.".to_string()
+            } else {
+                "The download did not finish.".to_string()
+            }
+        })?;
+        if written > self.max_bytes {
+            return Err(TOO_LARGE.to_string());
+        }
+        out.flush()
+            .map_err(|_| "Jura Trace could not save the download.".to_string())?;
+        Ok(Fetched {
+            _dir: dir,
+            path,
+            http_status: resp.status,
+        })
+    }
+}
+
+/// A reader that fails once its deadline has passed.
+struct DeadlineReader {
+    inner: Box<dyn Read + Send>,
+    deadline: std::time::Instant,
+}
+
+impl Read for DeadlineReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if std::time::Instant::now() > self.deadline {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "download deadline passed",
+            ));
+        }
+        self.inner.read(buf)
+    }
+}
+
+/// True for a web page: `text/html` or XHTML, with or without parameters.
+fn is_web_page(content_type: Option<&str>) -> bool {
+    content_type.is_some_and(|ct| {
+        let essence = ct.split(';').next().unwrap_or("").trim();
+        essence.eq_ignore_ascii_case("text/html")
+            || essence.eq_ignore_ascii_case("application/xhtml+xml")
+    })
+}
+
+/// The temp file's extension, from the Content-Type only. The verify
+/// pipeline reads magic bytes first, so an unknown type is still read.
+fn extension_for(content_type: Option<&str>) -> &'static str {
+    let ct = content_type.unwrap_or("").to_ascii_lowercase();
+    match ct.split(';').next().unwrap_or("").trim() {
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+        "image/avif" => "avif",
+        "image/gif" => "gif",
+        "image/tiff" => "tiff",
+        "image/heic" => "heic",
+        "application/pdf" => "pdf",
+        _ => "bin",
+    }
+}
+
+// ── One check ────────────────────────────────────────────────────────────────
+
+/// What a check found, in the terms events are compared in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Snapshot {
+    pub content_hash: Option<String>,
+    /// `None` no Content Credentials, `Some(false)` present but not valid,
+    /// `Some(true)` valid.
+    pub c2pa_valid: Option<bool>,
+    /// A digest of the active manifest's claim generator, title, signing
+    /// time and signer, so a file signed again reads as changed
+    /// credentials. `None` with no manifest, and in events recorded
+    /// before B4, which then compare by validity alone.
+    pub credentials_id: Option<String>,
+}
+
+impl Snapshot {
+    fn from_baseline(b: MonitorBaseline) -> Self {
+        let credentials_id = b
+            .detail_json
+            .as_deref()
+            .and_then(|d| serde_json::from_str::<serde_json::Value>(d).ok())
+            .and_then(|v| v.get("credentials_id")?.as_str().map(str::to_string));
+        Self {
+            content_hash: b.content_hash,
+            c2pa_valid: b.c2pa_valid,
+            credentials_id,
+        }
+    }
+}
+
+/// The identity of a manifest for comparing two checks.
+fn credentials_id(manifest: &crate::c2pa::ManifestInfo) -> String {
+    let fields = serde_json::json!([
+        manifest.claim_generator,
+        manifest.title,
+        manifest.signed_at,
+        manifest.signed_by,
+        manifest.signed_by_issuer,
+    ]);
+    format!("{:x}", Sha256::digest(fields.to_string().as_bytes()))
+}
+
+/// Choose the event type by comparing this check with the baseline.
+///
+/// 1. No baseline: this is the first check that reached the file. It is
+///    the baseline and raises nothing (`check_ok`).
+/// 2. `c2pa_stripped`: valid Content Credentials at the baseline, none now.
+///    Removing a manifest also changes the file's hash, which is why the
+///    credentials are compared before the hash.
+/// 3. `c2pa_changed`: the credentials are present on one side only, their
+///    validity changed (valid to not valid included), or they are a
+///    different manifest.
+/// 4. `content_changed`: same credentials, different bytes.
+/// 5. `check_ok`: nothing changed.
+pub(crate) fn determine_event_type(now: &Snapshot, baseline: Option<&Snapshot>) -> &'static str {
+    let Some(prev) = baseline else {
+        return EVENT_CHECK_OK;
+    };
+    match (prev.c2pa_valid, now.c2pa_valid) {
+        (Some(true), None) => return EVENT_C2PA_STRIPPED,
+        (p, n) if p != n => return EVENT_C2PA_CHANGED,
+        _ => {}
+    }
+    if let (Some(p), Some(n)) = (&prev.credentials_id, &now.credentials_id) {
+        if p != n {
+            return EVENT_C2PA_CHANGED;
+        }
+    }
+    match (&prev.content_hash, &now.content_hash) {
+        (Some(p), Some(n)) if p != n => EVENT_CONTENT_CHANGED,
+        (Some(_), None) => EVENT_CONTENT_CHANGED,
+        _ => EVENT_CHECK_OK,
+    }
+}
+
+/// Fetch one watched address, read the file, compare it with the baseline
+/// and record the event. Never holds the state lock while fetching or
+/// verifying (the pipeline takes the lock itself).
+pub(crate) fn check_and_record(
+    state: &Mutex<AppState>,
+    fetcher: &Fetcher,
+    monitor_url: &MonitorUrl,
+    mode: &str,
+) -> Result<MonitorEvent, AppError> {
+    let url_id = monitor_url.url_id.as_str();
+    let outcome = fetcher.fetch(&monitor_url.url).and_then(|fetched| {
+        let path = fetched.path.to_string_lossy().to_string();
+        verify_content_inner_with(&path, "url", Some(mode), state, Record::MonitorOnly)
+            .map(|result| (result, fetched.http_status))
+            .map_err(|e| {
+                log::warn!("Watched Locations: could not read the file for {url_id}: {e:?}");
+                format!("Jura Trace could not read the file at this address. {e}")
+            })
+    });
+
+    let guard = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    let db = &guard.db;
+
+    let (result, http_status) = match outcome {
+        Ok(ok) => ok,
+        Err(message) => {
+            let detail = serde_json::json!({ "error": truncate_chars(&message, 500) }).to_string();
+            let event = db.insert_monitor_event(
+                url_id,
+                EVENT_ERROR,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(&detail),
+            )?;
+            db.mark_monitor_url_error(url_id)?;
+            log::info!("Watched Locations: {url_id} error: {message}");
+            return Ok(event);
         }
     };
 
-    if urls.is_empty() {
-        return;
+    let now = Snapshot {
+        content_hash: result.input_sha256.clone(),
+        c2pa_valid: result.c2pa_valid,
+        credentials_id: result.c2pa_manifest.as_ref().map(credentials_id),
+    };
+    let baseline = db
+        .get_monitor_baseline(url_id)?
+        .map(Snapshot::from_baseline);
+    let event_type = determine_event_type(&now, baseline.as_ref());
+    let (watermark_uuid, watermark_confidence, watermark_match) =
+        watermark_monitor_fields(result.watermark_check.as_ref());
+    let detail = now
+        .credentials_id
+        .as_ref()
+        .map(|id| serde_json::json!({ "credentials_id": id }).to_string());
+
+    let event = db.insert_monitor_event(
+        url_id,
+        event_type,
+        now.content_hash.as_deref(),
+        now.c2pa_valid,
+        watermark_uuid.as_deref(),
+        watermark_confidence,
+        Some(i32::from(http_status)),
+        None,
+        detail.as_deref(),
+    )?;
+    db.update_monitor_url_last_checked(
+        url_id,
+        event_type,
+        now.content_hash.as_deref(),
+        now.c2pa_valid,
+        watermark_match,
+    )?;
+    log::info!(
+        "Watched Locations: {url_id} event_type={event_type}, c2pa={:?}",
+        now.c2pa_valid
+    );
+    Ok(event)
+}
+
+/// At most `max` characters of `s`, cut on a character boundary.
+fn truncate_chars(s: &str, max: usize) -> &str {
+    match s.char_indices().nth(max) {
+        Some((i, _)) => &s[..i],
+        None => s,
     }
+}
+
+// ── Core loop ────────────────────────────────────────────────────────────────
+
+/// Everything a poll cycle needs. Tests build one with an in-memory fetch.
+pub(crate) struct CycleEnv {
+    state: Arc<Mutex<AppState>>,
+    data_dir: PathBuf,
+    handle: SchedulerHandle,
+    fetcher: Fetcher,
+    mode: &'static str,
+    inter_url_delay: Duration,
+    poll_cadence: Duration,
+}
+
+/// Main scheduler loop. Runs until the handle is cancelled.
+async fn run_scheduler(env: CycleEnv) {
+    log::info!(
+        "Watched Locations scheduler: started (cadence {}s).",
+        env.poll_cadence.as_secs()
+    );
+    loop {
+        if env.handle.is_cancelled() {
+            log::info!("Watched Locations scheduler: cancelled, shutting down.");
+            return;
+        }
+
+        // Sleep first: on app start there is nothing urgent.
+        tokio::time::sleep(env.poll_cadence).await;
+
+        run_poll_cycle(&env).await;
+    }
+}
+
+/// Whether the next check may start: not cancelled, and Enhanced mode.
+fn may_check(env: &CycleEnv) -> bool {
+    if env.handle.is_cancelled() {
+        log::info!("Watched Locations scheduler: cancelled, stopping this cycle.");
+        return false;
+    }
+    if !network_mode::is_enhanced(&env.data_dir) {
+        log::debug!(
+            "Watched Locations scheduler: network mode is Standard, so no address is checked."
+        );
+        return false;
+    }
+    true
+}
+
+/// One wake: list enabled addresses, and check each one that is due, with
+/// a politeness delay between checks. The mode and the cancellation flag
+/// are read before every address. Returns how many were checked.
+async fn run_poll_cycle(env: &CycleEnv) -> u32 {
+    let urls = match env.state.lock() {
+        Ok(guard) => match guard.db.list_monitor_urls(true) {
+            Ok(v) => v,
+            Err(e) => {
+                log::warn!("Watched Locations scheduler: failed to list addresses: {e}");
+                return 0;
+            }
+        },
+        Err(e) => {
+            log::warn!("Watched Locations scheduler: state lock error during poll: {e}");
+            return 0;
+        }
+    };
 
     let now = Utc::now();
     let mut checked_count = 0u32;
 
-    for monitor_url in &urls {
-        // Fetch the most recent event for this URL to compute elapsed time.
-        let last_event: Option<MonitorEvent> = {
-            match state.lock() {
-                Ok(guard) => match guard.db.get_latest_monitor_event(&monitor_url.url_id) {
-                    Ok(ev) => ev,
-                    Err(e) => {
-                        log::warn!(
-                            "Monitor scheduler: could not fetch latest event for {}: {e}",
-                            monitor_url.url_id
-                        );
-                        None
-                    }
-                },
-                Err(e) => {
-                    log::warn!("Monitor scheduler: state lock error for event lookup: {e}");
-                    None
-                }
-            }
-        };
-
-        // Parse last event timestamp; treat parse failure as "never checked".
-        let last_at: Option<DateTime<Utc>> = last_event
-            .as_ref()
-            .and_then(|ev| DateTime::parse_from_rfc3339(&ev.checked_at).ok())
-            .map(|dt| dt.with_timezone(&Utc));
-
+    for monitor_url in urls {
+        // The latest event of any type sets the timing, so an address that
+        // keeps failing is retried on its schedule, not every minute.
+        let last_at = latest_event_at(&env.state, &monitor_url.url_id);
         if !is_due(last_at, &monitor_url.check_frequency, now) {
             continue;
         }
 
-        // Politeness delay between consecutive network requests.
-        if checked_count > 0 {
-            tokio::time::sleep(Duration::from_secs(INTER_URL_DELAY_SECS)).await;
+        if checked_count > 0 && !env.inter_url_delay.is_zero() {
+            tokio::time::sleep(env.inter_url_delay).await;
+        }
+        if !may_check(env) {
+            break;
         }
 
         log::info!(
-            "Monitor scheduler: checking {} (frequency: {})",
+            "Watched Locations scheduler: checking {} (frequency: {})",
             monitor_url.url,
             monitor_url.check_frequency
         );
 
-        check_url(state, monitor_url, last_event.as_ref()).await;
+        let state = env.state.clone();
+        let fetcher = env.fetcher.clone();
+        let mode = env.mode;
+        let url_id = monitor_url.url_id.clone();
+        let joined = tokio::task::spawn_blocking(move || {
+            check_and_record(&state, &fetcher, &monitor_url, mode)
+        })
+        .await;
+        match joined {
+            Ok(Ok(_)) => {}
+            Ok(Err(e)) => log::warn!("Watched Locations scheduler: {url_id} not recorded: {e:?}"),
+            Err(join_err) => {
+                log::error!("Watched Locations scheduler: check panicked for {url_id}: {join_err}");
+                if let Ok(guard) = env.state.lock() {
+                    let detail = serde_json::json!({ "error": "Internal error" }).to_string();
+                    let _ = guard.db.insert_monitor_event(
+                        &url_id,
+                        EVENT_ERROR,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(&detail),
+                    );
+                    let _ = guard.db.mark_monitor_url_error(&url_id);
+                }
+            }
+        }
         checked_count += 1;
     }
 
     if checked_count > 0 {
-        log::info!("Monitor scheduler: poll cycle complete — {checked_count} URL(s) checked.");
-    }
-}
-
-/// Run the full verify pipeline against a single monitored URL and persist the
-/// result as a `monitor_events` row.
-///
-/// Uses `standard` mode for all automated checks — a reasonable balance between
-/// thoroughness and performance.  Deep and archival modes require explicit user
-/// invocation from the Monitor tab.
-async fn check_url(
-    state: &Arc<Mutex<AppState>>,
-    monitor_url: &crate::db::MonitorUrl,
-    previous_event: Option<&MonitorEvent>,
-) {
-    // verify_url_inner is synchronous (uses reqwest::blocking), so we must call
-    // it on a blocking thread to avoid starving the async runtime.
-    let url = monitor_url.url.clone();
-    let url_id = monitor_url.url_id.clone();
-    let state_arc = state.clone();
-    let prev_hash = previous_event.and_then(|ev| ev.content_hash.clone());
-
-    let result = tokio::task::spawn_blocking(move || {
-        crate::verify_url_inner(&url, Some("standard"), &state_arc)
-    })
-    .await;
-
-    match result {
-        Err(join_err) => {
-            // The blocking task itself panicked — log and record an error event.
-            log::error!("Monitor scheduler: blocking task panicked for {url_id}: {join_err}");
-            persist_error_event(state, &url_id, &format!("Internal error: {join_err}")).await;
-        }
-        Ok(Err(app_err)) => {
-            // verify_url_inner returned an application-level error (network
-            // failure, SSRF blocked, invalid content type, etc.).
-            log::warn!("Monitor scheduler: verify failed for {url_id}: {app_err}");
-            persist_error_event(state, &url_id, &app_err.to_string()).await;
-        }
-        Ok(Ok(result)) => {
-            // Successful verify — compute event type from delta.
-            let new_hash = result.input_sha256.as_deref();
-            let c2pa_valid = result.c2pa_valid;
-            let (watermark_uuid, watermark_confidence, watermark_match) =
-                watermark_monitor_fields(result.watermark_check.as_ref());
-
-            let event_type = determine_event_type(
-                new_hash,
-                prev_hash.as_deref(),
-                c2pa_valid,
-                previous_event.and_then(|e| e.c2pa_valid),
-            );
-
-            // Persist event and update the summary row.
-            let url_id2 = url_id.clone();
-            let event_type2 = event_type.clone();
-            let new_hash_owned = new_hash.map(str::to_string);
-            let wm_uuid = watermark_uuid.clone();
-
-            let persist_ok = {
-                match state.lock() {
-                    Err(e) => {
-                        log::warn!(
-                            "Monitor scheduler: state lock error during persist for {url_id}: {e}"
-                        );
-                        false
-                    }
-                    Ok(guard) => {
-                        let ev_result = guard.db.insert_monitor_event(
-                            &url_id2,
-                            &event_type2,
-                            new_hash_owned.as_deref(),
-                            c2pa_valid,
-                            wm_uuid.as_deref(),
-                            watermark_confidence,
-                            None, // http_status — not exposed by verify_url_inner
-                            None, // response_time_ms — not timed at this layer
-                            None, // detail_json
-                        );
-                        if let Err(ref e) = ev_result {
-                            log::warn!(
-                                "Monitor scheduler: failed to insert event for {url_id2}: {e}"
-                            );
-                        }
-
-                        let upd_result = guard.db.update_monitor_url_last_checked(
-                            &url_id2,
-                            &event_type2,
-                            new_hash_owned.as_deref(),
-                            c2pa_valid,
-                            watermark_match,
-                        );
-                        if let Err(ref e) = upd_result {
-                            log::warn!(
-                                "Monitor scheduler: failed to update last_checked for {url_id2}: {e}"
-                            );
-                        }
-
-                        ev_result.is_ok() && upd_result.is_ok()
-                    }
-                }
-            };
-
-            if persist_ok {
-                log::info!(
-                    "Monitor scheduler: {url_id} — event_type={event_type}, \
-                     trust={:.2}, c2pa={:?}",
-                    result.overall_trust,
-                    c2pa_valid,
-                );
-            }
-        }
-    }
-}
-
-/// Persist a scheduler error event without crashing the loop.
-async fn persist_error_event(state: &Arc<Mutex<AppState>>, url_id: &str, message: &str) {
-    // Truncate the message to avoid bloating the database with enormous traces.
-    let detail = serde_json::json!({ "error": &message[..message.len().min(500)] }).to_string();
-
-    if let Ok(guard) = state.lock() {
-        let _ = guard.db.insert_monitor_event(
-            url_id,
-            "error",
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(&detail),
+        log::info!(
+            "Watched Locations scheduler: cycle complete, {checked_count} address(es) checked."
         );
-        let _ = guard
-            .db
-            .update_monitor_url_last_checked(url_id, "error", None, None, None);
     }
+    checked_count
+}
+
+fn latest_event_at(state: &Mutex<AppState>, url_id: &str) -> Option<DateTime<Utc>> {
+    let event = match state.lock() {
+        Ok(guard) => guard
+            .db
+            .get_latest_monitor_event(url_id)
+            .unwrap_or_else(|e| {
+                log::warn!(
+                    "Watched Locations scheduler: could not fetch latest event for {url_id}: {e}"
+                );
+                None
+            }),
+        Err(e) => {
+            log::warn!("Watched Locations scheduler: state lock error for event lookup: {e}");
+            None
+        }
+    };
+    event
+        .and_then(|ev| DateTime::parse_from_rfc3339(&ev.checked_at).ok())
+        .map(|dt| dt.with_timezone(&Utc))
 }
 
 /// The monitor event's watermark columns from a verify result: the mark ID
@@ -411,45 +802,6 @@ fn watermark_monitor_fields(
         Some((WatermarkState::NotMatched | WatermarkState::NoMark, _)) => (None, None, Some(false)),
         Some((WatermarkState::NotRun, _)) | None => (None, None, None),
     }
-}
-
-/// Choose the `event_type` string based on what changed between this check and
-/// the previous one.
-///
-/// Priority order:
-/// 1. `content_changed` — the SHA-256 hash of the content changed
-/// 2. `c2pa_stripped`   — C2PA was valid before, now absent/invalid
-/// 3. `c2pa_changed`    — C2PA validity status changed in any other direction
-/// 4. `check_ok`        — nothing changed
-fn determine_event_type(
-    new_hash: Option<&str>,
-    prev_hash: Option<&str>,
-    new_c2pa: Option<bool>,
-    prev_c2pa: Option<bool>,
-) -> String {
-    if let (Some(n), Some(p)) = (new_hash, prev_hash) {
-        if n != p {
-            return "content_changed".to_string();
-        }
-    } else if new_hash.is_some() != prev_hash.is_some() {
-        // One is None (first check or missing hash) — treat as changed only
-        // when there was a previous hash to compare against.
-        if prev_hash.is_some() {
-            return "content_changed".to_string();
-        }
-    }
-
-    match (prev_c2pa, new_c2pa) {
-        (Some(true), Some(false)) | (Some(true), None) => {
-            return "c2pa_stripped".to_string();
-        }
-        (prev, cur) if prev != cur => {
-            return "c2pa_changed".to_string();
-        }
-        _ => {}
-    }
-
-    "check_ok".to_string()
 }
 
 // ── Pure helpers (testable without I/O) ──────────────────────────────────────
@@ -606,56 +958,6 @@ mod tests {
         assert_eq!(next_due_after(Some(last), "weekly"), expected);
     }
 
-    // ── determine_event_type ──────────────────────────────────────────────────
-
-    #[test]
-    fn event_type_first_check_no_prev_hash() {
-        // First check — no previous hash, C2PA unchanged (both None).
-        assert_eq!(
-            determine_event_type(Some("abc123"), None, None, None),
-            "check_ok"
-        );
-    }
-
-    #[test]
-    fn event_type_content_changed() {
-        assert_eq!(
-            determine_event_type(Some("newhash"), Some("oldhash"), Some(true), Some(true)),
-            "content_changed"
-        );
-    }
-
-    #[test]
-    fn event_type_c2pa_stripped() {
-        // C2PA was valid, now invalid.
-        assert_eq!(
-            determine_event_type(None, None, Some(false), Some(true)),
-            "c2pa_stripped"
-        );
-        // C2PA was valid, now absent.
-        assert_eq!(
-            determine_event_type(None, None, None, Some(true)),
-            "c2pa_stripped"
-        );
-    }
-
-    #[test]
-    fn event_type_c2pa_changed_other_direction() {
-        // C2PA was invalid, now valid.
-        assert_eq!(
-            determine_event_type(None, None, Some(true), Some(false)),
-            "c2pa_changed"
-        );
-    }
-
-    #[test]
-    fn event_type_check_ok_no_changes() {
-        assert_eq!(
-            determine_event_type(Some("same"), Some("same"), Some(true), Some(true)),
-            "check_ok"
-        );
-    }
-
     // ── Scheduler decision logic (pure, no I/O) ───────────────────────────────
 
     /// Simulate the decision the scheduler makes when choosing which URLs to
@@ -751,5 +1053,648 @@ mod tests {
         let not_run = WatermarkCheck::not_run(NotRunReason::SidecarUnavailable);
         assert_eq!(watermark_monitor_fields(Some(&not_run)), (None, None, None));
         assert_eq!(watermark_monitor_fields(None), (None, None, None));
+    }
+
+    // ── determine_event_type ──────────────────────────────────────────────────
+
+    fn snap(hash: Option<&str>, c2pa: Option<bool>, creds: Option<&str>) -> Snapshot {
+        Snapshot {
+            content_hash: hash.map(str::to_string),
+            c2pa_valid: c2pa,
+            credentials_id: creds.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn first_check_is_not_an_alert() {
+        // No baseline: whatever the file holds, the first check is the baseline.
+        for now in [
+            snap(Some("abc"), None, None),
+            snap(Some("abc"), Some(true), Some("m1")),
+            snap(Some("abc"), Some(false), Some("m1")),
+        ] {
+            assert_eq!(determine_event_type(&now, None), EVENT_CHECK_OK);
+        }
+    }
+
+    #[test]
+    fn event_type_content_changed() {
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("new"), Some(true), Some("m1")),
+                Some(&snap(Some("old"), Some(true), Some("m1")))
+            ),
+            EVENT_CONTENT_CHANGED
+        );
+        // No credentials either side, different bytes.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("new"), None, None),
+                Some(&snap(Some("old"), None, None))
+            ),
+            EVENT_CONTENT_CHANGED
+        );
+    }
+
+    #[test]
+    fn strip_with_changed_hash_is_c2pa_stripped() {
+        // Removing a manifest changes the bytes too. The credentials are
+        // compared first, so this is a strip, not a content change.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("after"), None, None),
+                Some(&snap(Some("before"), Some(true), Some("m1")))
+            ),
+            EVENT_C2PA_STRIPPED
+        );
+    }
+
+    #[test]
+    fn event_type_c2pa_changed() {
+        // Valid to not valid: the credentials are still there, so changed.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("b"), Some(false), Some("m1")),
+                Some(&snap(Some("a"), Some(true), Some("m1")))
+            ),
+            EVENT_C2PA_CHANGED
+        );
+        // Not valid to valid.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("a"), Some(true), Some("m1")),
+                Some(&snap(Some("a"), Some(false), Some("m1")))
+            ),
+            EVENT_C2PA_CHANGED
+        );
+        // Credentials added where there were none.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("b"), Some(true), Some("m1")),
+                Some(&snap(Some("a"), None, None))
+            ),
+            EVENT_C2PA_CHANGED
+        );
+        // Signed again: both valid, a different manifest.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("b"), Some(true), Some("m2")),
+                Some(&snap(Some("a"), Some(true), Some("m1")))
+            ),
+            EVENT_C2PA_CHANGED
+        );
+        // A baseline from before B4 has no credentials ID: compare validity
+        // only, so a different hash is a content change.
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("b"), Some(true), Some("m2")),
+                Some(&snap(Some("a"), Some(true), None))
+            ),
+            EVENT_CONTENT_CHANGED
+        );
+    }
+
+    #[test]
+    fn event_type_check_ok_no_changes() {
+        assert_eq!(
+            determine_event_type(
+                &snap(Some("same"), Some(true), Some("m1")),
+                Some(&snap(Some("same"), Some(true), Some("m1")))
+            ),
+            EVENT_CHECK_OK
+        );
+    }
+
+    #[test]
+    fn credentials_id_reads_the_stored_detail() {
+        let b = MonitorBaseline {
+            content_hash: Some("h".into()),
+            c2pa_valid: Some(true),
+            detail_json: Some(r#"{"credentials_id":"m1"}"#.into()),
+        };
+        assert_eq!(
+            Snapshot::from_baseline(b),
+            snap(Some("h"), Some(true), Some("m1"))
+        );
+        let old = MonitorBaseline {
+            content_hash: None,
+            c2pa_valid: None,
+            detail_json: Some("not json".into()),
+        };
+        assert_eq!(Snapshot::from_baseline(old), snap(None, None, None));
+    }
+
+    #[test]
+    fn truncate_chars_cuts_on_a_character_boundary() {
+        assert_eq!(truncate_chars("ééé", 2), "éé");
+        assert_eq!(truncate_chars("ab", 5), "ab");
+    }
+
+    // ── add_monitor_url validation ───────────────────────────────────────────
+
+    fn public(_: &str) -> HostCheck {
+        HostCheck::Public(Vec::new())
+    }
+
+    #[test]
+    fn add_rejects_file_scheme_and_private_ip() {
+        for url in [
+            "file:///etc/passwd",
+            "ftp://example.org/a.jpg",
+            "javascript:alert(1)",
+            "not a url",
+            "http://127.0.0.1/a.png",
+            "http://localhost/a.png",
+            "http://10.0.0.5/a.png",
+            "https://192.168.1.1/a.png",
+            "http://169.254.169.254/latest/meta-data",
+            "http://[::1]/a.png",
+        ] {
+            let err = validate_new_watch(url, None, None).expect_err(url);
+            assert!(matches!(err, AppError::Validation(_)), "{url}: {err:?}");
+        }
+        let ok =
+            validate_new_watch_with(" https://example.org/a.jpg ", None, None, public).unwrap();
+        assert_eq!(
+            ok,
+            NewWatch {
+                url: "https://example.org/a.jpg".into(),
+                label: None,
+                frequency: "daily",
+            }
+        );
+    }
+
+    #[test]
+    fn add_rejects_bad_frequency() {
+        let url = "https://example.org/a.jpg";
+        for f in ["monthly", "Daily", "1h"] {
+            assert!(matches!(
+                validate_new_watch_with(url, None, Some(f), public),
+                Err(AppError::Validation(_))
+            ));
+        }
+        for f in FREQUENCIES {
+            assert_eq!(
+                validate_new_watch_with(url, None, Some(f), public)
+                    .unwrap()
+                    .frequency,
+                f
+            );
+        }
+        assert_eq!(
+            validate_new_watch_with(url, None, Some(""), public)
+                .unwrap()
+                .frequency,
+            "daily"
+        );
+
+        // Label: at most 200 characters, counted as characters, not bytes.
+        let ok = "é".repeat(MAX_LABEL_CHARS);
+        assert_eq!(
+            validate_new_watch_with(url, Some(&ok), None, public)
+                .unwrap()
+                .label,
+            Some(ok)
+        );
+        let long = "a".repeat(MAX_LABEL_CHARS + 1);
+        assert!(matches!(
+            validate_new_watch_with(url, Some(&long), None, public),
+            Err(AppError::Validation(_))
+        ));
+        assert_eq!(
+            validate_new_watch_with(url, Some("  "), None, public)
+                .unwrap()
+                .label,
+            None
+        );
+    }
+
+    // ── Fetch and cycle, against a fake transport ────────────────────────────
+
+    struct FnTransport<F>(F);
+
+    impl<F> Transport for FnTransport<F>
+    where
+        F: Fn(&url::Url) -> Result<RawResponse, String> + Send + Sync,
+    {
+        fn get(&self, url: &url::Url, _pin: &[SocketAddr]) -> Result<RawResponse, String> {
+            (self.0)(url)
+        }
+    }
+
+    fn fake_fetcher<F>(f: F, max_bytes: u64) -> Fetcher
+    where
+        F: Fn(&url::Url) -> Result<RawResponse, String> + Send + Sync + 'static,
+    {
+        Fetcher {
+            transport: Arc::new(FnTransport(f)),
+            host_check: public,
+            max_bytes,
+        }
+    }
+
+    fn response(
+        status: u16,
+        content_type: &str,
+        body: Vec<u8>,
+        length: Option<u64>,
+    ) -> RawResponse {
+        RawResponse {
+            status,
+            content_type: Some(content_type.to_string()),
+            content_length: length,
+            location: None,
+            body: Box::new(std::io::Cursor::new(body)),
+        }
+    }
+
+    fn png(shade: u8) -> Vec<u8> {
+        let img = image::RgbImage::from_pixel(32, 32, image::Rgb([shade, 90, 160]));
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// A throwaway state: a temp database and a sidecar address nothing
+    /// listens on. Community tier, as every install is.
+    fn test_state() -> (Arc<Mutex<AppState>>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("test.db");
+        let state = AppState {
+            db: crate::db::Database::open(&db_path).unwrap(),
+            sidecar: crate::sidecar::SidecarClient::new("http://127.0.0.1:9", ""),
+            db_path: db_path.to_string_lossy().to_string(),
+            licence_tier: crate::LicenceTier::Community,
+            sidecar_process: None,
+            classifier_model_hash: None,
+            univfd_probe_model_hash: None,
+            scheduler_handle: None,
+            last_heatmap_session: None,
+            last_sidecar_request_ts: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            power_saver_mode: false,
+            respawn_in_progress: Arc::new(AtomicBool::new(false)),
+            sidecar_port: 9,
+            sidecar_startup_status: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            sidecar_startup_started_at: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            sidecar_status_since: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        };
+        (Arc::new(Mutex::new(state)), dir)
+    }
+
+    fn add_url(state: &Mutex<AppState>, url: &str) -> MonitorUrl {
+        state
+            .lock()
+            .unwrap()
+            .db
+            .add_monitor_url(url, None, None, "daily")
+            .unwrap()
+    }
+
+    fn events(state: &Mutex<AppState>, url_id: &str) -> Vec<MonitorEvent> {
+        state
+            .lock()
+            .unwrap()
+            .db
+            .get_monitor_events(url_id, 50)
+            .unwrap()
+    }
+
+    fn error_detail(state: &Mutex<AppState>, event: &MonitorEvent) -> String {
+        let detail = state
+            .lock()
+            .unwrap()
+            .db
+            .get_monitor_event_detail(&event.event_id)
+            .unwrap()
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&detail).unwrap();
+        v["error"].as_str().unwrap().to_string()
+    }
+
+    fn cycle_env(state: Arc<Mutex<AppState>>, data_dir: PathBuf, fetcher: Fetcher) -> CycleEnv {
+        CycleEnv {
+            state,
+            data_dir,
+            handle: SchedulerHandle::new(),
+            fetcher,
+            mode: "quick",
+            inter_url_delay: Duration::ZERO,
+            poll_cadence: Duration::from_millis(5),
+        }
+    }
+
+    #[tokio::test]
+    async fn scheduler_runs_on_community() {
+        let (state, dir) = tokio::task::spawn_blocking(test_state).await.unwrap();
+        assert_eq!(
+            state.lock().unwrap().licence_tier,
+            crate::LicenceTier::Community
+        );
+        network_mode::set_network_mode(dir.path(), network_mode::NetworkMode::Enhanced).unwrap();
+        let watched = add_url(&state, "https://example.org/photo.png");
+
+        let fetcher = fake_fetcher(
+            |_| Ok(response(200, "image/png", png(10), None)),
+            MAX_BODY_BYTES,
+        );
+        // The whole loop, as spawned at start-up, with a short cadence.
+        let env = cycle_env(state.clone(), dir.path().to_path_buf(), fetcher);
+        let handle = env.handle.clone();
+        let task = tokio::spawn(run_scheduler(env));
+        let mut evs = Vec::new();
+        for _ in 0..500 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            evs = events(&state, &watched.url_id);
+            if !evs.is_empty() {
+                break;
+            }
+        }
+        handle.cancel();
+        tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the scheduler stops when cancelled")
+            .unwrap();
+
+        // Due daily, so one check however many times the loop woke.
+        assert_eq!(evs.len(), 1);
+        assert_eq!(evs[0].event_type, EVENT_CHECK_OK);
+        assert_eq!(evs[0].http_status, Some(200));
+        assert!(evs[0].content_hash.is_some());
+        std::mem::forget(dir);
+    }
+
+    #[tokio::test]
+    async fn standard_mode_flip_stops_mid_cycle() {
+        let (state, dir) = tokio::task::spawn_blocking(test_state).await.unwrap();
+        let data_dir = dir.path().to_path_buf();
+        network_mode::set_network_mode(&data_dir, network_mode::NetworkMode::Enhanced).unwrap();
+        let a = add_url(&state, "https://example.org/a.png");
+        let b = add_url(&state, "https://example.org/b.png");
+
+        // The person switches to Standard while the first address is fetched.
+        let flip_dir = data_dir.clone();
+        let fetcher = fake_fetcher(
+            move |_| {
+                network_mode::set_network_mode(&flip_dir, network_mode::NetworkMode::Standard)
+                    .unwrap();
+                Ok(response(200, "image/png", png(10), None))
+            },
+            MAX_BODY_BYTES,
+        );
+        let env = cycle_env(state.clone(), data_dir, fetcher);
+        assert_eq!(run_poll_cycle(&env).await, 1);
+
+        let counts = [
+            events(&state, &a.url_id).len(),
+            events(&state, &b.url_id).len(),
+        ];
+        assert_eq!(counts.iter().sum::<usize>(), 1, "{counts:?}");
+        // And a cycle that starts in Standard checks nothing.
+        assert_eq!(run_poll_cycle(&env).await, 0);
+        std::mem::forget(dir);
+    }
+
+    #[tokio::test]
+    async fn cancel_stops_mid_cycle() {
+        let (state, dir) = tokio::task::spawn_blocking(test_state).await.unwrap();
+        add_url(&state, "https://example.org/a.png");
+        add_url(&state, "https://example.org/b.png");
+        let handle = SchedulerHandle::new();
+        let h = handle.clone();
+        let fetcher = fake_fetcher(
+            move |_| {
+                h.cancel();
+                Ok(response(200, "image/png", png(10), None))
+            },
+            MAX_BODY_BYTES,
+        );
+        let mut env = cycle_env(state.clone(), dir.path().to_path_buf(), fetcher);
+        env.handle = handle;
+        assert_eq!(run_poll_cycle(&env).await, 1);
+        std::mem::forget(dir);
+    }
+
+    #[test]
+    fn error_does_not_reset_baseline() {
+        let (state, _dir) = test_state();
+        let watched = add_url(&state, "https://example.org/photo.png");
+        let call = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let c = call.clone();
+        let fetcher = fake_fetcher(
+            move |_| match c.fetch_add(1, Ordering::SeqCst) {
+                0 => Ok(response(200, "image/png", png(10), None)),
+                1 => Ok(response(503, "text/plain", Vec::new(), None)),
+                _ => Ok(response(200, "image/png", png(200), None)),
+            },
+            MAX_BODY_BYTES,
+        );
+
+        let first = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_eq!(first.event_type, EVENT_CHECK_OK);
+        let failed = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_eq!(failed.event_type, EVENT_ERROR);
+        assert_eq!(
+            error_detail(&state, &failed),
+            "The server answered with status 503."
+        );
+        // The error kept the summary row's last good hash.
+        let row = state.lock().unwrap().db.list_monitor_urls(false).unwrap();
+        assert_eq!(row[0].last_status.as_deref(), Some(EVENT_ERROR));
+        assert_eq!(row[0].last_content_hash, first.content_hash);
+
+        // Compared with the first check, not with the error.
+        let third = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_eq!(third.event_type, EVENT_CONTENT_CHANGED);
+    }
+
+    #[test]
+    fn stripped_signed_sample_is_c2pa_stripped() {
+        // The signed sample, then a file with no credentials at the same
+        // address: different bytes and no manifest.
+        let dir = env!("CARGO_MANIFEST_DIR");
+        let signed = std::fs::read(format!("{dir}/samples/jura-trace-signed.jpg")).unwrap();
+        let unsigned = std::fs::read(format!("{dir}/samples/authentic.jpg")).unwrap();
+        let (state, _tmp) = test_state();
+        let watched = add_url(&state, "https://example.org/photo.jpg");
+        let call = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let c = call.clone();
+        let fetcher = fake_fetcher(
+            move |_| {
+                let body = if c.fetch_add(1, Ordering::SeqCst) == 0 {
+                    signed.clone()
+                } else {
+                    unsigned.clone()
+                };
+                Ok(response(200, "image/jpeg", body, None))
+            },
+            MAX_BODY_BYTES,
+        );
+
+        let first = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_eq!(
+            first.event_type, EVENT_CHECK_OK,
+            "a signed first check is no alert"
+        );
+        assert_eq!(first.c2pa_valid, Some(true));
+        let second = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_ne!(first.content_hash, second.content_hash);
+        assert_eq!(second.event_type, EVENT_C2PA_STRIPPED);
+    }
+
+    #[test]
+    fn oversize_body_rejected() {
+        let cap = 1024u64;
+        let body = vec![0u8; cap as usize + 1];
+
+        // Declared too large: refused before reading.
+        let b = body.clone();
+        let declared = fake_fetcher(
+            move |_| Ok(response(200, "image/jpeg", b.clone(), Some(cap + 1))),
+            cap,
+        );
+        assert_eq!(
+            declared.fetch("https://example.org/a.jpg").err().as_deref(),
+            Some(TOO_LARGE)
+        );
+
+        // No Content-Length: refused while streaming.
+        let b = body.clone();
+        let streamed = fake_fetcher(
+            move |_| Ok(response(200, "image/jpeg", b.clone(), None)),
+            cap,
+        );
+        assert_eq!(
+            streamed.fetch("https://example.org/a.jpg").err().as_deref(),
+            Some(TOO_LARGE)
+        );
+
+        // Exactly at the cap is read.
+        let at_cap = fake_fetcher(
+            |_| Ok(response(200, "image/jpeg", vec![0u8; 1024], None)),
+            cap,
+        );
+        assert!(at_cap.fetch("https://example.org/a.jpg").is_ok());
+
+        // Recorded as an error event with that text.
+        let (state, _dir) = test_state();
+        let watched = add_url(&state, "https://example.org/a.jpg");
+        let ev = check_and_record(&state, &streamed, &watched, "quick").unwrap();
+        assert_eq!(ev.event_type, EVENT_ERROR);
+        assert_eq!(error_detail(&state, &ev), TOO_LARGE);
+        assert_eq!(MAX_BODY_BYTES, 50 * 1024 * 1024);
+    }
+
+    #[test]
+    fn html_response_rejected() {
+        let (state, _dir) = test_state();
+        let watched = add_url(&state, "https://example.org/article");
+        for ct in [
+            "text/html",
+            "text/html; charset=utf-8",
+            "TEXT/HTML",
+            "application/xhtml+xml",
+        ] {
+            let ct = ct.to_string();
+            let fetcher = fake_fetcher(
+                move |_| Ok(response(200, &ct, b"<html></html>".to_vec(), None)),
+                MAX_BODY_BYTES,
+            );
+            let ev = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+            assert_eq!(ev.event_type, EVENT_ERROR);
+            assert_eq!(error_detail(&state, &ev), WEB_PAGE_REFUSAL);
+        }
+    }
+
+    #[test]
+    fn redirects_are_followed_and_each_hop_is_checked() {
+        fn redirect(to: &str) -> RawResponse {
+            RawResponse {
+                status: 302,
+                content_type: None,
+                content_length: None,
+                location: Some(to.to_string()),
+                body: Box::new(std::io::empty()),
+            }
+        }
+        let to_private = Fetcher {
+            transport: Arc::new(FnTransport(move |_: &url::Url| {
+                Ok(redirect("http://10.0.0.1/a.png"))
+            })),
+            host_check: crate::net_guard::check_host,
+            max_bytes: MAX_BODY_BYTES,
+        };
+        // The first host is a literal public address, so no lookup is made.
+        assert_eq!(
+            to_private.fetch("http://8.8.8.8/a.png").err().as_deref(),
+            Some(PRIVATE_ADDRESS)
+        );
+
+        let relative = fake_fetcher(
+            |u| {
+                if u.path() == "/final.png" {
+                    Ok(response(200, "image/png", png(1), None))
+                } else {
+                    Ok(redirect("/final.png"))
+                }
+            },
+            MAX_BODY_BYTES,
+        );
+        assert!(relative.fetch("https://example.org/start").is_ok());
+
+        let looping = fake_fetcher(move |_| Ok(redirect("/again")), MAX_BODY_BYTES);
+        assert_eq!(
+            looping.fetch("https://example.org/start").err().as_deref(),
+            Some("This address redirected too many times.")
+        );
+    }
+
+    #[test]
+    fn user_agent_names_watched_locations() {
+        assert_eq!(
+            USER_AGENT,
+            format!(
+                "JuraTrace/{} (Watched Locations)",
+                env!("CARGO_PKG_VERSION")
+            )
+        );
+    }
+
+    #[test]
+    fn scheduled_check_writes_no_verification_row() {
+        let (state, dir) = test_state();
+        let watched = add_url(&state, "https://example.org/photo.png");
+        let fetcher = fake_fetcher(
+            |_| Ok(response(200, "image/png", png(10), None)),
+            MAX_BODY_BYTES,
+        );
+
+        let ev = check_and_record(&state, &fetcher, &watched, "quick").unwrap();
+        assert_eq!(
+            ev.event_type, EVENT_CHECK_OK,
+            "the check must reach the file"
+        );
+        {
+            let guard = state.lock().unwrap();
+            assert_eq!(guard.db.get_trust_distribution().unwrap().total, 0);
+            assert!(guard
+                .db
+                .get_audit_log(100, Some("verify"))
+                .unwrap()
+                .is_empty());
+        }
+
+        // A verification a person asks for still writes both, so the
+        // counts above can see a row when there is one.
+        let path = dir.path().join("asked.png");
+        std::fs::write(&path, png(10)).unwrap();
+        crate::verify_content_inner(&path.to_string_lossy(), "file", Some("quick"), &state)
+            .unwrap();
+        let guard = state.lock().unwrap();
+        assert_eq!(guard.db.get_trust_distribution().unwrap().total, 1);
+        assert_eq!(
+            guard.db.get_audit_log(100, Some("verify")).unwrap().len(),
+            1
+        );
     }
 }

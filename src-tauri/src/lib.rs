@@ -2493,25 +2493,52 @@ fn verify_audit_integrity(state: State<'_, Arc<Mutex<AppState>>>) -> Result<bool
 ///
 /// Generates a new UUID, inserts the row, and returns the fully-populated
 /// `MonitorUrl` struct. `frequency` defaults to `"daily"` when omitted.
+///
+/// Async because validation looks the host up (DNS), which must not run on
+/// the event-loop thread. The lock is taken only after validation.
 #[tauri::command]
-fn add_monitor_url(
+async fn add_monitor_url(
     state: State<'_, Arc<Mutex<AppState>>>,
     url: String,
     label: Option<String>,
     asset_id: Option<String>,
     frequency: Option<String>,
 ) -> Result<db::MonitorUrl, AppError> {
-    let app = state
-        .lock()
-        .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    app.db
-        .add_monitor_url(
-            &url,
-            label.as_deref(),
-            asset_id.as_deref(),
-            frequency.as_deref().unwrap_or("daily"),
-        )
-        .map_err(Into::into)
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let watch =
+            monitor_scheduler::validate_new_watch(&url, label.as_deref(), frequency.as_deref())?;
+        let app = state
+            .lock()
+            .map_err(|_| AppError::Internal("State lock failed".into()))?;
+        app.db
+            .add_monitor_url(
+                &watch.url,
+                watch.label.as_deref(),
+                asset_id.as_deref(),
+                watch.frequency,
+            )
+            .map_err(Into::into)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Adding a watched address failed: {e}")))?
+}
+
+/// Check one watched address now and record the event, newest first in
+/// `get_monitor_events`. A check the person asks for, so it runs in
+/// Standard network mode too, like verifying a URL. It adds nothing to
+/// Verify history or Activity.
+#[tauri::command]
+async fn check_monitor_url_now(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    url_id: String,
+) -> Result<db::MonitorEvent, AppError> {
+    // Fetching and the verify pipeline both block, and the pipeline takes
+    // the state lock itself, so run on the blocking pool without the lock.
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || monitor_scheduler::check_now(&state, &url_id))
+        .await
+        .map_err(|e| AppError::Internal(format!("Watched Locations check failed: {e}")))?
 }
 
 /// Remove a monitored URL and all its events (CASCADE).
@@ -4494,11 +4521,11 @@ pub fn run() {
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
 
-            // ── URL watchlist scheduler (Monitor tab, paid tiers) ────────────
-            // Spawns a background task that wakes every 60 s and verifies any
-            // monitored URLs that are due for a check.  The handle is stored in
-            // AppState so the RunEvent::Exit handler can cancel it cleanly.
-            // On the Community tier the task idles without performing any checks.
+            // ── Watched Locations scheduler (Monitor tab) ────────────────────
+            // Spawns a background task that wakes every 60 s and checks any
+            // watched addresses that are due. It runs on every install, and
+            // only in Enhanced network mode. The handle is stored in AppState
+            // so the RunEvent::Exit handler can cancel it cleanly.
             {
                 let scheduler_state = shared_state.clone();
                 let handle = monitor_scheduler::spawn_scheduler(scheduler_state, data_dir.clone());
@@ -4704,6 +4731,7 @@ pub fn run() {
             get_audit_log,
             get_verification_history,
             add_monitor_url,
+            check_monitor_url_now,
             remove_monitor_url,
             list_monitor_urls,
             get_monitor_events,
@@ -4762,7 +4790,7 @@ pub fn run() {
                 // Exit without a completed setup).
                 if let Some(state) = app.try_state::<Arc<Mutex<AppState>>>() {
                     if let Ok(mut guard) = state.lock() {
-                        // Cancel the background URL watchlist scheduler.
+                        // Cancel the background Watched Locations scheduler.
                         if let Some(handle) = guard.scheduler_handle.take() {
                             handle.cancel();
                             log::info!("Monitor scheduler cancelled on app exit");

@@ -497,6 +497,29 @@ pub fn verify_content_inner(
     mode: Option<&str>,
     state: &Mutex<AppState>,
 ) -> Result<VerificationResult, AppError> {
+    verify_content_inner_with(source, source_type, mode, state, Record::History)
+}
+
+/// Whether a verification is written to Verify history and the audit log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Record {
+    /// A person asked for this verification: write the `verifications` row
+    /// and the `verify` audit entry, as every caller did before B4.
+    History,
+    /// A scheduled Watched Locations check. It keeps its own record in
+    /// `monitor_events`, so it adds nothing to Verify history or Activity.
+    MonitorOnly,
+}
+
+/// [`verify_content_inner`] with a choice of what is recorded. Everything
+/// else, the watermark register lookup included, is the same either way.
+pub fn verify_content_inner_with(
+    source: &str,
+    source_type: &str,
+    mode: Option<&str>,
+    state: &Mutex<AppState>,
+    record: Record,
+) -> Result<VerificationResult, AppError> {
     // ── Overall pipeline timer ───────────────────────────────────────────
     let t_pipeline = std::time::Instant::now();
 
@@ -1620,47 +1643,51 @@ pub fn verify_content_inner(
     {
         let canonical_path_str = path.to_string_lossy().to_string();
         if let Ok(app) = state.lock() {
-            let _ = app.db.insert_verification(
-                &verification_id,
-                source_type,
-                info.content_type.as_str(),
-                ela_score,
-                None,
-                c2pa_valid,
-                &metadata_flags,
-                overall_trust,
-                Some(env!("CARGO_PKG_VERSION")),
-                sidecar_ver.as_deref(),
-                classifier_hash.as_deref(),
-                Some(effective_mode),
-                detectors_run_json.as_deref(),
-            );
-            let _ = app.db.log_action(
-                "verify",
-                "file",
-                &canonical_path_str,
-                Some(
-                    &serde_json::json!({
-                        "mode": effective_mode,
-                        "exif_trust": exif_trust,
-                        "ela_score": ela_score,
-                        "noise_score": noise_score,
-                        "copy_move_score": copy_move_score,
-                        "deepfake_score": deepfake_score,
-                        "npr_score": npr_result.as_ref().map(|r| r.score),
-                        "jpeg_ghost_score": jpeg_ghost_result.as_ref().map(|r| r.score),
-                        "segmented_ela_score": segmented_ela_score,
-                        "shadow_consistency_score": shadow_consistency_score,
-                        "colour_temperature_score": colour_temperature_score,
-                        "splice_boundary_score": splice_boundary_score,
-                        "c2pa_valid": c2pa_valid,
-                        "findings_count": metadata_flags.len(),
-                    })
-                    .to_string(),
-                ),
-                None,
-                None,
-            );
+            // A scheduled Watched Locations check is not a verification a
+            // person asked for: it stays out of Verify history and Activity.
+            if record == Record::History {
+                let _ = app.db.insert_verification(
+                    &verification_id,
+                    source_type,
+                    info.content_type.as_str(),
+                    ela_score,
+                    None,
+                    c2pa_valid,
+                    &metadata_flags,
+                    overall_trust,
+                    Some(env!("CARGO_PKG_VERSION")),
+                    sidecar_ver.as_deref(),
+                    classifier_hash.as_deref(),
+                    Some(effective_mode),
+                    detectors_run_json.as_deref(),
+                );
+                let _ = app.db.log_action(
+                    "verify",
+                    "file",
+                    &canonical_path_str,
+                    Some(
+                        &serde_json::json!({
+                            "mode": effective_mode,
+                            "exif_trust": exif_trust,
+                            "ela_score": ela_score,
+                            "noise_score": noise_score,
+                            "copy_move_score": copy_move_score,
+                            "deepfake_score": deepfake_score,
+                            "npr_score": npr_result.as_ref().map(|r| r.score),
+                            "jpeg_ghost_score": jpeg_ghost_result.as_ref().map(|r| r.score),
+                            "segmented_ela_score": segmented_ela_score,
+                            "shadow_consistency_score": shadow_consistency_score,
+                            "colour_temperature_score": colour_temperature_score,
+                            "splice_boundary_score": splice_boundary_score,
+                            "c2pa_valid": c2pa_valid,
+                            "findings_count": metadata_flags.len(),
+                        })
+                        .to_string(),
+                    ),
+                    None,
+                    None,
+                );
+            }
             watermark_check = watermark_input.take().map(|input| {
                 finish_watermark_check(input, c2pa_manifest.as_ref(), |id| {
                     app.db.get_watermark_entry(id).unwrap_or_else(|e| {
