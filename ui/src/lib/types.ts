@@ -548,7 +548,8 @@ export interface VerificationResult {
   colourTemperatureResult?: ColourTemperatureResult | null;
   spliceBoundaryResult?: SpliceBoundaryResult | null;
   aiGenerator?: string;
-  watermarkExtractResult?: WatermarkExtractResult | null;
+  /** TrustMark-Q watermark check (B1 phase 4b). Absent in quick mode. */
+  watermarkCheck?: WatermarkCheck | null;
   videoDeepfakeResult?: VideoDeepfakeResult | null;
   transcriptionResult?: TranscriptionResult | null;
   /** EXIF thumbnail vs main image consistency check (images only). */
@@ -1409,14 +1410,45 @@ export interface WatermarkEmbedResult {
   message: string;
 }
 
-/** Result from extracting an invisible watermark from an asset */
-export interface WatermarkExtractResult {
-  extractedPayload?: string | null;
-  extractedHex?: string | null;
-  hasWatermark: boolean;
-  confidence: number;
-  success: boolean;
-  message: string;
+/** Outcome of the Verify watermark check. */
+export type WatermarkState = 'matched' | 'notMatched' | 'noMark' | 'notRun';
+
+/** Why the watermark check did not run. */
+export type WatermarkNotRunReason =
+  | 'modelsUnavailable'
+  | 'unsupportedFormat'
+  | 'sidecarUnavailable'
+  | 'readFailed';
+
+/**
+ * A matched mark's entry in this computer's register. For the person who
+ * holds this computer only: shown on screen, never exported.
+ */
+export interface WatermarkRegisterLink {
+  markId: string;
+  /** Base name of the marked copy when it was made. */
+  fileName: string;
+  markedAt: string;
+  signedAt?: string | null;
+  hasCredentials: boolean;
+}
+
+/**
+ * The TrustMark-Q watermark check on a verified file. A mark only counts when
+ * it matches the file's Content Credentials or this computer's register;
+ * `notMatched` carries no ID.
+ */
+export interface WatermarkCheck {
+  state: WatermarkState;
+  algorithm: string;
+  /** The mark matches a soft binding in the active manifest. */
+  inManifest: boolean;
+  register?: WatermarkRegisterLink | null;
+  /** Only when matched. */
+  markId?: string | null;
+  /** Only when matched. */
+  bitsCorrected?: number | null;
+  notRunReason?: WatermarkNotRunReason | null;
 }
 
 // ── Monitor types ────────────────────────────────────────────────

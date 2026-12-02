@@ -188,8 +188,11 @@ pub struct VerificationResult {
     pub colour_temperature_result: Option<sidecar::ColourTemperatureResult>,
     pub splice_boundary_result: Option<sidecar::SpliceBoundaryResult>,
     pub ai_generator: Option<String>,
-    /// Watermark extraction result for image files (standard/deep modes).
-    pub watermark_extract_result: Option<sidecar::WatermarkExtractResult>,
+    /// TrustMark-Q watermark check (B1 phase 4b): matched, notMatched,
+    /// noMark or notRun. `None` in quick mode and for results stored before
+    /// it existed. Replaced `watermarkExtractResult`.
+    #[serde(default)]
+    pub watermark_check: Option<crate::watermark::WatermarkCheck>,
     /// Video metadata for video content types.
     pub video_metadata: Option<sidecar::VideoMetadataResult>,
     /// Audio metadata for audio content types.
@@ -256,7 +259,8 @@ pub struct VerificationResult {
     ///
     /// Vocabulary: `exif_anomaly`, `c2pa`, `ela`, `noise`, `copy_move`,
     /// `deepfake`, `jpeg_ghost`, `segmented_ela`, `colour_temperature`,
-    /// `clip`, `watermark`, `video_deepfake`, `transcription`, plus
+    /// `clip`, `watermark` (the TrustMark reader ran on the file, whatever
+    /// it found), `video_deepfake`, `transcription`, plus
     /// on-demand entries `npr`, `shadow_consistency`, `splice_boundary`
     /// when the user has triggered them. Keep in sync with the frontend
     /// renderer detector-ID list in `ui/src/lib/pdf.ts`.
@@ -416,7 +420,7 @@ mod tests {
             colour_temperature_result: None,
             splice_boundary_result: None,
             ai_generator: None,
-            watermark_extract_result: None,
+            watermark_check: None,
             video_metadata: None,
             audio_metadata: None,
             video_deepfake_result: None,
@@ -447,6 +451,18 @@ mod tests {
             json.contains("\"platformFingerprintResult\""),
             "platformFingerprintResult field missing in serialised JSON: {json}"
         );
+
+        // B1 phase 4b: `watermarkCheck` replaced `watermarkExtractResult`,
+        // and a stored result without either still loads.
+        assert!(json.contains("\"watermarkCheck\":null"), "{json}");
+        assert!(!json.contains("watermarkExtractResult"), "{json}");
+        let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        v.as_object_mut().unwrap().remove("watermarkCheck");
+        v.as_object_mut()
+            .unwrap()
+            .insert("watermarkExtractResult".into(), serde_json::Value::Null);
+        let back: VerificationResult = serde_json::from_value(v).unwrap();
+        assert!(back.watermark_check.is_none());
     }
 
     /// JTV-181 — the `provenance` block on `VerificationResult` is a public

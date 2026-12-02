@@ -177,13 +177,35 @@ pub fn build_record(
             "detectorsRun": detectors_run,
             "provenance": obj.get("provenance"),
         },
-        "result": scrub(result),
+        "result": scrub(&watermark_outcome_only(result)),
     });
 
     let mut text = serde_json::to_string_pretty(&record)
         .map_err(|e| format!("Failed to serialise the record: {e}"))?;
     text.push('\n');
     Ok(text)
+}
+
+/// The watermark check reduced to its outcome, `state` and `inManifest`
+/// (Paul, 2 December 2026). The mark ID and the register link (file name,
+/// dates) are for the person who holds this computer: on screen and in the
+/// REST reply, never in a record handed to somebody else. A whitelist, so a
+/// field added to the check later stays out until it is chosen.
+fn watermark_outcome_only(result: &Value) -> Value {
+    const KEEP: [&str; 2] = ["state", "inManifest"];
+    let mut out = result.clone();
+    if let Some(check) = out.get_mut("watermarkCheck") {
+        if let Some(fields) = check.as_object() {
+            *check = Value::Object(
+                fields
+                    .iter()
+                    .filter(|(k, _)| KEEP.contains(&k.as_str()))
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            );
+        }
+    }
+    out
 }
 
 /// Remove what does not belong in a document handed to somebody else.
@@ -423,6 +445,46 @@ mod tests {
         let left_out = &record["result"]["noiseResult"]["preview"];
         assert_eq!(left_out["characters"], LONG_VALUE_CHARS + 1);
         assert_eq!(left_out["sha256"].as_str().unwrap().len(), 64);
+    }
+
+    #[test]
+    fn record_keeps_only_the_watermark_outcome() {
+        let mut result = sample_result();
+        result["watermarkCheck"] = json!({
+            "state": "matched",
+            "algorithm": "com.adobe.trustmark.Q",
+            "inManifest": true,
+            "markId": "0a1b2c3d4e5f6071",
+            "bitsCorrected": 1,
+            "register": {
+                "markId": "0a1b2c3d4e5f6071",
+                "fileName": "harbour_wm.jpg",
+                "markedAt": "2026-12-02T10:00:00+00:00",
+                "signedAt": "2026-12-02T10:05:00+00:00",
+                "hasCredentials": true,
+            },
+            "laterField": "x",
+        });
+        let text = build_record(&result, None, "AA", "2026-12-02T12:00:00Z").unwrap();
+        let record: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            record["result"]["watermarkCheck"],
+            json!({ "state": "matched", "inManifest": true })
+        );
+        for leak in [
+            "0a1b2c3d4e5f6071",
+            "harbour_wm",
+            "2026-12-02T10:0",
+            "laterField",
+            "bitsCorrected",
+        ] {
+            assert!(!text.contains(leak), "{leak} in {text}");
+        }
+        // A result without the check, or with null, is left as it is.
+        result["watermarkCheck"] = Value::Null;
+        let text = build_record(&result, None, "AA", "2026-12-02T12:00:00Z").unwrap();
+        let record: Value = serde_json::from_str(&text).unwrap();
+        assert!(record["result"]["watermarkCheck"].is_null());
     }
 
     #[test]

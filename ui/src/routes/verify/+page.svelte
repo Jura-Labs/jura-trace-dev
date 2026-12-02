@@ -1,5 +1,6 @@
 <script lang="ts">
   import { V1_SHOW_WATERMARK } from '$lib/featureFlags';
+  import { watermarkReaderRan } from '$lib/watermarkExport';
   import {
     SUPPORTED_EXTENSIONS,
     SUPPORTED_FORMATS_LABEL,
@@ -550,7 +551,9 @@
     !(result.spliceBoundaryResult?.suspicious && result.segmentedElaResult?.suspicious) &&
     !(result.exifAnalysis?.findings ?? []).some((f) => f.severity === 'critical' || f.severity === 'high') &&
     result.deepfakeResult?.verdictLevel !== 'synthetic' &&
-    !result.watermarkExtractResult?.hasWatermark
+    // Gated with the row: the backend reports matches from B1 phase 4b,
+    // but nothing on screen changes until the flag flips (phase 5).
+    !(V1_SHOW_WATERMARK && result.watermarkCheck?.state === 'matched')
   );
 
   // ── Content Credentials (C2PA) derived state ───────────────────────
@@ -981,13 +984,15 @@
           state: aiDetectionSuppressed ? 'suppressed' as DotState : dotState(result.clipResult?.verdictLevel === 'synthetic', result.clipResult != null),
           ariaDetail: aiDetectionSuppressed ? 'Suppressed — content type' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
         }] : []),
-        // Watermark dot gated behind V1_SHOW_WATERMARK (v1.0 watermark
-        // embed + extract deferred to v1.1). Returns when the feature
-        // flag flips true.
+        // Watermark dot gated behind V1_SHOW_WATERMARK until B1 phase 5.
         ...(V1_SHOW_WATERMARK ? [{
           id: 'card-ai', label: 'Watermark',
-          state: dotState(result.watermarkExtractResult?.hasWatermark === false ? false : undefined, result.watermarkExtractResult != null),
-          ariaDetail: result.watermarkExtractResult?.hasWatermark ? 'Watermark found' : 'No watermark',
+          state: dotState(false, watermarkReaderRan(result.watermarkCheck)),
+          ariaDetail:
+            result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
+            : result.watermarkCheck?.state === 'notMatched' ? 'Possible watermark, not linked'
+            : result.watermarkCheck?.state === 'noMark' ? 'No watermark'
+            : 'Not run',
         }] : []),
       ],
     };
@@ -4219,43 +4224,35 @@
 
               </li>
 
-              <!-- Watermark Detection — provenance signal.
-                   v1.0 gate: hidden entirely because watermark embed +
-                   extract are deferred to v1.1. The sidecar may still
-                   return a watermarkExtractResult on legacy builds; the
-                   feature-flag check suppresses the row regardless. -->
-              {#if V1_SHOW_WATERMARK && result.watermarkExtractResult}
-                <li class="px-5 py-4 {result.watermarkExtractResult.hasWatermark ? 'bg-malachite/[0.03]' : ''}">
+              <!-- Watermark check (B1 phase 4b) — provenance signal.
+                   Hidden until B1 phase 5 flips V1_SHOW_WATERMARK; a later
+                   change replaces this row. Never shows a mark ID, and a
+                   notMatched read says only that it could not be checked. -->
+              {#if V1_SHOW_WATERMARK && result.watermarkCheck && watermarkReaderRan(result.watermarkCheck)}
+                {@const wc = result.watermarkCheck}
+                <li class="px-5 py-4 {wc.state === 'matched' ? 'bg-malachite/[0.03]' : ''}">
                   <div class="flex items-start gap-3">
                     <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-malachite-dark dark:text-malachite-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
                     </svg>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 mb-1">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Watermark Detection</span>
-                        {#if result.watermarkExtractResult.hasWatermark}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
-                            Found
-                          </span>
-                        {/if}
+                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Watermark</span>
                       </div>
-                      {#if result.watermarkExtractResult.hasWatermark}
+                      {#if wc.state === 'matched' && wc.register}
                         <p class="text-xs text-malachite-dark dark:text-malachite-light">
-                          Jura Trace watermark detected
-                          {#if result.watermarkExtractResult.confidence != null}
-                            (confidence: {Math.round(result.watermarkExtractResult.confidence * 100)}%)
-                          {/if}
+                          Linked to {wc.register.signedAt ? 'signed file' : 'file'} {wc.register.fileName}.
                         </p>
-                        {#if result.watermarkExtractResult.extractedPayload}
-                          <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5 font-mono break-all">{result.watermarkExtractResult.extractedPayload}</p>
-                        {/if}
+                      {:else if wc.state === 'matched'}
+                        <p class="text-xs text-malachite-dark dark:text-malachite-light">
+                          The watermark matches this file's Content Credentials.
+                        </p>
+                      {:else if wc.state === 'notMatched'}
+                        <p class="text-xs text-flint-dark dark:text-flint-light">
+                          A possible watermark was read, but it could not be checked against this file's Content Credentials or this computer's register.
+                        </p>
                       {:else}
-                        <p class="text-xs text-flint-dark dark:text-flint-light">No Jura Trace watermark detected. This is normal for files not protected via Jura Trace.</p>
-                      {/if}
-                      {#if showRawScores && result.watermarkExtractResult.confidence != null}
-                        <p class="text-[10px] text-flint-dark dark:text-flint-light mt-1 tabular-nums">
-                          confidence: {result.watermarkExtractResult.confidence.toFixed(4)}
-                        </p>
+                        <p class="text-xs text-flint-dark dark:text-flint-light">No Jura Trace watermark was found. This is normal for files not marked with Jura Trace.</p>
                       {/if}
                     </div>
                   </div>

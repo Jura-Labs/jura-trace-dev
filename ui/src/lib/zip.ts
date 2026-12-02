@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import type { VerificationResult } from './types';
 import { trustLevelLabel } from './types';
 import { DETECTOR_ID_LABELS } from './detectorLabels';
+import { watermarkReaderRan, withWatermarkOutcomeOnly } from './watermarkExport';
 
 export interface CaseExportMeta {
   fileName: string;
@@ -56,7 +57,8 @@ export async function exportCaseZip(
   zip.file('README.txt', readme);
 
   // ── report.json ─────────────────────────────────────────────
-  zip.file('report.json', JSON.stringify(result, null, 2));
+  // The watermark register link and mark ID stay on this computer.
+  zip.file('report.json', JSON.stringify(withWatermarkOutcomeOnly(result), null, 2));
 
   // ── methodology.txt ─────────────────────────────────────────
   const methodology = [
@@ -172,7 +174,7 @@ export async function exportCaseZip(
     if (result.segmentedElaResult)          exportedDetectorsRun.push('segmented_ela');
     if (result.colourTemperatureResult)     exportedDetectorsRun.push('colour_temperature');
     if (result.clipResult)                  exportedDetectorsRun.push('clip');
-    if (result.watermarkExtractResult)      exportedDetectorsRun.push('watermark');
+    if (watermarkReaderRan(result.watermarkCheck)) exportedDetectorsRun.push('watermark');
     if (result.videoDeepfakeResult)         exportedDetectorsRun.push('video_deepfake');
     if (result.transcriptionResult)         exportedDetectorsRun.push('transcription');
     if (result.nprResult)                   exportedDetectorsRun.push('npr');

@@ -98,14 +98,22 @@ const MODE_MATRIX: &[MatrixRow] = &[
         detectors: &["c2pa"],
     },
     // ── standard ──────────────────────────────────────────────────────────
-    // Images: ELA + GBM deepfake + CLIP (watermark is v1.0-gated off via
-    // V1_SHOW_WATERMARK=false and must not appear here — Finding 4).
+    // Images: ELA + GBM deepfake + CLIP + the TrustMark watermark reader
+    // (B1 phase 4b; its weights ship in the bundle). AVIF, HEIC and GIF
+    // cannot carry a mark, so on those the watermark row reads "not run".
     // Video / Audio v1.0: C2PA only — deepfake + transcription deferred to
     // v1.0.x (JTV-138/JTV-139). exif_anomaly not run on non-image (Finding 4).
     MatrixRow {
         mode: "standard",
         category: "image",
-        detectors: &["exif_anomaly", "c2pa", "ela", "deepfake", "clip"],
+        detectors: &[
+            "exif_anomaly",
+            "c2pa",
+            "ela",
+            "deepfake",
+            "clip",
+            "watermark",
+        ],
     },
     MatrixRow {
         mode: "standard",
@@ -129,7 +137,7 @@ const MODE_MATRIX: &[MatrixRow] = &[
     },
     // ── deep ──────────────────────────────────────────────────────────────
     // Adds noise, copy-move, JPEG ghost, segmented ELA, colour temperature.
-    // watermark excluded (v1.0-gated); exif_anomaly image-only (Finding 4).
+    // exif_anomaly image-only (Finding 4).
     MatrixRow {
         mode: "deep",
         category: "image",
@@ -144,6 +152,7 @@ const MODE_MATRIX: &[MatrixRow] = &[
             "segmented_ela",
             "colour_temperature",
             "clip",
+            "watermark",
         ],
     },
     MatrixRow {
@@ -169,7 +178,7 @@ const MODE_MATRIX: &[MatrixRow] = &[
     // ── archival ──────────────────────────────────────────────────────────
     // Same as deep — archival adds thoroughness on JPEG ghost quality steps,
     // not new detectors. Video deepfake + transcription deferred to v1.0.x.
-    // watermark excluded (v1.0-gated); exif_anomaly image-only (Finding 4).
+    // exif_anomaly image-only (Finding 4).
     MatrixRow {
         mode: "archival",
         category: "image",
@@ -184,6 +193,7 @@ const MODE_MATRIX: &[MatrixRow] = &[
             "segmented_ela",
             "colour_temperature",
             "clip",
+            "watermark",
         ],
     },
     MatrixRow {

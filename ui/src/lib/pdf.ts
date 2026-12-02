@@ -105,7 +105,7 @@ const DETECTOR_CITATIONS: Record<string, Citation> = {
   spliceBoundary:    { paper: 'Multi-signal splice boundary heuristic ensemble (no external citation)', authors: 'Jura Trace', year: 2026 },
   npr:               { paper: 'Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection', authors: 'Tan, C. et al.', year: 2024, prefix: 'Adapted from' },
   c2pa:              { paper: 'C2PA Technical Specification, version 2.2', authors: 'Coalition for Content Provenance and Authenticity', year: 2024, prefix: 'Conforms to' },
-  watermark:         { paper: 'Robust Image Watermarking Using DWT-DCT-SVD', authors: 'Navas, K.A. et al.', year: 2008 },
+  watermark:         { paper: 'TrustMark: Universal Watermarking for Arbitrary Resolution Images', authors: 'Bui, T., Agarwal, S. & Collomosse, J.', year: 2023 },
   exifAnomaly:       { paper: 'Exchangeable image file format for digital still cameras: Exif Version 3.0 (CIPA DC-008-2023) and IPTC Photo Metadata Standard', authors: 'Camera & Imaging Products Association, JEITA & IPTC', year: 2023, prefix: 'Conforms to' },
 };
 
@@ -574,9 +574,14 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // Backed by `result.detectorsRun` (S28-FU1, JTV-181) against
   // `expectedDetectors(mode, contentType)` from the codegen-stable
   // EXPECTED_DETECTORS_BY_MODE matrix.
-  const expectedIdsForNotice = expectedDetectors(result.mode, result.contentType);
+  //
+  // The watermark check is left out of both counts: it does not feed the
+  // score, and it cannot run on some images (AVIF, HEIC, very small files),
+  // so its absence does not make an analysis partial.
+  const outOfScope = (id: string) => id === 'watermark';
+  const expectedIdsForNotice = expectedDetectors(result.mode, result.contentType).filter((id) => !outOfScope(id));
   const expectedCount = expectedIdsForNotice.length;
-  const actualCount = result.detectorsRun?.length ?? 0;
+  const actualCount = (result.detectorsRun ?? []).filter((id) => !outOfScope(id)).length;
   const failedNote = failedDetectorsNote(result.failedDetectors);
   const isPartialAnalysis =
     (expectedCount > 0 && actualCount < expectedCount) || failedNote !== null;
