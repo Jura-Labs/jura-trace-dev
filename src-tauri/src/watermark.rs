@@ -214,10 +214,14 @@ pub struct RegisterLink {
 
 impl RegisterLink {
     fn from_entry(entry: &crate::db::WatermarkRegisterEntry) -> Self {
-        let file_name = Path::new(&entry.marked_path)
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        // Split on both separators: a register moved between Windows and
+        // macOS must still show a base name, never a full path.
+        let file_name = entry
+            .marked_path
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
         RegisterLink {
             mark_id: entry.mark_id.clone(),
             file_name,
@@ -790,6 +794,15 @@ mod tests {
             credentials_json: Some("{}".into()),
             signed_at: Some("2026-12-02T10:05:00+00:00".into()),
         }
+    }
+
+    #[test]
+    fn register_link_shows_only_the_base_name() {
+        let id = MarkId::from_bits(&"1".repeat(61)).unwrap();
+        let mut entry = entry_for(id);
+        assert_eq!(RegisterLink::from_entry(&entry).file_name, "photo_wm.jpg");
+        entry.marked_path = r"C:\Users\someone\Pictures\photo_wm.png".into();
+        assert_eq!(RegisterLink::from_entry(&entry).file_name, "photo_wm.png");
     }
 
     /// A manifest with one TrustMark-Q soft binding for `id`, in the json_b64
