@@ -69,7 +69,7 @@ All modules live in `src-tauri/src/`. `lib.rs` is the entry point: it registers 
 | `exif_anomaly` | — | Detect EXIF anomalies across eight check categories (software, timestamps, GPS, dimensions, injection heuristics, XMP edit-history) and compute a metadata trust score |
 | `filename_analysis` | — | Filename pattern heuristics for provenance signalling (camera naming conventions vs AI/screenshot patterns); additive context, not part of the trust score |
 | `format_router` | infer, mime_guess | Detect content type (magic bytes first, extension fallback) and route to the correct pipeline; per-detector MIME gates (e.g. ELA is JPEG-only) |
-| `watermark` | (sidecar TrustMark-Q) | Invisible watermark ID and output rules; embed and read run in the sidecar on onnxruntime; feature-flagged off until B1 is complete |
+| `watermark` | (sidecar TrustMark-Q) | Invisible watermark ID, the local register, and the Verify match (`check_mark`: credentials or register); embed and read run in the sidecar on onnxruntime; the Verify row is feature-flagged off until B1 phase 5 |
 | `pdf_provenance` | lopdf | PDF internal provenance: Info dictionary, incremental save history, digital signatures, redaction annotations, PDF/A compliance |
 | `heatmap` | base64 | Decode sidecar heatmaps to per-session PNG files in the app cache so the frontend loads them lazily instead of inflating the IPC payload |
 | `sun_position` | — | NOAA solar position calculator (azimuth and elevation) for shadow geometry verification in the investigation tools |
@@ -138,7 +138,7 @@ Investigator aids and contextual signals. None of these feed the trust score.
 
 ### Video, audio, and watermark (not in the v1.0 verify scope)
 
-Video deepfake and all audio analysis ship in v1.0.1; watermarking is feature-flagged off in v1.0.
+Video deepfake and all audio analysis ship in v1.0.1. Jura Trace's own watermark is TrustMark-Q (`trustmark`, below); the old DWT-DCT-SVD service was removed in B1 phase 4b.
 
 | Service | Dependencies | Purpose |
 |---------|-------------|---------|
@@ -148,7 +148,7 @@ Video deepfake and all audio analysis ship in v1.0.1; watermarking is feature-fl
 | `audio_metadata` | ffprobe (optional) | Audio stream metadata (codec, sample rate, channels, duration, bitrate) |
 | `audio_deepfake` | NumPy | Two-stage ensemble detector for AI-generated speech and voice cloning (Sprint 35 skeleton) |
 | `enf_analysis` | SciPy, NumPy | Electrical Network Frequency (mains hum) analysis for temporal and geographic provenance |
-| `watermark` | OpenCV, invisible-watermark | Invisible DWT-DCT-SVD watermark embed and extract |
+| `trustmark` | onnxruntime, Pillow | TrustMark-Q (BCH_5) embed and read for Protect and Verify; reports a candidate only, which the Rust side matches |
 
 ## Detector Lineup (v1.0)
 
