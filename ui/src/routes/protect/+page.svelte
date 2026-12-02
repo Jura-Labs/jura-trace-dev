@@ -309,6 +309,13 @@
   let watermarkAssetId: string | null = $state(null);
   let watermarking = $state(false);
   let watermarkResult = $state<WatermarkEmbedResult | null>(null);
+  // The sensitive-work box in WatermarkAbout. Cleared whenever the panel
+  // opens on another file, so the choice is made per file.
+  let watermarkConfirmed = $state(false);
+  $effect(() => {
+    void watermarkAssetId;
+    watermarkConfirmed = false;
+  });
 
   // ── Batch panel element refs (JTV-126: focus management) ─────────
   let batchSignPanelEl: HTMLElement | null = $state(null);
@@ -341,6 +348,7 @@
 
   // ── Batch watermark state ─────────────────────────────────────────
   let showBatchWatermark = $state(false);
+  let batchWatermarkConfirmed = $state(false);
   let batchRunning = $state(false);
   let batchProgress = $state(0);
   let batchTotal = $state(0);
@@ -502,11 +510,10 @@
   );
 
   // ── Images eligible for batch watermarking ───────────────────────
-  // When selection is non-empty, scope to selected; else whole library.
+  // Selected images only. Marking is chosen file by file (Paul,
+  // 1 December 2026), so there is no "watermark everything" action.
   const unwatermarkedImages = $derived(
-    selectedAssetIds.size > 0
-      ? assets.filter(a => selectedAssetIds.has(a.assetId) && !a.watermarked && canWatermark(a))
-      : assets.filter(a => !a.watermarked && canWatermark(a))
+    assets.filter(a => selectedAssetIds.has(a.assetId) && !a.watermarked && canWatermark(a))
   );
 
   // ── Assets eligible for batch C2PA signing ────────────────────────
@@ -745,7 +752,7 @@
 
   // ── Watermark embedding ──────────────────────────────────────────
   async function handleWatermark() {
-    if (!watermarkAssetId) return;
+    if (!watermarkAssetId || !watermarkConfirmed) return;
     watermarking = true;
     watermarkResult = null;
     error = null;
@@ -859,7 +866,7 @@
 
   // ── Batch watermark handler ───────────────────────────────────────
   async function handleBatchWatermark() {
-    if (unwatermarkedImages.length === 0) return;
+    if (unwatermarkedImages.length === 0 || !batchWatermarkConfirmed) return;
     batchRunning = true;
     batchDone = false;
     batchProgress = 0;
@@ -934,6 +941,7 @@
   function openBatchWatermark() {
     showBatchSign = false; // JTV-126: mutual exclusion
     showBatchWatermark = true;
+    batchWatermarkConfirmed = false;
     batchDone = false;
     batchProgress = 0;
     batchSuccessCount = 0;
@@ -1672,13 +1680,13 @@
           class="text-xs px-3 py-2 min-h-[44px] inline-flex items-center gap-1.5 rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian flex-shrink-0"
           onclick={openBatchWatermark}
-          aria-label="{selectedAssetIds.size > 0 ? 'Watermark selected images' : 'Watermark all unwatermarked images'} ({unwatermarkedImages.length} eligible)"
+          aria-label="Watermark selected images ({unwatermarkedImages.length} eligible)"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.955 11.955 0 010 12c0 6.627 5.373 12 12 12s12-5.373 12-12c0-2.416-.714-4.668-1.952-6.56m-8.048.56A4 4 0 0112 8v4m0 0v4m0-4h4m-4 0H8" />
           </svg>
-          {selectedAssetIds.size > 0 ? 'Watermark Selected' : 'Watermark All'}
+          Watermark Selected
           <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/20 text-lapis dark:text-lapis-light text-[10px] font-medium px-1" aria-hidden="true">
             {unwatermarkedImages.length}
           </span>
@@ -2099,7 +2107,7 @@
               {unwatermarkedImages.length === 1 ? 'image' : 'images'} eligible (not yet watermarked).
             </p>
 
-            <WatermarkAbout testid="batch-watermark-about" />
+            <WatermarkAbout testid="batch-watermark-about" plural bind:confirmed={batchWatermarkConfirmed} />
 
             <!-- Action buttons -->
             <div class="flex gap-3 pt-1">
@@ -2108,7 +2116,7 @@
                        disabled:opacity-50 disabled:cursor-not-allowed
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={handleBatchWatermark}
-                disabled={unwatermarkedImages.length === 0}
+                disabled={unwatermarkedImages.length === 0 || !batchWatermarkConfirmed}
                 aria-label="Begin watermarking {unwatermarkedImages.length} {unwatermarkedImages.length === 1 ? 'image' : 'images'}, each copy saved beside its original"
               >
                 Begin Watermarking
@@ -3572,7 +3580,7 @@
                       {/if}
                     {/if}
 
-                    <WatermarkAbout testid="single-watermark-about" />
+                    <WatermarkAbout testid="single-watermark-about" bind:confirmed={watermarkConfirmed} />
 
                     <div class="flex gap-2 mt-3">
                       <button
@@ -3580,7 +3588,7 @@
                                disabled:opacity-50 disabled:cursor-not-allowed
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         onclick={handleWatermark}
-                        disabled={watermarking}
+                        disabled={watermarking || !watermarkConfirmed}
                         aria-busy={watermarking}
                         aria-label="Add watermark, copy saved beside the original"
                       >

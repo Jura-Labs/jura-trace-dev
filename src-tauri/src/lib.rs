@@ -1119,6 +1119,20 @@ fn sign_asset(
         }
     };
 
+    // A marked copy this install made gets the watermark into its
+    // credentials. Found by the file's hash, not the asset flag, so the
+    // binding is written only when these exact bytes carry the mark.
+    let watermark = if asset.watermarked {
+        watermark::binding_for_file(&app.db, &source)?
+    } else {
+        None
+    };
+    if asset.watermarked && watermark.is_none() {
+        log::warn!(
+            "Asset {asset_id} is marked but its file is not the registered copy; signing without the watermark binding"
+        );
+    }
+
     let manifest_info = c2pa::sign_file_with_active_mode(
         &source,
         &output,
@@ -1126,6 +1140,7 @@ fn sign_asset(
         license.as_deref(),
         sign_action,
         how_made.as_ref(),
+        watermark.as_ref().map(|(_, b)| b),
         &data_dir,
         tsa_url,
     )
@@ -1146,8 +1161,8 @@ fn sign_asset(
     // A marked copy keeps a copy of its credentials in the watermark
     // register, so the mark can be traced back here even if the credentials
     // are later stripped from the file.
-    if asset.watermarked {
-        watermark::keep_credentials(&app.db, &asset_id, &manifest_info);
+    if let Some((entry, _)) = &watermark {
+        watermark::keep_credentials(&app.db, &entry.mark_id, &manifest_info);
     }
 
     // c2pa-rs version sourced from the crate's own VERSION constant so
@@ -1157,7 +1172,9 @@ fn sign_asset(
     let algo_meta = serde_json::json!({
         "algorithm": "ES256",
         "c2pa_version": ::c2pa::VERSION,
-        "cert_type": "self-signed"
+        "cert_type": "self-signed",
+        // The mark ID written as a soft binding, or null when none was.
+        "soft_binding": watermark.as_ref().map(|(e, _)| e.mark_id.clone()),
     });
     let _ = app.db.log_action(
         "sign",

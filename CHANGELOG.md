@@ -119,6 +119,17 @@ Invisible watermarks, groundwork (still switched off in the app):
   metadata. Images under 256 pixels on the shorter side are not marked.
 - The old frequency-domain watermark code and its `blind_watermark`
   dependency are removed.
+- Signing a marked copy writes the watermark into its Content Credentials:
+  a `c2pa.soft-binding` assertion (`com.adobe.trustmark.Q`) and a
+  `c2pa.watermarked` action. The copy is recognised by its exact bytes, so
+  a marked copy that was edited since is signed without them. This also
+  applies to `POST /api/v1/protect/sign`.
+- The register keeps a small thumbnail of each marked copy (database
+  schema 9), for comparing a match by eye. Deleting an asset keeps its
+  register entry, so copies already shared can still be traced.
+- Marking is chosen file by file: each panel asks you to confirm that the
+  picture does not need to stay untraceable to you or to a source, and
+  batch marking works on selected files only.
 
 Saying how a file was made:
 

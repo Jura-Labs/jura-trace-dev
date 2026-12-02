@@ -21,6 +21,22 @@ Paul's decisions on the two research notes in this folder,
    goes in the mark.
 6. A valid C2PA credential from a signer that is not trusted no longer adds
    to the score.
+7. How the watermark goes into Content Credentials (Paul, 1 December 2026,
+   on the TrustMark approach review):
+   1. The soft-binding `alg` is Adobe's registered `com.adobe.trustmark.Q`,
+      not a Jura-named entry. The review suggests asking the C2PA Technical
+      Working Group and Adobe two sets of questions before the v1.3.0 tag,
+      since the answers could change this; the questions are drafted and
+      sending them is Paul's call.
+   2. The value is a CBOR byte string holding the UTF-8 text `1*` followed by
+      the 61 bits, after Adobe's `<schema>*<bits>` form. The register keeps
+      the ID itself, so the form can change later at no cost.
+   3. The action is `c2pa.watermarked` (C2PA 2.2, where Trace's manifests
+      are), moving to `c2pa.watermarked.bound` when the claim version moves.
+   4. The register keeps a small thumbnail of each marked copy, shown beside
+      the checked picture on a register match. A picture fingerprint later.
+   5. Marking is chosen file by file, with a sensitive-work warning and a box
+      to tick. Batch marking works on selected files only.
 
 ## Later
 

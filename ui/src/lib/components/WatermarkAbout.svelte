@@ -2,34 +2,63 @@
   SPDX-License-Identifier: AGPL-3.0-or-later
 
   What a Jura Trace watermark is, said once for the single and batch
-  panels on Protect (B1 phase 3). TrustMark-Q carries a random number and
-  nothing else; the meaning lives in this computer's watermark register.
+  panels on Protect. TrustMark-Q carries a random number and nothing else;
+  the meaning lives in this computer's watermark register.
+
+  Marking is a choice made per file (Paul, 1 December 2026): the panel's
+  button stays off until the person ticks the sensitive-work box, which
+  the parent binds through `confirmed` and resets each time the panel opens.
+  Copy from the TrustMark approach review, suggested app copy.
 -->
 <script lang="ts">
-  let { testid = 'watermark-about' }: { testid?: string } = $props();
+  let {
+    testid = 'watermark-about',
+    confirmed = $bindable(false),
+    plural = false,
+  }: { testid?: string; confirmed?: boolean; plural?: boolean } = $props();
 </script>
 
 <div class="space-y-2 text-xs muted-help leading-relaxed" data-testid={testid}>
   <p>
-    <span class="font-semibold text-text-light dark:text-quartz">What it carries:</span>
-    a random number and nothing else. No name or organisation goes into the
-    image. This computer's watermark register links the number to the file
-    and, once you sign it, to its Content Credentials.
+    <span class="font-semibold text-text-light dark:text-quartz">What it adds:</span>
+    an invisible ID. The ID is a random number that carries no name. Anyone
+    with the open TrustMark reader can read it, and every copy of this file
+    will carry the same one. It stays in the picture when other information
+    is removed. This computer's watermark register links the ID to the file
+    and keeps a small thumbnail of the copy.
   </p>
   <p>
     <span class="font-semibold text-text-light dark:text-quartz">Order:</span>
-    add the watermark first, then sign. A file that already has Content
-    Credentials cannot be watermarked, because new pixels would remove them.
+    add the watermark first, then sign. The Content Credentials then record
+    the watermark, and the register keeps a copy of them. A file that already
+    has Content Credentials cannot be watermarked, because new pixels would
+    remove them.
   </p>
-  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light">
-    <strong class="font-semibold">Limits.</strong>
-    In our tests the watermark survived JPEG re-saves, resizing, trimming
-    10% from each edge, and screenshots. Heavier cropping, AI regeneration
-    or deliberate removal can take it out, so a missing watermark proves
-    nothing. Anyone with a TrustMark reader can see the number, and every
-    copy of the file carries the same one, so copies can be linked to each
-    other. Do not watermark images whose copies must not be traceable, for
-    example photos that could identify a source.
+  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light space-y-2">
+    <p>
+      <strong class="font-semibold">Limits.</strong>
+      In our tests the watermark survived JPEG re-saves, resizing, trimming
+      10% from each edge, and screenshots. Heavier cropping, rotating, AI
+      editing or deliberate removal can take it out, so a missing watermark
+      proves nothing. Someone could also copy the ID onto a different picture.
+    </p>
+    <p>
+      <strong class="font-semibold">Sensitive work.</strong>
+      Leave this off if the published picture must not be traceable to you or
+      to your source.
+    </p>
+    <label class="flex items-start gap-2 text-text-light dark:text-quartz cursor-pointer">
+      <input
+        type="checkbox"
+        class="mt-0.5 h-4 w-4 flex-shrink-0 accent-lapis"
+        bind:checked={confirmed}
+        data-testid="{testid}-confirm"
+      />
+      <span>
+        {plural ? 'None of these pictures needs' : 'This picture does not need'}
+        to stay untraceable to me or to a source.
+      </span>
+    </label>
   </div>
   <p>
     <span class="font-semibold text-text-light dark:text-quartz">Output:</span>
