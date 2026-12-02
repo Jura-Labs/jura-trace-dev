@@ -349,6 +349,9 @@
   // ── Batch watermark state ─────────────────────────────────────────
   let showBatchWatermark = $state(false);
   let batchWatermarkConfirmed = $state(false);
+  // Marked copies that need a look: the mark changed the picture more than
+  // usual, or covers only the centre of a long, narrow picture.
+  let batchWatermarkNotes = $state<{ fileName: string; note: string }[]>([]);
   let batchRunning = $state(false);
   let batchProgress = $state(0);
   let batchTotal = $state(0);
@@ -877,6 +880,7 @@
     batchCurrentFile = '';
     batchEta = null;
     batchErrors = [];
+    batchWatermarkNotes = [];
     showBatchErrors = false;
     _batchTimes = [];
 
@@ -891,6 +895,13 @@
         if (result.success) {
           assets = assets.map(a => a.assetId === asset.assetId ? { ...a, watermarked: true, filePath: result.outputPath } : a);
           batchSuccessCount++;
+          const notes = [
+            result.lowPsnr ? 'changed more than usual; compare with the original' : null,
+            result.centreOnly ? 'long and narrow; only the centre is marked' : null,
+          ].filter((n): n is string => n !== null);
+          if (notes.length > 0) {
+            batchWatermarkNotes = [...batchWatermarkNotes, { fileName: asset.fileName, note: notes.join('. ') }];
+          }
         } else {
           batchFailCount++;
           batchErrors = [...batchErrors, { fileName: asset.fileName, error: result.message || 'Watermark failed' }];
@@ -2216,6 +2227,19 @@
                 {#if batchCancelled}
                   <span class="block mt-0.5 text-xs opacity-80">Stopped early by request.</span>
                 {/if}
+              </div>
+            {/if}
+
+            {#if batchWatermarkNotes.length > 0}
+              <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light" data-testid="batch-watermark-notes">
+                <p class="font-medium mb-1">
+                  {batchWatermarkNotes.length === 1 ? 'One copy needs' : `${batchWatermarkNotes.length} copies need`} a look before you share {batchWatermarkNotes.length === 1 ? 'it' : 'them'}:
+                </p>
+                <ul class="space-y-0.5 max-h-32 overflow-y-auto">
+                  {#each batchWatermarkNotes as n}
+                    <li class="flex gap-2"><span class="truncate flex-1 text-text-light dark:text-quartz">{n.fileName}</span><span class="flex-shrink-0">{n.note}</span></li>
+                  {/each}
+                </ul>
               </div>
             {/if}
 
