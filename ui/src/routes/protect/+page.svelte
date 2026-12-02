@@ -3560,8 +3560,12 @@
                     {#if watermarkResult}
                       <!-- Success / error feedback -->
                       {#if watermarkResult.success}
+                        <!-- Amber when the copy was kept with a warning (low PSNR, centre-only mark). -->
                         <div
-                          class="mb-3 px-3 py-2 rounded-md bg-malachite/10 border border-malachite/30 text-xs text-malachite-dark dark:text-malachite-light"
+                          class="mb-3 px-3 py-2 rounded-md text-xs {watermarkResult.lowPsnr || watermarkResult.centreOnly
+                            ? 'bg-amber/10 border border-amber/30 text-amber-dark dark:text-amber-light'
+                            : 'bg-malachite/10 border border-malachite/30 text-malachite-dark dark:text-malachite-light'}"
+                          data-testid="watermark-result"
                           role="status"
                           aria-live="polite"
                         >

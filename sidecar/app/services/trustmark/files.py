@@ -73,6 +73,13 @@ class MarkedFile:
     data: bytes
     format: str  # "jpeg" or "png"
     converted: bool  # the copy's format differs from the original's
+    # PSNR in dB of the marked pixels against the upright source pixels,
+    # measured before the copy is encoded: it measures the mark, not the
+    # JPEG re-save. None when the pixels did not change at all.
+    psnr: float | None = None
+    # The mark covers only the centred square (long side over twice the
+    # short side): see codec.centre_only.
+    centre_only: bool = False
 
 
 def embed_file(
@@ -101,6 +108,7 @@ def embed_file(
     alpha = upright.convert("RGBA").getchannel("A") if _has_alpha(upright) else None
 
     marked = codec.embed(upright, data_bits, strength)
+    psnr = codec.psnr(upright, marked)
     if alpha is not None:
         marked.putalpha(alpha)
 
@@ -121,6 +129,8 @@ def embed_file(
         data=buf.getvalue(),
         format=out_format.lower(),
         converted=out_format != ("JPEG" if is_jpeg else source_format),
+        psnr=psnr,
+        centre_only=codec.centre_only(*marked.size),
     )
 
 

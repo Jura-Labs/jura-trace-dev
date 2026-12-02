@@ -453,6 +453,15 @@ pub struct TrustmarkEmbedResult {
     pub format: String,
     /// The copy's format differs from the original's.
     pub converted: bool,
+    /// PSNR of the marked pixels against the source, in dB, measured before
+    /// the copy is encoded. `None` when the pixels did not change, or from a
+    /// sidecar that does not report it.
+    #[serde(default)]
+    pub psnr: Option<f64>,
+    /// One side is more than twice the other, so only the centred square
+    /// carries the mark.
+    #[serde(default, alias = "centre_only")]
+    pub centre_only: bool,
 }
 
 /// TrustMark-Q read result from `POST /forensics/trustmark/read` (B1).

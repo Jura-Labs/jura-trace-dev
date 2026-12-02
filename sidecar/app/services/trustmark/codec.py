@@ -84,9 +84,19 @@ def _session(name: str, directory: Path | None = None):
         return _sessions[key]
 
 
+def centre_only(width: int, height: int) -> bool:
+    """
+    True when one side is more than twice the other. The model then sees
+    only the centred square (step 1), so the mark sits in that square and
+    cropping it away removes the mark. Exactly 2:1 still marks the whole
+    picture.
+    """
+    return height > width * 2 or width > height * 2
+
+
 def _crop_box(width: int, height: int) -> tuple[int, int, int, int]:
     """(left, top, right, bottom) of the region the model sees."""
-    if height > width * 2 or width > height * 2:
+    if centre_only(width, height):
         m = min(width, height)
         offset = (max(width, height) - m) // 2
         if height > width:
@@ -178,6 +188,22 @@ def embed(
     return Image.fromarray(
         np.clip(np.rint(marked * 255.0), 0, 255).astype(np.uint8), mode="RGB"
     )
+
+
+def psnr(original: Image.Image, marked: Image.Image) -> float | None:
+    """
+    Peak signal to noise ratio of ``marked`` against ``original`` in dB,
+    over the RGB channels with a peak of 255. ``None`` when the two are
+    identical (no finite value) or differ in size.
+    """
+    a = np.asarray(_to_rgb(original), dtype=np.float64)
+    b = np.asarray(_to_rgb(marked), dtype=np.float64)
+    if a.shape != b.shape:
+        return None
+    mse = float(np.mean((a - b) ** 2))
+    if mse == 0.0:
+        return None
+    return float(10.0 * np.log10(255.0**2 / mse))
 
 
 def raw_bits(img: Image.Image, directory: Path | None = None) -> str:

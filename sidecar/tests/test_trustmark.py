@@ -118,6 +118,35 @@ class TestPacket:
             payload.decode_packet("01" * 10)
 
 
+class TestGeometryAndPsnr:
+    @pytest.mark.parametrize(
+        "size,expected",
+        [
+            ((300, 300), False),
+            ((600, 300), False),  # exactly 2:1 marks the whole picture
+            ((300, 600), False),
+            ((601, 300), True),
+            ((300, 601), True),
+            ((900, 300), True),
+        ],
+    )
+    def test_centre_only_above_two_to_one(self, size, expected):
+        assert codec.centre_only(*size) is expected
+        assert (codec._crop_box(*size) != (0, 0, *size)) is expected
+
+    def test_psnr_of_identical_pixels_is_none(self):
+        img = Image.new("RGB", (8, 8), (10, 20, 30))
+        assert codec.psnr(img, img.copy()) is None
+
+    def test_psnr_of_a_known_difference(self):
+        a = Image.new("RGB", (8, 8), (100, 100, 100))
+        b = Image.new("RGB", (8, 8), (101, 101, 101))  # MSE 1
+        assert codec.psnr(a, b) == pytest.approx(48.1308, abs=1e-3)
+
+    def test_psnr_of_different_sizes_is_none(self):
+        assert codec.psnr(Image.new("RGB", (8, 8)), Image.new("RGB", (8, 9))) is None
+
+
 # ── Images (weights needed) ─────────────────────────────────────────────────
 
 if os.environ.get("JURA_REQUIRE_TRUSTMARK_MODELS") == "1":
@@ -226,6 +255,8 @@ class TestEndpoints:
         )
         assert r.status_code == 200, r.text
         assert r.json()["format"] == "png" and r.json()["converted"] is False
+        assert r.json()["psnr"] > 30
+        assert _get(r.json(), "centre_only", "centreOnly") is False
         marked = base64.b64decode(_get(r.json(), "image_base64", "imageBase64"))
         r = client.post(
             "/forensics/trustmark/read",
@@ -343,6 +374,24 @@ class TestFiles:
         assert out.mode == "RGBA"
         assert np.array_equal(np.asarray(out.getchannel("A")), np.asarray(alpha))
         assert files.read_file(marked.data).candidate.data == ID
+
+    def test_psnr_is_reported_for_the_mark(self):
+        marked = self._files.embed_file(_file_bytes(_big(), "PNG"), ID)
+        assert marked.psnr is not None and 30 < marked.psnr < 70
+        assert marked.centre_only is False
+
+    def test_a_wide_picture_carries_the_mark_only_in_its_centre(self):
+        files = self._files
+        img = _load_make_fixtures().synthetic(900, 300, 4)
+        marked = files.embed_file(_file_bytes(img, "PNG"), ID)
+        assert marked.centre_only is True
+        assert files.read_file(marked.data).candidate.data == ID
+        out = Image.open(io.BytesIO(marked.data)).convert("RGB")
+        # The centred square holds the mark; an end square does not.
+        centre = out.crop((300, 0, 600, 300))
+        end = out.crop((0, 0, 300, 300))
+        assert codec.read(centre).candidate.data == ID
+        assert codec.read(end).candidate is None
 
     def test_other_formats_become_png_and_say_so(self):
         files = self._files

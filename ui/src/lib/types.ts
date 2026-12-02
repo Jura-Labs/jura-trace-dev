@@ -1406,7 +1406,14 @@ export interface WatermarkEmbedResult {
   markId: string;
   /** The copy is PNG while the original was another format. */
   formatChanged: boolean;
+  /** PSNR of the marked copy against the source, in dB; null when not reported. */
+  psnr: number | null;
+  /** The watermark changed the picture more than usual (PSNR under 38 dB). */
+  lowPsnr: boolean;
+  /** Long, narrow picture: only its centred square carries the mark. */
+  centreOnly: boolean;
   success: boolean;
+  /** "Watermark added." followed by any warnings, ready to show. */
   message: string;
 }
 

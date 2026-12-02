@@ -156,6 +156,18 @@ Invisible watermarks, groundwork (still switched off in the app):
 - Marking is chosen file by file: each panel asks you to confirm that the
   picture does not need to stay untraceable to you or to a source, and
   batch marking works on selected files only.
+- After marking, the copy's PSNR against the original is measured. Under
+  38 dB the copy is still kept, and Protect says the watermark changed the
+  picture more than usual and asks you to compare the two before sharing.
+- A picture more than twice as long as it is wide carries the mark only in
+  its centred square, as in Adobe's reference. Protect now says so, and
+  that cropping the centre away removes it.
+- The watermark panel no longer lists screenshots among what the mark
+  survived, until our own harsher screenshot test passes.
+- The third-party notices now carry Adobe's TrustMark licence as
+  published, the SHA-256 of the two weight files and the maintainer's
+  confirmation that the weights are MIT. A test keeps Adobe's `bchecc.py`
+  and the `trustmark` Python package out of the Analysis Engine.
 
 Saying how a file was made:
 
