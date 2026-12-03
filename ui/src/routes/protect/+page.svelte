@@ -2506,7 +2506,7 @@
                     </button>
                   {/if}
                   {#if confirmDeleteId === asset.assetId}
-                    <Button variant="danger" onclick={() => handleDelete(asset.assetId)} aria-label="Confirm removing {asset.fileName} from the library">
+                    <Button variant="danger" size="sm" onclick={() => handleDelete(asset.assetId)} aria-label="Confirm removing {asset.fileName} from the library">
                       Confirm
                     </Button>
                     <button
@@ -2518,7 +2518,7 @@
                       Cancel
                     </button>
                   {:else}
-                    <Button variant="danger" onclick={() => { confirmDeleteId = asset.assetId; }} aria-label="Remove {asset.fileName} from library">
+                    <Button variant="danger" size="sm" onclick={() => { confirmDeleteId = asset.assetId; }} aria-label="Remove {asset.fileName} from library">
                       Remove
                     </Button>
                   {/if}
@@ -3063,9 +3063,7 @@
                   </span>
                 {/if}
                 <span
-                  class="text-xs px-2 py-0.5 rounded {asset.c2paSigned
-                    ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light'
-                    : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light'}"
+                  class="text-xs px-2 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light"
                 >
                   {asset.c2paSigned ? 'Signed' : 'Unsigned'}
                 </span>
@@ -3073,7 +3071,7 @@
                      watermarked" badge: most files are never marked, and a
                      missing mark says nothing about a file. -->
                 {#if asset.watermarked}
-                <span class="text-xs px-2 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light">
+                <span class="text-xs px-2 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light">
                   Watermarked
                 </span>
                 {/if}

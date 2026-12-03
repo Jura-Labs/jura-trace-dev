@@ -7,6 +7,8 @@
     secondary  other actions
     quiet      low-emphasis actions, text only
     danger     actions that delete or cannot be undone (red outline)
+  size="sm" is for dense rows of small actions (grid cards): 28px high,
+  still above the WCAG 2.2 AA 24px target minimum.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -16,6 +18,7 @@
 
   let {
     variant = 'secondary',
+    size = 'md',
     href = undefined,
     target = undefined,
     rel = undefined,
@@ -25,6 +28,7 @@
     ...rest
   }: {
     variant?: Variant;
+    size?: 'md' | 'sm';
     href?: string;
     /** For links only, e.g. target="_blank" with rel="noopener noreferrer". */
     target?: string;
@@ -35,7 +39,7 @@
   } & Omit<HTMLButtonAttributes, 'type' | 'class' | 'children'> = $props();
 
   const base =
-    'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded text-sm font-medium ' +
+    'inline-flex items-center justify-center gap-2 rounded font-medium ' +
     'transition-colors motion-reduce:transition-none ' +
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 ' +
     'focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian ' +
@@ -52,7 +56,9 @@
       'hover:bg-cinnabar/10 dark:hover:bg-cinnabar/15',
   };
 
-  const cls = $derived(`${base} ${variants[variant]} ${extra}`.trim());
+  const sizes = { md: 'min-h-[44px] px-4 text-sm', sm: 'min-h-[28px] px-2 py-1 text-xs' };
+
+  const cls = $derived(`${base} ${sizes[size]} ${variants[variant]} ${extra}`.trim());
 </script>
 
 {#if href}
