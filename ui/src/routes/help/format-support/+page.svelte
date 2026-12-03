@@ -25,7 +25,7 @@
       protect:
         'Content Credentials, perceptual fingerprint, full metadata',
       verify:
-        'Full forensic stack. Standard mode: EXIF anomaly, Content Credentials, ELA, AI detection (GBM v4 + UnivFD v10onnx) and CLIP. Deep mode adds noise analysis, copy-move, JPEG Ghost, segmented ELA and colour temperature.',
+        'All image checks. Quick mode: camera metadata, Content Credentials, ELA, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, JPEG ghost, regional ELA and colour temperature.',
       coverage: 'full',
     },
     {
@@ -52,7 +52,7 @@
       formats: 'PDF',
       protect: 'Not supported. Jura Trace does not sign or watermark PDF files.',
       verify:
-        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document Mode on the How Analysis Works page).",
+        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
       coverage: 'provenance-only',
       note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
     },
@@ -85,7 +85,7 @@
       family: 'Office and text documents',
       formats: 'DOCX, DOC, ODT, RTF, EPUB, TXT, CSV, spreadsheets and presentations',
       protect: 'Not supported',
-      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What This Does Not Prove on the How Analysis Works page).',
+      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What this does not prove on the How analysis works page).',
       coverage: 'none',
     },
     {
@@ -141,13 +141,11 @@
       id="format-support-heading"
       class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Format Support
+            Format support
     </h1>
     <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace is honest about what it can and cannot meaningfully
-      analyse. The grid below describes this release, drawn from the
-      28 April 2026 audit that compared marketed format support against what
-      the pipeline actually does, and checked against the current code. If
+      This page lists the files Jura Trace can check, what each type gets, and
+      what it refuses. If
       your file type isn&rsquo;t listed under supported formats, the app
       refuses it rather than giving a score with no analysis behind it. The
       Protect file picker signs JPEG, PNG, TIFF and WebP only.
@@ -208,10 +206,9 @@
       Not supported in this release
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-4">
-      These formats are left out of the app&rsquo;s file pickers because they
-      have no working detector path in this release. We would rather refuse the file than
-      return a 0.50 trust score with no underlying signal. User-testing on
-      28 April 2026 confirmed this is the more honest design.
+      These formats are left out of the file pickers because no check works on
+      them yet. We would rather refuse a file than give it a 50% score with
+      nothing behind it.
     </p>
     <div class="overflow-x-auto -mx-4 sm:mx-0">
       <table class="w-full text-sm border-collapse">
@@ -259,8 +256,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-3">
       A trust score that does not reflect a working detector is a worse
       outcome than no score at all. For example, a DOCX file dropped onto
-      the pipeline previously returned 0.50 trust with zero underlying
-      analysis. Users interpreted that as &ldquo;clean&rdquo; when
+      the pipeline once returned a 50% score with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
       the system had not actually checked anything. The same principle
       applies to audio and video: the existing models trained on
       narrow corpora cannot defensibly assess voice notes or video clips

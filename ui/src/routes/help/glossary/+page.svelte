@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
 
   // Letters that have at least one entry — used to render the jump bar.
-  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'W']);
+  const activeLetters = new Set(['A', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W']);
 
   // All 26 letters rendered in the bar; inactive ones are dimmed and non-interactive.
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -57,7 +57,7 @@
               inline-flex items-center justify-center w-7 h-7 rounded
               text-sm font-medium
               text-flint-dark dark:text-flint-light
-              hover:text-lapis dark:hover:text-lapis dark:text-lapis-light
+              hover:text-lapis dark:hover:text-lapis-light
               hover:bg-lapis/5 dark:hover:bg-lapis/10
               motion-safe:transition-colors motion-safe:duration-150
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
@@ -66,11 +66,14 @@
             aria-label="Jump to letter {letter}"
           >{letter}</button>
         {:else}
-          <span
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
             class="inline-flex items-center justify-center w-7 h-7 rounded text-sm
-                   text-flint-dark dark:text-flint-light select-none cursor-default"
-            aria-hidden="true"
-          >{letter}</span>
+                   text-flint-dark dark:text-flint-light opacity-40 select-none cursor-default"
+            aria-label="Letter {letter}, no entries"
+          >{letter}</button>
         {/if}
       </li>
     {/each}
@@ -84,10 +87,26 @@
   <section aria-labelledby="letter-A">
     <h2
       id="letter-A"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >A</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
+
+      <div>
+        <dt
+          id="term-sidecar"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Analysis Engine</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          The forensic analysis service that runs alongside the Jura Trace desktop
+          application on a local loopback port chosen at startup. It runs the heavy
+          checks: error level analysis, noise analysis, the copy-move check, the AI
+          classifier and AI image comparison, JPEG ghost, regional ELA and colour
+          temperature, plus the on-demand tools (neighbouring pixels, shadow consistency,
+          splice boundary). Jura Trace still opens when the Analysis Engine is not
+          running, but forensic checks are skipped and the result is usually Inconclusive.
+        </dd>
+      </div>
 
       <div>
         <dt
@@ -106,7 +125,7 @@
         <dt
           id="term-api-key"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >API Key</dt>
+        >API key</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A key that lets a script or the <code class="font-mono text-xs">jura</code> command
           line use the local
@@ -120,14 +139,12 @@
         <dt
           id="term-authentic"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Authentic <span class="font-normal muted-help">(Verdict)</span></dt>
+        >Authentic <span class="font-normal muted-help">(AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Two related uses. The badge shown beside a High Trust result (a score of 70%
-          or more, with at least one positive sign of authenticity). Also the AI
-          detection ensemble's own verdict when its score falls below the synthetic
-          threshold. Neither guarantees the content is unmanipulated. It means
-          automated analysis found no evidence of manipulation within the limits of
-          current detection methods.
+          The AI check's own reading when its score falls below its authentic threshold.
+          It is not the headline result, and it does not mean the content is genuine. It
+          means the AI check found no strong signs of AI generation, within the limits of
+          current methods.
         </dd>
       </div>
 
@@ -138,7 +155,7 @@
   <section aria-labelledby="letter-C">
     <h2
       id="letter-C"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >C</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -154,6 +171,22 @@
           and major camera manufacturers. C2PA manifests record who created or edited a
           file, when, and with what tools. Jura Trace can both sign assets with new C2PA
           provenance manifests and verify the integrity of existing manifests.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-certificate-authority"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Certificate authority</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          An organisation that issues the certificates used to sign Content Credentials, and so
+          vouches for the signer's name. In
+          <a href="#term-local-signing" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Local Signing</a>
+          the certificate authority is made on your own computer, so it vouches only for
+          that install. Signers whose certificate authority is on the
+          <a href="#term-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">trust list</a>
+          are shown as trusted.
         </dd>
       </div>
 
@@ -187,7 +220,7 @@
         <dt
           id="term-c2pa-provenance"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >C2PA Provenance Manifest</dt>
+        >C2PA provenance manifest</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The cryptographic provenance metadata embedded in a file under the open
           <a
@@ -197,15 +230,43 @@
             class="text-lapis dark:text-lapis-light underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >C2PA (Coalition for Content Provenance and Authenticity)</a>
           standard. A C2PA provenance manifest contains information about the creator,
-          creation date, editing tools, and any subsequent modifications. Each layer of
-          editing leaves a verifiable deposit in the file's provenance chain, a
-          geological record of the content's history. Jura Trace signs with a C2PA
+          creation date, editing tools, and any subsequent modifications. Each
+          edit by a C2PA-aware tool adds a signed entry to the file's history. Jura Trace signs with a C2PA
           provenance manifest and verifies manifests from other signers including Adobe,
           BBC, Canon, Leica, Microsoft, and Nikon.
           <span class="block mt-2 text-xs muted-help">
-            See also: <em>Content Credentials</em>, Adobe's branded term for the same
-            underlying C2PA standard. The two terms refer to the same technology.
+            See also:
+            <a href="#term-content-credentials" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Content Credentials</a>,
+            the name Jura Trace uses for the same record.
           </span>
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-conformant-signing"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Conformant Signing</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          Signing with a certificate from a certificate authority on the C2PA trust list, so
+          other tools show the signer as trusted. It is planned for a later release and is
+          not available yet. See
+          <a href="/help/bedrock-signing" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Signing modes</a>.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-content-credentials"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Content Credentials</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          A signed record inside a file, made under the open C2PA standard. It says who
+          signed the file, when, and what they declared about how it was made or changed.
+          If the file changes after signing, the check fails. Jura Trace reads Content
+          Credentials when you check a file, and adds them to a copy of your file on the
+          Protect page. Many platforms remove them on upload, so a missing record says
+          nothing about the file.
         </dd>
       </div>
 
@@ -213,7 +274,7 @@
         <dt
           id="term-copy-move"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Copy-Move Detection</dt>
+        >Copy-move detection</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A forensic technique that searches for duplicated regions within a single image.
           Clone-stamp tools and copy-paste manipulation leave regions that are identical
@@ -229,7 +290,7 @@
   <section aria-labelledby="letter-D">
     <h2
       id="letter-D"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >D</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -238,12 +299,12 @@
         <dt
           id="term-deep-mode"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Deep Mode</dt>
+        >Deep mode</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          An investigation mode that runs every automatic detector: Standard mode plus
+          The check depth that runs every automatic detector: Quick mode plus
           noise analysis, copy-move detection, JPEG Ghost and the regional detectors
           (segmented ELA and colour temperature). JPEG Ghost and segmented ELA run on JPEG
-          files only. More thorough than Standard mode. Typical analysis time: 30 to 60
+          files only. More thorough than Quick mode. Typical analysis time: 30 to 60
           seconds depending on file size.
         </dd>
       </div>
@@ -256,9 +317,9 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           Synthetic or manipulated media created using artificial intelligence. The term
           originally referred to face-swapped video but now broadly covers AI-generated
-          images, video, and audio. Jura Trace's AI detection ensemble combines the GBM v4
-          classifier with the UnivFD v10onnx probe to produce a continuous score from 0
-          to 1. The AI check runs on still images only.
+          images, video, and audio. Jura Trace's AI check combines two trained models (see
+          <a href="#term-gbm" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">GBM</a>)
+          into one score from 0 to 1. The AI check runs on still images only.
         </dd>
       </div>
 
@@ -282,7 +343,7 @@
   <section aria-labelledby="letter-E">
     <h2
       id="letter-E"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >E</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -323,7 +384,7 @@
   <section aria-labelledby="letter-F">
     <h2
       id="letter-F"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >F</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -336,7 +397,7 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A compact numerical representation of an image's visual content, computed using
           perceptual hashing. See
-          <a href="#term-perceptual-hash" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Perceptual Hash</a>.
+          <a href="#term-perceptual-hash" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Perceptual hash</a>.
           Jura Trace stores three fingerprint variants (aHash, dHash, pHash) per asset to
           support robust near-duplicate matching even after an asset has been resized,
           compressed, or lightly edited.
@@ -350,7 +411,7 @@
   <section aria-labelledby="letter-G">
     <h2
       id="letter-G"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >G</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -380,7 +441,7 @@
   <section aria-labelledby="letter-I">
     <h2
       id="letter-I"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >I</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -389,12 +450,12 @@
         <dt
           id="term-inconclusive"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Inconclusive <span class="font-normal muted-help">(Verdict)</span></dt>
+        >Inconclusive <span class="font-normal muted-help">(result and AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Two separate things. As a result headline, Inconclusive (badge: Insufficient
-          signal) means the main checks could not run: neither ELA nor AI detection ran
-          on the image, for example because the analysis engine was not available, so
-          the score says little. As the AI detection ensemble's own verdict, inconclusive
+          Two separate things. As a result headline, Inconclusive means the main checks
+          could not run: neither ELA nor the AI check ran on the image, for example
+          because the Analysis Engine was not available, so the score says little. As the
+          AI check's own reading, inconclusive
           means its score fell between the authentic and synthetic thresholds. That caps
           the trust score at 55% and the result cannot be High Trust. Neither means
           manipulation is suspected.
@@ -424,7 +485,7 @@
   <section aria-labelledby="letter-J">
     <h2
       id="letter-J"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >J</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -439,7 +500,7 @@
           <code class="font-mono text-xs">jura verify</code> checks files, folders or a web
           address, <code class="font-mono text-xs">jura sign</code> adds Content Credentials,
           and <code class="font-mono text-xs">jura auth</code> stores an
-          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API Key</a>.
+          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API key</a>.
           It talks to the local
           <a href="#term-rest-api" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">REST API</a>,
           and its exit codes are designed for scripts.
@@ -450,7 +511,7 @@
         <dt
           id="term-jpeg-ghost"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >JPEG Ghost</dt>
+        >JPEG ghost</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A forensic technique that detects double JPEG compression. When a region from one
           JPEG is pasted into another and the combined image is re-saved, the spliced region
@@ -469,7 +530,7 @@
   <section aria-labelledby="letter-L">
     <h2
       id="letter-L"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >L</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -484,8 +545,22 @@
           immediate neighbours as a binary string. Natural photographs have characteristic
           LBP distributions; AI-generated images often produce measurably different ones.
           LBP block variance is one of the three highest-weighted features in Jura Trace's
-          GBM classifier. LBP drift is also used as a temporal consistency signal in video
-          deepfake analysis; that detector is not available in this release.
+          GBM classifier.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-local-signing"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Local Signing <span class="font-normal muted-help">(formerly Sovereign mode)</span></dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          How Jura Trace signs files today. On first use it makes its own certificate
+          authority on your computer and signs with it, with no account and no outside
+          service. The signer name is the one you set, and nobody else has checked it. Other
+          tools show the signer as untrusted, because the certificate is not on the C2PA
+          trust list. The file and its record are still fine. See
+          <a href="/help/bedrock-signing" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Signing modes</a>.
         </dd>
       </div>
 
@@ -496,7 +571,7 @@
   <section aria-labelledby="letter-M">
     <h2
       id="letter-M"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >M</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -523,7 +598,7 @@
   <section aria-labelledby="letter-N">
     <h2
       id="letter-N"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >N</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -532,11 +607,11 @@
         <dt
           id="term-network-modes"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Network Modes <span class="font-normal muted-help">(Standard and Enhanced)</span></dt>
+        >Network modes <span class="font-normal muted-help">(Standard and Enhanced)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The setting in Settings, Network Access that controls the connections Jura
-          Trace makes on its own. Enhanced, the default, allows the automatic update
-          check and the weather lookup. Standard turns both off. In either mode,
+          The setting in Settings, Network Access. Enhanced, the default, allows the
+          automatic update check, weather lookup, scheduled Watched Locations checks and
+          reverse image search. Standard turns these off. In either mode,
           checking for updates by hand and verifying a web address still connect out,
           and in Standard mode signing adds a trusted timestamp only if you choose it.
           Analysis itself always runs on your computer.
@@ -547,7 +622,7 @@
         <dt
           id="term-noise-analysis"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Noise Analysis</dt>
+        >Noise analysis</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           Examination of the random grain pattern in an image, produced by a camera's image
           sensor. Natural photographs have a consistent, spatially uniform noise signature.
@@ -569,7 +644,7 @@
           NPR patterns: spatial correlations that AI generation tends to disrupt. Jura Trace
           computes horizontal/vertical correlation, differential variance ratio, and
           high-frequency energy ratio to produce a single NPR anomaly score. An on-demand
-          investigation tool in Expert View; it does not contribute to the trust score.
+          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -580,16 +655,30 @@
   <section aria-labelledby="letter-P">
     <h2
       id="letter-P"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >P</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
         <dt
+          id="term-pdf-analysis"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >PDF analysis</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          How Jura Trace checks a PDF. It reads the file's structure and recorded history
+          (the software that made it, whether it was saved more than once, signature fields,
+          redaction marks) and its Content Credentials, if it has any. The image checks do
+          not run, a PDF gets no score, and Jura Trace never changes the file. See
+          <a href="/help/verify#document-analysis" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Checking a file</a>.
+        </dd>
+      </div>
+
+      <div>
+        <dt
           id="term-perceptual-hash"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Perceptual Hash <span class="font-normal muted-help">(pHash)</span></dt>
+        >Perceptual hash <span class="font-normal muted-help">(pHash)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A fingerprinting technique that creates a compact numerical representation of an
           image's visual content. Unlike cryptographic hashes (where a single changed pixel
@@ -608,10 +697,35 @@
         >Provenance</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The documented history of a piece of content: who created it, how it has been
-          modified, and where it has been. Provenance is the bedrock of trust in digital
-          media. C2PA provenance manifests are the primary provenance mechanism in Jura Trace,
-          providing a tamper-evident chain from original capture through every subsequent
-          edit.
+          modified, and where it has been. In Jura Trace, provenance comes mainly from C2PA
+          records, which show changes made in tools that write them.
+        </dd>
+      </div>
+
+    </dl>
+  </section>
+
+  <!-- ══════════ Q ══════════ -->
+  <section aria-labelledby="letter-Q">
+    <h2
+      id="letter-Q"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
+    >Q</h2>
+    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
+    <dl class="space-y-5">
+
+      <div>
+        <dt
+          id="term-quick-mode"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Quick mode</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          The default check depth. Runs the camera metadata check, Content Credentials,
+          error level analysis (JPEG only), the AI classifier and AI image comparison.
+          Typically completes in about 15 seconds. Use Deep mode to add noise analysis,
+          the copy-move check, JPEG ghost and the regional detectors when investigating
+          possible composite images. Not to be confused with Standard network mode (see
+          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network modes</a>).
         </dd>
       </div>
 
@@ -622,10 +736,23 @@
   <section aria-labelledby="letter-R">
     <h2
       id="letter-R"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >R</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
+
+      <div>
+        <dt
+          id="term-reverse-image-search"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        >Reverse image search</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          Looks for other web pages that show the image you are checking, using Google Cloud
+          Vision with your own API key. It works only in Enhanced network mode, and Jura
+          Trace asks before each search. The image itself is sent to Google. Set it up in
+          Settings, Reverse image search.
+        </dd>
+      </div>
 
       <div>
         <dt
@@ -637,7 +764,7 @@
           <code class="font-mono text-xs">127.0.0.1:8300</code>, used by the
           <a href="#term-jura-cli" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light"><code class="font-mono text-xs">jura</code> command line</a>
           and by your own scripts. It uses the same analysis as the app, needs an
-          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API Key</a>,
+          <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API key</a>,
           and is not reachable from other machines by default.
           <code class="font-mono text-xs">jura-trace-api</code> runs it without the app
           window.
@@ -665,7 +792,7 @@
   <section aria-labelledby="letter-S">
     <h2
       id="letter-S"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >S</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -689,32 +816,14 @@
         <dt
           id="term-shadow-consistency"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Shadow Consistency</dt>
+        >Shadow consistency</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A forensic technique that analyses light direction across different image regions
           using gradient-weighted calculations. In a genuine photograph, shadows and
           highlights point toward the same light source throughout the frame. Composited
           images often contain elements from different source photographs, so shadows in
           different regions can point in conflicting directions. An on-demand
-          investigation tool in Expert View; it does not contribute to the trust score.
-        </dd>
-      </div>
-
-      <div>
-        <dt
-          id="term-sidecar"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Analysis Engine</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The forensic analysis service that runs alongside the Jura Trace desktop
-          application on a local loopback port chosen at startup. Handles computationally
-          intensive forensic analysis: ELA, noise, copy-move, deepfake detection
-          (GBM v4 + UnivFD v10onnx ensemble), CLIP classification, JPEG Ghost, segmented
-          ELA, and colour temperature, plus the on-demand investigation tools
-          (NPR, shadow consistency, splice boundary) available in Expert View. Video
-          deepfake and audio analysis are not available in this release. Jura Trace
-          operates normally when the Analysis Engine is not running; forensic analysis
-          results are simply omitted from the report.
+          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -722,30 +831,14 @@
         <dt
           id="term-splice-boundary"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Splice Boundary</dt>
+        >Splice boundary</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A forensic technique that examines edges within an image for three distinct
           manipulation signals: JPEG compression grid discontinuities, noise level changes
           at boundaries, and feathering artefacts consistent with soft-selection pasting.
           Genuine photographs show smooth, continuous edge characteristics; spliced images
           often have abrupt transitions in one or more of these signals. An on-demand
-          investigation tool in Expert View; it does not contribute to the trust score.
-        </dd>
-      </div>
-
-      <div>
-        <dt
-          id="term-standard-mode"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Standard Mode</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The default investigation mode. Runs EXIF anomaly analysis, C2PA manifest
-          verification, whole-image ELA (JPEG only), the AI detection ensemble and CLIP
-          Detection. Typically completes in about 15 seconds. Use Deep mode to add noise
-          analysis, copy-move detection, JPEG Ghost and the regional detectors when
-          investigating possible composite images. Not to be confused with Standard
-          network mode (see
-          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network Modes</a>).
+          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -753,9 +846,9 @@
         <dt
           id="term-synthetic"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Synthetic <span class="font-normal muted-help">(Verdict)</span></dt>
+        >Synthetic <span class="font-normal muted-help">(AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The AI detection ensemble's own verdict when its score is above the synthetic
+          The AI check's own reading when its score is above the synthetic
           threshold. It caps the trust score at 25%, 35% or 45% depending on confidence,
           and the result cannot be High Trust. It suggests the image was made or heavily
           altered by AI. It does not identify the specific tool used, and it is a
@@ -770,32 +863,16 @@
   <section aria-labelledby="letter-T">
     <h2
       id="letter-T"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >T</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
         <dt
-          id="term-temporal-consistency"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Temporal Consistency</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          In video deepfake analysis, a measure of how forensic signals change between
-          frames over time. Genuine video has consistent noise patterns, spectral
-          characteristics, and LBP texture distributions across frames. Deepfake video
-          (where frames are synthesised independently) often shows frame-to-frame drift in
-          these signals. Jura Trace's intended implementation computes temporal consistency
-          from three drift metrics: noise drift, spectral drift, and LBP drift. Video
-          deepfake analysis is not available in this release.
-        </dd>
-      </div>
-
-      <div>
-        <dt
           id="term-trust-list"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Trust List</dt>
+        >Trust list</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A list of certificate authorities whose certificates are accepted as proof of
           a legitimate Content Credentials signer, kept by the C2PA. Jura Trace ships a
@@ -803,7 +880,7 @@
           <a href="#term-interim-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Interim Trust List</a>,
           and checks signers against them on your computer. The credentials panel says
           when the list was fetched, so a signer added after that date shows as not
-          trusted. Certificates made by Jura Trace in Sovereign mode are not on the
+          trusted. Certificates made by Jura Trace in Local Signing are not on the
           trust list.
         </dd>
       </div>
@@ -812,7 +889,7 @@
         <dt
           id="term-trust-score"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Trust Score</dt>
+        >Trust score</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A percentage from 0% to 100% indicating how strongly the combined forensic
           signals support authentic content. It is built from forensic signal analysis
@@ -842,7 +919,7 @@
           Jura Trace uses its Q variant to hide a random 61-bit ID in a picture and to read
           it back. Anyone with the open TrustMark reader can read the ID; the ID itself says
           nothing about who added it. See
-          <a href="#term-watermark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Watermark (Invisible)</a>.
+          <a href="#term-watermark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Watermark (invisible)</a>.
         </dd>
       </div>
 
@@ -853,7 +930,7 @@
   <section aria-labelledby="letter-V">
     <h2
       id="letter-V"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >V</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -864,19 +941,18 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Verdict</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Two things in Jura Trace. The overall result, shown as a headline and a badge:
-          High Trust (badge
-          <a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Authentic</a>,
-          70% and above), Uncertain (badge Review, 40% to 69%), Low Trust (badge
-          Suspicious, below 40%) or
+          Two things in Jura Trace. The overall result is shown as a headline with the
+          result name and a plain next step: High Trust (70% and above), Uncertain (40% to
+          69%), Low Trust (below 40%) or
           <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>
-          (badge Insufficient signal, when the main checks did not run). A high score
+          (when the main checks did not run). A high score
           is shown as Uncertain when nothing positive supports authenticity, when the
           file's own Content Credentials fail, or when the AI verdict is inconclusive
-          or synthetic, and the result says why. Separately, the AI verdict (Authentic,
+          or synthetic, and the result says why. Separately, the AI check gives its own
+          reading (<a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Authentic</a>,
           Inconclusive or
           <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>)
-          comes from the AI detection ensemble alone and feeds into the overall result.
+          which feeds into the overall result.
           Consider both together.
         </dd>
       </div>
@@ -885,12 +961,12 @@
         <dt
           id="term-verification-record"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Verification Record</dt>
+        >Verification record</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A signed record of the checks run on a file, saved as a ZIP from the Verify page
           (since v1.2.0). The HOW-TO-CHECK.txt file inside explains how anyone can confirm
           with OpenSSL, without Jura Trace, that it has not been altered. It is signed in
-          Sovereign mode with a key made on your computer, so it shows the record is
+          Local Signing with a key made on your computer, so it shows the record is
           unchanged, not who made it.
         </dd>
       </div>
@@ -902,7 +978,7 @@
   <section aria-labelledby="letter-W">
     <h2
       id="letter-W"
-      class="text-xs section-label uppercase tracking-widest mb-4 scroll-mt-16"
+      class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >W</h2>
     <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
@@ -911,7 +987,7 @@
         <dt
           id="term-watermark"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Watermark (Invisible)</dt>
+        >Watermark (invisible)</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A random ID hidden in the pixels of a picture, added on the Protect page with the
           open <a href="#term-trustmark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">TrustMark</a>
@@ -942,14 +1018,14 @@
         <dt
           id="term-weather-context"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Weather Context</dt>
+        >Weather context</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           An optional manual corroboration lookup available on the Verify page when an
           image carries both GPS coordinates and a capture timestamp in its EXIF data.
           Retrieves historical weather conditions (temperature, precipitation, cloud cover)
           for the image's GPS location and date from the Open-Meteo public archive. The
           lookup requires Enhanced network mode (the default, see
-          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network Modes</a>) and makes a
+          <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network modes</a>) and makes a
           single outbound request to the Open-Meteo API. Weather Context is informational
           only: it does not contribute to the trust score. Use it to cross-reference
           whether the conditions visible in the image are consistent with the historical
@@ -965,8 +1041,10 @@
 <!-- Footer -->
 <div class="earth-line mt-10 mb-6" role="separator" aria-hidden="true"></div>
 <p class="text-xs muted-help leading-relaxed">
-  Jura Trace processes all analysis on-device. No content, metadata, or fingerprints are
-  transmitted to external services. See
-  <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">How Analysis Works</a>
+  Jura Trace analyses files on this computer. Reverse image search, weather lookup and URL
+  checks connect out only when you ask; see
+  <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network modes</a>.
+  See
+  <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">How analysis works</a>
   for a full account of each detector's methodology and known limitations.
 </p>

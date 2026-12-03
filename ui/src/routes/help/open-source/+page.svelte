@@ -24,7 +24,7 @@
         ['openssl / openssl-sys', 'Apache-2.0', 'TLS and signing chain'],
         ['rusqlite (SQLite)', 'MIT (SQLite: public domain)', 'Local database'],
         ['image, image_hasher, reqwest, serde, tokio, axum', 'MIT OR Apache-2.0', 'Core utilities'],
-        ['MPL-2.0 crates (cssparser, selectors, webpki roots, …)', 'MPL-2.0', 'Used unmodified — no source duty'],
+        ['MPL-2.0 crates (cssparser, selectors, webpki roots, …)', 'MPL-2.0', 'Used unmodified, so no source duty'],
       ],
     },
     {
@@ -55,7 +55,7 @@
       title: 'ML models and data',
       blurb: 'Detection model weights and the methods they build on.',
       items: [
-        ['CLIP ViT-B/32 (OpenCLIP)', 'MIT', 'open_clip; checkpoint laion2b_s34b_b79k — credit LAION'],
+        ['CLIP ViT-B/32 (OpenCLIP)', 'MIT', 'open_clip; checkpoint laion2b_s34b_b79k (credit LAION)'],
         ['BPE vocabulary', 'MIT', 'OpenAI / OpenCLIP'],
         ['UnivFD detection method', 'Cited', 'Ojha, Li & Lee, CVPR 2023'],
         ['Adobe TrustMark: variant Q weights', 'MIT', 'Copyright 2023 Adobe; invisible watermark (hashes and licence text in THIRD-PARTY-LICENSES.txt)'],
@@ -81,7 +81,7 @@
       id="oss-heading"
       class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Open Source Licences
+      Open source licences
     </h1>
     <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
       Jura Trace is free software and is built with open source software. This page
@@ -145,7 +145,7 @@
       id="third-party-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      Bundled Open Source Components
+      Bundled open source components
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6 max-w-2xl">
@@ -184,7 +184,7 @@
       id="texts-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      Full Licence Texts
+      Full licence texts
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl">
       The full text of the MIT, BSD-2-Clause, BSD-3-Clause, ISC, zlib, Apache-2.0,

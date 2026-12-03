@@ -6,12 +6,12 @@
 <!-- ── Page header ────────────────────────────────────────────────── -->
 <header class="mb-8">
   <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Application Settings
+    Application settings
   </h1>
   <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
     The Settings page lets you check service health, choose where your local
-    database is stored, and review licence and version information. Deployment
-    profiles are reserved for a later release and are not surfaced in the v1.0 build.
+    database is stored, set network access and signing, and review licence and version
+    information.
   </p>
 </header>
 
@@ -27,13 +27,13 @@
     <li>
       <a href="#service-status"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. Service Status
+        1. Service status
       </a>
     </li>
     <li>
       <a href="#database"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        2. Database Location
+        2. Database location
       </a>
     </li>
     <li>
@@ -45,7 +45,7 @@
     <li>
       <a href="#setup-wizard"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        4. Setup Wizard
+        4. Setup wizard
       </a>
     </li>
     <li>
@@ -55,21 +55,27 @@
       </a>
     </li>
     <li>
-      <a href="#your-plan"
-         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        6. Your Plan
-      </a>
-    </li>
-    <li>
       <a href="#api-keys"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        7. API keys and the command line
+        6. API keys and the command line
       </a>
     </li>
     <li>
       <a href="#reverse-image-search"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        8. Reverse image search
+        7. Reverse image search
+      </a>
+    </li>
+    <li>
+      <a href="#network-access"
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
+        8. Network access
+      </a>
+    </li>
+    <li>
+      <a href="#signing-mode"
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
+        9. Signing mode
       </a>
     </li>
   </ol>
@@ -80,7 +86,7 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="service-status" class="mb-12" aria-labelledby="heading-service-status">
   <h2 id="heading-service-status" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. Service Status
+    1. Service status
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -93,14 +99,13 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Analysis Services
+        Analysis services
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
         This indicator shows the status of the Analysis Engine, which runs locally on
         the 127.0.0.1 loopback interface. The Analysis Engine provides all 13 forensic
-        detectors — including the 10 automatic detectors and the 3 on-demand investigation
-        tools (NPR, shadow consistency, splice boundary). Video and audio processing are
-        not available in this release.
+        detectors: the 10 automatic detectors and the 3 on-demand investigation
+        tools (neighbouring pixels, shadow consistency, splice boundary).
       </p>
       <div class="overflow-x-auto">
         <table class="w-full text-sm border-collapse">
@@ -161,7 +166,7 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="database" class="mb-12" aria-labelledby="heading-database">
   <h2 id="heading-database" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    2. Database Location
+    2. Database location
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -325,7 +330,7 @@
     <div>
       <dt class="text-sm font-semibold text-text-light dark:text-text-dark">Developer</dt>
       <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed">
-        Juralabs Community Interest Company (UK),
+        Jura Labs CIC (UK),
         <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">juralabs.org</span>
       </dd>
     </div>
@@ -355,9 +360,9 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mt-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Local-first by design.</strong>
-      Jura Trace does not collect usage data, send telemetry, or connect to any cloud
-      service. Every operation (protect, verify, analyse, store) runs entirely on your
-      device. Your content and your audit trail remain yours.
+      Jura Trace sends no telemetry or usage data. Analysis runs on this computer. The few
+      optional connections are listed under
+      <a href="#network-access" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Network access</a>.
     </p>
   </div>
 </section>
@@ -367,7 +372,7 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="setup-wizard" class="mb-12" aria-labelledby="heading-setup-wizard">
   <h2 id="heading-setup-wizard" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    4. Setup Wizard
+    4. Setup wizard
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -395,18 +400,7 @@
 
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
       <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Step 2: FFmpeg
-      </p>
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Checks that FFmpeg is available on your system. FFmpeg is not required for image
-        analysis in this release. It will be used for video and audio processing in a
-        future release. If it is not found, the wizard notes this but does not block setup.
-      </p>
-    </div>
-
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
-      <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Step 3: Ready
+        Step 2: Ready
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Summarises the results of all checks. Green items are ready. Items with warnings
@@ -422,24 +416,10 @@
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The wizard records its completion state in the application's local storage so it does
-    not appear on every launch. To re-run it (for example, after installing FFmpeg), clear
-    the application's local settings and relaunch Jura Trace. The wizard will run again on
-    the next startup.
+    The wizard runs once, on first launch. To run it again (for example, after reinstalling
+    or upgrading Jura Trace), use the button in the Setup Wizard section of Settings. Your
+    database and asset records are not affected.
   </p>
-
-  <!-- Callout: how to clear local storage -->
-  <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">Clearing local settings.</strong>
-      On macOS and Linux, open the application's data directory and delete the
-      <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">localStorage</span>
-      store. On Windows, this is located in the Jura Trace application data folder under
-      <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">%APPDATA%\org.juralabs.trace\</span>.
-      Note: clearing local settings resets display preferences.
-      Your database file and all asset records are stored separately and are not affected.
-    </p>
-  </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
@@ -451,8 +431,8 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    Jura Trace can check for and apply updates automatically. Updates are served from the
-    GitHub releases page for the project. No account or registration is required.
+    Jura Trace can check for and apply updates. It asks juralabs.org first and GitHub
+    Releases if that fails. No account or registration is required.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
@@ -461,8 +441,8 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Click <strong class="text-text-light dark:text-text-dark">Check for Updates</strong>
-    in the Settings page. Jura Trace queries the GitHub releases page to determine whether
-    a newer stable release is available.
+    in the Settings page. Jura Trace asks juralabs.org, or GitHub Releases if that fails,
+    whether a newer stable release is available.
   </p>
 
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -503,45 +483,11 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     6. Your Plan
-     ══════════════════════════════════════════════════════════════════ -->
-<section id="your-plan" class="mb-12" aria-labelledby="heading-your-plan">
-  <h2 id="heading-your-plan" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    6. Your Plan
-  </h2>
-
-  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    Jura Trace ships as a single Community release, free for everyone under the
-    AGPL-3.0-or-later licence.
-  </p>
-
-  <div class="space-y-4">
-
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
-      <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-        Community (v1.0)
-      </p>
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The full Jura Trace application: C2PA Validator-Conformant verification, Local
-        Signing, 13 forensic detectors, perceptual fingerprinting, EXIF anomaly detection
-        with injection-detection and XMP AI-provenance sub-checks, Watched Locations (alerts
-        when the Content Credentials of an image at an address you list are removed or
-        changed), PDF trust reports, ZIP case exports. Free for everyone under
-        AGPL-3.0-or-later. Permanent: the CIC's asset-locked status guarantees a free
-        Community release in perpetuity.
-      </p>
-    </div>
-
-
-  </div>
-</section>
-
-<!-- ══════════════════════════════════════════════════════════════════
-     7. API keys and the command line (v1.2.0)
+     6. API keys and the command line (v1.2.0)
      ══════════════════════════════════════════════════════════════════ -->
 <section id="api-keys" class="mb-12" aria-labelledby="heading-api-keys">
   <h2 id="heading-api-keys" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    7. API keys and the command line
+    6. API keys and the command line
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -564,6 +510,11 @@
       <span><strong class="text-text-light dark:text-text-dark">The rate limit</strong> is how many requests a minute the key may make. 100 suits most uses.</span>
     </li>
   </ul>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    A program sends the key in a request header:
+    <code>Authorization: Bearer jt_...</code> (the full key in place of the dots).
+  </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Two command-line programs are installed beside the app: <code>jura</code>, which sends files
@@ -620,11 +571,11 @@ jura --help                (everything else)</code></pre>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     8. Reverse image search (B3)
+     7. Reverse image search (B3)
      ══════════════════════════════════════════════════════════════════ -->
 <section id="reverse-image-search" class="mb-12" aria-labelledby="heading-reverse-image-search">
   <h2 id="heading-reverse-image-search" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    8. Reverse image search
+    7. Reverse image search
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -659,4 +610,71 @@ jura --help                (everything else)</code></pre>
       the Google Cloud console and save a new one here.
     </p>
   </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     8. Network Access
+     ══════════════════════════════════════════════════════════════════ -->
+<section id="network-access" class="mb-12" aria-labelledby="heading-network-access">
+  <h2 id="heading-network-access" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
+    8. Network access
+  </h2>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Network Access sets which connections Jura Trace may make on its own. Analysis always
+    runs on this computer, in either mode.
+  </p>
+
+  <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Enhanced</strong>, the default, allows the automatic update check, the weather lookup, scheduled checks of Watched Locations and reverse image search.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Standard</strong> turns these off. Signing then adds a trusted timestamp only if you choose it, in the same section.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span>In either mode, actions you start still connect: checking for updates by hand, verifying a URL and Check now in Watched Locations.</span>
+    </li>
+  </ul>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+    The full list of connections, and what each one sends, is in
+    <a href="/help/compliance#security" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">IT and compliance</a>.
+  </p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     9. Signing Mode
+     ══════════════════════════════════════════════════════════════════ -->
+<section id="signing-mode" class="mb-12" aria-labelledby="heading-signing-mode">
+  <h2 id="heading-signing-mode" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
+    9. Signing mode
+  </h2>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Jura Trace signs files with Local Signing: a certificate made on this computer. In
+    Signing Mode you set the organisation name that other tools show as the signer.
+  </p>
+
+  <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span>The name is your own statement. Nobody has checked it, and other tools mark the signer as not trusted, because the certificate is not on the C2PA trust list.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span>Saving a new name issues a new signing certificate. Files you signed before keep the signer they were signed with.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span>Conformant Signing, with a certificate from a trust-list authority, is not available yet.</span>
+    </li>
+  </ul>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+    More in <a href="/help/bedrock-signing" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Signing modes</a>.
+  </p>
 </section>
