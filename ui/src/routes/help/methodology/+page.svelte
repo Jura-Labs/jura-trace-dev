@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static transparency page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -18,26 +19,12 @@
 <article aria-labelledby="methodology-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="methodology-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            How analysis works
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace runs several checks on an image and turns them into a trust
-      score and a band. No single check decides the result: the weakest group
-      of checks sets the score, and caps can hold it down. This page explains each
-      detector, how scores are computed, and the known limitations of automated
-      analysis.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="How analysis works" id="methodology-heading" description="Jura Trace runs several checks on an image and turns them into a trust score and a band. No single check decides the result: the weakest group of checks sets the score, and caps can hold it down. This page explains each detector, how scores are computed, and the known limitations of automated analysis." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
+    <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
         { href: '#trust-score',         label: 'Trust score' },
@@ -351,7 +338,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 2. Investigation Modes ─────────────────────────────────────────── -->
   <section aria-labelledby="investigation-modes-heading" class="mb-12" id="investigation-modes">
@@ -417,7 +403,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 3. Detector Reference ──────────────────────────────────────────── -->
   <section aria-labelledby="detector-reference-heading" class="mb-12" id="detector-reference">
@@ -1330,7 +1315,6 @@
     </div><!-- /detector list -->
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 4. What This Does Not Prove ──────────────────────────────────────── -->
   <section aria-labelledby="limitations-heading" class="mb-12" id="limitations">

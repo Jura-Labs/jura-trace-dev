@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — static transparency page.
 </script>
 
@@ -15,14 +16,8 @@
 <article aria-labelledby="model-cards-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="model-cards-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            Model cards
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
+  <PageHeader title="Model cards" id="model-cards-heading" />
+  <p class="-mt-4 mb-8 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
       Jura Trace uses two machine learning models to judge whether an image is
       AI-generated: the AI classifier (a gradient boosting model, GBM) and the AI
       image comparison (a probe on CLIP image features, called UnivFD in the
@@ -32,12 +27,11 @@
          class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>
       format.
     </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
+    <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
         { href: '#gbm-classifier',     label: 'AI classifier' },
@@ -229,7 +223,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-14" aria-hidden="true"></div>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
   <!-- UnivFD Linear Probe                                               -->
@@ -392,7 +385,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-14" aria-hidden="true"></div>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
   <!-- Device Coverage                                                   -->

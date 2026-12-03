@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // Help — Open Source Licences
   // ===========================
   // Satisfies AGPL-3.0 §5(d) "Appropriate Legal Notices" (copyright, no-warranty,
@@ -76,20 +77,8 @@
   </a>
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="oss-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Open source licences
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace is free software and is built with open source software. This page
-      reproduces the legal notices required by Jura Trace's own licence and by the
-      open source components it bundles.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Open source licences" id="oss-heading" description="Jura Trace is free software and is built with open source software. This page reproduces the legal notices required by Jura Trace's own licence and by the open source components it bundles." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── AGPL §5(d) Appropriate Legal Notices ──────────────────────────── -->
   <section aria-labelledby="notice-heading" class="mb-12">
@@ -137,7 +126,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Third-party attribution inventory ─────────────────────────────── -->
   <section aria-labelledby="third-party-heading" class="mb-12">

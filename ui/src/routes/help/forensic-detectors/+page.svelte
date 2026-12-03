@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import Badge from '$lib/components/ui/Badge.svelte';
   // No reactive state required — this is a static reference page.
   // Section IDs are deep-link targets from the Verify page's
   // "Is the content intact?" card; per-row `?` icons in `verify/+page.svelte`
@@ -35,23 +37,8 @@
 <article aria-labelledby="forensic-detectors-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Reference
-    </p>
-    <h1
-      id="forensic-detectors-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            Detector reference
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Every check on the &quot;Is the content intact?&quot; card, explained in
-      plain English. On this page a high reading means more sign of editing.
-      That is the opposite of the trust score, where high is good.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check on the “Is the content intact?” card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the trust score, where high is good." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── How to read this page ───────────────────────────────────────────── -->
   <section aria-labelledby="how-to-read-heading" class="mb-10">
@@ -78,7 +65,7 @@
 
   <!-- ── Table of contents ────────────────────────────────────────────────── -->
   <nav aria-label="Detectors on this page" class="mb-12">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm columns-1 sm:columns-2 gap-x-8">
@@ -343,7 +330,7 @@
   <section id="shadow-consistency" aria-labelledby="shadow-consistency-heading" class="mb-12 scroll-mt-24">
     <h2 id="shadow-consistency-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Shadow consistency
-      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -378,7 +365,7 @@
   <section id="splice-boundary" aria-labelledby="splice-boundary-heading" class="mb-12 scroll-mt-24">
     <h2 id="splice-boundary-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Splice boundary
-      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -414,7 +401,7 @@
   <section id="npr" aria-labelledby="npr-heading" class="mb-12 scroll-mt-24">
     <h2 id="npr-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Neighbouring pixels (NPR)
-      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static compliance reference page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -17,23 +18,14 @@
 -->
 
 <!-- ── Page header ──────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    International evidence standards
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    This page compares Jura Trace's features with the Berkeley Protocol on Digital Open
-    Source Investigations, to help legal teams judge whether it suits their work. It is
-    not a certification.
-  </p>
-</header>
+<PageHeader title="International evidence standards" description="This page compares Jura Trace's features with the Berkeley Protocol on Digital Open Source Investigations, to help legal teams judge whether it suits their work. It is not a certification." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ─────────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -552,7 +544,7 @@
   >
     <span class="font-medium text-text-light dark:text-quartz">Note on online features: </span>
     URL checks download a remote file, and reverse image search sends the image to Google.
-    If your security policy forbids outbound requests, use neither and set Network Access
+    If your security policy forbids outbound requests, use neither and set Network access
     to Standard.
   </div>
 </section>

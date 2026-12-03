@@ -1,25 +1,18 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Understanding Monitor
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Monitor shows what this computer has protected and checked, and your Watched Locations.
-    Everything shown is kept on this computer.
-  </p>
-</header>
+<PageHeader title="Understanding Monitor" description="Monitor shows what this computer has protected and checked, and your Watched Locations. Everything shown is kept on this computer." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -133,7 +126,7 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     2. The Dashboard
+     2. The Monitor screen (anchor id kept as #the-dashboard for old links)
      ══════════════════════════════════════════════════════════════════ -->
 <section id="the-dashboard" class="mb-12" aria-labelledby="heading-the-dashboard">
   <h2 id="heading-the-dashboard" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -540,7 +533,7 @@
       and the next check runs after you open it again.
     </li>
     <li>
-      Scheduled checks run only when Network Access is set to Enhanced. In Standard mode
+      Scheduled checks run only when Network access is set to Enhanced. In Standard mode
       they are off, and your list is kept.
     </li>
     <li>

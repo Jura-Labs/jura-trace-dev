@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
@@ -19,22 +20,14 @@
 </div>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Protecting your content
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Protect adds Content Credentials to a copy of your file. They record who signed it and
-    when, and show if it changes later. Many platforms remove them on upload.
-  </p>
-</header>
+<PageHeader title="Protecting your content" description="Protect adds Content Credentials to a copy of your file. They record who signed it and when, and show if it changes later. Many platforms remove them on upload." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">

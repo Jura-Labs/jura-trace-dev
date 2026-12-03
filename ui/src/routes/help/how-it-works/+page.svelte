@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static help page.
   // Section IDs are used for deep linking from the Verify page.
 </script>
@@ -18,28 +19,12 @@
 <article aria-labelledby="how-it-works-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Start here
-    </p>
-    <h1
-      id="how-it-works-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            How it works
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace checks a file in four ways: its Content Credentials, its
-      camera metadata, its pixels, and signs of AI generation. This page
-      explains each check and how to read the result. You do not need a
-      technical background.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="How it works" id="how-it-works-heading" description="Jura Trace checks a file in four ways: its Content Credentials, its camera metadata, its pixels, and signs of AI generation. This page explains each check and how to read the result. You do not need a technical background." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
@@ -165,7 +150,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -221,7 +205,7 @@
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
+              <p class="text-xs section-label mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Low-level image artefacts. JPEG compression patterns, noise
                 distribution and colour channel statistics: 80 measurements in
@@ -229,7 +213,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
+              <p class="text-xs section-label mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 High-level semantic patterns. What the image depicts and whether
                 the overall composition, textures, and spatial relationships match
@@ -240,7 +224,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">When it helps most</p>
+              <p class="text-xs section-label mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Detecting AI images that have been re-saved, re-compressed, or
                 shared through social media. The pixel-level traces survive
@@ -248,7 +232,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">When it helps most</p>
+              <p class="text-xs section-label mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Detecting AI images where pixel-level artefacts have been
                 smoothed away. The semantic pattern remains even when individual
@@ -258,7 +242,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Known limitations</p>
+              <p class="text-xs section-label mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 May be less reliable on images from very recent AI generators not
                 yet represented in the training data, or on heavily cropped images
@@ -266,7 +250,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Known limitations</p>
+              <p class="text-xs section-label mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 May score some older diffusion-model images (e.g. early Stable
                 Diffusion) with lower confidence, and can be uncertain on
@@ -277,7 +261,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Accuracy on photographs</p>
+              <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 <span class="tabular-nums">4.5%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
@@ -290,7 +274,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Accuracy on photographs</p>
+              <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 <span class="tabular-nums">3.9%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
@@ -331,7 +315,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -390,7 +373,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -446,7 +428,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════

@@ -37,8 +37,7 @@ describe('design rules', () => {
     expect(offenders((l) => /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/.test(l))).toEqual([]);
   });
 
-  // Enabled when the W48-17 page sweep lands.
-  it.skip('uses no all-caps labels', () => {
+  it('uses no all-caps labels', () => {
     expect(
       offenders(
         (l) => /(^|[\s"'{`])uppercase(?=[\s"'}`]|$)/.test(l) && !l.includes('caps-ok') && !/text-transform/.test(l)
@@ -46,7 +45,7 @@ describe('design rules', () => {
     ).toEqual([]);
   });
 
-  it.skip('uses no hex colour literals in classes', () => {
+  it('uses no hex colour literals in classes', () => {
     expect(offenders((l) => /-\[#[0-9A-Fa-f]{3,8}\]/.test(l))).toEqual([]);
   });
 

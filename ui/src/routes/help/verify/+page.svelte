@@ -1,26 +1,18 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-        Checking a file
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Verify checks a file and gives a trust score, a band and the findings behind them.
-    The checks run on your computer. Your file is sent nowhere unless you choose reverse
-    image search.
-  </p>
-</header>
+<PageHeader title="Checking a file" description="Verify checks a file and gives a trust score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">

@@ -1,26 +1,18 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Application settings
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    The Settings page lets you check service health, choose where your local
-    database is stored, set network access and signing, and review licence and version
-    information.
-  </p>
-</header>
+<PageHeader title="Application settings" description="The Settings page lets you check service health, choose where your local database is stored, set network access and signing, and review licence and version information." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -82,7 +74,7 @@
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. Service Status
+     1. Service status
      ══════════════════════════════════════════════════════════════════ -->
 <section id="service-status" class="mb-12" aria-labelledby="heading-service-status">
   <h2 id="heading-service-status" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -90,7 +82,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Service Status panel shows the current availability of the Analysis Engine,
+    The Service status panel shows the current availability of the Analysis Engine,
     which powers the forensic pipeline. The core protect and verify features require
     the Analysis Engine to be running.
   </p>
@@ -154,7 +146,7 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Tip:</strong>
-      The Service Status panel does not update automatically. Click
+      The Service status panel does not update automatically. Click
       <strong class="text-text-light dark:text-text-dark">Refresh</strong>
       after starting a service to get the current status.
     </p>
@@ -162,7 +154,7 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     2. Database Location
+     2. Database location
      ══════════════════════════════════════════════════════════════════ -->
 <section id="database" class="mb-12" aria-labelledby="heading-database">
   <h2 id="heading-database" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -173,7 +165,7 @@
     Jura Trace stores all asset records, fingerprints, verification history, and audit
     logs in a single SQLite database file named
     <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">jura_trace.db</span>.
-    The current file path is shown at the top of the Database Location section.
+    The current file path is shown at the top of the Database location section.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
@@ -267,7 +259,7 @@
       <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">1</span>
       <span>
         Click <strong class="text-text-light dark:text-text-dark">Change location</strong>
-        in the Database Location section.
+        in the Database location section.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -368,7 +360,7 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     4. Setup Wizard
+     4. Setup wizard
      ══════════════════════════════════════════════════════════════════ -->
 <section id="setup-wizard" class="mb-12" aria-labelledby="heading-setup-wizard">
   <h2 id="heading-setup-wizard" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -376,7 +368,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Setup Wizard runs automatically the first time you launch Jura Trace. It steps
+    The Setup wizard runs automatically the first time you launch Jura Trace. It steps
     through a series of service checks to confirm that everything required for analysis
     is available on your device before you begin working.
   </p>
@@ -417,7 +409,7 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     The wizard runs once, on first launch. To run it again (for example, after reinstalling
-    or upgrading Jura Trace), use the button in the Setup Wizard section of Settings. Your
+    or upgrading Jura Trace), use the button in the Setup wizard section of Settings. Your
     database and asset records are not affected.
   </p>
 </section>
@@ -440,7 +432,7 @@
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Click <strong class="text-text-light dark:text-text-dark">Check for Updates</strong>
+    Click <strong class="text-text-light dark:text-text-dark">Check for updates</strong>
     in the Settings page. Jura Trace asks juralabs.org, or GitHub Releases if that fails,
     whether a newer stable release is available.
   </p>
@@ -499,7 +491,7 @@
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-      <span><strong class="text-text-light dark:text-text-dark">Create a key</strong> in Settings, API Keys. It is shown once; copy it then. Only a fingerprint of it is stored.</span>
+      <span><strong class="text-text-light dark:text-text-dark">Create a key</strong> in Settings, API keys. It is shown once; copy it then. Only a fingerprint of it is stored.</span>
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
@@ -599,7 +591,7 @@ jura --help                (everything else)</code></pre>
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-      <span><strong class="text-text-light dark:text-text-dark">Searching needs Enhanced mode</strong>, in Settings, Network Access. Jura Trace asks before every search, allows 50 searches a day, and Google accepts images up to 7 MB.</span>
+      <span><strong class="text-text-light dark:text-text-dark">Searching needs Enhanced mode</strong>, in Settings, Network access. Jura Trace asks before every search, allows 50 searches a day, and Google accepts images up to 7 MB.</span>
     </li>
   </ul>
 
@@ -613,7 +605,7 @@ jura --help                (everything else)</code></pre>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     8. Network Access
+     8. Network access
      ══════════════════════════════════════════════════════════════════ -->
 <section id="network-access" class="mb-12" aria-labelledby="heading-network-access">
   <h2 id="heading-network-access" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -621,7 +613,7 @@ jura --help                (everything else)</code></pre>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Network Access sets which connections Jura Trace may make on its own. Analysis always
+    Network access sets which connections Jura Trace may make on its own. Analysis always
     runs on this computer, in either mode.
   </p>
 
@@ -647,7 +639,7 @@ jura --help                (everything else)</code></pre>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     9. Signing Mode
+     9. Signing mode
      ══════════════════════════════════════════════════════════════════ -->
 <section id="signing-mode" class="mb-12" aria-labelledby="heading-signing-mode">
   <h2 id="heading-signing-mode" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
@@ -656,7 +648,7 @@ jura --help                (everything else)</code></pre>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Jura Trace signs files with Local Signing: a certificate made on this computer. In
-    Signing Mode you set the organisation name that other tools show as the signer.
+    Signing mode you set the organisation name that other tools show as the signer.
   </p>
 
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">

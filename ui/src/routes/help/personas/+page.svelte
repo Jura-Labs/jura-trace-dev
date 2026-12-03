@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // On-page navigation anchors for the eight persona sections.
   const sections = [
     { id: 'museums',     label: 'Museum and archive staff' },
@@ -13,22 +14,14 @@
 </script>
 
 <!-- Page header -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Usage guides
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace serves different communities with different needs. These guides provide
-    practical workflows tailored to your role.
-  </p>
-</header>
+<PageHeader title="Usage guides" description="Jura Trace serves different communities with different needs. These guides provide practical workflows tailored to your role." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- On-page navigation -->
 <nav aria-label="On this page" class="mb-8">
-  <p class="text-xs section-label uppercase tracking-wider mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ul role="list" class="space-y-1">
@@ -89,7 +82,7 @@
     </li>
     <li>
       Consider configuring the database location
-      (<strong class="text-text-light dark:text-text-dark">Settings → Database Location</strong>)
+      (<strong class="text-text-light dark:text-text-dark">Settings → Database location</strong>)
       to a shared network drive so multiple workstations can access the same catalogue.
     </li>
   </ol>
@@ -115,7 +108,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -126,7 +119,7 @@
       <li>
         Back up your database regularly: it holds all perceptual fingerprints and
         verification history. The default location is shown under
-        <strong class="text-text-light dark:text-text-dark">Settings → Database Location</strong>.
+        <strong class="text-text-light dark:text-text-dark">Settings → Database location</strong>.
       </li>
     </ul>
   </div>
@@ -175,7 +168,7 @@
     </li>
     <li>
       Review the verdict, trust score, and individual detector findings. Pay particular
-      attention to the Signal Agreement dashboard: it shows which detectors agree and
+      attention to the Signal Agreement panel: it shows which detectors agree and
       which diverge.
     </li>
     <li>
@@ -212,14 +205,14 @@
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <li>URL verification: paste a link without downloading the file first</li>
     <li>Result levels: High Trust, Uncertain, Low Trust, Inconclusive</li>
-    <li>Signal Agreement dashboard: per-detector consensus at a glance</li>
+    <li>Signal Agreement panel: per-detector consensus at a glance</li>
     <li>PDF trust reports and ZIP case export for editorial records</li>
     <li>Reverse image search with your own Google key, confirmed before every search</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -317,7 +310,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -381,7 +374,7 @@
       composite analysis.
     </li>
     <li>
-      Review the Signal Agreement dashboard to understand detector consensus. It shows
+      Review the Signal Agreement panel to understand detector consensus. It shows
       which detectors flag an item and how they compare.
     </li>
     <li>
@@ -418,7 +411,7 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>Signal Agreement dashboard: per-detector agreement and disagreement at a glance</li>
+    <li>Signal Agreement panel: per-detector agreement and disagreement at a glance</li>
     <li>Methodology transparency page: detector approaches, weightings, and known limitations</li>
     <li>ZIP case export: complete evidence bundle per item</li>
     <li>Per-detector detail panels including forensic heatmaps</li>
@@ -428,7 +421,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -531,7 +524,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -636,7 +629,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -740,7 +733,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -834,7 +827,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">

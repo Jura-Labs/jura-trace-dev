@@ -26,9 +26,20 @@ test.describe('ContextualHelpLink component', () => {
       await expect(link).toHaveAttribute('href', '/help/verify#investigation-modes');
     });
 
-    test('link has visible title attribute as tooltip', async ({ page }) => {
+    // DES-047: the label shows beside the "?" on hover and on keyboard focus
+    // (it replaced the native title tooltip).
+    test('link shows its label on hover and focus', async ({ page }) => {
       const link = page.getByRole('link', { name: 'Learn about investigation modes' });
-      await expect(link).toHaveAttribute('title', 'Learn about investigation modes');
+      const tip = link.locator('[data-help-label]');
+      await expect(tip).toHaveText('Learn about investigation modes');
+      await expect(tip).toBeHidden();
+      await link.hover();
+      await expect(tip).toBeVisible();
+      await page.mouse.move(0, 0);
+      await link.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(tip).toBeVisible();
     });
 
     test('link has non-zero target size', async ({ page }) => {

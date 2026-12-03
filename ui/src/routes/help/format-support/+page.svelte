@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // Static reference page — no reactive state.
   //
   // Source: 2026-04-28 four-agent format-support audit (JTV-105 truth-grid).
@@ -133,25 +134,8 @@
 </script>
 
 <article aria-labelledby="format-support-heading">
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Reference
-    </p>
-    <h1
-      id="format-support-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            Format support
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      This page lists the files Jura Trace can check, what each type gets, and
-      what it refuses. If
-      your file type isn&rsquo;t listed under supported formats, the app
-      refuses it rather than giving a score with no analysis behind it. The
-      Protect file picker signs JPEG, PNG, TIFF and WebP only.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Format support" id="format-support-heading" description="This page lists the files Jura Trace can check, what each type gets, and what it refuses. If your file type isn’t listed under supported formats, the app refuses it rather than giving a score with no analysis behind it. The Protect file picker signs JPEG, PNG, TIFF and WebP only." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <section aria-labelledby="supported-heading" class="mb-12">
     <h2
