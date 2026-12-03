@@ -1093,8 +1093,8 @@
         </p>
         <p class="text-xs muted-help leading-relaxed">
           It does not search the web for your image. To look for copies published elsewhere,
-          on social media, news sites or image collections, use a reverse image search
-          service such as TinEye or Google Images yourself.
+          check the image on the Verify page and use Reverse image search there. It needs
+          Enhanced mode and your own Google Cloud Vision key.
         </p>
         <p class="text-xs muted-help leading-relaxed mt-1.5">
           It cannot tell whether your image has been used to train an AI model. Content

@@ -58,7 +58,7 @@
 
   <!-- Hero -->
   <section class="text-center py-16 pb-12">
-    <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] uppercase tracking-widest mb-5">Ten forensic detectors plus three on-demand investigation tools. Everything stays on your device.</p>
+    <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] uppercase tracking-widest mb-5">Ten forensic detectors plus three on-demand investigation tools. Your files stay on your device unless you choose to send one.</p>
     <h1
       class="text-4xl font-heading text-text-light dark:text-quartz mb-5 font-normal"
       style="letter-spacing: -0.01em; line-height: 1.3;"

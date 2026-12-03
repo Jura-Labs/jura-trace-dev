@@ -113,6 +113,31 @@ Results say what they rest on:
   result in the Uncertain band could say "Low Trust" above a "Review"
   badge.
 
+Reverse image search (B3):
+
+- Verify can search the web for other copies of an image, using Google
+  Cloud Vision. You bring your own API key, saved in Settings. It is kept
+  in your operating system's key store (Keychain, Credential Manager or
+  Secret Service), never in the database or the log, and never shown
+  again. Jura Trace ships no key. On Linux without a Secret Service, a key
+  cannot be saved, and Settings says why.
+- It runs in Enhanced network mode only. Each search asks first, and only
+  then sends that one image to `vision.googleapis.com` under your Google
+  account. Google's terms apply and Google may charge you.
+- Results list the pages where Google found the image or similar ones,
+  grouped as full, partial and similar matches, as text links. They show
+  where else the image appears. They do not show whether it is authentic.
+  No images from the results are loaded.
+- Limits: JPEG, PNG, GIF, WebP, BMP, TIFF and ICO, up to 7 MB, 50 searches
+  a day and a 2 second pause between searches. HEIC and AVIF files cannot
+  be searched.
+- Each search is written to the audit log by the image's SHA-256, with no
+  file path, before the image is sent. If no connection to Google could be
+  made, the search is not counted and a second entry says it was not sent.
+  Saving and removing the key are logged too, without the key.
+- Database schema v10 adds a daily search count.
+- Not in the REST API or the `jura` command line in this release.
+
 PDF analysis, read only (B5):
 
 - Verify reads PDF files in a new document mode, in single and bulk

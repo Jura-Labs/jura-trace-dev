@@ -222,6 +222,20 @@ impl From<AppError> for ApiError {
                 "Content credential operation failed",
             ),
             AppError::Internal(_) => Self::internal("An internal error occurred"),
+            // Reverse image search has no REST route in v1.3.0. Should one
+            // reach here, a provider failure is a bad gateway and every
+            // other kind is a refused request.
+            AppError::Ris { kind, .. } => {
+                use crate::error::RisErrorKind as K;
+                match kind {
+                    K::KeyRejected
+                    | K::NotAuthorised
+                    | K::ProviderQuota
+                    | K::Network
+                    | K::ProviderError => Self::new(StatusCode::BAD_GATEWAY, "Ris", kind.summary()),
+                    _ => Self::bad_request(kind.summary()),
+                }
+            }
         }
     }
 }

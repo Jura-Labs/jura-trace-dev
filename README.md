@@ -22,7 +22,8 @@ as a validator. Website: [juralabs.org/jura-trace](https://juralabs.org/jura-tra
 ![Jura Trace check result for an AI-generated image: Low Trust, with the signal map of checks run](docs/screenshots/verify-result.png)
 
 Your files are analysed on your own machine. Nothing you open, sign or check
-is uploaded anywhere.
+is uploaded anywhere, unless you ask for a reverse image search and confirm
+it (see below).
 
 Jura Trace does make a small number of network calls. Each one is either
 something you asked for or something you can turn off:
@@ -43,12 +44,16 @@ something you asked for or something you can turn off:
 - **A URL you paste.** Verify by URL fetches the address you gave it.
 - **Weather lookup.** One detector cross-references historical weather for a
   stated time and place. Enhanced network mode only.
+- **Reverse image search, when you ask for it.** Enhanced mode only, with
+  your own Google Cloud Vision API key, kept in your operating system's key
+  store. After you confirm, the image is sent to `vision.googleapis.com`
+  under your Google account.
 - **API documentation.** In v1.1.0 and earlier, opening the local REST API's
   docs page loads Swagger UI from `unpkg.com`. From v1.2.0 the page is built
   into the app and makes no network call.
 
-Standard network mode, in Settings, turns off the update check and the weather
-lookup. In Standard mode, signing asks once whether to add a trusted timestamp
+Standard network mode, in Settings, turns off the update check, the weather
+lookup and reverse image search. In Standard mode, signing asks once whether to add a trusted timestamp
 and remembers the answer, which you can change in Settings.
 
 ## Status
