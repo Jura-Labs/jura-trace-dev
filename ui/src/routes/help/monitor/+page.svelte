@@ -149,21 +149,21 @@
       </p>
       <ul class="space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
         <li class="flex gap-2">
-          <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
           <span>
             <strong class="text-text-light dark:text-text-dark">Assets:</strong>
             the total number of files registered in your local database.
           </span>
         </li>
         <li class="flex gap-2">
-          <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
           <span>
             <strong class="text-text-light dark:text-text-dark">Signed:</strong>
             files you have given Content Credentials.
           </span>
         </li>
         <li class="flex gap-2">
-          <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
           <span>
             <strong class="text-text-light dark:text-text-dark">Fingerprinted:</strong>
             files with perceptual fingerprints, used to find near-duplicates.
@@ -198,7 +198,7 @@
               <td class="py-2">A score of 70% or more, with at least one positive sign and no strong concerns.</td>
             </tr>
             <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-              <td class="py-2 pr-4 font-semibold text-amber-600 dark:text-amber-400">Uncertain</td>
+              <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Uncertain</td>
               <td class="py-2">A score of 40% to 69%, or mixed signals. Review the file yourself.</td>
             </tr>
             <tr>
@@ -465,23 +465,23 @@
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Republication of the original file on a website</td>
-          <td class="py-2 text-cinnabar-dark dark:text-cinnabar-light">✗ Not searched for: Watched Locations checks only the image addresses you list</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✗ Not searched for: Watched Locations checks only the image addresses you list</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Content Credentials removed or changed at an address you list</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ Via Watched Locations: an alert on the Monitor tab</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Via Watched Locations: an alert on the Monitor tab</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Metadata stripping before redistribution</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓ Verify shows the Content Credentials are missing from a file you open</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Verify shows the Content Credentials are missing from a file you open</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Use of your image to train an AI model</td>
-          <td class="py-2 text-cinnabar-dark dark:text-cinnabar-light">✗ Not detectable: no traceable signal survives</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✗ Not detectable: no traceable signal survives</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Style transfer producing a visual derivative</td>
-          <td class="py-2 text-cinnabar-dark dark:text-cinnabar-light">✗ Style alone cannot be fingerprinted</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✗ Style alone cannot be fingerprinted</td>
         </tr>
         <tr>
           <td class="py-2 pr-4">AI-generated image that resembles your content</td>

@@ -36,8 +36,12 @@ New layout (design review, W48-17):
   the file's SHA-256, the check mode and the time. Each card lists its
   checks with their dots, and one Save evidence menu holds the PDF, the
   case ZIP and the signed record.
-- Settings is in four groups: Analysis; Privacy and network; Data and
-  backups; About. Help opens on three common tasks.
+- Settings is in five groups: Analysis; Signing; Privacy and network;
+  Data and backups; About. Enhanced mode is marked "Connects to the
+  internet". Help opens on three common tasks.
+- Buttons that delete or cannot be undone share one red outline style.
+  Help pages keep green, amber and red for results only.
+- The window title is now "Jura Trace".
 - The app follows your system's light or dark setting until you choose
   one. Text is never smaller than 12px, and labels are no longer in
   capitals.

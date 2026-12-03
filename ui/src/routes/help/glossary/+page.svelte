@@ -415,7 +415,7 @@
           80-feature vector extracted from the forensic signal pipeline using a
           corpus of over 10,000 images (balanced authentic and AI-generated from 14
           generator families). Achieves a cross-validation AUC-ROC of 0.9868 with
-          an authentic false-positive rate of 4.54% at the calibrated threshold.
+          an authentic false-positive rate of 4.54% at a 0.5 threshold, measured on its training images.
           Combined with the UnivFD v10onnx CLIP probe (AUC-ROC 0.9929) into an ensemble
           score. Degrades gracefully: analysis continues with heuristic scoring
           alone if the model file is not present.

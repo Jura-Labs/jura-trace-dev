@@ -539,7 +539,7 @@
 
   <!-- Callout: URL verification caution -->
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
     <span class="font-medium text-text-light dark:text-quartz">Note on online features: </span>
@@ -569,7 +569,7 @@
 
   <ul class="space-y-3 mb-6">
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Verification never modifies the source file.</strong>
         When you submit a file for analysis, Jura Trace reads it into memory. The
@@ -578,7 +578,7 @@
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Signing creates a new file.</strong>
         When you add Content Credentials to a file, Jura Trace writes a new file
@@ -587,7 +587,7 @@
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Existing metadata is preserved during signing.</strong>
         Signing preserves all existing IPTC, XMP, and EXIF metadata
@@ -719,7 +719,7 @@
   </h2>
 
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
     <p class="mb-3">

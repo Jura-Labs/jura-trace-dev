@@ -106,16 +106,18 @@
     },
   ];
 
+  // Neutral for every level (principle 1): green and amber describe results
+  // only. The label carries the meaning.
   const badgeClass = (c: Coverage): string => {
     switch (c) {
       case 'full':
-        return 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'partial':
-        return 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'provenance-only':
-        return 'bg-lapis/15 text-lapis-dark dark:text-lapis-light border-lapis/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'none':
-        return 'bg-flint/15 text-flint-dark dark:text-flint-light border-flint/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
     }
   };
 

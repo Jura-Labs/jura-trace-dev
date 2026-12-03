@@ -580,9 +580,22 @@
 
   </div>
 
-  <div class="text-xs muted-help italic my-2" role="note">
-    Visual guide: results for a photo scored 61%, Uncertain, with the ELA row open.
-  </div>
+  <!-- HLP1-066 (W48-17): made from test data, not a real check. The photo
+       is the shipped practice image resaved-uncertain.jpg; its ELA image
+       was computed from that file. -->
+  <figure class="my-6">
+    <img
+      src="/help/verify-uncertain-ela.png"
+      width="860"
+      height="1389"
+      loading="lazy"
+      class="w-full max-w-2xl h-auto rounded-lg border border-border-light dark:border-border-dark"
+      alt="A result for a re-saved JPEG: the band reads Uncertain with a score of 61 on the 0 to 100 bar. Below it are the next steps and the check cards. The Is the content intact? card is open at Error level analysis, which shows a dark ELA heatmap with no bright patches, and Noise analysis. Neither check is flagged."
+    />
+    <figcaption class="mt-2 text-xs muted-help">
+      Example: a photo that scored 61 (Uncertain), with the ELA row open. Made from example data.
+    </figcaption>
+  </figure>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
@@ -920,7 +933,7 @@
       </li>
       <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
         <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-        <span>For formal investigation work, select the <strong class="text-text-light dark:text-text-dark">Berkeley Protocol</strong> report format. This produces a structured PDF with seven evidence sections aligned with the Berkeley Protocol on Digital Open Source Investigations. It does not make the result legal evidence (see What this does not prove on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
+        <span>The PDF comes in two lengths, Short and Full. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What this does not prove on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
       </li>
     </ul>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -979,14 +992,9 @@
       </thead>
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report</td>
+          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report (Short or Full)</td>
           <td class="py-2 pr-4 align-top">Sharing with non-technical colleagues, editorial review</td>
           <td class="py-2 align-top">Band, score, detector summaries, metadata, Content Credentials</td>
-        </tr>
-        <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Berkeley Protocol report</td>
-          <td class="py-2 pr-4 align-top">Formal investigations following the Berkeley Protocol</td>
-          <td class="py-2 align-top">7 structured evidence sections + analyst declaration + raw signal scores</td>
         </tr>
         <tr>
           <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">ZIP export</td>

@@ -12,7 +12,7 @@ test.describe('Navigation and layout', () => {
   });
 
   test('page loads with title "Jura Trace"', async ({ page }) => {
-    await expect(page).toHaveTitle("Jura Trace — Know What's Real");
+    await expect(page).toHaveTitle('Jura Trace');
   });
 
   test('logo mark SVG is visible in header', async ({ page }) => {

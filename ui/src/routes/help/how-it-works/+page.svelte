@@ -332,7 +332,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Some results carry a small
       <span class="inline-flex items-center gap-1 align-middle">
-        <span class="text-xs px-1.5 py-0.5 rounded border border-amber/40 dark:border-amber/50 text-amber-dark dark:text-amber-light bg-amber/5 dark:bg-amber/10 font-medium">Experimental</span>
+        <span class="text-xs px-1.5 py-0.5 rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light font-medium">Experimental</span>
       </span>
       label. It means we are still measuring how accurate that check is. JPEG
       ghost counts at half weight in the trust score. DCT Analysis and Fourier
@@ -350,20 +350,20 @@
       clear, the Experimental flag warrants curiosity but not alarm.
     </p>
 
-    <div class="bg-amber/5 dark:bg-amber/10 border border-amber/20 dark:border-amber/25 rounded-lg px-5 py-4">
+    <div class="border border-border-light dark:border-border-dark bg-white dark:bg-graphite rounded-lg px-5 py-4">
       <p class="text-sm font-medium text-text-light dark:text-quartz mb-1">What to do with an Experimental result</p>
       <ul class="space-y-1.5 text-sm muted-help">
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           Read the finding alongside all the other detector results, not in isolation.
         </li>
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           If multiple detectors agree, that agreement is meaningful regardless of which
           ones are Experimental.
         </li>
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           If the result is Uncertain (40% to 69%) and an Experimental detector
           is contributing to that uncertainty, consider running a deeper investigation or
           consulting the on-demand tools.
@@ -451,7 +451,7 @@
     <ul class="space-y-4 mb-6" aria-label="Situations that warrant deeper investigation">
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         The result is Uncertain (40% to 69%)
@@ -465,7 +465,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         A single check flags something
@@ -479,7 +479,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         Content Credentials fail or are missing
@@ -494,7 +494,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         The camera metadata check flags something
@@ -511,7 +511,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
             The two AI checks disagree

@@ -25,9 +25,10 @@
   import Button from '$lib/components/ui/Button.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
 
-  // The four groups of the page and its section nav (DES-041, W48-17).
+  // The five groups of the page and its section nav (DES-041, W48-17).
   const SETTINGS_GROUPS = [
     { id: 'analysis', label: 'Analysis' },
+    { id: 'signing', label: 'Signing' },
     { id: 'privacy-and-network', label: 'Privacy and network' },
     { id: 'data-and-backups', label: 'Data and backups' },
     { id: 'about', label: 'About' },
@@ -848,7 +849,7 @@
 
 <PageHeader title="Settings" />
 
-<!-- Four groups with an in-page section nav (DES-041, W48-17). Every card,
+<!-- Five groups with an in-page section nav (DES-041, W48-17). Every card,
      control, id and anchor is unchanged; only the order and the wrappers
      are new. Other pages link to #network-access, #reverse-image-search,
      #signing-organisation and #signing-mode-heading. -->
@@ -1086,368 +1087,8 @@
       </Card>
     </section>
 
-    <section id="privacy-and-network" class="scroll-mt-24 space-y-6" aria-labelledby="group-privacy-and-network-heading">
-      <h2 id="group-privacy-and-network-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Privacy and network</h2>
-
-      <!-- Network access -->
-      <Card
-        id="network-access"
-        class="scroll-mt-24"
-        aria-labelledby="network-access-heading"
-      >
-        <h3 id="network-access-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-1">Network access</h3>
-        <p class="text-xs muted-help mb-5">
-          Standard mode makes no automatic connections: no update check, weather lookup, Watched Locations schedule or reverse image search. Enhanced mode allows them. In both modes, actions you start still connect: Check for updates, verifying a URL and Check now. Set signing timestamps below. Full list:
-          <a href="/help/compliance" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Help, IT security summary</a>.
-        </p>
-
-        <!-- Mode cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" role="group" aria-label="Network access mode selection">
-
-          <!-- Standard card -->
-          <div
-            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-                   {networkMode === 'standard'
-                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
-                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-            aria-current={networkMode === 'standard' ? 'true' : undefined}
-          >
-            {#if networkMode === 'standard'}
-              <span
-                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
-                aria-label="Currently active"
-              >
-                Active
-              </span>
-            {/if}
-
-            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h4>
-            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-              No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials are checked the same way in both modes.
-            </p>
-
-            {#if networkMode !== 'standard'}
-              <Button class="mt-auto self-start" onclick={() => handleNetworkModeChange('standard')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
-                {#if networkModeChanging}
-                  <span class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                    Switching...
-                  </span>
-                {:else}
-                  Switch to Standard
-                {/if}
-              </Button>
-            {/if}
-          </div>
-
-          <!-- Enhanced card -->
-          <div
-            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-                   {networkMode === 'enhanced'
-                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
-                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-            aria-current={networkMode === 'enhanced' ? 'true' : undefined}
-          >
-            {#if networkMode === 'enhanced'}
-              <span
-                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
-                aria-label="Currently active"
-              >
-                Active
-              </span>
-            {/if}
-
-            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h4>
-            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-              Turns on weather lookup for photos with a location, scheduled Watched Locations checks, and reverse image search (you confirm each search). Content Credentials are checked the same way in both modes, against a trust list kept on this computer. Neither mode checks whether a certificate has been cancelled.
-            </p>
-
-            {#if networkMode !== 'enhanced'}
-              <Button variant="primary" class="mt-auto self-start" onclick={() => handleNetworkModeChange('enhanced')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
-                {#if networkModeChanging}
-                  <span class="flex items-center gap-1.5">
-                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                    Switching...
-                  </span>
-                {:else}
-                  Switch to Enhanced
-                {/if}
-              </Button>
-            {/if}
-          </div>
-        </div>
-
-        <!-- Current mode note -->
-        <p
-          class="text-xs px-3 py-2 rounded border inline-flex items-center gap-1.5 text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
-          aria-live="polite"
-        >
-          <span class="font-medium">Current mode:</span>
-          {networkMode === 'standard' ? 'Standard' : 'Enhanced'}
-        </p>
-
-        {#if V1_SHOW_WATCHED_LOCATIONS}
-          <p class="mt-4 text-xs muted-help leading-relaxed" data-testid="settings-watched-locations">
-            {WATCHED_LOCATIONS_SETTINGS}
-          </p>
-        {/if}
-
-        {#if networkModeFeedback !== null}
-          <p
-            class="mt-3 text-sm px-3 py-2 rounded border
-                   {networkModeFeedback.ok
-                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
-                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-            role="status"
-            aria-live="polite"
-          >
-            {networkModeFeedback.message}
-          </p>
-        {/if}
-
-        <fieldset class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
-          <legend class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Signing timestamps in Standard mode</legend>
-          <p class="text-xs muted-help mb-3">
-            A trusted timestamp records when a file was signed. In Enhanced mode signatures always get one.
-            In Standard mode Jura Trace asks the first time you sign and remembers your answer here.
-          </p>
-          <div class="space-y-2">
-            {#each [
-                { value: null, label: 'Ask the next time I sign' },
-                { value: true, label: 'Use a trusted timestamp (sends a hash of the signature to DigiCert)' },
-                { value: false, label: 'Sign without a timestamp (nothing leaves this device; the signature has no trusted time)' },
-              ] as opt (String(opt.value))}
-              <label class="flex items-start gap-2 text-sm text-text-light dark:text-quartz cursor-pointer">
-                <input
-                  type="radio"
-                  name="signing-timestamp"
-                  class="mt-1"
-                  checked={signingTimestampAnswer === opt.value}
-                  disabled={signingTimestampSaving}
-                  onchange={() => void handleSigningTimestampChange(opt.value)}
-                />
-                <span>{opt.label}</span>
-              </label>
-            {/each}
-          </div>
-          {#if signingTimestampFeedback !== null}
-            <p
-              class="mt-2 text-xs {signingTimestampFeedback.ok ? 'text-text-light dark:text-quartz' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
-              role="status"
-              aria-live="polite"
-            >
-              {signingTimestampFeedback.message}
-            </p>
-          {/if}
-        </fieldset>
-      </Card>
-
-      <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
-           Shown to every tier; the key is entered in either network mode, and
-           searching itself needs Enhanced mode (Network access, above). -->
-      <RisKeySettings {networkMode} />
-
-      <!-- API Key Management. Shown to every tier from v1.2.0: the REST API and
-           the jura CLI are free in Community (decided 23 September 2026). Hidden
-           until then, which also hid that keys made here never authenticated
-           (they were hashed with their jt_ prefix; fixed in api::auth::new_key). -->
-      {#if V1_SHOW_API_KEYS}
-      <Card
-        aria-labelledby="api-keys-heading"
-      >
-        <div class="flex items-center gap-1.5 mb-1">
-          <h3 id="api-keys-heading" class="font-heading text-xl text-text-light dark:text-quartz">API keys</h3>
-          <ContextualHelpLink href="/help/settings#api-keys" label="Learn about API key management" />
-        </div>
-        <p class="text-xs muted-help mb-4">
-          Keys let scripts and other programs on this computer, such as the <code>jura</code> command-line tool, run the same checks as this app. Each key is shown once, when you create it.
-        </p>
-        <p class="text-xs muted-help mb-4">
-          The <code>jura</code> and <code>jura-trace-api</code> programs are installed beside the app.
-          <a
-            href="/help/settings#api-keys"
-            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >Help</a> says where they are and how to run a first verification.
-        </p>
-
-          <!-- Newly created key banner (shown once, dismissed by user) -->
-          {#if newlyCreatedKey}
-            <div
-              class="mb-4 p-4 rounded-lg border border-lapis/30 bg-lapis/5"
-              role="alert"
-              aria-live="polite"
-            >
-              <p class="text-sm font-medium text-text-light dark:text-quartz mb-2">
-                API key created. Copy it now. It will not be shown again.
-              </p>
-              <div class="flex items-center gap-2 mb-3">
-                <code class="flex-1 px-3 py-2 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark text-xs font-mono text-text-light dark:text-quartz break-all select-all">
-                  {newlyCreatedKey.key}
-                </code>
-                <button
-                  onclick={handleCopyKey}
-                  class="shrink-0 px-3 py-2 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-                  aria-label="Copy API key to clipboard"
-                >
-                  Copy
-                </button>
-              </div>
-              <div class="flex items-center justify-between text-xs text-flint-dark dark:text-flint-light">
-                <span>Name: <strong>{newlyCreatedKey.name}</strong> &middot; Rate limit: {newlyCreatedKey.rateLimit} requests per minute</span>
-                <button
-                  onclick={handleDismissNewKey}
-                  class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          {/if}
-
-          <!-- Create new key form -->
-          <div class="mb-5 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
-            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-3">Create new key</h4>
-            <div class="flex flex-col sm:flex-row gap-3">
-              <div class="flex-1">
-                <label for="api-key-name" class="sr-only">Key name</label>
-                <input
-                  id="api-key-name"
-                  type="text"
-                  bind:value={newKeyName}
-                  placeholder="Key name (e.g. CI pipeline)"
-                  maxlength="100"
-                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-                />
-              </div>
-              <div class="w-28">
-                <label for="api-key-rate" class="sr-only">Rate limit per minute</label>
-                <input
-                  id="api-key-rate"
-                  type="number"
-                  bind:value={newKeyRateLimit}
-                  min="1"
-                  max="10000"
-                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-                  aria-label="Rate limit per minute"
-                  title="Requests per minute"
-                />
-              </div>
-              <Button variant="primary" class="shrink-0" onclick={handleCreateKey} disabled={creatingKey || !newKeyName.trim()}>
-                {#if creatingKey}
-                  <span class="inline-flex items-center gap-1.5">
-                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                    Creating...
-                  </span>
-                {:else}
-                  Create key
-                {/if}
-              </Button>
-            </div>
-            <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-              Up to {newKeyRateLimit} requests a minute.
-            </p>
-          </div>
-
-          <!-- Feedback banner -->
-          {#if apiKeyFeedback}
-            <p
-              class="mb-4 text-sm px-3 py-2 rounded border
-                     {apiKeyFeedback.ok
-                       ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
-                       : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-              role="status"
-              aria-live="polite"
-            >
-              {apiKeyFeedback.message}
-            </p>
-          {/if}
-
-          <!-- Key list -->
-          {#if apiKeysLoading}
-            <div class="flex items-center gap-2 text-sm text-flint-dark dark:text-flint-light py-4">
-              <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-              Loading keys...
-            </div>
-          {:else if apiKeys.length === 0}
-            <p class="text-sm text-flint-dark dark:text-flint-light py-4">
-              No API keys created yet. Create one above to get started.
-            </p>
-          {:else}
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm" aria-label="API keys">
-                <thead>
-                  <tr class="border-b border-border-light dark:border-border-dark text-left">
-                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Name</th>
-                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Key ID</th>
-                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Rate Limit</th>
-                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Status</th>
-                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Created</th>
-                    <th class="py-2 font-medium text-flint-dark dark:text-flint-light"><span class="sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each apiKeys as key (key.keyId)}
-                    <tr class="border-b border-border-light/50 dark:border-border-dark/50 {key.revoked ? 'opacity-50' : ''}">
-                      <td class="py-2.5 pr-4 text-text-light dark:text-quartz">{key.name}</td>
-                      <td class="py-2.5 pr-4">
-                        <code class="text-xs muted-help">{key.keyId.slice(0, 8)}...</code>
-                      </td>
-                      <td class="py-2.5 pr-4 text-flint-dark dark:text-flint-light">{key.rateLimit} requests per minute</td>
-                      <td class="py-2.5 pr-4">
-                        {#if key.revoked}
-                          <Badge>Revoked</Badge>
-                        {:else}
-                          <Badge tone="info">Active</Badge>
-                        {/if}
-                      </td>
-                      <td class="py-2.5 pr-4 text-xs text-flint-dark dark:text-flint-light">
-                        {new Date(key.createdAt).toLocaleDateString()}
-                      </td>
-                      <td class="py-2.5 text-right">
-                        {#if !key.revoked}
-                          {#if pendingRevokeId === key.keyId}
-                            <span class="inline-flex items-center gap-2">
-                              <button
-                                onclick={handleConfirmRevoke}
-                                class="text-xs font-medium text-cinnabar-dark hover:text-cinnabar-dark dark:text-cinnabar-light transition-colors
-                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
-                              >
-                                Revoke: scripts using this key will stop working
-                              </button>
-                              <button
-                                onclick={handleCancelRevoke}
-                                class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-                              >
-                                Cancel
-                              </button>
-                            </span>
-                          {:else}
-                            <button
-                              onclick={() => handleRequestRevoke(key.keyId)}
-                              class="text-xs font-medium text-cinnabar-dark/70 hover:text-cinnabar-dark dark:text-cinnabar-light/70 dark:hover:text-cinnabar-light transition-colors
-                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
-                            >
-                              Revoke
-                            </button>
-                          {/if}
-                        {/if}
-                      </td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-            <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">
-              {activeKeyCount} active key{activeKeyCount === 1 ? '' : 's'} &middot; {apiKeys.length} total
-            </p>
-          {/if}
-      </Card>
-      {/if}
+    <section id="signing" class="scroll-mt-24 space-y-6" aria-labelledby="group-signing-heading">
+      <h2 id="group-signing-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Signing</h2>
 
       <!-- Signing mode (BYOC) — gated for v1.0 live release.
            V1_SHOW_CONFORMANT_SIGNING=false hides the dual-card mode selector.
@@ -1470,7 +1111,7 @@
           <span id="signing-mode-heading" class="block scroll-mt-32" aria-hidden="true"></span>
         {/if}
         <div class="flex items-center gap-1.5 mb-4">
-          <h3 id="signing-organisation-heading" class="font-heading text-xl text-text-light dark:text-quartz">Signing</h3>
+          <h3 id="signing-organisation-heading" class="font-heading text-xl text-text-light dark:text-quartz">Who you sign as</h3>
           <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local Signing" />
         </div>
         <SigningOrganisation />
@@ -1693,14 +1334,9 @@
                     Replace
                   </button>
                   {#if !pendingClearCert}
-                    <button
-                      onclick={handleRequestClearCert}
-                      class="px-3 py-1.5 text-xs font-medium rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light
-                             hover:bg-cinnabar/10 hover:border-cinnabar/60 transition-colors
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar"
-                    >
+                    <Button variant="danger" onclick={handleRequestClearCert}>
                       Remove
-                    </button>
+                    </Button>
                   {:else}
                     <span class="flex items-center gap-2 text-xs text-cinnabar-dark dark:text-cinnabar-light">
                       Remove certificate?
@@ -2006,6 +1642,380 @@
       {/if}
     </section>
 
+    <section id="privacy-and-network" class="scroll-mt-24 space-y-6" aria-labelledby="group-privacy-and-network-heading">
+      <h2 id="group-privacy-and-network-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Privacy and network</h2>
+
+      <!-- Network access -->
+      <Card
+        id="network-access"
+        class="scroll-mt-24"
+        aria-labelledby="network-access-heading"
+      >
+        <h3 id="network-access-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-1">Network access</h3>
+        <p class="text-xs muted-help mb-5">
+          Standard mode makes no automatic connections: no update check, weather lookup, Watched Locations schedule or reverse image search. Enhanced mode allows them. In both modes, actions you start still connect: Check for updates, verifying a URL and Check now. Set signing timestamps below. Full list:
+          <a href="/help/compliance" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Help, IT security summary</a>.
+        </p>
+
+        <!-- Mode cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" role="group" aria-label="Network access mode selection">
+
+          <!-- Standard card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {networkMode === 'standard'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={networkMode === 'standard' ? 'true' : undefined}
+          >
+            {#if networkMode === 'standard'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h4>
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
+              No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials are checked the same way in both modes.
+            </p>
+
+            {#if networkMode !== 'standard'}
+              <Button class="mt-auto self-start" onclick={() => handleNetworkModeChange('standard')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
+                {#if networkModeChanging}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Switching...
+                  </span>
+                {:else}
+                  Switch to Standard
+                {/if}
+              </Button>
+            {/if}
+          </div>
+
+          <!-- Enhanced card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {networkMode === 'enhanced'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={networkMode === 'enhanced' ? 'true' : undefined}
+          >
+            {#if networkMode === 'enhanced'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h4>
+            <!-- A neutral cue that this mode goes online (W48-17 Q15b). Not
+                 amber: amber means "needs review" only (principle 1). -->
+            <p class="flex items-center gap-1.5 text-xs text-flint-dark dark:text-flint-light mb-2" data-testid="enhanced-online-cue">
+              <svg class="w-3.5 h-3.5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+              </svg>
+              Connects to the internet
+            </p>
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
+              Turns on weather lookup for photos with a location, scheduled Watched Locations checks, and reverse image search (you confirm each search). Content Credentials are checked the same way in both modes, against a trust list kept on this computer. Neither mode checks whether a certificate has been cancelled.
+            </p>
+
+            {#if networkMode !== 'enhanced'}
+              <Button variant="primary" class="mt-auto self-start" onclick={() => handleNetworkModeChange('enhanced')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
+                {#if networkModeChanging}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Switching...
+                  </span>
+                {:else}
+                  Switch to Enhanced
+                {/if}
+              </Button>
+            {/if}
+          </div>
+        </div>
+
+        <!-- Current mode note -->
+        <p
+          class="text-xs px-3 py-2 rounded border inline-flex items-center gap-1.5 text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
+          aria-live="polite"
+        >
+          <span class="font-medium">Current mode:</span>
+          {networkMode === 'standard' ? 'Standard' : 'Enhanced'}
+        </p>
+
+        {#if V1_SHOW_WATCHED_LOCATIONS}
+          <p class="mt-4 text-xs muted-help leading-relaxed" data-testid="settings-watched-locations">
+            {WATCHED_LOCATIONS_SETTINGS}
+          </p>
+        {/if}
+
+        {#if networkModeFeedback !== null}
+          <p
+            class="mt-3 text-sm px-3 py-2 rounded border
+                   {networkModeFeedback.ok
+                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+            role="status"
+            aria-live="polite"
+          >
+            {networkModeFeedback.message}
+          </p>
+        {/if}
+
+        <fieldset class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
+          <legend class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Signing timestamps in Standard mode</legend>
+          <p class="text-xs muted-help mb-3">
+            A trusted timestamp records when a file was signed. In Enhanced mode signatures always get one.
+            In Standard mode Jura Trace asks the first time you sign and remembers your answer here.
+          </p>
+          <div class="space-y-2">
+            {#each [
+                { value: null, label: 'Ask the next time I sign' },
+                { value: true, label: 'Use a trusted timestamp (sends a hash of the signature to DigiCert)' },
+                { value: false, label: 'Sign without a timestamp (nothing leaves this device; the signature has no trusted time)' },
+              ] as opt (String(opt.value))}
+              <label class="flex items-start gap-2 text-sm text-text-light dark:text-quartz cursor-pointer">
+                <input
+                  type="radio"
+                  name="signing-timestamp"
+                  class="mt-1"
+                  checked={signingTimestampAnswer === opt.value}
+                  disabled={signingTimestampSaving}
+                  onchange={() => void handleSigningTimestampChange(opt.value)}
+                />
+                <span>{opt.label}</span>
+              </label>
+            {/each}
+          </div>
+          {#if signingTimestampFeedback !== null}
+            <p
+              class="mt-2 text-xs {signingTimestampFeedback.ok ? 'text-text-light dark:text-quartz' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
+              role="status"
+              aria-live="polite"
+            >
+              {signingTimestampFeedback.message}
+            </p>
+          {/if}
+        </fieldset>
+      </Card>
+
+      <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
+           Shown to every tier; the key is entered in either network mode, and
+           searching itself needs Enhanced mode (Network access, above). -->
+      <RisKeySettings {networkMode} />
+
+      <!-- API Key Management. Shown to every tier from v1.2.0: the REST API and
+           the jura CLI are free in Community (decided 23 September 2026). Hidden
+           until then, which also hid that keys made here never authenticated
+           (they were hashed with their jt_ prefix; fixed in api::auth::new_key). -->
+      {#if V1_SHOW_API_KEYS}
+      <Card
+        aria-labelledby="api-keys-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="api-keys-heading" class="font-heading text-xl text-text-light dark:text-quartz">API keys</h3>
+          <ContextualHelpLink href="/help/settings#api-keys" label="Learn about API key management" />
+        </div>
+        <p class="text-xs muted-help mb-4">
+          Keys let scripts and other programs on this computer, such as the <code>jura</code> command-line tool, run the same checks as this app. Each key is shown once, when you create it.
+        </p>
+        <p class="text-xs muted-help mb-4">
+          The <code>jura</code> and <code>jura-trace-api</code> programs are installed beside the app.
+          <a
+            href="/help/settings#api-keys"
+            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          >Help</a> says where they are and how to run a first verification.
+        </p>
+
+          <!-- Newly created key banner (shown once, dismissed by user) -->
+          {#if newlyCreatedKey}
+            <div
+              class="mb-4 p-4 rounded-lg border border-lapis/30 bg-lapis/5"
+              role="alert"
+              aria-live="polite"
+            >
+              <p class="text-sm font-medium text-text-light dark:text-quartz mb-2">
+                API key created. Copy it now. It will not be shown again.
+              </p>
+              <div class="flex items-center gap-2 mb-3">
+                <code class="flex-1 px-3 py-2 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark text-xs font-mono text-text-light dark:text-quartz break-all select-all">
+                  {newlyCreatedKey.key}
+                </code>
+                <button
+                  onclick={handleCopyKey}
+                  class="shrink-0 px-3 py-2 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                  aria-label="Copy API key to clipboard"
+                >
+                  Copy
+                </button>
+              </div>
+              <div class="flex items-center justify-between text-xs text-flint-dark dark:text-flint-light">
+                <span>Name: <strong>{newlyCreatedKey.name}</strong> &middot; Rate limit: {newlyCreatedKey.rateLimit} requests per minute</span>
+                <button
+                  onclick={handleDismissNewKey}
+                  class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          {/if}
+
+          <!-- Create new key form -->
+          <div class="mb-5 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-3">Create new key</h4>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <div class="flex-1">
+                <label for="api-key-name" class="sr-only">Key name</label>
+                <input
+                  id="api-key-name"
+                  type="text"
+                  bind:value={newKeyName}
+                  placeholder="Key name (e.g. CI pipeline)"
+                  maxlength="100"
+                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
+                />
+              </div>
+              <div class="w-28">
+                <label for="api-key-rate" class="sr-only">Rate limit per minute</label>
+                <input
+                  id="api-key-rate"
+                  type="number"
+                  bind:value={newKeyRateLimit}
+                  min="1"
+                  max="10000"
+                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
+                  aria-label="Rate limit per minute"
+                  title="Requests per minute"
+                />
+              </div>
+              <Button variant="primary" class="shrink-0" onclick={handleCreateKey} disabled={creatingKey || !newKeyName.trim()}>
+                {#if creatingKey}
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Creating...
+                  </span>
+                {:else}
+                  Create key
+                {/if}
+              </Button>
+            </div>
+            <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
+              Up to {newKeyRateLimit} requests a minute.
+            </p>
+          </div>
+
+          <!-- Feedback banner -->
+          {#if apiKeyFeedback}
+            <p
+              class="mb-4 text-sm px-3 py-2 rounded border
+                     {apiKeyFeedback.ok
+                       ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                       : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+              role="status"
+              aria-live="polite"
+            >
+              {apiKeyFeedback.message}
+            </p>
+          {/if}
+
+          <!-- Key list -->
+          {#if apiKeysLoading}
+            <div class="flex items-center gap-2 text-sm text-flint-dark dark:text-flint-light py-4">
+              <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+              Loading keys...
+            </div>
+          {:else if apiKeys.length === 0}
+            <p class="text-sm text-flint-dark dark:text-flint-light py-4">
+              No API keys created yet. Create one above to get started.
+            </p>
+          {:else}
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm" aria-label="API keys">
+                <thead>
+                  <tr class="border-b border-border-light dark:border-border-dark text-left">
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Name</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Key ID</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Rate Limit</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Status</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Created</th>
+                    <th class="py-2 font-medium text-flint-dark dark:text-flint-light"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each apiKeys as key (key.keyId)}
+                    <tr class="border-b border-border-light/50 dark:border-border-dark/50 {key.revoked ? 'opacity-50' : ''}">
+                      <td class="py-2.5 pr-4 text-text-light dark:text-quartz">{key.name}</td>
+                      <td class="py-2.5 pr-4">
+                        <code class="text-xs muted-help">{key.keyId.slice(0, 8)}...</code>
+                      </td>
+                      <td class="py-2.5 pr-4 text-flint-dark dark:text-flint-light">{key.rateLimit} requests per minute</td>
+                      <td class="py-2.5 pr-4">
+                        {#if key.revoked}
+                          <Badge>Revoked</Badge>
+                        {:else}
+                          <Badge tone="info">Active</Badge>
+                        {/if}
+                      </td>
+                      <td class="py-2.5 pr-4 text-xs text-flint-dark dark:text-flint-light">
+                        {new Date(key.createdAt).toLocaleDateString()}
+                      </td>
+                      <td class="py-2.5 text-right">
+                        {#if !key.revoked}
+                          {#if pendingRevokeId === key.keyId}
+                            <span class="inline-flex items-center gap-2">
+                              <button
+                                onclick={handleConfirmRevoke}
+                                class="text-xs font-medium text-cinnabar-dark hover:text-cinnabar-dark dark:text-cinnabar-light transition-colors
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
+                              >
+                                Revoke: scripts using this key will stop working
+                              </button>
+                              <button
+                                onclick={handleCancelRevoke}
+                                class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          {:else}
+                            <button
+                              onclick={() => handleRequestRevoke(key.keyId)}
+                              class="text-xs font-medium text-cinnabar-dark/70 hover:text-cinnabar-dark dark:text-cinnabar-light/70 dark:hover:text-cinnabar-light transition-colors
+                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
+                            >
+                              Revoke
+                            </button>
+                          {/if}
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">
+              {activeKeyCount} active key{activeKeyCount === 1 ? '' : 's'} &middot; {apiKeys.length} total
+            </p>
+          {/if}
+      </Card>
+      {/if}
+
+    </section>
+
     <section id="data-and-backups" class="scroll-mt-24 space-y-6" aria-labelledby="group-data-and-backups-heading">
       <h2 id="group-data-and-backups-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Data and backups</h2>
 
@@ -2255,16 +2265,9 @@
                 Removes every file record, fingerprint, past check and note from this computer. Watched Locations, API keys, signing settings and the activity log are kept.
               </p>
             </div>
-            <button
-              type="button"
-              onclick={openClearLibraryModal}
-              class="self-start sm:self-center px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-cinnabar/60 text-cinnabar-dark dark:text-cinnabar-light
-                     hover:bg-cinnabar/10 hover:border-cinnabar transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2
-                     focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite whitespace-nowrap"
-            >
+            <Button variant="danger" onclick={openClearLibraryModal} class="self-start sm:self-center whitespace-nowrap">
               Clear library
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -2472,22 +2475,13 @@
           <Button onclick={handleRestoreCancel} disabled={restoreBusy}>
             Cancel
           </Button>
-          <button
-            onclick={handleRestoreConfirmed}
-            disabled={restoreBusy || !pendingRestore.preflight.auditChainValid}
-            class="px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                   {restoreBusy || !pendingRestore.preflight.auditChainValid
-                     ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                     : 'border-cinnabar bg-cinnabar text-white hover:bg-cinnabar-dark'}"
-            aria-busy={restoreBusy}
-          >
+          <Button variant="danger" onclick={handleRestoreConfirmed} disabled={restoreBusy || !pendingRestore.preflight.auditChainValid} aria-busy={restoreBusy}>
             {#if restoreBusy}
               Restoring…
             {:else}
               Restore: I understand this will replace all current data
             {/if}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -2584,26 +2578,16 @@
         <Button onclick={closeClearLibraryModal} disabled={clearLibraryRunning}>
           Cancel
         </Button>
-        <button
-          type="button"
-          onclick={handleClearLibrary}
-          disabled={!clearLibraryConfirmReady || clearLibraryRunning}
-          aria-busy={clearLibraryRunning}
-          class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-cinnabar text-white
-                 hover:bg-cinnabar-dark transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2
-                 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
+        <Button variant="danger" onclick={handleClearLibrary} disabled={!clearLibraryConfirmReady || clearLibraryRunning} aria-busy={clearLibraryRunning}>
           {#if clearLibraryRunning}
             <span class="flex items-center gap-1.5">
-              <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+              <span class="w-3 h-3 border-2 border-current border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
               Clearing...
             </span>
           {:else}
             Clear library permanently
           {/if}
-        </button>
+        </Button>
       </div>
     </div>
   </div>

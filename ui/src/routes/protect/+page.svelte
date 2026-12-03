@@ -1995,13 +1995,9 @@
               <p class="text-xs muted-help">{batchSignEta}</p>
             {/if}
 
-            <button
-              class="px-4 py-2 min-h-[44px] text-sm text-cinnabar-dark dark:text-cinnabar-light border border-cinnabar/30 rounded hover:bg-cinnabar/10 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-              onclick={() => { batchSignCancelled = true; }}
-            >
+            <Button variant="secondary" onclick={() => { batchSignCancelled = true; }}>
               Cancel
-            </button>
+            </Button>
           </div>
 
         <!-- Stage: complete -->
@@ -2388,14 +2384,9 @@
               Watermark {unwatermarkedImages.length}
             </Button>
           {/if}
-          <button
-            type="button"
-            onclick={() => { bulkDeleteConfirmOpen = true; }}
-            class="px-3 py-1.5 min-h-[36px] text-sm rounded border border-cinnabar/50 text-cinnabar-dark dark:text-cinnabar-light hover:bg-cinnabar/10 transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-1"
-          >
+          <Button variant="danger" onclick={() => { bulkDeleteConfirmOpen = true; }}>
             Remove from library
-          </button>
+          </Button>
           <Button variant="quiet" onclick={clearSelection}>
             Clear selection
           </Button>
@@ -2515,14 +2506,9 @@
                     </button>
                   {/if}
                   {#if confirmDeleteId === asset.assetId}
-                    <button
-                      class="text-xs px-2 py-1 min-h-[28px] rounded border border-cinnabar bg-cinnabar text-white hover:bg-cinnabar/80 transition-colors
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-1"
-                      onclick={() => handleDelete(asset.assetId)}
-                      aria-label="Confirm removing {asset.fileName} from the library"
-                    >
+                    <Button variant="danger" onclick={() => handleDelete(asset.assetId)} aria-label="Confirm removing {asset.fileName} from the library">
                       Confirm
-                    </button>
+                    </Button>
                     <button
                       class="text-xs px-2 py-1 min-h-[28px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1"
@@ -2532,14 +2518,9 @@
                       Cancel
                     </button>
                   {:else}
-                    <button
-                      class="text-xs px-2 py-1 min-h-[28px] rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light hover:bg-cinnabar/10 transition-colors
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-1"
-                      onclick={() => { confirmDeleteId = asset.assetId; }}
-                      aria-label="Remove {asset.fileName} from library"
-                    >
+                    <Button variant="danger" onclick={() => { confirmDeleteId = asset.assetId; }} aria-label="Remove {asset.fileName} from library">
                       Remove
-                    </button>
+                    </Button>
                   {/if}
                 </div>
               </div>
@@ -3742,16 +3723,9 @@
                   <span class="text-xs muted-help" id="delete-confirm-label-{asset.assetId}">
                     Remove this file from the library? The file on your disk is not deleted.
                   </span>
-                  <button
-                    class="text-sm px-3 py-1.5 min-h-[44px] inline-flex items-center rounded border border-cinnabar/60 bg-cinnabar text-white
-                           hover:bg-cinnabar/80 transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-                    onclick={() => handleDelete(asset.assetId)}
-                    aria-describedby="delete-confirm-label-{asset.assetId}"
-                    aria-label="Confirm removing {asset.fileName} from the library"
-                  >
+                  <Button variant="danger" onclick={() => handleDelete(asset.assetId)} aria-describedby="delete-confirm-label-{asset.assetId}" aria-label="Confirm removing {asset.fileName} from the library">
                     Remove
-                  </button>
+                  </Button>
                   <button
                     class="text-sm px-3 py-1.5 min-h-[44px] inline-flex items-center rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light
                            hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
@@ -3762,14 +3736,9 @@
                     Cancel
                   </button>
                 {:else}
-                  <button
-                    class="text-sm text-cinnabar-dark dark:text-cinnabar-light hover:text-cinnabar-dark dark:text-cinnabar-light dark:hover:text-cinnabar-light transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded px-2 py-1 min-h-[44px] inline-flex items-center"
-                    onclick={() => { confirmDeleteId = asset.assetId; }}
-                    aria-label="Remove {asset.fileName} from library"
-                  >
+                  <Button variant="danger" onclick={() => { confirmDeleteId = asset.assetId; }} aria-label="Remove {asset.fileName} from library">
                     Remove from library
-                  </button>
+                  </Button>
                 {/if}
               </div>
 
@@ -3899,26 +3868,16 @@
         >
           Cancel
         </button>
-        <button
-          type="button"
-          onclick={handleBulkDelete}
-          disabled={bulkDeleteRunning}
-          aria-busy={bulkDeleteRunning}
-          class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-cinnabar text-white
-                 hover:bg-cinnabar-dark transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2
-                 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
+        <Button variant="danger" onclick={handleBulkDelete} disabled={bulkDeleteRunning} aria-busy={bulkDeleteRunning}>
           {#if bulkDeleteRunning}
             <span class="flex items-center gap-1.5">
-              <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+              <span class="w-3 h-3 border-2 border-current border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
               Removing...
             </span>
           {:else}
             Remove from library
           {/if}
-        </button>
+        </Button>
       </div>
     </div>
   </div>

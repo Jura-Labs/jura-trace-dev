@@ -11,9 +11,10 @@
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-8">
-  Settings has four groups, with links to each at the side:
+  Settings has five groups, with links to each at the side:
   <strong class="text-text-light dark:text-text-dark">Analysis</strong> (service status, analysis preferences, setup wizard),
-  <strong class="text-text-light dark:text-text-dark">Privacy and network</strong> (network access, reverse image search, API keys, signing),
+  <strong class="text-text-light dark:text-text-dark">Signing</strong> (who you sign as),
+  <strong class="text-text-light dark:text-text-dark">Privacy and network</strong> (network access, reverse image search, API keys),
   <strong class="text-text-light dark:text-text-dark">Data and backups</strong> (database location, backup and restore, delete data) and
   <strong class="text-text-light dark:text-text-dark">About</strong> (version and updates, newsletter and support).
   The sections below explain each setting.
@@ -118,11 +119,11 @@
           </thead>
           <tbody class="muted-help">
             <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-              <td class="py-2 pr-4 font-semibold text-malachite-dark dark:text-malachite-light">Online</td>
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Online</td>
               <td class="py-2">The Analysis Engine is running and responding. Forensic analysis is available.</td>
             </tr>
             <tr>
-              <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Offline</td>
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Offline</td>
               <td class="py-2">The Analysis Engine is not running or is not reachable. Forensic analysis will be skipped during verification. C2PA checking and EXIF analysis still work.</td>
             </tr>
           </tbody>

@@ -32,7 +32,7 @@
     id="untrusted"
     role="note"
     aria-label="Quick answer: the &ldquo;untrusted&rdquo; warning"
-    class="mb-8 rounded-lg border border-amber/40 bg-amber/8 dark:bg-amber/5 px-5 py-4 text-sm text-amber-dark dark:text-amber-light leading-relaxed"
+    class="mb-8 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-5 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
   >
     <p class="mb-1"><strong class="font-semibold text-text-light dark:text-quartz">Quick answer.</strong></p>
     <p>
@@ -313,7 +313,7 @@
           before accepting it.</li>
       </ol>
 
-      <div class="bg-malachite/5 dark:bg-malachite/10 border border-malachite/30 dark:border-malachite/40 rounded-lg p-5 mb-4">
+      <div class="border border-border-light dark:border-border-dark bg-white dark:bg-graphite rounded-lg p-5 mb-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           <strong>Jura Trace holds C2PA Validator-Conformant status</strong>
           (recordId <span class="font-mono text-xs">019d8d83-ed1c-787c-920c-8fad67b55cbe</span>,

@@ -1,17 +1,18 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
-  One button (DES-040, DES-048, W48-17). Three variants, one radius, one
+  One button (DES-040, DES-048, W48-17). Four variants, one radius, one
   focus ring, 44px minimum hit area. Give `href` to render a link that looks
   like a button.
     primary    the one main action on a screen
     secondary  other actions
     quiet      low-emphasis actions, text only
+    danger     actions that delete or cannot be undone (red outline)
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
 
-  type Variant = 'primary' | 'secondary' | 'quiet';
+  type Variant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
   let {
     variant = 'secondary',
@@ -46,6 +47,9 @@
       'border border-border-light dark:border-graphite-light text-text-light dark:text-quartz ' +
       'hover:border-lapis hover:text-lapis dark:hover:border-lapis-light dark:hover:text-lapis-light',
     quiet: 'px-2 text-lapis dark:text-lapis-light hover:underline underline-offset-2',
+    danger:
+      'border border-cinnabar-dark/60 dark:border-cinnabar-light/60 text-cinnabar-dark dark:text-cinnabar-light ' +
+      'hover:bg-cinnabar/10 dark:hover:bg-cinnabar/15',
   };
 
   const cls = $derived(`${base} ${variants[variant]} ${extra}`.trim());

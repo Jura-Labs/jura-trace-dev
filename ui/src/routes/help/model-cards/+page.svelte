@@ -468,7 +468,7 @@
             <td class="py-2 pr-4">Global Majority handset</td>
             <td class="py-2 pr-4">Tecno, Infinix, Samsung A-series, Xiaomi Redmi, Realme C</td>
             <td class="py-2 pr-4 font-mono">Not yet individually characterised</td>
-            <td class="py-2 pr-4 font-weight-medium text-amber-600 dark:text-amber-400">Gap (see note below)</td>
+            <td class="py-2 pr-4 font-medium text-text-light dark:text-quartz">Gap (see note below)</td>
           </tr>
         </tbody>
       </table>
@@ -476,12 +476,12 @@
 
     <!-- The coverage gap — stated plainly -->
     <div
-      class="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4 mb-6"
+      class="rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4 mb-6"
       role="note"
       aria-label="Coverage gap notice"
     >
-      <p class="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">Coverage gap at v1.0</p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+      <p class="text-sm font-medium text-text-light dark:text-quartz mb-1">Coverage gap at v1.0</p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The training corpus collected for v1.0 contains approximately 1,000 fewer photographs
         from Global Majority handsets than the target set for this device category (the shortfall
         is in the Tecno, Infinix, Samsung A-series, Xiaomi, and Realme families specifically).
@@ -490,14 +490,14 @@
         false-positive rate at the resolution of "Tecno Camon" or "Xiaomi Redmi Note" has
         not been measured and cannot be stated at this release.
       </p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed mt-2">
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         In practice, this means: if you check a photograph taken on one of these devices and
         the result is "Uncertain" or lower, you should not rely on that result alone as
         evidence of AI generation. Use the detector rows under the result to understand which signals drove the assessment, and
         apply the same scrutiny you would apply to any automated tool whose accuracy on
         your specific device class has not been published.
       </p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed mt-2">
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         Addressing this gap is an open priority. A future retraining cycle will include
         an expanded corpus of Global Majority handset photographs collected under
         explicit consent, and per-device-family FP rates will be published in this

@@ -265,7 +265,7 @@
     <ul class="space-y-3 text-sm muted-help mb-6">
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -277,7 +277,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -288,7 +288,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -300,7 +300,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-amber"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -506,11 +506,11 @@
 
     <!-- Status callout -->
     <div
-      class="rounded-lg border border-malachite/30 bg-malachite/5 dark:bg-malachite/10 p-4 mb-6"
+      class="rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4 mb-6"
       role="status"
       aria-label="Security review status"
     >
-      <p class="text-sm font-semibold text-malachite-dark dark:text-malachite-light">
+      <p class="text-sm font-semibold text-text-light dark:text-quartz">
         The report of the 16 May 2026 review gives the current status of each of its findings.
       </p>
     </div>

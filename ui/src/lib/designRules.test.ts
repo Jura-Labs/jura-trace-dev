@@ -56,6 +56,14 @@ describe('design rules', () => {
     expect(offenders((l) => /-\[#[0-9A-Fa-f]{3,8}\]/.test(l))).toEqual([]);
   });
 
+  it('uses palette colours, not default Tailwind shades such as amber-600', () => {
+    expect(
+      offenders((l) =>
+        /\b(bg|text|border|ring|from|to)-(amber|red|green|yellow|blue|emerald|orange)-[0-9]{2,3}\b/.test(l)
+      )
+    ).toEqual([]);
+  });
+
   it('keeps the brand document colour table in step with palette.js', () => {
     // vitest runs from ui/, so the brand document is one level up.
     const doc = readFileSync(resolve(process.cwd(), '../docs/BRAND_GUIDELINES.md'), 'utf8');
