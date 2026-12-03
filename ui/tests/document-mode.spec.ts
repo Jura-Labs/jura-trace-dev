@@ -110,14 +110,14 @@ test.describe('Verify, document mode', () => {
     await onboarded(page);
   });
 
-  test('shows the headline, the sentence and the band, and no score ring', async ({ page }) => {
+  test('shows the headline, the sentence and the band, and no score bar', async ({ page }) => {
     await injectResult(page, pdfResult());
 
     await expect(page.getByTestId('document-mode-headline')).toHaveText('Document mode');
     await expect(page.getByTestId('document-mode-sentence')).toHaveText(SENTENCE);
     await expect(page.getByTestId('document-mode-band')).toHaveText('Inconclusive');
 
-    await expect(page.getByTestId('score-ring')).toHaveCount(0);
+    await expect(page.getByTestId('score-bar')).toHaveCount(0);
     await expect(page.getByText('How this score is calculated')).toHaveCount(0);
     await expect(page.getByText('Checks run')).toHaveCount(0);
   });
@@ -131,7 +131,8 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByText('Is this AI-generated?')).toHaveCount(0);
     await expect(page.getByText('Further investigation')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Run neighbouring pixels|Run Shadow|Run Splice/ })).toHaveCount(0);
-    await expect(page.getByLabel('Signal overview, all detectors at a glance')).toHaveCount(0);
+    // DES-012: the signal map is folded into the card headers; a PDF shows no check dots.
+    await expect(page.getByTestId('card-check-dots')).toHaveCount(0);
     await expect(page.getByText('Library check')).toHaveCount(0);
 
     // The provenance card stays, and opens by itself. Its header claims no
@@ -188,14 +189,14 @@ test.describe('Verify, document mode', () => {
       }),
     );
     await expect(page.getByTestId('document-mode-band')).toHaveText('Low Trust');
-    await expect(page.getByTestId('score-ring')).toHaveCount(0);
+    await expect(page.getByTestId('score-bar')).toHaveCount(0);
   });
 });
 
-test.describe('Verify, image results keep the score ring', () => {
+test.describe('Verify, image results keep the score bar', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('an image still shows the ring and no document mode', async ({ page }) => {
+  test('an image still shows the score bar and no document mode', async ({ page }) => {
     await onboarded(page);
     await page.goto('/verify');
     await page.waitForSelector('h1');
@@ -204,7 +205,7 @@ test.describe('Verify, image results keep the score ring', () => {
       (r) => (window as any).__juraSetVerifyResult(r),
       pdfResult({ contentType: 'image', pdfProvenance: null, verdict: null }),
     );
-    await expect(page.getByTestId('score-ring')).toBeVisible();
+    await expect(page.getByTestId('score-bar')).toBeVisible();
     await expect(page.getByTestId('document-mode-headline')).toHaveCount(0);
     await expect(page.locator('#card-integrity')).toHaveCount(1);
     await expect(page.locator('#card-ai')).toHaveCount(1);

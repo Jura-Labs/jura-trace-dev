@@ -183,7 +183,9 @@ test.describe('Actions footer — Verification Record', () => {
     });
     await injectAndOpenProvenanceCard(page, baseResult());
 
-    await page.getByRole('button', { name: 'Export signed record' }).click();
+    // DES-017: the exports sit under one "Save evidence" button.
+    await page.getByRole('button', { name: 'Save evidence' }).click();
+    await page.getByRole('button', { name: /^Signed record/ }).click();
 
     const alert = page.getByRole('alert').filter({ hasText: 'The Verification Record was not made.' });
     await expect(alert).toBeVisible();
@@ -460,7 +462,7 @@ test.describe('Provenance card — Filename Analysis', () => {
     await injectAndOpenProvenanceCard(page, r);
 
     const cardBody = page.locator('#card-provenance-body');
-    await expect(cardBody.getByText('Filename Analysis')).toBeVisible();
+    await expect(cardBody.getByText('File name', { exact: true })).toBeVisible();
     // Badge renders the underscore-stripped pattern text.
     const badge = cardBody.getByText('camera', { exact: true });
     await expect(badge).toBeVisible();

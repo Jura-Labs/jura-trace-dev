@@ -101,6 +101,10 @@
   import { saveVerifySession, restoreVerifySession, clearVerifySession, saveBatchSession, restoreBatchSession, clearBatchSession } from '$lib/stores/verifySession';
   import { consumeVerifyHandoff } from '$lib/stores/verifyHandoff';
   import { focusTrap } from '$lib/actions/focusTrap';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Banner from '$lib/components/ui/Banner.svelte';
+  import ErrorBanner from '$lib/components/ui/ErrorBanner.svelte';
 
   // ── State ──────────────────────────────────────────────────────────
   let activeTab = $state<'file' | 'batch' | 'url'>('file');
@@ -492,15 +496,6 @@
     return 'text-flint-dark dark:text-flint-light';
   });
 
-  const trustStrokeColor = $derived(() => {
-    const lv = trustLevel();
-    if (lv === 'high') return '#5B8A5F';
-    if (lv === 'medium') return '#D4943A';
-    if (lv === 'low') return '#C45B52';
-    if (lv === 'inconclusive') return '#78756D';
-    return '#78756D';
-  });
-
   // v1.3.0 A5: the headline follows the band, so it always agrees with the
   // badge and the ring. It used to say "Low Trust" whenever the AI checks
   // said synthetic, even when the band (and badge) was Uncertain / Review.
@@ -808,19 +803,58 @@
     return null;
   });
 
-  // ── SVG ring animation ─────────────────────────────────────────────
-  // circumference for r=47: 2π×47 ≈ 295.3
-  const RING_CIRC = 295.3;
-
-  // ── Trust-score display (DES-019) ──────────────────────────────────
-  // The settled result shows at once. The ring used to fill over a second
-  // with the number fading in after it, which dramatised a probabilistic
-  // number and left half-drawn rings in screenshots. The name is kept so the
+  // ── Trust-score display (DES-008, DES-019) ────────────────────────
+  // The band name is the headline; the score is supporting data on a plain
+  // 0 to 100 bar with the band boundaries marked. The boundaries come from
+  // the backend verdict (src-tauri/src/verify/verdict.rs, BAND_TRUSTED_MIN
+  // and the uncertain floor, sent as verdict.bandBoundaries); results saved
+  // before v1.2.0 fall back to getTrustLevel() in lib/types.ts (70 and 40).
+  // The settled result shows at once (DES-019). The name is kept so the
   // screen-reader summary and meta block below need no other change.
   const scoreRevealVisible = $derived(result != null);
-  const ringDashoffset = $derived(
-    result ? RING_CIRC * (1 - result.overallTrust) : RING_CIRC
-  );
+  const bandBounds = $derived({
+    trusted: Math.round((result?.verdict?.bandBoundaries?.trusted ?? 0.7) * 100),
+    uncertain: Math.round((result?.verdict?.bandBoundaries?.uncertain ?? 0.4) * 100),
+  });
+  const trustFillClass = $derived(() => {
+    const lv = trustLevel();
+    if (lv === 'high') return 'bg-malachite dark:bg-malachite-light';
+    if (lv === 'medium') return 'bg-amber dark:bg-amber-light';
+    if (lv === 'low') return 'bg-cinnabar dark:bg-cinnabar-light';
+    return 'bg-flint dark:bg-flint-light';
+  });
+
+  // ── Identity strip (DES-009) ───────────────────────────────────────
+  // Which file this result belongs to, next to the result. The backend
+  // does not send the file size, so the strip leaves it out.
+  const checkedModeLabel = $derived(() => {
+    const m = (result?.provenance?.verificationMode ?? result?.mode ?? '').toLowerCase();
+    if (m === 'deep' || m === 'archival') return 'Deep check';
+    if (m === 'standard' || m === 'quick') return 'Quick check';
+    return null;
+  });
+  const checkedAtLabel = $derived(() => {
+    const raw = result?.provenance?.timestampUtc ?? result?.methodology?.analysedAt ?? null;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  });
+  let hashCopied = $state(false);
+  async function copyInputHash() {
+    const h = result?.inputSha256;
+    if (!h) return;
+    try {
+      await navigator.clipboard.writeText(h);
+      hashCopied = true;
+      setTimeout(() => { hashCopied = false; }, 2000);
+    } catch {
+      hashCopied = false;
+    }
+  }
+
+  // ── Save evidence menu (DES-017) ───────────────────────────────────
+  let saveMenuOpen = $state(false);
 
   // ── Signal map dots ────────────────────────────────────────────────
   // Colour semantics (locked 2026-05-10):
@@ -969,7 +1003,7 @@
         // dev builds with the full requirements.txt include it.  When the Analysis
         // Engine reports clipDetect=false we omit the chip entirely rather than
         // show a permanently-grey dot the user has no way to act on.
-        ...(sidecarHealth?.capabilities?.clipDetect ? [{
+        ...(sidecarHealth?.capabilities?.clipDetect || result.clipResult ? [{
           id: 'card-ai', label: DETECTOR_SHORT_LABELS.clip,
           state: dotFor('clip'),
           ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
@@ -1009,6 +1043,7 @@
     if (gbmSyn && clipSyn) return 'Both detectors flagged AI';
     if (gbmAuth && clipAuth) return 'Neither check found AI patterns';
     if (gbmSyn !== clipSyn) return 'Detectors disagree';
+    if (gbmAuth || clipAuth) return 'One found no AI patterns, one inconclusive';
     return 'Both detectors inconclusive';
   });
 
@@ -1769,10 +1804,6 @@
     return 'bg-flint/30';
   }
 
-  function dotPulse(state: DotState): boolean {
-    return state === 'suspicious' || state === 'concern';
-  }
-
   function highestSeverityFindings(findings: AnomalyFinding[]): AnomalyFinding[] {
     const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
     return [...findings].sort((a, b) => (order[a.severity] ?? 5) - (order[b.severity] ?? 5));
@@ -2178,138 +2209,67 @@
      NOTE: this component renders inside the layout <main id="main-content">
      wrapper. Using a second <main> here is invalid HTML (nested main) and
      creates a duplicate id that breaks skip-link navigation. Use <div>. -->
-<div class="max-w-[900px] mx-auto px-6 py-8 pb-16">
+<div class="pb-16">
 
-  <!-- Header -->
-  <div class="flex items-center gap-3 mb-6">
-    <h1 class="font-serif text-2xl text-obsidian dark:text-quartz">Verify</h1>
-  </div>
+  <!-- DES-039: the shared page header. DES-010: after a check its one
+       action is "Check another file"; before, it shows the engine status. -->
+  <PageHeader title="Verify">
+    {#snippet meta()}
+      {#if checked && result}
+        <Button variant="secondary" onclick={reset} aria-label="Clear this result and check a different file">Check another file</Button>
+      {:else if errorType !== 'sidecar'}
+        <!-- DES-024: the engine status shows once. Hidden while the error
+             banner already says the engine is not running, and after a
+             check, where the "Checks run" line in the result says it. -->
+        <span
+          class="inline-flex items-center gap-1.5 text-xs"
+          role="status"
+          aria-label={sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running. Some checks will not run.'}
+        >
+          <span class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-flint dark:bg-flint-light' : 'bg-amber dark:bg-amber-light'}" aria-hidden="true"></span>
+          {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
+          {#if !sidecarAvailable}
+            <a
+              href="/settings"
+              class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+              aria-label="Analysis Engine not running. Go to Settings to check service status."
+            >Settings</a>
+          {/if}
+        </span>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <!-- EnhancedModeBanner removed 2026-04-25 — Enhanced is now the
        default NetworkMode (set in src-tauri/src/network_mode.rs::Default
        and the get_network_mode fallbacks), so first-run users already
        get full validation without a nudge. -->
 
-  <!-- Mode selector + sidecar status row -->
-  <div class="flex items-center gap-3 mb-5 flex-wrap">
-    <!-- ARIA radiogroup pattern: checked radio is in the tab sequence (tabindex 0),
-         unchecked radios are removed from it (tabindex -1). Arrow keys move focus
-         and selection within the group. This matches the ARIA 1.2 radio-group pattern. -->
-    <div
-      role="radiogroup"
-      aria-label="Check depth: Quick or Deep"
-      aria-describedby="v2-mode-hint"
-      class="flex rounded-lg border border-border-light dark:border-border-dark overflow-hidden"
-      tabindex="-1"
-      onkeydown={(e) => {
-        const modes: VerifyMode[] = ['standard', 'deep'];
-        const idx = modes.indexOf(verifyMode);
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          const next = modes[(idx + 1) % modes.length];
-          verifyMode = next;
-          localStorage.setItem('jura-verify-mode', next);
-          (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[modes.indexOf(next)]?.focus();
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          const prev = modes[(idx - 1 + modes.length) % modes.length];
-          verifyMode = prev;
-          localStorage.setItem('jura-verify-mode', prev);
-          (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[modes.indexOf(prev)]?.focus();
-        }
-      }}
-    >
-      {#each [
-        // VER-015: shown as Quick. The value stays 'standard' (stored
-        // setting and backend mode); "Standard" now names only the network mode.
-        { mode: 'standard' as VerifyMode, label: 'Quick', description: '~15s' },
-        { mode: 'deep' as VerifyMode, label: 'Deep', description: '~60s' },
-        // Archival mode removed 2026-04-22 — it ran the same pipeline as Deep
-        // (src-tauri/src/lib.rs:1986) and the advertised 40-frame video
-        // extraction was capped at 12 by the sidecar.  Re-introduce once
-        // proper differentiation lands (uncapped frames, scanner-calibrated
-        // tolerances).  The 'archival' VerifyMode value is retained in
-        // `lib/types.ts` for API back-compat and aliases to 'deep' in Rust.
-      ] as opt}
-        <button
-          class="px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px]
-                 {verifyMode === opt.mode
-                   ? 'bg-lapis text-white dark:bg-lapis-light dark:text-obsidian'
-                   : 'text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz'}
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
-          role="radio"
-          aria-checked={verifyMode === opt.mode}
-          tabindex={verifyMode === opt.mode ? 0 : -1}
-          onclick={() => { verifyMode = opt.mode; localStorage.setItem('jura-verify-mode', opt.mode); }}
-        >{opt.label} <span class="ml-0.5 {verifyMode === opt.mode ? 'text-white dark:text-obsidian' : 'text-flint-dark dark:text-flint-light'}">{opt.description}</span></button>
-      {/each}
-    </div>
-    <ContextualHelpLink
-      href="/help/verify#investigation-modes"
-      label="Learn about investigation modes"
-    />
-
-    <!-- DES-024: the engine status shows once. The pill is hidden while the
-         error banner already says the engine is not running, and after a
-         check, where the "Checks run" line in the result says it instead. -->
-    {#if !(checked && result) && errorType !== 'sidecar'}
-    <div
-      class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border
-             {sidecarAvailable
-               ? 'bg-malachite/10 text-malachite-dark dark:text-malachite-light border-malachite/20'
-               : 'bg-amber/10 text-amber-dark dark:text-amber-light border-amber/20'}"
-      role="status"
-      aria-label={sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running. Some checks will not run.'}
-    >
-      <span class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-malachite' : 'bg-amber dark:bg-amber-light'}" aria-hidden="true"></span>
-      {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
-      {#if !sidecarAvailable}
-        <a
-          href="/settings"
-          class="ml-1 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-dark dark:focus-visible:ring-amber-light rounded"
-          aria-label="Analysis Engine not running. Go to Settings to check service status."
-        >Settings</a>
-      {/if}
-    </div>
-    {/if}
-
-    {#if checked && result}
-      <button
-        class="text-xs text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-quartz underline underline-offset-2 hover:no-underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded px-2 py-1 min-h-[36px]"
-        onclick={reset}
-        aria-label="Clear this result and verify a different file"
-      >Verify another file</button>
-    {/if}
-
-    <!-- VER-014: what Deep adds. Quick and Deep checks follow
-         src-tauri/src/verify/pipeline.rs (standard and deep groups). -->
-    <p id="v2-mode-hint" class="basis-full text-xs muted-help">
-      Deep adds five checks that count in the score, and two that are shown but do not change it. About 60 seconds.
-    </p>
-  </div>
-
-  <!-- Error banner -->
+  <!-- Error banner (DES-023): one error component with a cinnabar rule for
+       errors, amber only for a service that is down. The label is no
+       longer repeated in front of a message that already says it. -->
   {#if error}
-    <div
-      class="mb-5 rounded-lg px-4 py-3 text-sm border
-        {errorType === 'sidecar' ? 'bg-amber/10 border-amber/30 text-amber-dark dark:text-amber-light' :
-         errorType === 'format'  ? 'bg-lapis/10 border-lapis/30 text-lapis dark:text-lapis-light' :
-         'bg-cinnabar/10 border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light'}"
-      role="alert"
-      aria-live="assertive"
-      data-testid="error-banner"
-      data-error-code={errorType}
-    >
-      <span class="font-medium">{errorType === 'sidecar' ? 'Analysis Engine not running' : errorType === 'format' ? 'Unsupported format' : errorType === 'network' ? 'Network error' : 'Error'}:</span>
-      {error}
-      {#if errorType === 'general' && errorDetail}
-        <p class="mt-1 font-mono text-xs break-words select-text" data-testid="error-detail">{errorDetail}</p>
-      {/if}
+    <div class="mb-5" aria-live="assertive">
       {#if errorType === 'sidecar'}
-        <a
-          href="/settings"
-          class="ml-1 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-dark dark:focus-visible:ring-amber-light rounded"
-        >Go to Settings to check service status.</a>
+        <Banner tone="degraded" title="Analysis Engine not running" data-testid="error-banner" data-error-code={errorType}>
+          {error}
+          {#snippet actions()}
+            <a
+              href="/settings"
+              class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            >Go to Settings to check service status</a>
+          {/snippet}
+        </Banner>
+      {:else}
+        {#if errorType === 'general' && errorDetail}
+          <ErrorBanner message={error} data-testid="error-banner" data-error-code={errorType}>
+            {#snippet actions()}
+              <p class="font-mono text-xs break-words select-text text-flint-dark dark:text-flint-light" data-testid="error-detail">{errorDetail}</p>
+            {/snippet}
+          </ErrorBanner>
+        {:else}
+          <ErrorBanner message={error} data-testid="error-banner" data-error-code={errorType} />
+        {/if}
       {/if}
     </div>
   {/if}
@@ -2409,8 +2369,10 @@
             {:else}
               <div class="flex flex-col items-center gap-2">
                 <svg class="w-10 h-10 text-flint-dark dark:text-flint-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                  <!-- DES-020: a neutral file-and-magnifier glyph; a tick-shield read as "safe" before any check. -->
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h4M14 3l5 5M14 3v5h5M19 8v3" />
+                  <circle cx="16.5" cy="16.5" r="3" stroke-width="1.5" />
+                  <path stroke-linecap="round" stroke-width="1.5" d="M18.7 18.7L21 21" />
                 </svg>
                 <p class="text-obsidian dark:text-quartz font-medium">Drop a file to verify</p>
                 <p class="text-xs muted-help">or click to browse</p>
@@ -2468,12 +2430,11 @@
               class="flex-1 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg px-3 py-2.5 text-sm text-obsidian dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light disabled:opacity-50"
             />
-            <button
-              class="px-4 py-2.5 min-h-[44px] bg-lapis text-white text-sm font-medium rounded-lg hover:bg-lapis-dark transition-colors disabled:opacity-50
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+            <Button
+              variant="primary"
               disabled={!urlInput.trim() || loading}
               onclick={runUrlVerification}
-            >{loading ? 'Analysing…' : 'Verify'}</button>
+            >{loading ? 'Analysing…' : 'Verify'}</Button>
           </div>
         </div>
       {/if}
@@ -2495,8 +2456,9 @@
           >
             <div class="flex flex-col items-center gap-2">
               <svg class="w-8 h-8 text-flint-dark dark:text-flint-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h4M14 3l5 5M14 3v5h5M19 8v3" />
+                <circle cx="16.5" cy="16.5" r="3" stroke-width="1.5" />
+                <path stroke-linecap="round" stroke-width="1.5" d="M18.7 18.7L21 21" />
               </svg>
               <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to verify</p>
               <p class="text-xs muted-help">or click to choose files. They are checked one at a time.</p>
@@ -2508,15 +2470,13 @@
           {#if batchItems.length > 0}
             <div class="flex items-center justify-between mt-4 flex-wrap gap-3">
               <div class="flex items-center gap-3">
-                <button
-                  class="px-4 py-2.5 min-h-[44px] bg-lapis text-white text-sm font-medium rounded-lg hover:bg-lapis-dark transition-colors
-                         disabled:opacity-50 disabled:cursor-not-allowed
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                <Button
+                  variant="primary"
                   onclick={runBatch}
                   disabled={batchRunning || batchQueued === 0}
                 >
-                  {batchRunning ? 'Running…' : 'Run Batch'}
-                </button>
+                  {batchRunning ? 'Running…' : 'Run batch'}
+                </Button>
                 <span class="text-xs muted-help">{batchCompleted} of {batchItems.length} complete</span>
               </div>
               <div class="flex items-center gap-2">
@@ -2546,7 +2506,7 @@
             <!-- Results table -->
             <div class="mt-4 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg overflow-x-auto">
               <div class="grid grid-cols-[1fr_90px_70px_70px_36px] gap-3 px-4 py-2 border-b border-border-light dark:border-border-dark
-                          text-xs section-label uppercase tracking-wide min-w-[480px]">
+                          text-xs section-label min-w-[480px]">
                 <span>File</span>
                 <span>Status</span>
                 <span>Trust</span>
@@ -2674,6 +2634,74 @@
         </div>
       {/if}
     </div>
+
+    <!-- DES-021: the file comes first; the check mode is a small row under
+         the drop zone. VER-015: shown as Quick and Deep; the value stays
+         'standard' (stored setting and backend mode). -->
+    <div class="mb-6 -mt-3 flex items-center gap-3 flex-wrap text-sm text-flint-dark dark:text-flint-light">
+      <span>Check mode: <span class="font-medium text-obsidian dark:text-quartz">{verifyMode === 'deep' ? 'Deep, about 60 seconds' : 'Quick, about 15 seconds'}</span>.</span>
+    <!-- ARIA radiogroup pattern: checked radio is in the tab sequence (tabindex 0),
+         unchecked radios are removed from it (tabindex -1). Arrow keys move focus
+         and selection within the group. This matches the ARIA 1.2 radio-group pattern. -->
+    <div
+      role="radiogroup"
+      aria-label="Check depth: Quick or Deep"
+      aria-describedby="v2-mode-hint"
+      class="inline-flex rounded border border-border-light dark:border-border-dark overflow-hidden"
+      tabindex="-1"
+      onkeydown={(e) => {
+        const modes: VerifyMode[] = ['standard', 'deep'];
+        const idx = modes.indexOf(verifyMode);
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const next = modes[(idx + 1) % modes.length];
+          verifyMode = next;
+          localStorage.setItem('jura-verify-mode', next);
+          (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[modes.indexOf(next)]?.focus();
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const prev = modes[(idx - 1 + modes.length) % modes.length];
+          verifyMode = prev;
+          localStorage.setItem('jura-verify-mode', prev);
+          (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[modes.indexOf(prev)]?.focus();
+        }
+      }}
+    >
+      {#each [
+        // VER-015: shown as Quick. The value stays 'standard' (stored
+        // setting and backend mode); "Standard" now names only the network mode.
+        { mode: 'standard' as VerifyMode, label: 'Quick' },
+        { mode: 'deep' as VerifyMode, label: 'Deep' },
+        // Archival mode removed 2026-04-22 — it ran the same pipeline as Deep
+        // (src-tauri/src/lib.rs:1986) and the advertised 40-frame video
+        // extraction was capped at 12 by the sidecar.  Re-introduce once
+        // proper differentiation lands (uncapped frames, scanner-calibrated
+        // tolerances).  The 'archival' VerifyMode value is retained in
+        // `lib/types.ts` for API back-compat and aliases to 'deep' in Rust.
+      ] as opt}
+        <button
+          class="px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px]
+                 {verifyMode === opt.mode
+                   ? 'bg-lapis text-white dark:bg-lapis-light dark:text-obsidian'
+                   : 'text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz'}
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
+          role="radio"
+          aria-checked={verifyMode === opt.mode}
+          tabindex={verifyMode === opt.mode ? 0 : -1}
+          onclick={() => { verifyMode = opt.mode; localStorage.setItem('jura-verify-mode', opt.mode); }}
+        >{opt.label}</button>
+      {/each}
+    </div>
+      <ContextualHelpLink
+        href="/help/verify#investigation-modes"
+        label="Learn about investigation modes"
+      />
+      <!-- VER-014: what Deep adds. Quick and Deep checks follow
+           src-tauri/src/verify/pipeline.rs (standard and deep groups). -->
+      <p id="v2-mode-hint" class="basis-full text-xs muted-help">
+        Deep adds five checks that count in the score, and two that are shown but do not change it. About 60 seconds.
+      </p>
+    </div>
   {/if}
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
@@ -2683,55 +2711,38 @@
 
     <!-- ── Back to batch results (drill-in only) ─────────────────── -->
     {#if batchDrilldownActive}
-      <button
-        class="mb-4 inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-lg border border-border-light dark:border-border-dark
-               text-sm text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz hover:border-lapis/50 transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-        onclick={backToBatchList}
-      >
+      <Button variant="secondary" class="mb-4" onclick={backToBatchList}>
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
         Back to batch results
-      </button>
+      </Button>
     {/if}
 
     <!-- ── Content-type suppression banner ───────────────────────── -->
     {#if aiDetectionSuppressed && result.contentTypeResult}
-      <div
-        class="mb-4 px-4 py-3 rounded-xl border bg-amber/10 border-amber/25"
-        role="note"
-        aria-label="AI checks not used"
-        aria-live="polite"
-      >
-        <div class="flex items-start gap-3">
-          <svg class="flex-shrink-0 mt-0.5 text-amber-light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-          </svg>
-          <div class="flex-1 min-w-0">
-            <p class="text-sm text-amber-light">
-              The AI checks were not used: this file looks like
-              <strong class="font-medium">{result.contentTypeResult.category}</strong>
-              content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
-            </p>
-            <details class="mt-2 group">
-              <summary class="list-none text-xs text-amber-dark dark:text-amber-light/70 cursor-pointer flex items-center gap-1.5 hover:text-amber-light transition-colors min-h-[24px]
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber rounded" aria-label="Why was AI detection suppressed?">
-                <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 5l7 7-7 7"/>
-                </svg>
-                Why?
-              </summary>
-              <p class="mt-2 text-xs text-amber-dark dark:text-amber-light/65 leading-relaxed">{result.contentTypeResult.reasoning}</p>
-            </details>
-          </div>
-        </div>
-      </div>
+      <Banner tone="review" class="mb-4" aria-label="AI checks not used">
+        <p>
+          The AI checks were not used: this file looks like
+          <strong class="font-medium">{result.contentTypeResult.category}</strong>
+          content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
+        </p>
+        <details class="mt-2 group">
+          <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer inline-flex items-center gap-1.5 min-h-[24px]
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded" aria-label="Why was AI detection suppressed?">
+            <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7"/>
+            </svg>
+            Why?
+          </summary>
+          <p class="mt-2 text-xs leading-relaxed">{result.contentTypeResult.reasoning}</p>
+        </details>
+      </Banner>
     {/if}
 
     <!-- ── 1. Trust Score Banner ───────────────────────────────────── -->
     <section aria-label="Verification result summary" class="mb-4">
-      <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 flex items-center gap-6 flex-wrap sm:flex-nowrap">
+      <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 flex items-start gap-6 flex-wrap sm:flex-nowrap">
 
         <!-- Media preview — kind-aware: image (clickable enlarge), video
              (native controls + native fullscreen), audio (native controls),
@@ -2810,32 +2821,6 @@
           </div>
         {/if}
 
-        <!-- Trust ring. Not shown in document mode: a PDF has no score. -->
-        {#if !documentMode}
-        <div class="flex-shrink-0 relative w-[110px] h-[110px]" data-testid="score-ring" role="img" aria-label="Trust score {trustScorePercent} per cent, {trustLabelText() || 'no result yet'}.">
-          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-            <!-- DES-007: a theme token for the track, so the full circle shows in both themes. -->
-            <circle cx="50" cy="50" r="47" fill="none" class="stroke-border-light dark:stroke-graphite-light" stroke-width="9"/>
-            <circle
-              cx="50" cy="50" r="47"
-              fill="none"
-              stroke={trustStrokeColor()}
-              stroke-width="9"
-              stroke-linecap="round"
-              stroke-dasharray="{RING_CIRC}"
-              stroke-dashoffset="{ringDashoffset}"
-            />
-          </svg>
-          <div
-            class="absolute inset-0 flex flex-col items-center justify-center"
-            style="opacity: {scoreRevealVisible ? 1 : 0}"
-            aria-hidden="true"
-          >
-            <span class="font-serif text-2xl leading-none {trustColorClass()}">{trustScorePercent}<span class="text-sm">%</span></span>
-          </div>
-        </div>
-        {/if}
-
         <!-- Screen-reader live summary: announces the complete settled result
              once, after the reveal animation completes (or immediately under
              prefers-reduced-motion). The animated badge and heading above still
@@ -2854,7 +2839,7 @@
             {#if documentMode}
               Check complete. {DOCUMENT_MODE_HEADLINE}. {trustLevelLabel(result)}. No score.
             {:else}
-              Check complete. Trust score {trustScorePercent} per cent, {trustLabelText() || 'no result'}. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
+              Check complete. {trustLabelText() || 'No result'}. Score {trustScorePercent} on a 0 to 100 scale. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
             {/if}
           {/if}
         </div>
@@ -2879,21 +2864,69 @@
             </div>
             <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="document-mode-sentence">{DOCUMENT_MODE_SENTENCE}</p>
           {:else}
-          <!-- VER-001, VER-002, DES-003: one name for the result, the band, as
-               the heading, with one plain next step under it. The second
-               label in a pill (Authentic, Review, Suspicious, Insufficient
-               signal) is gone. -->
-          <h2 class="font-serif text-xl text-obsidian dark:text-quartz mb-1">{trustLabelText()}</h2>
+          <!-- VER-001, VER-002, DES-003, DES-008: the band name is the
+               headline, in the band's colour, with one plain next step under
+               it. The score is supporting data on a bar below. -->
+          <h2 class="font-serif text-3xl leading-tight mb-1 {trustColorClass()}" data-testid="verdict-headline">{trustLabelText()}</h2>
           {#if nextStepLine()}
-            <p class="text-sm text-obsidian dark:text-quartz mb-1" data-testid="next-step">{nextStepLine()}</p>
+            <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="next-step">{nextStepLine()}</p>
+          {/if}
           {/if}
 
-          <!-- Methodology disclosure (Generator-track audit + trust-score doc
-               review 2026-05-22): one-click path to the algorithm description.
-               Placed directly under the verdict pill per pilot feedback so
-               it sits in the trust card, not between the question cards
-               below. Closes the Berkeley Protocol §6 reproducibility
-               expectation that the scoring method be discoverable in-context. -->
+          <!-- DES-009: which file this result belongs to, next to the result. -->
+          <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-flint-dark dark:text-flint-light mb-3" data-testid="identity-strip">
+            {#if fileName}<span class="id-item font-medium text-obsidian dark:text-quartz break-all">{fileName}</span>{/if}
+            {#if imageDimensions()}<span class="id-item">{imageDimensions()}</span>{/if}
+            {#if result.inputSha256}
+              
+              <span class="id-item inline-flex items-center gap-1">
+                <span>SHA-256</span>
+                <code class="font-mono" title={result.inputSha256}>{result.inputSha256.slice(0, 12)}…</code>
+                <button
+                  type="button"
+                  class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded px-1 min-h-[24px]"
+                  onclick={copyInputHash}
+                  aria-label="Copy the full SHA-256 of this file"
+                >{hashCopied ? 'Copied' : 'Copy'}</button>
+              </span>
+            {/if}
+            {#if checkedModeLabel()}<span class="id-item">{checkedModeLabel()}</span>{/if}
+            {#if checkedAtLabel()}<span class="id-item">Checked {checkedAtLabel()}</span>{/if}
+          </p>
+
+          {#if !documentMode}
+          <!-- DES-008: the score on a linear 0 to 100 bar with the band
+               boundaries marked (from verdict.bandBoundaries). Not shown in
+               document mode: a PDF has no score. -->
+          <div
+            class="mb-2 max-w-md"
+            data-testid="score-bar"
+            role="img"
+            aria-label="Score {trustScorePercent} on a 0 to 100 scale. Low Trust is below {bandBounds.uncertain}, Uncertain is {bandBounds.uncertain} to {bandBounds.trusted - 1}, High Trust is {bandBounds.trusted} and above."
+          >
+            <p class="text-sm text-flint-dark dark:text-flint-light mb-1.5" aria-hidden="true">
+              Score <span class="font-medium text-obsidian dark:text-quartz tabular-nums">{trustScorePercent}</span> on a 0 to 100 scale
+            </p>
+            <div class="relative h-2 rounded-full bg-gray-200 dark:bg-graphite-light" aria-hidden="true">
+              <div class="absolute inset-y-0 left-0 rounded-full {trustFillClass()}" style="width: {trustScorePercent}%"></div>
+              <span class="absolute -top-1 -bottom-1 w-px bg-obsidian/60 dark:bg-quartz/60" style="left: {bandBounds.uncertain}%"></span>
+              <span class="absolute -top-1 -bottom-1 w-px bg-obsidian/60 dark:bg-quartz/60" style="left: {bandBounds.trusted}%"></span>
+            </div>
+            <div class="relative h-4 mt-1 text-xs text-flint-dark dark:text-flint-light tabular-nums" aria-hidden="true">
+              <span class="absolute left-0">0</span>
+              <span class="absolute -translate-x-1/2" style="left: {bandBounds.uncertain}%">{bandBounds.uncertain}</span>
+              <span class="absolute -translate-x-1/2" style="left: {bandBounds.trusted}%">{bandBounds.trusted}</span>
+              <span class="absolute right-0">100</span>
+            </div>
+            <div class="relative h-4 text-xs text-flint-dark dark:text-flint-light" aria-hidden="true">
+              <span class="absolute -translate-x-1/2 whitespace-nowrap" style="left: {bandBounds.uncertain / 2}%">Low Trust</span>
+              <span class="absolute -translate-x-1/2 whitespace-nowrap" style="left: {(bandBounds.uncertain + bandBounds.trusted) / 2}%">Uncertain</span>
+              <span class="absolute -translate-x-1/2 whitespace-nowrap" style="left: {(bandBounds.trusted + 100) / 2}%">High Trust</span>
+            </div>
+          </div>
+
+          <!-- Methodology link (2026-05-22): one-click path to the scoring
+               method, in the result card (Berkeley Protocol §6). -->
           <a
             href="/help/methodology#scoring-formula"
             class="inline-block mb-2 text-xs text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis
@@ -2940,10 +2973,6 @@
               {#each capLines() as line (line)}<p>{line}</p>{/each}
             </div>
           {/if}
-
-          <p class="text-sm muted-help mb-3">
-            {fileName}{#if imageDimensions()} · {imageDimensions()}{/if}
-          </p>
 
           {#if documentMode}
             {#if result.c2paReadError}
@@ -3036,7 +3065,7 @@
               </span>
               {#if onDemandRemaining() > 0 || !sidecarAvailable}
                 <span class="text-xs muted-help">
-                  {#if onDemandRemaining() > 0}{onDemandRemaining()} more on request{/if}{#if onDemandRemaining() > 0 && !sidecarAvailable}. {/if}{#if !sidecarAvailable}Analysis Engine not running{/if}
+                  {#if onDemandRemaining() > 0}{onDemandRemaining()} more on request{/if}{#if onDemandRemaining() > 0 && !sidecarAvailable}.{' '}{/if}{#if !sidecarAvailable}Analysis Engine not running{/if}
                 </span>
               {/if}
             </div>
@@ -3116,151 +3145,58 @@
       </div>
     {/if}
 
-    <!-- ── R1: Contextual next-step prompt ───────────────────────── -->
-    <!-- Shown when a verdict has landed and the signal is not insufficient.
-         Copy is tailored to the trust level so the journey closes with a
-         clear, actionable cue rather than a dead end.
-         Inconclusive / insufficient-signal states are excluded: the existing
-         insufficient-signal banner inside the trust card already handles that
-         state and duplicating it would add noise. -->
+    <!-- ── R1: Next steps (DES-010, DES-011) ───────────────────────── -->
+    <!-- A neutral block: only the verdict carries band colour, and the
+         actions live once each (Check another file in the header, Save
+         evidence at the bottom). Not shown for Inconclusive: the
+         insufficient-signal note in the result card already covers it. -->
     {#if !documentMode && !insufficientSignal() && trustLevel() && trustLevel() !== 'inconclusive'}
       <div
-        class="mb-4 px-4 py-3 rounded-xl border
-               {trustLevel() === 'high'
-                 ? 'bg-malachite/5 border-malachite/20'
-                 : 'bg-amber/5 border-amber/20'}"
+        class="mb-4 px-5 py-4 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite"
         role="note"
         aria-label="Suggested next steps"
       >
         {#if trustLevel() === 'high'}
-          <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mb-2">
+          <p class="text-sm text-obsidian dark:text-quartz leading-relaxed">
             None of the checks raised a concern. That makes editing or AI generation less likely, but does not prove the image is genuine.
           </p>
-          <div class="flex items-center gap-3 flex-wrap">
-            <button
-              class="text-xs px-3 py-1.5 min-h-[32px] rounded border border-malachite/40 text-malachite-dark dark:text-malachite-light hover:bg-malachite/10 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-              onclick={() => showReportModal = true}
-            >Export report</button>
-            <button
-              class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 hover:no-underline transition-colors min-h-[32px] px-1
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
-              onclick={reset}
-              aria-label="Clear this result and verify a different file"
-            >Verify another file</button>
-          </div>
         {:else}
-          <!-- medium or low trust -->
-          <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mb-2">
-            {trustLevel() === 'low'
-              ? 'One or more checks raised concerns. Expand the sections below to review the forensic evidence before drawing conclusions.'
-              : 'Some signals require further review. Expand the sections below to inspect the detail behind this result.'}
-          </p>
-          <div class="flex items-center gap-3 flex-wrap">
-            <button
-              class="text-xs px-3 py-1.5 min-h-[32px] rounded border border-border-light dark:border-border-dark text-obsidian dark:text-quartz hover:bg-white/5 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-              onclick={() => showReportModal = true}
-            >Export report</button>
-            <button
-              class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 hover:no-underline transition-colors min-h-[32px] px-1
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
-              onclick={reset}
-              aria-label="Clear this result and verify a different file"
-            >Verify another file</button>
-          </div>
+          <p class="text-sm font-medium text-obsidian dark:text-quartz mb-1.5">Next steps</p>
+          <ul class="list-disc pl-5 space-y-1 text-sm text-obsidian dark:text-quartz leading-relaxed">
+            <li>{trustLevel() === 'low' ? 'Open the cards below and read what each flagged check found.' : 'Open the cards below and read what each check found.'}</li>
+            <li>Try to find the original file. Re-saved and shared copies lose the signals these checks use.</li>
+            <li>Compare what you see with your other evidence before you decide.</li>
+          </ul>
         {/if}
       </div>
     {/if}
 
-    <!-- ── 2. Signal Map Strip ────────────────────────────────────── -->
-    <!-- Image detectors only, so not shown in document mode. -->
-    {#if !documentMode}
-    <section aria-label="Signal overview, all detectors at a glance" class="mb-5">
-      <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
-        <p class="text-xs section-label mb-3">Signal map: select a check to jump to its detail below</p>
-
-        <div class="flex items-start gap-0" role="group" aria-label="Detector signals grouped by category">
-
-          <!-- Provenance group -->
-          <div class="flex-1 pr-4">
-            <p class="text-xs section-label mb-2" id="sm-prov">Provenance</p>
-            <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-prov">
-              {#each signalDots().provenance as dot}
-                <button
-                  class="flex items-center gap-1.5 rounded px-1 py-0.5 min-h-[28px] transition-colors hover:bg-white/5
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-                  aria-label="{dot.label}: {dot.ariaDetail}. Click to jump to provenance section"
-                  onclick={() => jumpToCard('provenance')}
-                >
-                  <span
-                    class="w-2.5 h-2.5 rounded-full flex-shrink-0 {dotBgClass(dot.state)}
-                           {dotPulse(dot.state) ? 'motion-safe:animate-pulse' : ''}"
-                    aria-hidden="true"
-                  ></span>
-                  <span class="text-xs text-flint-dark dark:text-flint-light {dot.state === 'suspicious' ? 'text-amber-light font-medium' : ''}">{dot.label}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <div class="w-px bg-border-light dark:bg-border-dark self-stretch mx-1" role="separator" aria-hidden="true"></div>
-
-          <!-- Integrity group -->
-          <div class="flex-[2] px-4">
-            <p class="text-xs section-label mb-2" id="sm-int">Integrity</p>
-            <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-int">
-              {#each signalDots().integrity as dot}
-                <button
-                  class="flex items-center gap-1.5 rounded px-1 py-0.5 min-h-[28px] transition-colors hover:bg-white/5
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-                  aria-label="{dot.label}: {dot.ariaDetail}. Click to jump to integrity section"
-                  onclick={() => jumpToCard('integrity')}
-                >
-                  <span
-                    class="w-2.5 h-2.5 rounded-full flex-shrink-0 {dotBgClass(dot.state)}
-                           {dotPulse(dot.state) ? 'motion-safe:animate-pulse' : ''}"
-                    aria-hidden="true"
-                  ></span>
-                  <span class="text-xs text-flint-dark dark:text-flint-light {dot.state === 'suspicious' ? 'text-amber-light font-medium' : ''}">{dot.label}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <div class="w-px bg-border-light dark:bg-border-dark self-stretch mx-1" role="separator" aria-hidden="true"></div>
-
-          <!-- AI Detection group -->
-          <div class="flex-1 pl-4">
-            <p class="text-xs section-label mb-2" id="sm-ai">AI detection</p>
-            <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-ai">
-              {#each signalDots().ai as dot}
-                <button
-                  class="flex items-center gap-1.5 rounded px-1 py-0.5 min-h-[28px] transition-colors hover:bg-white/5
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-                  aria-label="{dot.label}: {dot.ariaDetail}. Click to jump to AI detection section"
-                  onclick={() => jumpToCard('ai')}
-                >
-                  <span
-                    class="w-2.5 h-2.5 rounded-full flex-shrink-0 {dotBgClass(dot.state)}
-                           {dotPulse(dot.state) ? 'motion-safe:animate-pulse' : ''}"
-                    aria-hidden="true"
-                  ></span>
-                  <span class="text-xs {dot.state === 'suppressed' ? 'text-flint-dark dark:text-flint-light line-through' : 'text-flint-dark dark:text-flint-light'} {dot.state === 'suspicious' ? 'text-amber-light font-medium' : ''}">{dot.label}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </section>
-    {/if}
-
     <!-- ── 3. Four Forensic Question Cards ────────────────────────── -->
+    <!-- DES-012, DES-018: the signal map is folded into the card headers
+         (each card lists its checks with their dots) and Signal Agreement
+         is a one-line summary here; its full table is in "How was this
+         analysed?" at the bottom of the page. -->
+    {#snippet checkDots(dots: { label: string; state: DotState; ariaDetail: string }[])}
+      <span class="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-testid="card-check-dots">
+        {#each dots as dot (dot.label)}
+          <span class="inline-flex items-center gap-1.5 text-xs text-flint-dark dark:text-flint-light">
+            <span class="w-2 h-2 rounded-full flex-shrink-0 {dotBgClass(dot.state)}" aria-hidden="true"></span>
+            <span class={dot.state === 'suppressed' ? 'line-through' : ''}>{dot.label}</span>
+            <span class="sr-only">: {dot.ariaDetail}.</span>
+          </span>
+        {/each}
+      </span>
+    {/snippet}
+
     <section aria-label="Forensic analysis by question" class="space-y-2 mb-5">
-      <div class="flex items-baseline gap-2 mb-3">
+      <div class="mb-3">
         <h2 class="font-serif text-lg text-obsidian dark:text-quartz">All checks</h2>
+        {#if !documentMode}
+          <SignalAgreement {result} variant="summary" />
+          <p class="mt-1 text-xs muted-help" data-testid="dot-legend">
+            Dots: green supports authenticity, amber needs review, red is a concern, grey means the check did not run or found nothing either way.
+          </p>
+        {/if}
       </div>
 
       <!-- Card 1: Where did it come from? -->
@@ -3283,7 +3219,10 @@
             aria-hidden="true"
           ><path d="M9 5l7 7-7 7"/></svg>
 
-          <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Where did it come from?</span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-serif text-base text-obsidian dark:text-quartz">Where did it come from?</span>
+            {#if !documentMode}{@render checkDots(signalDots().provenance)}{/if}
+          </span>
 
           {#if documentMode}
             <!-- B5: the EXIF check does not run on a PDF, so no pass count.
@@ -3315,7 +3254,7 @@
                     </svg>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Filename Analysis</span>
+                        <span class="text-sm font-medium text-obsidian dark:text-quartz">File name</span>
                         <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border
                           {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
                            : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'
@@ -3432,67 +3371,67 @@
                         <div class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                           {#if meta.cameraMake || meta.cameraModel}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Camera</p>
+                              <p class="text-xs section-label">Camera</p>
                               <p class="text-obsidian dark:text-quartz">{[meta.cameraMake, meta.cameraModel].filter(Boolean).join(' ')}</p>
                             </div>
                           {/if}
                           {#if meta.software}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Software</p>
+                              <p class="text-xs section-label">Software</p>
                               <p class="text-obsidian dark:text-quartz">{meta.software}</p>
                             </div>
                           {/if}
                           {#if meta.datetimeOriginal}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Date taken</p>
+                              <p class="text-xs section-label">Date taken</p>
                               <p class="text-obsidian dark:text-quartz">{meta.datetimeOriginal}</p>
                             </div>
                           {/if}
                           {#if meta.datetimeModified}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Date modified</p>
+                              <p class="text-xs section-label">Date modified</p>
                               <p class="text-obsidian dark:text-quartz">{meta.datetimeModified}</p>
                             </div>
                           {/if}
                           {#if meta.iso}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">ISO</p>
+                              <p class="text-xs section-label">ISO</p>
                               <p class="text-obsidian dark:text-quartz">{meta.iso}</p>
                             </div>
                           {/if}
                           {#if meta.focalLength}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Focal length</p>
+                              <p class="text-xs section-label">Focal length</p>
                               <p class="text-obsidian dark:text-quartz">{meta.focalLength}</p>
                             </div>
                           {/if}
                           {#if meta.exposureTime}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Exposure</p>
+                              <p class="text-xs section-label">Exposure</p>
                               <p class="text-obsidian dark:text-quartz">{meta.exposureTime}</p>
                             </div>
                           {/if}
                           {#if meta.fNumber}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Aperture</p>
+                              <p class="text-xs section-label">Aperture</p>
                               <p class="text-obsidian dark:text-quartz">{meta.fNumber}</p>
                             </div>
                           {/if}
                           {#if meta.colorSpace}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Colour space</p>
+                              <p class="text-xs section-label">Colour space</p>
                               <p class="text-obsidian dark:text-quartz">{meta.colorSpace}</p>
                             </div>
                           {/if}
                           {#if meta.exifWidth && meta.exifHeight}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">EXIF dimensions</p>
+                              <p class="text-xs section-label">EXIF dimensions</p>
                               <p class="text-obsidian dark:text-quartz">{meta.exifWidth} x {meta.exifHeight}</p>
                             </div>
                           {/if}
                           {#if meta.gpsLatitude != null && meta.gpsLongitude != null}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">GPS</p>
+                              <p class="text-xs section-label">GPS</p>
                               <p class="text-obsidian dark:text-quartz">
                                 {meta.gpsLatitude.toFixed(6)}, {meta.gpsLongitude.toFixed(6)}
                                 <a
@@ -3506,37 +3445,37 @@
                           {/if}
                           {#if meta.iccProfileDescription}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">ICC Profile</p>
+                              <p class="text-xs section-label">ICC profile</p>
                               <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
                             </div>
                           {/if}
                           {#if meta.jpegQuantTables?.estimatedQuality != null}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">JPEG Quality</p>
+                              <p class="text-xs section-label">JPEG quality</p>
                               <p class="text-obsidian dark:text-quartz tabular-nums">{meta.jpegQuantTables.estimatedQuality} / 100</p>
                             </div>
                           {/if}
                           {#if meta.jpegQuantTables?.knownSource}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Q-table encoder</p>
+                              <p class="text-xs section-label">Q-table encoder</p>
                               <p class="text-obsidian dark:text-quartz">{meta.jpegQuantTables.knownSource}</p>
                             </div>
                           {/if}
                           {#if meta.artist}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Artist</p>
+                              <p class="text-xs section-label">Artist</p>
                               <p class="text-obsidian dark:text-quartz">{meta.artist}</p>
                             </div>
                           {/if}
                           {#if meta.copyright}
                             <div>
-                              <p class="text-xs section-label uppercase tracking-wider">Copyright</p>
+                              <p class="text-xs section-label">Copyright</p>
                               <p class="text-obsidian dark:text-quartz">{meta.copyright}</p>
                             </div>
                           {/if}
                           {#if meta.description}
                             <div class="col-span-2">
-                              <p class="text-xs section-label uppercase tracking-wider">Description</p>
+                              <p class="text-xs section-label">Description</p>
                               <p class="text-obsidian dark:text-quartz">{meta.description}</p>
                             </div>
                           {/if}
@@ -3581,11 +3520,11 @@
                       {#if weatherData}
                         <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs" aria-label="Historical weather conditions">
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">Temperature</dt>
+                            <dt class="text-xs section-label">Temperature</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.temperature.toFixed(1)} °C</dd>
                           </div>
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">Cloud cover</dt>
+                            <dt class="text-xs section-label">Cloud cover</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.cloudCover.toFixed(0)}%
                               {#if weatherData.cloudCover > 80}
                                 <span class="text-flint-dark dark:text-flint-light ml-1">(overcast, no sharp shadows expected)</span>
@@ -3597,11 +3536,11 @@
                             </dd>
                           </div>
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">Precipitation</dt>
+                            <dt class="text-xs section-label">Precipitation</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.precipitation.toFixed(1)} mm</dd>
                           </div>
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">Visibility</dt>
+                            <dt class="text-xs section-label">Visibility</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{(weatherData.visibility / 1000).toFixed(1)} km
                               {#if weatherData.visibility < 1000}
                                 <span class="text-amber-dark dark:text-amber-light ml-1">(fog/mist)</span>
@@ -3609,7 +3548,7 @@
                             </dd>
                           </div>
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">Wind speed</dt>
+                            <dt class="text-xs section-label">Wind speed</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.windSpeed.toFixed(1)} km/h</dd>
                           </div>
                         </dl>
@@ -3840,14 +3779,14 @@
                           <!-- App or device used — prominent standalone field like Adobe -->
                           {#if result.c2paManifest.appOrDevice}
                             <div>
-                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">App or device used</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">App or device used</p>
                               <p class="text-xs text-obsidian dark:text-quartz font-medium">{result.c2paManifest.appOrDevice}</p>
                             </div>
                           {/if}
 
                           <!-- Issued by — mandatory per C2PA UX Rec v1.4 §4.2 -->
                           <div>
-                            <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Issued by</p>
+                            <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">Issued by</p>
                             <p class="text-xs text-obsidian dark:text-quartz">
                               {c2paSignerName ?? 'Unknown'}
                             </p>
@@ -3863,7 +3802,7 @@
                                carries no trusted time, which a Standard-mode user can
                                now choose (BL-CLAIM-004). Say so rather than omit it. -->
                           <div>
-                            <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Date</p>
+                            <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">Date</p>
                             {#if c2paSignedDate()}
                               <p class="text-xs text-obsidian dark:text-quartz">{c2paSignedDate()}</p>
                             {:else}
@@ -3874,7 +3813,7 @@
                           <!-- Edits and activity — per C2PA UX Rec v1.4 §4.3 -->
                           {#if c2paActions().length > 0}
                             <div>
-                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Edits and activity</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light mb-1.5">Edits and activity</p>
                               <ul class="space-y-2" aria-label="Recorded edits and activity">
                                 {#each c2paActions() as action}
                                   <li class="flex items-start gap-2">
@@ -3909,7 +3848,7 @@
                           <!-- How it was made, as the signer states it (C2PA UX Rec v1.4 §4.4; v1.3.0 plain words) -->
                           {#if c2paSourceLabel()}
                             <div data-testid="c2pa-source-statement">
-                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">How it was made, as the signer states it</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">How it was made, as the signer states it</p>
                               <p class="text-xs text-obsidian dark:text-quartz">{c2paSourceLabel()}</p>
                               {#if c2paAiToolNamed()}
                                 <p class="text-xs text-obsidian dark:text-quartz">AI tool named by the signer: {c2paAiToolNamed()}</p>
@@ -3926,7 +3865,7 @@
                           {#if c2paTrainingMiningPolicy()}
                             {@const policy = c2paTrainingMiningPolicy()!}
                             <div>
-                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1">AI training and data mining</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light mb-1">AI training and data mining</p>
                               <ul class="text-xs text-obsidian dark:text-quartz space-y-0.5">
                                 {#each Object.entries(C2PA_TRAINING_MINING_REASONS) as [reasonId, reasonLabel]}
                                   {@const value = policy[reasonId]}
@@ -3950,7 +3889,7 @@
                             {@const middleIngredients = chain.ingredients.slice(0, -1)}
                             {@const shouldCollapse = chain.manifestCount >= 4}
                             <div class="mt-1 pt-3 border-t border-border-light dark:border-border-dark/40">
-                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Provenance chain</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light mb-2">Provenance chain</p>
                               <ol
                                 class="relative ml-1.5"
                                 aria-label="Content Credentials provenance chain"
@@ -3978,7 +3917,7 @@
                                     {/if}
                                     <div>
                                       <!-- "Active" label per C2PA UX Rec v1.4 §5.3 and §5.4. -->
-                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Active</p>
+                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light leading-none mb-0.5">Active</p>
                                       <p class="text-xs text-obsidian dark:text-quartz leading-snug">{chain.active.appOrDevice ?? chainSignerName(chain.active)}</p>
                                       {#if chainSignedDate(chain.active)}
                                         <p class="text-xs text-flint-dark dark:text-flint-light">{chainSignedDate(chain.active)}</p>
@@ -4069,7 +4008,7 @@
                                     {/if}
                                     <div>
                                       <!-- "Origin" label per C2PA UX Rec v1.4 §5.4 and Figure 12. -->
-                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Origin</p>
+                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light leading-none mb-0.5">Origin</p>
                                       <p class="text-xs text-obsidian dark:text-quartz leading-snug">{originManifest.appOrDevice ?? chainSignerName(originManifest)}</p>
                                       {#if chainSignedDate(originManifest)}
                                         <p class="text-xs text-flint-dark dark:text-flint-light">{chainSignedDate(originManifest)}</p>
@@ -4157,13 +4096,13 @@
                                     <div class="flex gap-4 flex-wrap">
                                       {#if sm.title}
                                         <div>
-                                          <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Title</p>
+                                          <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">Title</p>
                                           <p class="text-xs text-obsidian dark:text-quartz">{sm.title}</p>
                                         </div>
                                       {/if}
                                       {#if sm.format}
                                         <div>
-                                          <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Format</p>
+                                          <p class="text-xs text-flint-dark dark:text-flint-light mb-0.5">Format</p>
                                           <p class="text-xs text-obsidian dark:text-quartz font-mono">{sm.format}</p>
                                         </div>
                                       {/if}
@@ -4181,7 +4120,7 @@
                                     {@const failCount = checks.filter(c => c.outcome === 'fail').length}
                                     {@const infoCount = checks.filter(c => c.outcome === 'info').length}
                                     <div>
-                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Validation summary</p>
+                                      <p class="text-xs text-flint-dark dark:text-flint-light mb-2">Validation summary</p>
                                       <div class="space-y-1.5">
                                         <div class="flex items-center gap-2 text-xs">
                                           <span class="w-4 text-center {sigValid ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">{sigValid ? '\u2713' : '\u2717'}</span>
@@ -4296,7 +4235,7 @@
                                        and why (e.g. "Rights-holder request"). -->
                                   {#if sm && sm.redactions && sm.redactions.length > 0}
                                     <div>
-                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">
+                                      <p class="text-xs text-flint-dark dark:text-flint-light mb-1.5">
                                         Redactions ({sm.redactions.length})
                                       </p>
                                       <ul class="space-y-2" aria-label="Redacted assertions">
@@ -4319,7 +4258,7 @@
                                   <!-- Assertions -->
                                   {#if sm && sm.assertions.length > 0}
                                     <div>
-                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Assertions</p>
+                                      <p class="text-xs text-flint-dark dark:text-flint-light mb-1.5">Assertions</p>
                                       <ul class="space-y-1" aria-label="Manifest assertions">
                                         {#each sm.assertions as assertion}
                                           <li class="text-xs">
@@ -4393,7 +4332,7 @@
                       <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                         {#each pdfProvenanceRows(pdf) as row (row.label)}
                           <div>
-                            <dt class="text-xs section-label uppercase tracking-wider">{row.label}</dt>
+                            <dt class="text-xs section-label">{row.label}</dt>
                             <dd class="text-obsidian dark:text-quartz break-words">{row.value}</dd>
                           </div>
                         {/each}
@@ -4440,7 +4379,10 @@
             aria-hidden="true"
           ><path d="M9 5l7 7-7 7"/></svg>
 
-          <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Is the content intact?</span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-serif text-base text-obsidian dark:text-quartz">Is the content intact?</span>
+            {@render checkDots(signalDots().integrity)}
+          </span>
 
           {#if ranCount(INTEGRITY_CHECK_IDS) > 0}
             <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
@@ -4939,7 +4881,7 @@
             {#if !result.shadowConsistencyResult || !result.spliceBoundaryResult || !result.nprResult}
               <div class="px-5 py-3 border-t border-border-light dark:border-border-dark/40 bg-white/[0.01]">
                 <div class="mb-2">
-                  <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider font-semibold mb-0.5">
+                  <p class="text-xs text-flint-dark dark:text-flint-light font-semibold mb-0.5">
                     Further investigation
                   </p>
                   <p class="text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose">
@@ -5032,7 +4974,10 @@
               aria-hidden="true"
             ><path d="M9 5l7 7-7 7"/></svg>
 
-            <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Is this AI-generated?</span>
+            <span class="flex-1 min-w-0">
+              <span class="block font-serif text-base text-obsidian dark:text-quartz">Is this AI-generated?</span>
+              {@render checkDots(signalDots().ai)}
+            </span>
 
             {#if aiDetectionSuppressed}
               <span class="text-xs text-flint-dark dark:text-flint-light mr-2">Not used for this kind of image</span>
@@ -5213,7 +5158,7 @@
                       {#if showZeroShot}
                         <div class="mt-2 space-y-1" aria-label="CLIP class probability distribution">
                           <div class="flex items-center justify-between mb-1">
-                            <p class="text-xs section-label uppercase tracking-wider">
+                            <p class="text-xs section-label">
                               {#if isAuxiliary}
                                 Label scores (not used in the trust score)
                               {:else}
@@ -5288,26 +5233,6 @@
       </div>
       {/if}
     </section>
-
-    <!-- ── Signal Agreement Table ────────────────────────────────────── -->
-    {#if !documentMode}
-    <section class="mb-4" aria-label="Signal agreement across all detectors">
-      <details class="group bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl overflow-hidden">
-        <summary class="list-none flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-white/[0.02] transition-colors min-h-[56px]
-                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
-                 aria-label="Signal Agreement: cross-detector summary table">
-          <svg class="w-4 h-4 text-flint-dark dark:text-flint-light flex-shrink-0 motion-safe:group-open:rotate-90 transition-transform duration-200"
-               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-               aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-          <span class="font-serif text-base text-obsidian dark:text-quartz flex-1">Signal Agreement</span>
-          <span class="text-xs text-flint-dark dark:text-flint-light">Cross-detector overview</span>
-        </summary>
-        <div class="border-t border-border-light dark:border-border-dark/60 px-5 py-4">
-          <SignalAgreement {result} />
-        </div>
-      </details>
-    </section>
-    {/if}
 
     <!-- ── Catalogue check (on-demand, non-scoring) ─────────────────
          Strictly informational: does not affect overallTrust or any
@@ -5455,66 +5380,89 @@
       {/key}
     {/if}
 
-    <!-- ── Actions footer ──────────────────────────────────────────── -->
-    <div class="flex items-center gap-3 flex-wrap bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
-      <button
-        class="flex items-center gap-2 px-4 py-2.5 min-h-[44px] bg-lapis text-white text-sm font-medium rounded-lg hover:bg-lapis-dark transition-colors disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-        disabled={exportingReport}
-        onclick={() => showReportModal = true}
-        aria-label="Export report as PDF"
-      >
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-        </svg>
-        Export report
-      </button>
+    <!-- ── Save evidence (DES-017) ────────────────────────────────────
+         One primary action with the three exports that exist today, and a
+         separate text link to report a wrong result. A disclosure, not an
+         ARIA menu: the items are ordinary buttons in the tab order. -->
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
+      <div class="flex items-center gap-4 flex-wrap">
+        <div
+          class="relative"
+          onkeydown={(e) => { if (e.key === 'Escape' && saveMenuOpen) { saveMenuOpen = false; (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-controls="save-evidence-menu"]')?.focus(); } }}
+          onfocusout={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) saveMenuOpen = false; }}
+          role="presentation"
+        >
+          <Button
+            variant="primary"
+            aria-expanded={saveMenuOpen}
+            aria-controls="save-evidence-menu"
+            disabled={exportingReport || exportingCase || exportingRecord}
+            onclick={() => { saveMenuOpen = !saveMenuOpen; }}
+          >
+            {exportingCase ? 'Exporting…' : exportingRecord ? 'Signing…' : exportingReport ? 'Generating…' : 'Save evidence'}
+            <svg class="w-4 h-4 motion-safe:transition-transform {saveMenuOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </Button>
+          {#if saveMenuOpen}
+            <ul
+              id="save-evidence-menu"
+              class="absolute left-0 bottom-full mb-2 z-20 w-80 max-w-[calc(100vw-3rem)] bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-lg shadow-lg py-1"
+              aria-label="Save evidence"
+            >
+              <li>
+                <button
+                  type="button"
+                  class="w-full text-left px-4 py-2.5 min-h-[44px] hover:bg-gray-50 dark:hover:bg-graphite-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+                  onclick={() => { saveMenuOpen = false; showReportModal = true; }}
+                >
+                  <span class="block text-sm font-medium text-obsidian dark:text-quartz">PDF report</span>
+                  <span class="block text-xs text-flint-dark dark:text-flint-light">Short or Full. A readable summary of this result.</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="w-full text-left px-4 py-2.5 min-h-[44px] hover:bg-gray-50 dark:hover:bg-graphite-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+                  onclick={() => { saveMenuOpen = false; handleExportCase(); }}
+                >
+                  <span class="block text-sm font-medium text-obsidian dark:text-quartz">Case files (ZIP)</span>
+                  <span class="block text-xs text-flint-dark dark:text-flint-light">The result data, the method notes and the heatmap images, in one file.</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="w-full text-left px-4 py-2.5 min-h-[44px] hover:bg-gray-50 dark:hover:bg-graphite-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+                  onclick={() => { saveMenuOpen = false; handleExportRecord(); }}
+                  aria-describedby="v2-record-hint"
+                >
+                  <span class="block text-sm font-medium text-obsidian dark:text-quartz">Signed record</span>
+                  <!-- VER-062: the explanation used to sit only in a hover tooltip. -->
+                  <span id="v2-record-hint" class="block text-xs text-flint-dark dark:text-flint-light">
+                    The signed record lists the checks that were run, and someone else can check it without Jura Trace.
+                  </span>
+                </button>
+              </li>
+            </ul>
+          {/if}
+        </div>
 
-      <button
-        class="flex items-center gap-2 px-4 py-2.5 min-h-[44px] border border-border-light dark:border-border-dark text-obsidian dark:text-quartz text-sm font-medium rounded-lg hover:bg-white/5 transition-colors disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-        disabled={exportingCase}
-        onclick={handleExportCase}
-      >
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        {exportingCase ? 'Exporting…' : 'Export case files (ZIP)'}
-      </button>
-
-      <button
-        class="flex items-center gap-2 px-4 py-2.5 min-h-[44px] border border-border-light dark:border-border-dark text-obsidian dark:text-quartz text-sm font-medium rounded-lg hover:bg-white/5 transition-colors disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-        disabled={exportingRecord}
-        onclick={handleExportRecord}
-        aria-describedby="v2-record-hint"
-      >
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>
-        </svg>
-        {exportingRecord ? 'Signing…' : 'Export signed record'}
-      </button>
-
-      <button
-        class="flex items-center gap-2 px-4 py-2.5 min-h-[44px] border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light text-sm rounded-lg hover:text-obsidian dark:hover:text-quartz hover:bg-white/5 transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-        onclick={() => showFalsePositiveModal = true}
-      >
-        Report a wrong result
-      </button>
-
-      <!-- VER-062: the explanation used to sit only in a hover tooltip. -->
-      <p id="v2-record-hint" class="basis-full text-xs muted-help">
-        The signed record lists the checks that were run, and someone else can check it without Jura Trace.
-      </p>
+        <button
+          type="button"
+          class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline min-h-[44px] px-1
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          onclick={() => showFalsePositiveModal = true}
+        >Report a wrong result</button>
+      </div>
 
       {#if recordExportNote}
-        <p
-          class="basis-full text-xs break-words {recordExportNote.ok ? 'text-flint-dark dark:text-flint-light' : 'text-red-700 dark:text-red-300'}"
-          role={recordExportNote.ok ? 'status' : 'alert'}
-        >{recordExportNote.text}</p>
+        <div class="mt-3 break-words">
+          {#if recordExportNote.ok}
+            <Banner tone="info">{recordExportNote.text}</Banner>
+          {:else}
+            <ErrorBanner message={recordExportNote.text} />
+          {/if}
+        </div>
       {/if}
-
     </div>
 
     <!-- ── Methodology Panel ────────────────────────────────────────── -->
@@ -5525,3 +5473,8 @@
   {/if}<!-- end #if checked && result -->
 
 </div>
+
+<style>
+  /* Identity strip: a dot only between items that are present (DES-009). */
+  [data-testid="identity-strip"] .id-item + .id-item::before { content: "·"; margin-right: 0.5rem; }
+</style>

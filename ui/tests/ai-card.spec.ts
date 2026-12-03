@@ -744,12 +744,12 @@ test.describe('Headline verdict — AI detection suppressed', () => {
     return r;
   }
 
-  const headline = (page: Page) =>
-    page.locator('[role="img"][aria-label^="Trust score"]');
+  // DES-008: the band name is the headline; the ring is gone.
+  const headline = (page: Page) => page.getByTestId('verdict-headline');
 
   test('follows the band, not the suppressed deepfake verdict', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(false));
-    await expect(headline(page)).toHaveAttribute('aria-label', /per cent, Uncertain\./);
+    await expect(headline(page)).toHaveText('Uncertain');
   });
 
   // v1.3.0 A5: the headline follows the band even when the AI checks say
@@ -757,7 +757,7 @@ test.describe('Headline verdict — AI detection suppressed', () => {
   // "Low Trust" here.
   test('a synthetic deepfake verdict in the uncertain band reads Uncertain', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(true));
-    await expect(headline(page)).toHaveAttribute('aria-label', /per cent, Uncertain\./);
+    await expect(headline(page)).toHaveText('Uncertain');
   });
 });
 

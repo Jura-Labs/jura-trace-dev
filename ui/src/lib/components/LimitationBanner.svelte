@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { InputQualityAssessment } from '$lib/types';
+  import Banner from '$lib/components/ui/Banner.svelte';
 
   let { quality }: { quality: InputQualityAssessment } = $props();
 
@@ -17,7 +18,7 @@
     if (quality.resolutionCategory === 'low') {
       w.push({
         id: 'low-res',
-        text: `This is a low-resolution image (${quality.width}\u00d7${quality.height}). Deepfake detection, copy-move analysis, and regional forensics are less reliable at this resolution.`,
+        text: `This is a low-resolution image (${quality.width}\u00d7${quality.height}). The AI checks, the copy-move check and regional ELA are less reliable at this resolution.`,
       });
     }
 
@@ -56,20 +57,20 @@
   });
 </script>
 
+<!-- One banner for all the limits (DES-023, DES-048): amber is kept for
+     checks that run with less, here because of the file itself. -->
 {#if warnings.length > 0}
-  <div class="space-y-2 mb-6" role="region" aria-label="Analysis limitations">
-    {#each warnings as warning (warning.id)}
-      <div
-        class="flex gap-3 px-4 py-3 rounded-lg border border-amber-500/30 bg-amber-50 dark:bg-amber-900/10 text-sm"
-        role="status"
-      >
-        <span class="flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
-            <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-          </svg>
-        </span>
-        <p class="text-amber-800 dark:text-amber-300 leading-relaxed">{warning.text}</p>
-      </div>
-    {/each}
+  <div role="region" aria-label="Analysis limitations">
+    <Banner tone="degraded" title="What limits this result">
+      {#if warnings.length === 1}
+        <p>{warnings[0].text}</p>
+      {:else}
+        <ul class="list-disc pl-4 space-y-1">
+          {#each warnings as warning (warning.id)}
+            <li>{warning.text}</li>
+          {/each}
+        </ul>
+      {/if}
+    </Banner>
   </div>
 {/if}

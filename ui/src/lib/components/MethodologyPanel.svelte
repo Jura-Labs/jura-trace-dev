@@ -4,6 +4,7 @@
   import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
   import { DETECTOR_CITATIONS, type Citation } from '$lib/methodText';
   import { watermarkReaderRan } from '$lib/watermarkExport';
+  import SignalAgreement from '$lib/components/SignalAgreement.svelte';
 
   // ── Props ────────────────────────────────────────────────────────────
   interface Props {
@@ -163,7 +164,7 @@
 
   const triggeredSignalCount = $derived(
     result.deepfakeResult
-      ? result.deepfakeResult.signals.filter((s: DeepfakeSignal) => s.triggered).length
+      ? (result.deepfakeResult.signals ?? []).filter((s: DeepfakeSignal) => s.triggered).length
       : 0
   );
 
@@ -205,9 +206,18 @@
   <!-- ── Panel body ──────────────────────────────────────────────────── -->
   <div class="border-t border-border-light dark:border-graphite divide-y divide-border-light dark:divide-graphite/60">
 
+    <!-- ── Section: Signal agreement (DES-018) ─────────────────────────
+         The full cross-check table. A one-line summary sits above the
+         three cards on the Verify page. Image checks only. -->
+    {#if !documentMode}
+      <section class="px-4 py-4" aria-label="Signal agreement across all checks">
+        <SignalAgreement {result} />
+      </section>
+    {/if}
+
     <!-- ── Section: Pipeline Stages ─────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-stages-heading">
-      <h3 id="methodology-stages-heading" class="text-xs section-label uppercase tracking-wide mb-3">
+      <h3 id="methodology-stages-heading" class="text-xs section-label mb-3">
         Checks
       </h3>
 
@@ -263,9 +273,9 @@
     </section>
 
     <!-- ── Section: Deepfake Signals (conditional) ───────────────────── -->
-    {#if result.deepfakeResult && result.deepfakeResult.signals.length > 0}
+    {#if result.deepfakeResult && (result.deepfakeResult.signals?.length ?? 0) > 0}
       <section class="px-4 py-4" aria-labelledby="methodology-signals-heading">
-        <h3 id="methodology-signals-heading" class="text-xs section-label uppercase tracking-wide mb-1">
+        <h3 id="methodology-signals-heading" class="text-xs section-label mb-1">
           AI classifier signals
         </h3>
         <p class="text-xs muted-help mb-3">
@@ -315,7 +325,7 @@
 
     <!-- ── Section: Version ──────────────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-version-heading">
-      <h3 id="methodology-version-heading" class="text-xs section-label uppercase tracking-wide mb-2">
+      <h3 id="methodology-version-heading" class="text-xs section-label mb-2">
         Version
       </h3>
 
@@ -340,7 +350,7 @@
 
     <!-- ── Section: Disclaimer ───────────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-disclaimer-heading">
-      <h3 id="methodology-disclaimer-heading" class="text-xs section-label uppercase tracking-wide mb-2">
+      <h3 id="methodology-disclaimer-heading" class="text-xs section-label mb-2">
         What this does and does not prove
       </h3>
       <p class="text-xs muted-help leading-relaxed">
