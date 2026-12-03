@@ -169,5 +169,5 @@ Never: "jura trace", "Jura trace", "JURATRACE"
 - Skip navigation link as first focusable element
 - `aria-current="page"` on active navigation links
 - `prefers-reduced-motion` respected globally
-- Dark mode is the default (reduced eye strain for extended analysis)
+- Theme follows the operating system setting on first launch (light or dark); the person can switch with the sun and moon button, and that choice is kept
 - Light mode fully supported with WCAG AA contrast ratios

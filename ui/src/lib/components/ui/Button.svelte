@@ -16,6 +16,8 @@
   let {
     variant = 'secondary',
     href = undefined,
+    target = undefined,
+    rel = undefined,
     type = 'button',
     class: extra = '',
     children,
@@ -23,6 +25,9 @@
   }: {
     variant?: Variant;
     href?: string;
+    /** For links only, e.g. target="_blank" with rel="noopener noreferrer". */
+    target?: string;
+    rel?: string;
     type?: 'button' | 'submit' | 'reset';
     class?: string;
     children: Snippet;
@@ -47,7 +52,8 @@
 </script>
 
 {#if href}
-  <a {href} class={cls}>{@render children()}</a>
+  <a {href} {target} {rel} class={cls} aria-label={rest['aria-label'] as string | undefined}
+     data-testid={(rest as Record<string, unknown>)['data-testid'] as string | undefined}>{@render children()}</a>
 {:else}
   <button {type} class={cls} {...rest}>{@render children()}</button>
 {/if}
