@@ -348,11 +348,89 @@ fn build_summary(
     }
 }
 
+/// AI tool names looked for in a PDF's Producer and Creator fields.
+///
+/// Narrower than the Content Credentials list in `c2pa.rs`: names such as
+/// "Canva" or "Copilot" also appear on PDFs made without any AI image tool,
+/// so they are left out here. A match is what the file states about itself,
+/// like the XMP CreatorTool check for images, and can be forged either way.
+const PDF_AI_TOOLS: &[(&str, &str)] = &[
+    ("openai", "OpenAI"),
+    ("chatgpt", "ChatGPT (OpenAI)"),
+    ("gpt-image", "GPT Image (OpenAI)"),
+    ("dall-e", "DALL-E (OpenAI)"),
+    ("dall·e", "DALL-E (OpenAI)"),
+    ("midjourney", "Midjourney"),
+    ("stable diffusion", "Stable Diffusion"),
+    ("ideogram", "Ideogram"),
+    ("nano banana", "Nano Banana (Google)"),
+];
+
+/// The AI tool named in the PDF's Producer or Creator field, if any, with
+/// the field it was found in.
+pub fn ai_tool_named(p: &PdfProvenance) -> Option<(&'static str, String)> {
+    for (field, value) in [("Producer", &p.producer), ("Creator", &p.creator)] {
+        let Some(v) = value else { continue };
+        let lower = v.to_lowercase();
+        if let Some((_, name)) = PDF_AI_TOOLS.iter().find(|(pat, _)| lower.contains(pat)) {
+            return Some((field, (*name).to_string()));
+        }
+    }
+    None
+}
+
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn prov(producer: Option<&str>, creator: Option<&str>) -> PdfProvenance {
+        PdfProvenance {
+            producer: producer.map(str::to_string),
+            creator: creator.map(str::to_string),
+            creation_date: None,
+            mod_date: None,
+            page_count: 1,
+            has_digital_signature: false,
+            has_incremental_saves: false,
+            has_redaction_annotations: false,
+            pdf_version: "1.7".into(),
+            is_pdf_a: false,
+            embedded_font_count: 0,
+            summary: String::new(),
+        }
+    }
+
+    #[test]
+    fn ai_tool_named_in_producer_or_creator() {
+        let p = prov(Some("OpenAI ChatGPT PDF export"), None);
+        assert_eq!(ai_tool_named(&p), Some(("Producer", "OpenAI".to_string())));
+        let p = prov(Some("Skia/PDF m120"), Some("GPT-Image-2"));
+        assert_eq!(
+            ai_tool_named(&p),
+            Some(("Creator", "GPT Image (OpenAI)".to_string()))
+        );
+    }
+
+    #[test]
+    fn ordinary_and_canva_pdfs_name_no_ai_tool() {
+        for (producer, creator) in [
+            (
+                Some("Microsoft® Word for Microsoft 365"),
+                Some("Microsoft® Word"),
+            ),
+            (Some("Canva"), Some("Canva")),
+            (Some("Skia/PDF m120 Google Docs Renderer"), None),
+            (None, None),
+        ] {
+            assert_eq!(
+                ai_tool_named(&prov(producer, creator)),
+                None,
+                "{producer:?}"
+            );
+        }
+    }
 
     #[test]
     fn build_summary_full() {

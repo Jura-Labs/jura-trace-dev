@@ -872,6 +872,11 @@ pub fn verify_content_inner_with(
     } else {
         None
     };
+    // The PDF's own Producer or Creator naming an AI tool counts as the file
+    // declaring AI use, like an XMP CreatorTool on an image.
+    let pdf_ai_tool = pdf_provenance_result
+        .as_ref()
+        .and_then(pdf_provenance::ai_tool_named);
 
     // ── C2PA verification ────────────────────────────────────────────────
     // Verification mode: always Standard (local-only) here because
@@ -1396,12 +1401,17 @@ pub fn verify_content_inner_with(
         .as_ref()
         .map(|a| a.findings.iter().map(|f| f.title.clone()).collect())
         .unwrap_or_default();
+    if let Some((field, tool)) = &pdf_ai_tool {
+        metadata_flags.push(format!(
+            "The PDF's {field} field names an AI tool ({tool}), as the file states."
+        ));
+    }
     // Append a content-type suppression notice when AI-detection signals have
     // been neutralised so the UI can surface a clear, non-alarmist explanation.
     if !ai_detection_suitable {
         let category = content_type_category.unwrap_or("unknown");
         metadata_flags.push(format!(
-            "AI detection disabled: content classified as \"{category}\". Deepfake and AI-origin scores are not reliable for this content type and have been excluded from the trust score."
+            "AI detection disabled: content classified as \"{category}\". Deepfake and AI-origin scores are not reliable for this content type and have been excluded from the trust score. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real."
         ));
     }
 
@@ -1770,7 +1780,7 @@ pub fn verify_content_inner_with(
         deepfake_result: deepfake_result.as_ref(),
         ai_detection_suitable,
         document: is_pdf.then_some(DocumentEvidence {
-            ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp,
+            ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp || pdf_ai_tool.is_some(),
             signer_trusted: c2pa_signer_trusted,
         }),
     });

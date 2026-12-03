@@ -86,7 +86,8 @@ pub struct BandBoundaries {
 /// validity itself is [`VerdictInputs::c2pa_valid`].
 pub struct DocumentEvidence {
     /// A manifest in the chain declares AI generation (for example a
-    /// `trainedAlgorithmicMedia` source type), or the XMP does.
+    /// `trainedAlgorithmicMedia` source type), the XMP does, or the PDF's
+    /// Producer or Creator names an AI tool.
     pub ai_declared: bool,
     /// The active manifest's signer is on the C2PA or interim trust list.
     pub signer_trusted: bool,

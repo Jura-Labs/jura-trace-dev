@@ -106,6 +106,18 @@ Results say what they rest on:
   result in the Uncertain band could say "Low Trust" above a "Review"
   badge.
 
+AI-made receipts and documents:
+
+- The EXIF Software and XMP CreatorTool checks now also recognise OpenAI,
+  GPT Image and Nano Banana, and XMP recognises ChatGPT. Before, only the
+  Content Credentials check knew OpenAI.
+- When AI detection is turned off because an image looks like a document,
+  the banner and the result now say that a document made with an AI image
+  tool, such as a fake receipt, looks the same to this check. Before, the
+  banner did not say what the missing AI result could not rule out.
+- New help section, Receipts, Invoices and Other Documents, on How
+  Analysis Works: what Jura Trace can and cannot show about a receipt.
+
 PDF analysis, read only (B5):
 
 - Verify reads PDF files in a new document mode, in single and bulk
@@ -122,6 +134,12 @@ PDF analysis, read only (B5):
   trust list adds nothing. `verdict.ceilingApplied` is the new value
   `documentMode` on every PDF `[schema]`, additive. The app, bulk results,
   the trust report, the CSV and the CLI show the band and no score.
+- A PDF whose Producer or Creator field names an AI tool (OpenAI,
+  ChatGPT, GPT Image, DALL-E, Midjourney, Stable Diffusion, Ideogram or
+  Nano Banana) now counts as declaring AI use, as an XMP declaration
+  already did, and gets Low Trust. The result lists the field as the file
+  states it. Canva and Copilot are not on that list, because ordinary PDFs
+  name them too.
 - When Content Credentials cannot be read from a PDF, the result says so
   in a new `c2paReadError` field `[schema]`, additive, instead of
   reporting that the file has none.

@@ -95,7 +95,7 @@ fn ceiling_note(ceiling: &str) -> String {
             "capped: the AI-image detector judged the image synthetic".to_string()
         }
         "documentMode" => {
-            "PDF: the band comes from Content Credentials only; the image checks did not run"
+            "PDF: the band comes from Content Credentials and any AI tool the file names; the image checks did not run"
                 .to_string()
         }
         other => format!("capped: {other}"),
@@ -335,7 +335,7 @@ mod tests {
             "{t}"
         );
         assert!(!t.contains("0.50"), "{t}");
-        assert!(t.contains("Content Credentials only"), "{t}");
+        assert!(t.contains("Content Credentials and any AI tool"), "{t}");
         assert!(t.contains("could not be read from this PDF"), "{t}");
     }
 }

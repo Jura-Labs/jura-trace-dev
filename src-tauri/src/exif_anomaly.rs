@@ -283,6 +283,9 @@ const AI_GENERATORS: &[&str] = &[
     "leonardo.ai",
     "ideogram",
     "chatgpt",
+    "openai",
+    "gpt-image",
+    "nano banana",
     "bing image",
 ];
 
@@ -852,6 +855,10 @@ const KNOWN_AI_GENERATORS: &[&str] = &[
     "ideogram",
     "runway",
     "flux",
+    "openai",
+    "chatgpt",
+    "gpt-image",
+    "nano banana",
 ];
 
 /// Desktop image-editor name fragments used by the compound
@@ -2158,6 +2165,28 @@ mod tests {
             .find(|f| f.check_id == "xmp_ai_creator_tool");
         assert!(finding.is_some());
         assert_eq!(finding.unwrap().severity, Severity::High);
+    }
+
+    #[test]
+    fn openai_and_gpt_image_named_in_software_or_creator_tool_are_flagged() {
+        let mut meta = camera_meta();
+        meta.software = Some("OpenAI GPT-Image-2".into());
+        let r = analyse(Some(&meta), Some(8192), Some(5464));
+        assert!(r
+            .findings
+            .iter()
+            .any(|f| f.check_id == "software_ai_generator"));
+
+        let mut meta = camera_meta();
+        meta.xmp = XmpMetadata {
+            creator_tool: Some("ChatGPT".into()),
+            ..Default::default()
+        };
+        let r = analyse(Some(&meta), Some(8192), Some(5464));
+        assert!(r
+            .findings
+            .iter()
+            .any(|f| f.check_id == "xmp_ai_creator_tool"));
     }
 
     #[test]
