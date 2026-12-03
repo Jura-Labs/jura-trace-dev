@@ -374,7 +374,7 @@ test.describe('Integrity card — detector rows', () => {
     await injectAndOpenIntegrityCard(page, pilotFishFixture());
 
     const cardBody = page.locator('#card-integrity-body');
-    await expect(cardBody.getByText('Copy-Move Detection')).toBeVisible();
+    await expect(cardBody.getByText('Copy-move check', { exact: true })).toBeVisible();
     // Clean-state hint must appear (added by Scope A 2026-04-28).
     await expect(cardBody.getByText('No cloned regions detected.')).toBeVisible();
     // The misleading caption must NOT appear when score is 0.
@@ -438,7 +438,11 @@ test.describe('Integrity card — detector rows', () => {
 
   // ── Score rendering invariant ──
 
-  test('every active detector row shows a percentage score', async ({ page }) => {
+  test('every active detector row shows a percentage score when raw scores are on', async ({ page, context }) => {
+    // DES-014: the percentage sits behind the raw-scores preference.
+    await context.addInitScript(() => {
+      localStorage.setItem('jura-raw-scores-default', 'true');
+    });
     await injectAndOpenIntegrityCard(page, allSuspiciousFixture());
 
     const cardBody = page.locator('#card-integrity-body');
@@ -563,7 +567,7 @@ test.describe('DetectorRow — prop-matrix', () => {
     const cardBody = page.locator('#card-integrity-body');
     // The amber tint applies via bg-amber/[0.04] to the <li> wrapper.
     // We assert by selecting the <li> containing the title.
-    const elaTitle = cardBody.getByText('Error Level Analysis').first();
+    const elaTitle = cardBody.getByText('Error level analysis (ELA)', { exact: true }).first();
     await expect(elaTitle).toBeVisible();
     // Title text colour switches to amber-dark when suspicious.
     await expect(elaTitle).toHaveClass(/text-amber-dark/);
@@ -580,7 +584,7 @@ test.describe('DetectorRow — prop-matrix', () => {
     await injectAndOpenIntegrityCard(page, fx);
 
     const cardBody = page.locator('#card-integrity-body');
-    const elaTitle = cardBody.getByText('Error Level Analysis').first();
+    const elaTitle = cardBody.getByText('Error level analysis (ELA)', { exact: true }).first();
     await expect(elaTitle).toHaveClass(/text-obsidian|text-quartz/);
     await expect(elaTitle).not.toHaveClass(/text-amber-dark/);
   });
@@ -596,11 +600,10 @@ test.describe('DetectorRow — prop-matrix', () => {
     await injectAndOpenIntegrityCard(page, fx);
 
     const cardBody = page.locator('#card-integrity-body');
-    // The ExperimentalPill text begins with "EXPERIMENTAL"; the
-    // uncalibrated variant suffix is "weight uncalibrated".
+    // DES-015: the uncalibrated variant reads "Experimental, not calibrated".
     const pill = cardBody.locator(
       'span[role="note"]',
-      { hasText: /weight uncalibrated/ },
+      { hasText: /Experimental, not calibrated/ },
     );
     await expect(pill).toBeVisible();
   });
@@ -700,11 +703,11 @@ test.describe('DetectorRow — prop-matrix', () => {
     ).toBeVisible();
   });
 
-  test('score percentage is colour-coded by forensicScoreClass', async ({ page }) => {
-    // Three rows with score in each band:
-    //   <0.30 → malachite (low / authentic-looking)
-    //   0.30–0.60 → amber (borderline)
-    //   ≥0.60 → cinnabar (suspicious)
+  test('score percentage is neutral text, behind the raw-scores preference (DES-014)', async ({ page, context }) => {
+    // One status per row is the icon; the number is never coloured.
+    await context.addInitScript(() => {
+      localStorage.setItem('jura-raw-scores-default', 'true');
+    });
     const fx = baseResult();
     fx.elaResult = {
       score: 0.1,
@@ -729,15 +732,11 @@ test.describe('DetectorRow — prop-matrix', () => {
     await injectAndOpenIntegrityCard(page, fx);
 
     const cardBody = page.locator('#card-integrity-body');
-    // 10% — malachite class
-    const tenPct = cardBody.locator('span.tabular-nums', { hasText: '10%' }).first();
-    await expect(tenPct).toHaveClass(/text-malachite/);
-    // 45% — amber class
-    const fortyFive = cardBody.locator('span.tabular-nums', { hasText: '45%' }).first();
-    await expect(fortyFive).toHaveClass(/text-amber/);
-    // 75% — cinnabar class
-    const seventyFive = cardBody.locator('span.tabular-nums', { hasText: '75%' }).first();
-    await expect(seventyFive).toHaveClass(/text-cinnabar/);
+    for (const pct of ['10%', '45%', '75%']) {
+      const cell = cardBody.locator('span.tabular-nums', { hasText: pct }).first();
+      await expect(cell).toHaveClass(/text-flint-dark/);
+      await expect(cell).not.toHaveClass(/text-malachite|text-amber|text-cinnabar/);
+    }
   });
 
   test('every row exposes a help link with size-sm class (5x5 px circle)', async ({ page }) => {

@@ -207,29 +207,34 @@ describe('DetectorRow', () => {
 		expect(warning).toBeNull();
 	});
 
-	describe('forensicScoreClass colour bands on score percentage', () => {
-		it('uses malachite class for scores below 0.30', () => {
-			const { getByText } = render(DetectorRow, {
-				props: { name: 'X', score: 0.1, suspicious: false, helpAnchor: 'ela' },
-			});
-			const score = getByText('10%');
-			expect(score).toHaveClass('text-malachite-dark');
+	describe('score percentage (DES-014)', () => {
+		it('renders the score in neutral text, whatever the score', () => {
+			for (const [score, text] of [[0.1, '10%'], [0.45, '45%'], [0.75, '75%']] as const) {
+				const { getByText, unmount } = render(DetectorRow, {
+					props: { name: 'X', score, suspicious: score > 0.6, helpAnchor: 'ela' },
+				});
+				const el = getByText(text);
+				expect(el).toHaveClass('text-flint-dark');
+				expect(el).not.toHaveClass('text-malachite-dark');
+				expect(el).not.toHaveClass('text-amber-dark');
+				expect(el).not.toHaveClass('text-cinnabar-dark');
+				unmount();
+			}
 		});
 
-		it('uses amber class for scores 0.30–0.59', () => {
-			const { getByText } = render(DetectorRow, {
-				props: { name: 'X', score: 0.45, suspicious: false, helpAnchor: 'ela' },
+		it('hides the score when showScore is false (raw-scores preference off)', () => {
+			const { queryByText } = render(DetectorRow, {
+				props: { name: 'X', score: 0.42, suspicious: false, helpAnchor: 'ela', showScore: false },
 			});
-			const score = getByText('45%');
-			expect(score).toHaveClass('text-amber-dark');
+			expect(queryByText('42%')).toBeNull();
 		});
+	});
 
-		it('uses cinnabar class for scores 0.60 and above', () => {
-			const { getByText } = render(DetectorRow, {
-				props: { name: 'X', score: 0.75, suspicious: true, helpAnchor: 'ela' },
-			});
-			const score = getByText('75%');
-			expect(score).toHaveClass('text-cinnabar-dark');
+	it('renders a dash, not a tick, when inconclusive', () => {
+		const { container } = render(DetectorRow, {
+			props: { name: 'X', score: 0.3, suspicious: false, inconclusive: true, helpAnchor: 'ela' },
 		});
+		expect(container.querySelector('svg line')).not.toBeNull();
+		expect(container.querySelector('svg polyline')).toBeNull();
 	});
 });
