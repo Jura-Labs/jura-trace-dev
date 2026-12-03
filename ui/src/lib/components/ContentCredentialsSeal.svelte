@@ -45,7 +45,7 @@
   const px = $derived(PIXELS[size]);
 
   const TOOLTIP = {
-    valid:   'Content Credentials present and verified',
+    valid:   'Content Credentials present and valid',
     invalid: 'Content Credential unavailable or invalid',
     none:    'No Content Credentials attached',
   } as const;

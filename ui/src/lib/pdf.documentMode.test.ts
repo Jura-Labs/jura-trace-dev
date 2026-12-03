@@ -39,7 +39,7 @@ vi.mock('jspdf', () => {
   return { jsPDF: FakeJsPdf };
 });
 
-import { generateTrustReport } from './pdf';
+import { generateTrustReport, onlineLookupSentences, whereItRanText } from './pdf';
 import { DOCUMENT_MODE_SENTENCE, PDF_CONFORMANCE_NOTE, PDF_SIGNATURE_NOT_CHECKED } from './documentMode';
 import type { VerificationResult } from './types';
 
@@ -147,5 +147,22 @@ describe('trust report for an image is unchanged', () => {
     expect(all).toContain('82% (High Trust)');
     expect(written).not.toContain('Document provenance');
     expect(all).not.toContain(PDF_CONFORMANCE_NOTE);
+  });
+});
+
+// VER-083, VER-084: the report never says nothing went online unless the
+// caller said which lookups ran.
+describe('online lookups', () => {
+  const file = { sourceType: 'file' };
+  it('says none only when the caller says none ran', () => {
+    expect(whereItRanText(file, [])).toBe('On this computer. Online lookups used: none');
+    expect(whereItRanText(file, undefined)).not.toContain('none');
+    expect(onlineLookupSentences(file, undefined)).toContain('does not record');
+  });
+  it('names each lookup that ran, and a URL download', () => {
+    const text = onlineLookupSentences({ sourceType: 'url' }, ['reverse-image-search']);
+    expect(text).toContain('web address');
+    expect(text).toContain('Google Cloud Vision');
+    expect(text).not.toContain('No copy');
   });
 });

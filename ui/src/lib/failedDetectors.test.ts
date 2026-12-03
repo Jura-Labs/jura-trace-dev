@@ -16,7 +16,7 @@ describe('failedDetectorsNote', () => {
 
   it('names several checks in order', () => {
     expect(failedDetectorsNote(['segmented_ela', 'dct'])).toBe(
-      'Not checked: Segmented error level analysis, DCT analysis. These checks did not finish, so the score was worked out without them.'
+      'Not checked: Regional ELA, DCT analysis. These checks did not finish, so the score was worked out without them.'
     );
   });
 

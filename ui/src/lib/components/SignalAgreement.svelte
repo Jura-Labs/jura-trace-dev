@@ -5,6 +5,8 @@
   // Designed to give analysts a quick cross-signal overview.
 
   import type { VerificationResult } from '$lib/types';
+  import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
+  import { forensicScoreClass } from '$lib/scoring';
 
   // ── Props ───────────────────────────────────────────────────────────────
 
@@ -22,8 +24,8 @@
     id: string;
     detector: string;
     outcome: SignalOutcome;
-    /** 0–1, or null when not run */
-    confidence: number | null;
+    /** The check's own 0 to 1 score, as on its card; null when it has none or did not run */
+    score: number | null;
   }
 
   // ── Derived rows ────────────────────────────────────────────────────────
@@ -32,19 +34,19 @@
     // C2PA Provenance
     {
       id: 'c2pa',
-      detector: 'C2PA Provenance',
+      detector: DETECTOR_ID_LABELS.c2pa,
       outcome: result.c2paManifest == null
         ? 'not_present'
         : result.c2paManifest.isValid
           ? 'valid'
           : 'invalid',
-      confidence: result.c2paManifest != null ? 1.0 : null,
+      score: null,
     },
 
     // EXIF Metadata — map trustScore to three buckets
     {
       id: 'exif',
-      detector: 'EXIF Metadata',
+      detector: DETECTOR_ID_LABELS.exif_anomaly,
       outcome: result.exifAnalysis == null
         ? 'not_run'
         : result.exifAnalysis.trustScore > 0.8
@@ -52,49 +54,49 @@
           : result.exifAnalysis.trustScore >= 0.4
             ? 'concerns'
             : 'suspicious',
-      confidence: result.exifAnalysis?.trustScore ?? null,
+      score: null,
     },
 
     // ELA
     {
       id: 'ela',
-      detector: 'Error Level Analysis',
+      detector: DETECTOR_ID_LABELS.ela,
       outcome: result.elaResult == null
         ? 'not_run'
         : result.elaResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.elaResult != null ? 1 - result.elaResult.score : null,
+      score: result.elaResult?.score ?? null,
     },
 
     // Noise Analysis
     {
       id: 'noise',
-      detector: 'Noise Analysis',
+      detector: DETECTOR_ID_LABELS.noise,
       outcome: result.noiseResult == null
         ? 'not_run'
         : result.noiseResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.noiseResult != null ? 1 - result.noiseResult.score : null,
+      score: result.noiseResult?.score ?? null,
     },
 
     // Copy-Move Detection
     {
       id: 'copymove',
-      detector: 'Copy-Move Detection',
+      detector: DETECTOR_ID_LABELS.copy_move,
       outcome: result.copyMoveResult == null
         ? 'not_run'
         : result.copyMoveResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.copyMoveResult != null ? 1 - result.copyMoveResult.score : null,
+      score: result.copyMoveResult?.score ?? null,
     },
 
     // AI Generation Detection — use verdictLevel when present
     {
       id: 'deepfake',
-      detector: 'AI Generation Detection',
+      detector: DETECTOR_ID_LABELS.deepfake,
       outcome: result.deepfakeResult == null
         ? 'not_run'
         : result.deepfakeResult.verdictLevel === 'authentic'
@@ -106,35 +108,31 @@
               : result.deepfakeResult.suspicious
                 ? 'suspicious'
                 : 'clean',
-      confidence: result.deepfakeResult != null
-        ? result.deepfakeResult.confidence === 'high' ? 0.9
-          : result.deepfakeResult.confidence === 'medium' ? 0.6
-          : 0.3
-        : null,
+      score: result.deepfakeResult?.score ?? null,
     },
 
     // NPR (Neighbouring Pixel Relationships) — deep mode only
     {
       id: 'npr',
-      detector: 'Pixel Relationships (NPR)',
+      detector: DETECTOR_ID_LABELS.npr,
       outcome: result.nprResult == null
         ? 'not_run'
         : result.nprResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.nprResult != null ? 1 - result.nprResult.score : null,
+      score: result.nprResult?.score ?? null,
     },
 
     // JPEG Ghost Detection — deep mode only
     {
       id: 'jpegGhost',
-      detector: 'JPEG Ghost',
+      detector: DETECTOR_ID_LABELS.jpeg_ghost,
       outcome: result.jpegGhostResult == null
         ? 'not_run'
         : result.jpegGhostResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.jpegGhostResult != null ? 1 - result.jpegGhostResult.score : null,
+      score: result.jpegGhostResult?.score ?? null,
     },
   ]);
 
@@ -215,11 +213,11 @@
   function outcomeLabel(outcome: SignalOutcome): string {
     switch (outcome) {
       case 'clean':       return 'Clean';
-      case 'authentic':   return 'Authentic';
+      case 'authentic':   return 'Looks like a photo';
       case 'valid':       return 'Valid';
       case 'concerns':    return 'Concerns';
       case 'inconclusive': return 'Inconclusive';
-      case 'suspicious':  return 'Suspicious';
+      case 'suspicious':  return 'Concern';
       case 'synthetic':   return 'Synthetic';
       case 'invalid':     return 'Invalid';
       case 'not_present': return 'Not present';
@@ -237,8 +235,8 @@
     return 'border-border-light dark:border-graphite/60';
   }
 
-  /** Confidence bar width — clamped to 0–100% */
-  function confidencePercent(value: number): number {
+  /** Score as a whole percentage, clamped to 0 to 100 */
+  function scorePercent(value: number): number {
     return Math.round(Math.min(Math.max(value, 0), 1) * 100);
   }
 </script>
@@ -246,7 +244,7 @@
 <!--
   SignalAgreement — per-detector result summary table.
 
-  Columns: Detector | Result | Confidence
+  Columns: Detector | Result | Score
   Rows: C2PA, EXIF, ELA, Noise, Copy-Move, AI Detection
 
   Agreement / disagreement summary banner shown at top.
@@ -265,7 +263,7 @@
       <span
         class="text-xs px-2 py-0.5 rounded border bg-amber/10 text-amber-dark dark:text-amber-light border-amber/30 font-medium"
         role="status"
-        aria-label="Detectors disagree — mixed signals present"
+        aria-label="Detectors disagree. Mixed signals present"
       >
         Mixed signals
       </span>
@@ -311,7 +309,7 @@
   >
     <span>Detector</span>
     <span>Result</span>
-    <span class="text-right">Confidence</span>
+    <span class="text-right">Score</span>
   </div>
 
   <!-- ── Rows ────────────────────────────────────────────────────────── -->
@@ -326,7 +324,7 @@
                border-l-2 transition-colors duration-150
                {rowBorderClass(row)}"
         role="listitem"
-        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.confidence != null ? ', confidence ' + confidencePercent(row.confidence) + ' per cent' : ''}"
+        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.score != null ? ', score ' + scorePercent(row.score) + ' per cent' : ''}"
       >
 
         <!-- Detector name -->
@@ -343,11 +341,11 @@
           </span>
         </span>
 
-        <!-- Confidence indicator -->
+        <!-- Score: the check's own score, coloured as on its card -->
         <div class="flex flex-col items-end gap-1" aria-hidden="true">
-          {#if row.confidence != null}
-            <span class="text-xs tabular-nums {outcomeTextClass(row.outcome)}">
-              {confidencePercent(row.confidence)}%
+          {#if row.score != null}
+            <span class="text-xs tabular-nums {forensicScoreClass(row.score)}">
+              {scorePercent(row.score)}%
             </span>
             <!-- Mini progress bar -->
             <div
@@ -363,7 +361,7 @@
                            : row.outcome === 'not_run' || row.outcome === 'not_present'
                              ? 'bg-flint/20'
                              : 'bg-cinnabar'}"
-                style="width: {confidencePercent(row.confidence)}%"
+                style="width: {scorePercent(row.score)}%"
               ></div>
             </div>
           {:else}
