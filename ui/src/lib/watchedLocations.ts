@@ -29,7 +29,7 @@ export const WATCHED_LOCATIONS_INTRO =
   "Add the address of an image you have published. While Jura Trace is open, it fetches that address on the schedule you choose and tells you if the image's Content Credentials have been removed or changed. It checks only the addresses on this list. It is not a web search and cannot find copies anywhere else.";
 
 export const WATCHED_LOCATIONS_STANDARD_MODE =
-  'Watched Locations is off because Network Access is set to Standard. Checking a watched address is an automatic connection, and Standard mode makes none. Your list is kept. To turn it on, choose Enhanced in Settings, Network Access.';
+  'Watched Locations is off because Network access is set to Standard. Checking a watched address is an automatic connection, and Standard mode makes none. Your list is kept. To turn it on, choose Enhanced in Settings, Network access.';
 
 export const WATCHED_LOCATIONS_SETTINGS =
   'Watched Locations: each address is checked hourly, daily or weekly, as you choose, while Jura Trace is open. Jura Trace downloads the file at that address, up to 50 MB, over your own connection and reads it on this computer. Nothing is sent anywhere else. Off in Standard mode.';

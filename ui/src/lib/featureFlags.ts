@@ -16,10 +16,10 @@
  */
 
 /**
- * Conformant C2PA signing UI (Settings → Signing Mode section + the
+ * Conformant C2PA signing UI (Settings → Signing mode section + the
  * dual-card Bedrock/Conformant selector + cert-import flow).
  *
- * v1.0:  false  — hide the entire Signing Mode section. Bedrock remains the
+ * v1.0:  false  — hide the entire Signing mode section. Bedrock remains the
  *                 implicit default; users sign with the per-install local CA
  *                 and never see a mode toggle. Backend signing dispatcher
  *                 still routes via `signing_mode` state, which stays at the

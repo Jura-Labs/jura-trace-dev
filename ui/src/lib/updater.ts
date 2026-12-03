@@ -149,7 +149,7 @@ export async function checkForUpdate(
  *
  * This is not hypothetical. The declared fallback endpoint returns 404
  * today, and the update manifest was broken from 18 June to 4 September
- * 2026. Anyone who pressed Check for Updates in that window was shown a
+ * 2026. Anyone who pressed Check for updates in that window was shown a
  * green "up to date" by this function.
  */
 // ── Automatic startup check (JTV / v1.1.0 Tier 1 item T1.2) ────────────────

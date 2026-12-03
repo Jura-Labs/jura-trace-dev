@@ -6,6 +6,7 @@
   // signed from then on show the organisation as the signer. Until v1.3.0
   // every install's certificate named Jura Labs CIC.
   import { onMount } from 'svelte';
+  import Button from '$lib/components/ui/Button.svelte';
   import { getSigningOrganisation, setSigningOrganisation, parseAppError } from '$lib/api';
 
   const MAX = 64;
@@ -45,7 +46,7 @@
 </script>
 
 <div class="mb-5 rounded-lg border border-border-light dark:border-border-dark p-4" data-testid="signing-organisation">
-  <label for="signing-organisation-input" class="block text-sm font-medium text-text-light dark:text-quartz">
+  <label for="signing-organisation-input" class="block text-[13px] font-medium text-text-light dark:text-quartz">
     Organisation that signs
   </label>
   <p id="signing-organisation-hint" class="text-xs muted-help mt-0.5 mb-2 leading-relaxed">
@@ -65,25 +66,17 @@
       class="flex-1 px-3 py-2 min-h-[44px] text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz
              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
     />
-    <button
-      type="button"
+    <Button
+      variant="primary"
       onclick={() => save(draft.trim())}
       disabled={saving || !draft.trim() || !changed}
-      class="px-4 py-2 min-h-[44px] text-sm rounded bg-lapis text-white hover:bg-lapis-dark disabled:opacity-50 disabled:cursor-not-allowed
-             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2"
     >
       {saving ? 'Issuing…' : 'Save and issue certificate'}
-    </button>
+    </Button>
     {#if current}
-      <button
-        type="button"
-        onclick={() => save(null)}
-        disabled={saving}
-        class="px-4 py-2 min-h-[44px] text-sm rounded border border-border-light dark:border-border-dark text-text-light dark:text-quartz disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-      >
+      <Button onclick={() => save(null)} disabled={saving}>
         Remove name
-      </button>
+      </Button>
     {/if}
   </div>
   {#if !current}
@@ -92,7 +85,7 @@
     </p>
   {/if}
   {#if feedback}
-    <p role="status" class="text-xs mt-2 break-all {feedback.ok ? 'text-malachite-dark dark:text-malachite-light' : 'text-amber-dark dark:text-amber-light'}">
+    <p role="status" class="text-xs mt-2 break-all {feedback.ok ? 'text-text-light dark:text-quartz' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
       {feedback.text}
     </p>
   {/if}

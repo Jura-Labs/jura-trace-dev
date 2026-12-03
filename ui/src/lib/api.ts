@@ -965,7 +965,7 @@ export async function importAssetsCsv(csvPath: string): Promise<CsvImportResult>
   return invoke<CsvImportResult>('import_assets_csv', { csvPath });
 }
 
-// ── Setup Wizard Flag ───────────────────────────────────────────────
+// ── Setup wizard Flag ───────────────────────────────────────────────
 
 /**
  * Return whether the first-run setup wizard should be suppressed.
@@ -1269,7 +1269,7 @@ export async function deleteAnnotationApi(annotationId: string): Promise<void> {
   // Browser mock — no-op
 }
 
-// ── BYOC Signing Mode ──────────────────────────────────────────────────────
+// ── BYOC Signing mode ──────────────────────────────────────────────────────
 
 /**
  * Returns the active C2PA signing mode for this installation.
@@ -1397,7 +1397,7 @@ export async function clearConformantCert(): Promise<void> {
   // Browser mock — no-op
 }
 
-// ── Network Access Mode ────────────────────────────────────────────
+// ── Network access Mode ────────────────────────────────────────────
 
 /**
  * Returns the current network access mode for this installation.

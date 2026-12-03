@@ -46,7 +46,7 @@ export const RIS_SETTINGS_HREF = '/settings#reverse-image-search';
 export const NETWORK_SETTINGS_HREF = '/settings#network-access';
 
 export const RIS_STANDARD_MODE_TEXT =
-  'Reverse image search is off in Standard network mode, because it sends the image to Google. To use it, switch to Enhanced mode in Settings, Network Access.';
+  'Reverse image search is off in Standard network mode, because it sends the image to Google. To use it, switch to Enhanced mode in Settings, Network access.';
 
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 

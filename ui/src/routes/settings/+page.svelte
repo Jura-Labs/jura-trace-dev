@@ -20,6 +20,18 @@
     NEWSLETTER_BUTTON_LABEL,
     openNewsletterSignup,
   } from '$lib/newsletter';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import Card from '$lib/components/ui/Card.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Badge from '$lib/components/ui/Badge.svelte';
+
+  // The four groups of the page and its section nav (DES-041, W48-17).
+  const SETTINGS_GROUPS = [
+    { id: 'analysis', label: 'Analysis' },
+    { id: 'privacy-and-network', label: 'Privacy and network' },
+    { id: 'data-and-backups', label: 'Data and backups' },
+    { id: 'about', label: 'About' },
+  ] as const;
 
   let appVersion   = $state('0.2.0-dev');
 
@@ -50,7 +62,7 @@
 
   // JTV-138 (2026-05-02): capabilities deferred to v1.0.x. The /health
   // response still reports them as `false` for v1.0.x re-add detection
-  // (Setup Wizard previews ffprobe etc.) but they should not render as
+  // (Setup wizard previews ffprobe etc.) but they should not render as
   // greyed pills in the Settings UI — that reads as "broken" rather
   // than "intentionally out of scope". JTV-139 v1.0.x re-add will
   // remove these entries from the set when restoring the routes.
@@ -107,7 +119,7 @@
       const { open } = await import('@tauri-apps/plugin-dialog');
       const selected = await open({
         directory: true,
-        title: 'Choose Database Location',
+        title: 'Choose Database location',
       });
       if (!selected || typeof selected !== 'string') {
         dbPathChanging = false;
@@ -266,12 +278,14 @@
     appVersion  = await getVersion();
     sidecarHealth = await checkSidecarHealth();
 
-    // Arriving from the Check for Updates menu item, which navigates here
+    // Arriving from the Check for updates menu item, which navigates here
     // with ?check=1 rather than running its own parallel check. Running it
     // here means the status this page already renders is the status of the
     // check the person actually asked for.
     if (new URLSearchParams(window.location.search).get('check') === '1') {
       void checkForUpdate();
+      // The update status shows in About, now the last group on the page.
+      document.getElementById('about')?.scrollIntoView();
     }
 
     // JTV-184 Phase 1 — initial snapshot + subscribe to transitions.
@@ -320,6 +334,11 @@
       signingTimestampAnswer = (await getSigningTimestampChoice()).standardModeAnswer;
     } catch {
       // Leave as "ask": the Protect page asks before signing either way.
+    }
+    // The cards above About have filled in by now and may have pushed it
+    // down, so scroll to it again for the Check for updates menu item.
+    if (new URLSearchParams(window.location.search).get('check') === '1') {
+      document.getElementById('about')?.scrollIntoView();
     }
   });
 
@@ -529,7 +548,7 @@
     newlyCreatedKey = null;
   }
 
-  // ── Signing Mode (BYOC) ───────────────────────────────────────────────────
+  // ── Signing mode (BYOC) ───────────────────────────────────────────────────
   // Bedrock = per-install local CA (default, offline-first).
   // Conformant = user-imported C2PA-trust-list cert for cross-tool interoperability.
 
@@ -726,7 +745,7 @@
     }
   }
 
-  // ── Network Access Mode ──────────────────────────────────────────────────
+  // ── Network access Mode ──────────────────────────────────────────────────
   // Controls whether Jura Trace makes outbound network connections during
   // verification. Enhanced (default) = automatic update check and weather lookup allowed.
   // Standard = those off; signing timestamps follow the remembered answer (BL-CLAIM-004).
@@ -755,7 +774,7 @@
     }
   }
 
-  // ── Danger Zone — Clear Asset Library (JTV-204) ──────────────────
+  // ── Danger Zone — Clear library (JTV-204) ──────────────────
   // Destructive wipe of assets, fingerprints, verifications, annotations.
   // Audit log is preserved server-side. Modal collects a typed-phrase
   // confirmation ("clear library") before the IPC fires. Monitor URLs
@@ -827,396 +846,1578 @@
   }
 </script>
 
-<div class="space-y-6">
-  <h1 class="text-2xl font-heading text-text-light dark:text-quartz">Settings</h1>
+<PageHeader title="Settings" />
 
-  <!-- Service Status -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="status-heading"
-  >
-    <div class="flex items-center justify-between mb-4">
-      <div class="flex items-center gap-1.5">
-        <h2 id="status-heading" class="text-lg font-heading text-text-light dark:text-quartz">Service Status</h2>
-        <ContextualHelpLink href="/help/settings#service-status" label="Learn about service status indicators" />
-      </div>
-      <button
-        class="text-xs px-3 py-2.5 min-h-[44px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-text-light dark:hover:text-quartz hover:border-lapis/50
-               transition-colors disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-        onclick={refreshHealth}
-        disabled={healthLoading}
+<!-- Four groups with an in-page section nav (DES-041, W48-17). Every card,
+     control, id and anchor is unchanged; only the order and the wrappers
+     are new. Other pages link to #network-access, #reverse-image-search,
+     #signing-organisation and #signing-mode-heading. -->
+<div class="flex flex-col lg:flex-row gap-0 lg:gap-10">
+  <!-- Wide screens: sticky left section nav, like Help's sidebar. -->
+  <nav class="hidden lg:block flex-none w-[160px] pt-1" aria-label="Settings sections">
+    <ul role="list" class="sticky top-24 space-y-1">
+      {#each SETTINGS_GROUPS as group (group.id)}
+        <li>
+          <a
+            href="#{group.id}"
+            class="flex items-center min-h-[44px] px-3 rounded text-sm muted-help hover:text-lapis dark:hover:text-lapis-light hover:bg-lapis/5 transition-colors
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+          >{group.label}</a>
+        </li>
+      {/each}
+    </ul>
+  </nav>
+
+  <!-- Narrow screens: a horizontal strip of the same links. -->
+  <nav class="lg:hidden overflow-x-auto -mx-6 px-6 pb-3 mb-6 border-b border-border-light dark:border-border-dark" aria-label="Settings sections">
+    <ul role="list" class="flex gap-1 min-w-max">
+      {#each SETTINGS_GROUPS as group (group.id)}
+        <li>
+          <a
+            href="#{group.id}"
+            class="inline-flex items-center min-h-[44px] px-3 py-1 rounded text-sm whitespace-nowrap muted-help hover:text-lapis dark:hover:text-lapis-light transition-colors
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+          >{group.label}</a>
+        </li>
+      {/each}
+    </ul>
+  </nav>
+  <div class="flex-1 min-w-0 space-y-12">
+    <section id="analysis" class="scroll-mt-24 space-y-6" aria-labelledby="group-analysis-heading">
+      <h2 id="group-analysis-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Analysis</h2>
+
+      <!-- Service status -->
+      <Card
+        aria-labelledby="status-heading"
       >
-        {#if healthLoading}
-          <span class="flex items-center gap-1.5">
-            <span
-              class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
-              aria-hidden="true"
-            ></span>
-            Checking...
-          </span>
-        {:else}
-          Refresh
-        {/if}
-      </button>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4">
-      <!-- Analysis Engine card -->
-      <!-- JTV-184 Phase 1 — three-state badge (NotPresent / Connecting / Ready)
-           driven by the sidecar startup snapshot. The legacy binary
-           Online/Offline indicator was misleading during the PyInstaller
-           cold-extract window — it showed "Offline" for the entire ~90s
-           wait on a clean install even though the sidecar was actively
-           starting. The Connecting state with elapsed counter makes that
-           wait honest. -->
-      <div class="rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-sm font-medium text-text-light dark:text-quartz">Analysis Engine</span>
-          {#if sidecarOnline}
-            <!-- Live /health is the ground truth: if the engine answers, it is
-                 running, whether the app spawned it (production) or it is an
-                 external sidecar (dev `make dev-sidecar`, where the startup
-                 snapshot stays NotPresent). This keeps Settings consistent with
-                 the Verify page, which also keys off the live health check. -->
-            <span class="text-xs px-2 py-0.5 rounded-full bg-malachite/15 text-malachite-light border border-malachite/20">
-              Ready
-            </span>
-          {:else if sidecarStartup.status === 'connecting'}
-            <span
-              class="text-xs px-2 py-0.5 rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30 inline-flex items-center gap-1.5"
-              aria-live="polite"
-            >
-              <span
-                class="w-2.5 h-2.5 border-2 border-amber-dark dark:border-amber-light border-t-transparent rounded-full motion-safe:animate-spin"
-                aria-hidden="true"
-              ></span>
-              Connecting ({sidecarStartup.elapsedSecs + sidecarConnectingTick}s)
-            </span>
-          {:else if sidecarStartup.status === 'notPresent'}
-            <span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
-              Not running
-            </span>
-          {:else}
-            <!-- Status says ready but /health hasn't reported back yet
-                 (race between the event-driven status update and the
-                 separate checkSidecarHealth call). Render as Connecting
-                 to keep the UI honest rather than flicker to Ready
-                 before the capability list populates. -->
-            <span class="text-xs px-2 py-0.5 rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">
-              Initialising
-            </span>
-          {/if}
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-1.5">
+            <h3 id="status-heading" class="font-heading text-xl text-text-light dark:text-quartz">Service status</h3>
+            <ContextualHelpLink href="/help/settings#service-status" label="Learn about service status indicators" />
+          </div>
+          <Button onclick={refreshHealth} disabled={healthLoading}>
+            {#if healthLoading}
+              <span class="flex items-center gap-1.5">
+                <span
+                  class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
+                  aria-hidden="true"
+                ></span>
+                Checking...
+              </span>
+            {:else}
+              Refresh
+            {/if}
+          </Button>
         </div>
 
-        {#if sidecarOnline && sidecarHealth}
-          <p class="text-xs muted-help mb-2">Version: <span class="text-text-light dark:text-quartz">{sidecarHealth.version}</span></p>
-          <div class="flex flex-wrap gap-1.5">
-            {#each Object.entries(sidecarHealth.capabilities).filter(([cap]) => !V1_DEFERRED_CAPABILITIES.has(cap)) as [cap, enabled]}
-              <span
-                class="text-xs px-2 py-0.5 rounded
-                       {enabled
-                         ? 'bg-malachite/10 text-malachite-light border border-malachite/20'
-                         : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light'}"
-                title={cap === 'clipDetect' && !enabled
-                  ? `Some AI model files are missing, so the ${DETECTOR_ID_LABELS.clip} is off. The ${DETECTOR_ID_LABELS.deepfake} still runs but will miss more AI images. Reinstall Jura Trace to fix this.`
-                  : cap === 'watermark' && !enabled
-                    ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Verify cannot read one.'
-                    : ''}
-              >
-                {capabilityLabel(cap)}
-              </span>
-            {/each}
+        <div class="grid grid-cols-1 gap-4">
+          <!-- Analysis Engine card -->
+          <!-- JTV-184 Phase 1 — three-state badge (NotPresent / Connecting / Ready)
+               driven by the sidecar startup snapshot. The legacy binary
+               Online/Offline indicator was misleading during the PyInstaller
+               cold-extract window — it showed "Offline" for the entire ~90s
+               wait on a clean install even though the sidecar was actively
+               starting. The Connecting state with elapsed counter makes that
+               wait honest. -->
+          <div class="rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[13px] font-medium text-text-light dark:text-quartz">Analysis Engine</span>
+              {#if sidecarOnline}
+                <!-- Live /health is the ground truth: if the engine answers, it is
+                     running, whether the app spawned it (production) or it is an
+                     external sidecar (dev `make dev-sidecar`, where the startup
+                     snapshot stays NotPresent). This keeps Settings consistent with
+                     the Verify page, which also keys off the live health check. -->
+                <Badge tone="info">Ready</Badge>
+              {:else if sidecarStartup.status === 'connecting'}
+                <Badge aria-live="polite">
+                  <span
+                    class="w-2.5 h-2.5 border-2 border-flint-dark dark:border-flint-light border-t-transparent rounded-full motion-safe:animate-spin"
+                    aria-hidden="true"
+                  ></span>
+                  Connecting ({sidecarStartup.elapsedSecs + sidecarConnectingTick}s)
+                </Badge>
+              {:else if sidecarStartup.status === 'notPresent'}
+                <Badge>Not running</Badge>
+              {:else}
+                <!-- Status says ready but /health hasn't reported back yet
+                     (race between the event-driven status update and the
+                     separate checkSidecarHealth call). Render as Connecting
+                     to keep the UI honest rather than flicker to Ready
+                     before the capability list populates. -->
+                <Badge>Initialising</Badge>
+              {/if}
+            </div>
+
+            {#if sidecarOnline && sidecarHealth}
+              <p class="text-xs muted-help mb-2">Version: <span class="text-text-light dark:text-quartz">{sidecarHealth.version}</span></p>
+              <div class="flex flex-wrap gap-1.5">
+                {#each Object.entries(sidecarHealth.capabilities).filter(([cap]) => !V1_DEFERRED_CAPABILITIES.has(cap)) as [cap, enabled]}
+                  <span
+                    class="text-xs px-2 py-0.5 rounded
+                           {enabled
+                             ? 'bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/30'
+                             : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light'}"
+                    title={cap === 'clipDetect' && !enabled
+                      ? `Some AI model files are missing, so the ${DETECTOR_ID_LABELS.clip} is off. The ${DETECTOR_ID_LABELS.deepfake} still runs but will miss more AI images. Reinstall Jura Trace to fix this.`
+                      : cap === 'watermark' && !enabled
+                        ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Verify cannot read one.'
+                        : ''}
+                  >
+                    {capabilityLabel(cap)}
+                  </span>
+                {/each}
+              </div>
+            {:else if sidecarStartup.status === 'connecting'}
+              <div class="mt-2 space-y-2">
+                <p class="text-xs muted-help leading-relaxed">
+                  The first start after installing can take 1 to 2 minutes. Content
+                  Credentials and metadata checks work now. The forensic and AI
+                  checks start when this shows Ready.
+                </p>
+              </div>
+            {:else if sidecarStartup.status === 'notPresent'}
+              <div class="mt-2 space-y-2">
+                {#if import.meta.env.DEV}
+                  <p class="text-xs muted-help leading-relaxed">
+                    The analysis engine is not running (development build). To enable
+                    full forensic analysis in dev mode, start the sidecar manually:
+                    <code class="text-xs font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
+                  </p>
+                {:else}
+                  <p class="text-xs muted-help leading-relaxed">
+                    The analysis engine did not start. Restart Jura Trace. If it still
+                    does not start, email
+                    <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
+                  </p>
+                {/if}
+              </div>
+            {:else}
+              <div class="mt-2 space-y-2">
+                <p class="text-xs font-medium text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
+                  Analysis Engine: not responding
+                </p>
+                <p class="text-xs muted-help leading-relaxed">
+                  Content Credentials and metadata checks work without it. For full
+                  forensic analysis including AI detection, restart Jura Trace. If
+                  the engine remains unavailable after restarting, visit the Help
+                  section, or email
+                  <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
+                </p>
+              </div>
+            {/if}
           </div>
-        {:else if sidecarStartup.status === 'connecting'}
-          <div class="mt-2 space-y-2">
-            <p class="text-xs muted-help leading-relaxed">
-              The first start after installing can take 1 to 2 minutes. Content
-              Credentials and metadata checks work now. The forensic and AI
-              checks start when this shows Ready.
+        </div>
+      </Card>
+
+      <!-- Analysis preferences -->
+      <Card
+        aria-labelledby="analysis-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="analysis-heading" class="font-heading text-xl text-text-light dark:text-quartz">Analysis preferences</h3>
+        </div>
+        <p class="text-xs muted-help mb-4">
+          Choose how the analysis engine uses this computer's memory.
+        </p>
+
+        <!-- Power-saver mode -->
+        <div class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
+          <div class="min-w-0 flex-1">
+            <label for="power-saver-toggle" class="block text-[13px] font-medium text-text-light dark:text-quartz">
+              Power-saver mode
+            </label>
+            <p id="power-saver-hint" class="text-xs muted-help mt-1 leading-relaxed">
+              Stops the analysis engine after five minutes of inactivity, freeing about 300 to 500 MB of memory. The next check then takes 30 to 90 seconds longer. Use it only on computers with less than 16 GB of memory.
             </p>
           </div>
-        {:else if sidecarStartup.status === 'notPresent'}
-          <div class="mt-2 space-y-2">
-            {#if import.meta.env.DEV}
-              <p class="text-xs muted-help leading-relaxed">
-                The analysis engine is not running (development build). To enable
-                full forensic analysis in dev mode, start the sidecar manually:
-                <code class="text-xs font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+            <input
+              id="power-saver-toggle"
+              type="checkbox"
+              class="sr-only peer"
+              checked={powerSaverMode}
+              disabled={powerSaverChanging}
+              onchange={handlePowerSaverToggle}
+              aria-describedby="power-saver-hint"
+            />
+            <span
+              class="w-11 h-6 bg-gray-300 dark:bg-flint/40 rounded-full peer peer-checked:bg-lapis dark:peer-checked:bg-lapis-light
+                     peer-focus-visible:ring-2 peer-focus-visible:ring-lapis peer-focus-visible:ring-offset-2
+                     dark:peer-focus-visible:ring-offset-graphite
+                     peer-disabled:opacity-50 peer-disabled:cursor-not-allowed
+                     after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full
+                     after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-5"
+              aria-hidden="true"
+            ></span>
+          </label>
+        </div>
+
+        {#if powerSaverFeedback !== null}
+          <p
+            class="mt-3 text-sm px-3 py-2 rounded border
+                   {powerSaverFeedback.ok
+                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+            role="status"
+            aria-live="polite"
+          >
+            {powerSaverFeedback.message}
+          </p>
+        {/if}
+      </Card>
+
+      <!-- Setup wizard -->
+      <Card
+        aria-labelledby="setup-wizard-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="setup-wizard-heading" class="font-heading text-xl text-text-light dark:text-quartz">Setup wizard</h3>
+          <ContextualHelpLink href="/help/settings#setup-wizard" label="Learn about the setup wizard" />
+        </div>
+        <p class="text-xs muted-help mb-4">
+          Run the setup steps again to check that the analysis engine works.
+          Useful after reinstalling or upgrading Jura Trace.
+        </p>
+
+        <Button onclick={handleRerunWizard}>
+          Re-run setup wizard
+        </Button>
+      </Card>
+    </section>
+
+    <section id="privacy-and-network" class="scroll-mt-24 space-y-6" aria-labelledby="group-privacy-and-network-heading">
+      <h2 id="group-privacy-and-network-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Privacy and network</h2>
+
+      <!-- Network access -->
+      <Card
+        id="network-access"
+        class="scroll-mt-24"
+        aria-labelledby="network-access-heading"
+      >
+        <h3 id="network-access-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-1">Network access</h3>
+        <p class="text-xs muted-help mb-5">
+          Standard mode makes no automatic connections: no update check, weather lookup, Watched Locations schedule or reverse image search. Enhanced mode allows them. In both modes, actions you start still connect: Check for updates, verifying a URL and Check now. Set signing timestamps below. Full list:
+          <a href="/help/compliance" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Help, IT security summary</a>.
+        </p>
+
+        <!-- Mode cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" role="group" aria-label="Network access mode selection">
+
+          <!-- Standard card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {networkMode === 'standard'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={networkMode === 'standard' ? 'true' : undefined}
+          >
+            {#if networkMode === 'standard'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h4>
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
+              No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials are checked the same way in both modes.
+            </p>
+
+            {#if networkMode !== 'standard'}
+              <Button class="mt-auto self-start" onclick={() => handleNetworkModeChange('standard')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
+                {#if networkModeChanging}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Switching...
+                  </span>
+                {:else}
+                  Switch to Standard
+                {/if}
+              </Button>
+            {/if}
+          </div>
+
+          <!-- Enhanced card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {networkMode === 'enhanced'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={networkMode === 'enhanced' ? 'true' : undefined}
+          >
+            {#if networkMode === 'enhanced'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h4>
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
+              Turns on weather lookup for photos with a location, scheduled Watched Locations checks, and reverse image search (you confirm each search). Content Credentials are checked the same way in both modes, against a trust list kept on this computer. Neither mode checks whether a certificate has been cancelled.
+            </p>
+
+            {#if networkMode !== 'enhanced'}
+              <Button variant="primary" class="mt-auto self-start" onclick={() => handleNetworkModeChange('enhanced')} disabled={networkModeChanging} aria-busy={networkModeChanging}>
+                {#if networkModeChanging}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Switching...
+                  </span>
+                {:else}
+                  Switch to Enhanced
+                {/if}
+              </Button>
+            {/if}
+          </div>
+        </div>
+
+        <!-- Current mode note -->
+        <p
+          class="text-xs px-3 py-2 rounded border inline-flex items-center gap-1.5 text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
+          aria-live="polite"
+        >
+          <span class="font-medium">Current mode:</span>
+          {networkMode === 'standard' ? 'Standard' : 'Enhanced'}
+        </p>
+
+        {#if V1_SHOW_WATCHED_LOCATIONS}
+          <p class="mt-4 text-xs muted-help leading-relaxed" data-testid="settings-watched-locations">
+            {WATCHED_LOCATIONS_SETTINGS}
+          </p>
+        {/if}
+
+        {#if networkModeFeedback !== null}
+          <p
+            class="mt-3 text-sm px-3 py-2 rounded border
+                   {networkModeFeedback.ok
+                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+            role="status"
+            aria-live="polite"
+          >
+            {networkModeFeedback.message}
+          </p>
+        {/if}
+
+        <fieldset class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
+          <legend class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Signing timestamps in Standard mode</legend>
+          <p class="text-xs muted-help mb-3">
+            A trusted timestamp records when a file was signed. In Enhanced mode signatures always get one.
+            In Standard mode Jura Trace asks the first time you sign and remembers your answer here.
+          </p>
+          <div class="space-y-2">
+            {#each [
+                { value: null, label: 'Ask the next time I sign' },
+                { value: true, label: 'Use a trusted timestamp (sends a hash of the signature to DigiCert)' },
+                { value: false, label: 'Sign without a timestamp (nothing leaves this device; the signature has no trusted time)' },
+              ] as opt (String(opt.value))}
+              <label class="flex items-start gap-2 text-sm text-text-light dark:text-quartz cursor-pointer">
+                <input
+                  type="radio"
+                  name="signing-timestamp"
+                  class="mt-1"
+                  checked={signingTimestampAnswer === opt.value}
+                  disabled={signingTimestampSaving}
+                  onchange={() => void handleSigningTimestampChange(opt.value)}
+                />
+                <span>{opt.label}</span>
+              </label>
+            {/each}
+          </div>
+          {#if signingTimestampFeedback !== null}
+            <p
+              class="mt-2 text-xs {signingTimestampFeedback.ok ? 'text-text-light dark:text-quartz' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
+              role="status"
+              aria-live="polite"
+            >
+              {signingTimestampFeedback.message}
+            </p>
+          {/if}
+        </fieldset>
+      </Card>
+
+      <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
+           Shown to every tier; the key is entered in either network mode, and
+           searching itself needs Enhanced mode (Network access, above). -->
+      <RisKeySettings {networkMode} />
+
+      <!-- API Key Management. Shown to every tier from v1.2.0: the REST API and
+           the jura CLI are free in Community (decided 23 September 2026). Hidden
+           until then, which also hid that keys made here never authenticated
+           (they were hashed with their jt_ prefix; fixed in api::auth::new_key). -->
+      {#if V1_SHOW_API_KEYS}
+      <Card
+        aria-labelledby="api-keys-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="api-keys-heading" class="font-heading text-xl text-text-light dark:text-quartz">API keys</h3>
+          <ContextualHelpLink href="/help/settings#api-keys" label="Learn about API key management" />
+        </div>
+        <p class="text-xs muted-help mb-4">
+          Keys let scripts and other programs on this computer, such as the <code>jura</code> command-line tool, run the same checks as this app. Each key is shown once, when you create it.
+        </p>
+        <p class="text-xs muted-help mb-4">
+          The <code>jura</code> and <code>jura-trace-api</code> programs are installed beside the app.
+          <a
+            href="/help/settings#api-keys"
+            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          >Help</a> says where they are and how to run a first verification.
+        </p>
+
+          <!-- Newly created key banner (shown once, dismissed by user) -->
+          {#if newlyCreatedKey}
+            <div
+              class="mb-4 p-4 rounded-lg border border-lapis/30 bg-lapis/5"
+              role="alert"
+              aria-live="polite"
+            >
+              <p class="text-sm font-medium text-text-light dark:text-quartz mb-2">
+                API key created. Copy it now. It will not be shown again.
               </p>
+              <div class="flex items-center gap-2 mb-3">
+                <code class="flex-1 px-3 py-2 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark text-xs font-mono text-text-light dark:text-quartz break-all select-all">
+                  {newlyCreatedKey.key}
+                </code>
+                <button
+                  onclick={handleCopyKey}
+                  class="shrink-0 px-3 py-2 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                  aria-label="Copy API key to clipboard"
+                >
+                  Copy
+                </button>
+              </div>
+              <div class="flex items-center justify-between text-xs text-flint-dark dark:text-flint-light">
+                <span>Name: <strong>{newlyCreatedKey.name}</strong> &middot; Rate limit: {newlyCreatedKey.rateLimit} requests per minute</span>
+                <button
+                  onclick={handleDismissNewKey}
+                  class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          {/if}
+
+          <!-- Create new key form -->
+          <div class="mb-5 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-3">Create new key</h4>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <div class="flex-1">
+                <label for="api-key-name" class="sr-only">Key name</label>
+                <input
+                  id="api-key-name"
+                  type="text"
+                  bind:value={newKeyName}
+                  placeholder="Key name (e.g. CI pipeline)"
+                  maxlength="100"
+                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
+                />
+              </div>
+              <div class="w-28">
+                <label for="api-key-rate" class="sr-only">Rate limit per minute</label>
+                <input
+                  id="api-key-rate"
+                  type="number"
+                  bind:value={newKeyRateLimit}
+                  min="1"
+                  max="10000"
+                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
+                  aria-label="Rate limit per minute"
+                  title="Requests per minute"
+                />
+              </div>
+              <Button variant="primary" class="shrink-0" onclick={handleCreateKey} disabled={creatingKey || !newKeyName.trim()}>
+                {#if creatingKey}
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Creating...
+                  </span>
+                {:else}
+                  Create key
+                {/if}
+              </Button>
+            </div>
+            <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
+              Up to {newKeyRateLimit} requests a minute.
+            </p>
+          </div>
+
+          <!-- Feedback banner -->
+          {#if apiKeyFeedback}
+            <p
+              class="mb-4 text-sm px-3 py-2 rounded border
+                     {apiKeyFeedback.ok
+                       ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                       : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+              role="status"
+              aria-live="polite"
+            >
+              {apiKeyFeedback.message}
+            </p>
+          {/if}
+
+          <!-- Key list -->
+          {#if apiKeysLoading}
+            <div class="flex items-center gap-2 text-sm text-flint-dark dark:text-flint-light py-4">
+              <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+              Loading keys...
+            </div>
+          {:else if apiKeys.length === 0}
+            <p class="text-sm text-flint-dark dark:text-flint-light py-4">
+              No API keys created yet. Create one above to get started.
+            </p>
+          {:else}
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm" aria-label="API keys">
+                <thead>
+                  <tr class="border-b border-border-light dark:border-border-dark text-left">
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Name</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Key ID</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Rate Limit</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Status</th>
+                    <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Created</th>
+                    <th class="py-2 font-medium text-flint-dark dark:text-flint-light"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each apiKeys as key (key.keyId)}
+                    <tr class="border-b border-border-light/50 dark:border-border-dark/50 {key.revoked ? 'opacity-50' : ''}">
+                      <td class="py-2.5 pr-4 text-text-light dark:text-quartz">{key.name}</td>
+                      <td class="py-2.5 pr-4">
+                        <code class="text-xs muted-help">{key.keyId.slice(0, 8)}...</code>
+                      </td>
+                      <td class="py-2.5 pr-4 text-flint-dark dark:text-flint-light">{key.rateLimit} requests per minute</td>
+                      <td class="py-2.5 pr-4">
+                        {#if key.revoked}
+                          <Badge>Revoked</Badge>
+                        {:else}
+                          <Badge tone="info">Active</Badge>
+                        {/if}
+                      </td>
+                      <td class="py-2.5 pr-4 text-xs text-flint-dark dark:text-flint-light">
+                        {new Date(key.createdAt).toLocaleDateString()}
+                      </td>
+                      <td class="py-2.5 text-right">
+                        {#if !key.revoked}
+                          {#if pendingRevokeId === key.keyId}
+                            <span class="inline-flex items-center gap-2">
+                              <button
+                                onclick={handleConfirmRevoke}
+                                class="text-xs font-medium text-cinnabar-dark hover:text-cinnabar-dark dark:text-cinnabar-light transition-colors
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
+                              >
+                                Revoke: scripts using this key will stop working
+                              </button>
+                              <button
+                                onclick={handleCancelRevoke}
+                                class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          {:else}
+                            <button
+                              onclick={() => handleRequestRevoke(key.keyId)}
+                              class="text-xs font-medium text-cinnabar-dark/70 hover:text-cinnabar-dark dark:text-cinnabar-light/70 dark:hover:text-cinnabar-light transition-colors
+                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
+                            >
+                              Revoke
+                            </button>
+                          {/if}
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">
+              {activeKeyCount} active key{activeKeyCount === 1 ? '' : 's'} &middot; {apiKeys.length} total
+            </p>
+          {/if}
+      </Card>
+      {/if}
+
+      <!-- Signing mode (BYOC) — gated for v1.0 live release.
+           V1_SHOW_CONFORMANT_SIGNING=false hides the dual-card mode selector.
+           Bedrock signing remains the implicit default; the backend signing
+           dispatcher still routes via the persisted signing_mode state (which
+           stays 'bedrock' for new installs). Re-enable for v1.1 by flipping
+           the flag in $lib/featureFlags.ts. See that file's comment for the
+           paired re-enable plan. -->
+      <!-- Signing: the organisation this install signs as. Always shown
+           (copy review SPM-001, SPM-034); it used to sit inside the hidden
+           Conformant block, so nobody could reach it. -->
+      <Card
+        id="signing-organisation"
+        class="scroll-mt-24"
+        aria-labelledby="signing-organisation-heading"
+      >
+        {#if !V1_SHOW_CONFORMANT_SIGNING}
+          <!-- Protect links to /settings#signing-mode-heading. With the
+               Signing mode card hidden, that id lands here, on Signing. -->
+          <span id="signing-mode-heading" class="block scroll-mt-32" aria-hidden="true"></span>
+        {/if}
+        <div class="flex items-center gap-1.5 mb-4">
+          <h3 id="signing-organisation-heading" class="font-heading text-xl text-text-light dark:text-quartz">Signing</h3>
+          <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local Signing" />
+        </div>
+        <SigningOrganisation />
+      </Card>
+
+      {#if V1_SHOW_CONFORMANT_SIGNING}
+      <Card
+        aria-labelledby="signing-mode-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="signing-mode-heading" class="font-heading text-xl text-text-light dark:text-quartz">Signing mode</h3>
+          <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local and Conformant signing modes" />
+        </div>
+        <p class="text-xs muted-help mb-5">
+          Controls which certificate Jura Trace uses when embedding C2PA manifests into protected assets.
+        </p>
+
+        <!-- Mode cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5" role="group" aria-label="Signing mode selection">
+
+          <!-- Bedrock card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {signingMode === 'bedrock'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={signingMode === 'bedrock' ? 'true' : undefined}
+          >
+            {#if signingMode === 'bedrock'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <div class="mb-3">
+              <p class="text-sm font-semibold text-text-light dark:text-quartz">Local Signing</p>
+              <p class="text-xs muted-help mt-0.5">Offline-first default</p>
+            </div>
+
+            <p class="text-xs muted-help leading-relaxed mb-3">
+              Uses a per-install certificate authority generated on first launch. Fully offline,
+              with no account, no external connections, and no dependency on external services. Produces
+              fully valid C2PA v2.x manifests readable by any C2PA-capable tool worldwide.
+            </p>
+
+            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed pt-3 border-t border-border-light dark:border-border-dark">
+              Third-party tools will confirm this file's integrity. Your identity as signer will show
+              as <code class="font-mono text-xs">signingCredential.untrusted</code> in external
+              validators, expected in Local Signing mode (the manifest is valid; trust scope is local
+              to this install). Conformant Signing (verifiable against the C2PA trust list) is
+              planned, with no release date yet.
+            </p>
+
+            <!-- Certificate Details expandable -->
+            <div class="mt-3">
+              <button
+                onclick={() => showLocalCertDetails = !showLocalCertDetails}
+                class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline underline-offset-2 transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded flex items-center gap-1"
+                aria-expanded={showLocalCertDetails}
+                aria-controls="local-cert-details"
+              >
+                <svg
+                  class="w-3 h-3 transition-transform {showLocalCertDetails ? 'rotate-90' : ''}"
+                  fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+                Certificate details
+              </button>
+              {#if showLocalCertDetails}
+                <div
+                  id="local-cert-details"
+                  class="mt-2 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-2"
+                >
+                  <div>
+                    <span class="font-medium text-text-light dark:text-quartz">Algorithm:</span>
+                    ECDSA P-256 (industry-standard elliptic curve)
+                  </div>
+                  <div>
+                    <span class="font-medium text-text-light dark:text-quartz">Key storage:</span>
+                    Private key stored only on this device, in the application data directory with restricted file permissions. Never transmitted.
+                  </div>
+                  <div>
+                    <span class="font-medium text-text-light dark:text-quartz">Scope:</span>
+                    Unique to this installation. Each device generates its own certificate authority on first launch.
+                  </div>
+                  <div>
+                    <span class="font-medium text-text-light dark:text-quartz">If reinstalled:</span>
+                    A new certificate authority is generated. Files signed previously remain fully valid C2PA manifests, because the signature and assertions are intact regardless of whether the original certificate still exists.
+                  </div>
+                  <div>
+                    <span class="font-medium text-text-light dark:text-quartz">Backup:</span>
+                    Not required. The certificate proves <em>which device</em> signed a file, not <em>whether</em> the file is authentic. Verification works without the original signing device.
+                  </div>
+                </div>
+              {/if}
+            </div>
+
+            {#if signingMode === 'conformant'}
+              <button
+                onclick={handleSwitchToBedrock}
+                disabled={signingModeLoading}
+                class="mt-4 self-start px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
+                       hover:bg-lapis/10 hover:border-lapis transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
+                       disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={signingModeLoading}
+              >
+                {#if signingModeLoading}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Switching...
+                  </span>
+                {:else}
+                  Switch to Local Signing
+                {/if}
+              </button>
+            {/if}
+          </div>
+
+          <!-- Conformant card -->
+          <div
+            class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
+                   {signingMode === 'conformant'
+                     ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
+                     : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
+            aria-current={signingMode === 'conformant' ? 'true' : undefined}
+          >
+            {#if signingMode === 'conformant'}
+              <span
+                class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
+                aria-label="Currently active"
+              >
+                Active
+              </span>
+            {/if}
+
+            <div class="mb-3">
+              <p class="text-sm font-semibold text-text-light dark:text-quartz">Conformant Signing</p>
+              <p class="text-xs muted-help mt-0.5">Trust-list certificate (optional)</p>
+            </div>
+
+            <p class="text-xs muted-help leading-relaxed mb-3">
+              Uses an institution-supplied certificate from a C2PA-approved certificate authority.
+              Manifests signed with this certificate validate cleanly in any conformant C2PA tool,
+              including Adobe Inspect and enterprise procurement gates. Requires an annual certificate
+              from a C2PA-approved CA (typically £200 to £1,500).
+            </p>
+
+            {#if conformantCert === null}
+              <!-- No cert — offer import -->
+              <button
+                onclick={() => { showCertImport = true; offerModeSwitch = false; }}
+                class="mt-auto self-start px-4 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
+                       hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+              >
+                Import certificate
+              </button>
             {:else}
-              <p class="text-xs muted-help leading-relaxed">
-                The analysis engine did not start. Restart Jura Trace. If it still
-                does not start, email
-                <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
+              <!-- Cert present — show summary -->
+              <div class="mt-auto pt-3 border-t border-border-light dark:border-border-dark space-y-2">
+
+                <!-- Validity warning -->
+                {#if !conformantCert.isCurrentlyValid}
+                  <p
+                    class="text-xs px-3 py-2 rounded border border-cinnabar/30 bg-cinnabar/5 text-cinnabar-dark dark:text-cinnabar-light"
+                    role="alert"
+                  >
+                    This certificate is expired or not yet valid. Signing with it will fail.
+                  </p>
+                {/if}
+
+                <p class="text-sm font-medium text-text-light dark:text-quartz truncate" title={conformantCert.subjectCn}>
+                  {conformantCert.subjectCn}
+                </p>
+                <p class="text-xs muted-help">
+                  {formatAbsoluteDate(conformantCert.notBefore)} to {formatAbsoluteDate(conformantCert.notAfter)}
+                  <span
+                    class="ml-1 {conformantCert.isCurrentlyValid ? 'text-text-light dark:text-quartz' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
+                  >
+                    ({humaniseDistance(conformantCert.notAfter)})
+                  </span>
+                </p>
+                <p class="text-xs muted-help">Imported {humaniseAgo(conformantCert.importedAt)}</p>
+
+                <!-- Action row -->
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  {#if signingMode !== 'conformant'}
+                    <button
+                      onclick={handleSwitchToConformant}
+                      disabled={modeSwitchLoading || !conformantCert.isCurrentlyValid}
+                      class="px-3 py-1.5 text-xs font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
+                             transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                             disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-busy={modeSwitchLoading}
+                    >
+                      {#if modeSwitchLoading}
+                        <span class="flex items-center gap-1">
+                          <span class="w-2.5 h-2.5 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                          Activating...
+                        </span>
+                      {:else}
+                        Activate
+                      {/if}
+                    </button>
+                  {/if}
+                  <button
+                    onclick={() => { showCertImport = true; importError = null; }}
+                    class="px-3 py-1.5 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light
+                           hover:bg-lapis/10 hover:border-lapis transition-colors
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                  >
+                    Replace
+                  </button>
+                  {#if !pendingClearCert}
+                    <button
+                      onclick={handleRequestClearCert}
+                      class="px-3 py-1.5 text-xs font-medium rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light
+                             hover:bg-cinnabar/10 hover:border-cinnabar/60 transition-colors
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar"
+                    >
+                      Remove
+                    </button>
+                  {:else}
+                    <span class="flex items-center gap-2 text-xs text-cinnabar-dark dark:text-cinnabar-light">
+                      Remove certificate?
+                      <button
+                        onclick={handleConfirmClearCert}
+                        disabled={clearCertLoading}
+                        class="font-medium underline underline-offset-2 disabled:opacity-50
+                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
+                        aria-busy={clearCertLoading}
+                      >
+                        {clearCertLoading ? 'Removing...' : 'Confirm'}
+                      </button>
+                      <button
+                        onclick={handleCancelClearCert}
+                        class="text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  {/if}
+                </div>
+
+                {#if modeSwitchError !== null}
+                  <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert" aria-live="assertive">
+                    {modeSwitchError}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        </div>
+
+        <!-- Post-import mode-switch offer -->
+        {#if offerModeSwitch}
+          <div
+            class="mb-4 p-4 rounded-lg border border-lapis/30 bg-lapis/5"
+            role="status"
+            aria-live="polite"
+          >
+            <p class="text-sm text-text-light dark:text-quartz mb-3">
+              Certificate imported. Switch active signing mode to Conformant now?
+            </p>
+            <div class="flex items-center gap-3">
+              <button
+                onclick={handleSwitchToConformant}
+                disabled={modeSwitchLoading}
+                class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
+                       transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
+                       disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={modeSwitchLoading}
+              >
+                {modeSwitchLoading ? 'Switching...' : 'Yes, switch now'}
+              </button>
+              <button
+                onclick={() => { offerModeSwitch = false; }}
+                class="px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light
+                       hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+              >
+                Not now
+              </button>
+            </div>
+            {#if modeSwitchError !== null}
+              <p class="mt-2 text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert" aria-live="assertive">
+                {modeSwitchError}
               </p>
             {/if}
           </div>
-        {:else}
-          <div class="mt-2 space-y-2">
-            <p class="text-xs font-medium text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
-              Analysis Engine: not responding
-            </p>
-            <p class="text-xs muted-help leading-relaxed">
-              Content Credentials and metadata checks work without it. For full
-              forensic analysis including AI detection, restart Jura Trace. If
-              the engine remains unavailable after restarting, visit the Help
-              section, or email
-              <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
-            </p>
-          </div>
         {/if}
-      </div>
-    </div>
-  </section>
 
-  <!-- Database Location -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="db-location-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="db-location-heading" class="text-lg font-heading text-text-light dark:text-quartz">Database Location</h2>
-      <ContextualHelpLink href="/help/settings#database" label="Learn about database storage and location settings" />
-    </div>
-    <p class="text-xs muted-help mb-4">
-      Where Jura Trace keeps your library, fingerprints and past checks. Move it if your organisation needs the data on a managed drive.
-    </p>
+        <!-- Cert import form -->
+        {#if showCertImport}
+          <div
+            class="p-5 rounded-lg border border-lapis/30 bg-gray-50 dark:bg-obsidian/40"
+            role="region"
+            aria-label="Import conformant certificate"
+          >
+            <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-4">Import certificate</h4>
 
-    <div>
-      <label for="db-path" class="block text-sm font-medium text-text-light dark:text-quartz mb-1">
-        Current database file
-      </label>
-      <div class="flex gap-2 max-w-xl">
-        <input
-          id="db-path"
-          type="text"
-          value={currentDbPath || 'Loading…'}
-          readonly
-          class="flex-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm font-mono
-                 cursor-not-allowed opacity-70"
-          aria-readonly="true"
-          aria-describedby="db-path-hint"
-        />
-        <button
-          onclick={handleChangeDbLocation}
-          disabled={dbPathChanging || !isTauri()}
-          class="shrink-0 px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                 {dbPathChanging || !isTauri()
-                   ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                   : 'border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis'}"
-          aria-busy={dbPathChanging}
-        >
-          {#if dbPathChanging}
-            <span class="flex items-center gap-1.5">
-              <span
-                class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
-                aria-hidden="true"
-              ></span>
-              Moving…
-            </span>
-          {:else}
-            Change Location…
-          {/if}
-        </button>
-      </div>
+            <!-- Certificate chain picker -->
+            <div class="mb-4">
+              <label class="block text-[13px] font-medium text-text-light dark:text-quartz mb-1" for="cert-path-display">
+                Certificate chain (PEM)
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="cert-path-display"
+                  type="text"
+                  readonly
+                  value={certPath || 'No file selected'}
+                  aria-label="Selected certificate chain path"
+                  class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
+                         text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
+                />
+                <button
+                  type="button"
+                  onclick={handlePickCertFile}
+                  class="shrink-0 px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
+                         hover:bg-lapis/10 hover:border-lapis transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                         focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+                  aria-label="Browse for certificate chain file"
+                >
+                  Browse…
+                </button>
+              </div>
+              <p class="text-xs muted-help mt-1">Accepted formats: .pem, .crt, .cer</p>
+            </div>
 
-      <p id="db-path-hint" class="text-xs muted-help mt-1">
-        Jura Trace copies the database to the new place and checks the copy. The old file is not deleted.
-      </p>
+            <!-- Private key picker -->
+            <div class="mb-4">
+              <label class="block text-[13px] font-medium text-text-light dark:text-quartz mb-1" for="key-path-display">
+                Private key (PEM)
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="key-path-display"
+                  type="text"
+                  readonly
+                  value={keyPath || 'No file selected'}
+                  aria-label="Selected private key path"
+                  class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
+                         text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
+                />
+                <button
+                  type="button"
+                  onclick={handlePickKeyFile}
+                  class="shrink-0 px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
+                         hover:bg-lapis/10 hover:border-lapis transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                         focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+                  aria-label="Browse for private key file"
+                >
+                  Browse…
+                </button>
+              </div>
+              <p class="text-xs muted-help mt-1">Accepted formats: .pem, .key</p>
+            </div>
 
-      {#if dbPathFeedback !== null}
-        <p
-          class="mt-3 text-sm px-3 py-2 rounded border
-                 {dbPathFeedback.ok
-                   ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                   : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-          role="status"
-          aria-live="polite"
-        >
-          {dbPathFeedback.message}
-        </p>
-      {/if}
-    </div>
-  </section>
+            <!-- Help text -->
+            <div class="mb-4 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-1.5">
+              <p>
+                The <strong class="text-text-light dark:text-quartz">certificate chain</strong> is a PEM file containing your end-entity certificate followed by any intermediate CA certificates. Your institution's IT security team or the CA that issued the certificate will have provided this file.
+              </p>
+              <p>
+                The <strong class="text-text-light dark:text-quartz">private key</strong> is the PEM file generated alongside the certificate signing request (CSR). It never leaves this device. Jura Trace stores it in the application data directory with restricted permissions.
+              </p>
+              <p>
+                Certificates must be issued by a C2PA-approved certificate authority and carry the correct key usage and extended key usage extensions.
+                <a
+                  href="/help/bedrock-signing"
+                  class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline underline-offset-2
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                >
+                  Learn more about signing modes
+                </a>.
+              </p>
+            </div>
 
-  <!-- Data Management (JTV-130) -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="data-mgmt-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="data-mgmt-heading" class="text-lg font-heading text-text-light dark:text-quartz">Data Management</h2>
-    </div>
-    <p class="text-xs muted-help mb-5">
-      Back up or restore everything Jura Trace stores: your library, fingerprints, activity log and past checks.
-    </p>
+            <!-- Import error -->
+            {#if importError !== null}
+              <div
+                class="mb-4 px-3 py-2 rounded border border-cinnabar/30 bg-cinnabar/5"
+                role="alert"
+                aria-live="assertive"
+              >
+                <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light">{importError}</p>
+              </div>
+            {/if}
 
-    <!-- Backup -->
-    <div class="mb-6">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Backup</h3>
-      <p class="text-xs muted-help mb-2">
-        Save a copy of the database to a folder you choose. A small file saved beside it lets Jura Trace check the copy later.
-      </p>
-      <button
-        onclick={handleBackupDatabase}
-        disabled={backupBusy || !isTauri()}
-        class="px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-               {backupBusy || !isTauri()
-                 ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                 : 'border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis'}"
-        aria-busy={backupBusy}
-      >
-        {#if backupBusy}
-          <span class="flex items-center gap-1.5">
-            <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-            Writing snapshot…
-          </span>
-        {:else}
-          Create Snapshot…
-        {/if}
-      </button>
-      {#if backupSuccess !== null}
-        <div
-          class="mt-3 text-sm px-3 py-2 rounded border text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5"
-          role="status"
-          aria-live="polite"
-        >
-          <p class="font-medium mb-1">Snapshot written.</p>
-          <dl class="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
-            <dt class="muted-help">File</dt>
-            <dd class="break-all font-mono select-all">{backupSuccess.snapshotPath}</dd>
-            <dt class="muted-help">Manifest</dt>
-            <dd class="break-all font-mono select-all">{backupSuccess.manifestPath}</dd>
-            <dt class="muted-help">Schema</dt>
-            <dd>v{backupSuccess.schemaVersion}</dd>
-            <dt class="muted-help">SHA-256</dt>
-            <dd class="flex items-start gap-2 min-w-0">
-              <code class="break-all font-mono text-xs select-all flex-1">{backupSuccess.sha256}</code>
+            <!-- Action row -->
+            <div class="flex items-center gap-3">
               <button
                 type="button"
-                onclick={() => backupSuccess && copyToClipboard(backupSuccess.sha256)}
-                class="shrink-0 px-2 py-0.5 text-xs rounded border border-border-light dark:border-border-dark text-lapis dark:text-lapis-light hover:bg-lapis/10
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-                aria-label="Copy SHA-256 to clipboard"
-              >Copy</button>
-            </dd>
-          </dl>
+                onclick={handleImportCert}
+                disabled={!canImport || importLoading}
+                class="px-5 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
+                       hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
+                       disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={importLoading}
+              >
+                {#if importLoading}
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                    Importing...
+                  </span>
+                {:else}
+                  Import
+                {/if}
+              </button>
+              <button
+                type="button"
+                onclick={handleCancelImport}
+                disabled={importLoading}
+                class="px-4 py-2.5 min-h-[44px] text-sm font-medium rounded border border-border-light dark:border-border-dark
+                       text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz hover:border-lapis/50
+                       transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                       focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        {/if}
+
+        <!-- Cert detail panel (when cert present and import form closed) -->
+        {#if conformantCert !== null && !showCertImport}
+          <details class="group mt-4">
+            <summary
+              class="list-none flex items-center gap-2 cursor-pointer text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+              aria-label="Certificate details"
+            >
+              <svg
+                class="w-3.5 h-3.5 motion-safe:group-open:rotate-90 transition-transform duration-200"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M6 3.5L11 8l-5 4.5V3.5z"/>
+              </svg>
+              Certificate details
+            </summary>
+
+            <div class="mt-3 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 space-y-3">
+
+              <!-- Fingerprint -->
+              <div>
+                <p class="text-xs font-medium text-text-light dark:text-quartz mb-1">SHA-256 fingerprint</p>
+                <div class="flex items-center gap-2">
+                  <code
+                    class="flex-1 min-w-0 px-2 py-1.5 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark
+                           text-xs font-mono text-text-light dark:text-quartz break-all select-all"
+                    title="Full fingerprint: click to select all"
+                  >
+                    {conformantCert.fingerprintSha256.slice(0, 48)}…
+                  </code>
+                  <button
+                    onclick={handleCopyFingerprint}
+                    class="shrink-0 px-2.5 py-1.5 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light
+                           hover:bg-lapis/10 transition-colors
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                    aria-label="Copy full SHA-256 fingerprint"
+                  >
+                    {fingerprintCopied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Issuer CN. The Rust side extracts this via x509-parser from
+                   the tbsCertificate.issuer field. Hidden when the extraction
+                   fails and returns an empty string, or when an older install
+                   returns the legacy "(see certificate chain)" placeholder. -->
+              {#if conformantCert.issuerCn && !conformantCert.issuerCn.startsWith('(see')}
+                <div>
+                  <p class="text-xs font-medium text-text-light dark:text-quartz mb-0.5">Issuer</p>
+                  <p class="text-xs muted-help">{conformantCert.issuerCn}</p>
+                </div>
+              {/if}
+
+              <!-- Algorithm -->
+              <div>
+                <p class="text-xs font-medium text-text-light dark:text-quartz mb-0.5">Algorithm</p>
+                <p class="text-xs text-flint-dark dark:text-flint-light font-mono">{conformantCert.signingAlgorithm}</p>
+              </div>
+
+              <!-- Key usage chips -->
+              {#if conformantCert.keyUsage.length > 0}
+                <div>
+                  <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Key usage</p>
+                  <div class="flex flex-wrap gap-1.5" aria-label="Key usage flags">
+                    {#each conformantCert.keyUsage as usage}
+                      <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
+                        {usage}
+                      </span>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              <!-- Extended key usage chips -->
+              {#if conformantCert.extendedKeyUsage.length > 0}
+                <div>
+                  <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Extended key usage</p>
+                  <div class="flex flex-wrap gap-1.5" aria-label="Extended key usage flags">
+                    {#each conformantCert.extendedKeyUsage as eku}
+                      <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
+                        {eku}
+                      </span>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          </details>
+        {/if}
+      </Card>
+      {/if}
+    </section>
+
+    <section id="data-and-backups" class="scroll-mt-24 space-y-6" aria-labelledby="group-data-and-backups-heading">
+      <h2 id="group-data-and-backups-heading" class="font-heading text-2xl text-text-light dark:text-quartz">Data and backups</h2>
+
+      <!-- Database location -->
+      <Card
+        aria-labelledby="db-location-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="db-location-heading" class="font-heading text-xl text-text-light dark:text-quartz">Database location</h3>
+          <ContextualHelpLink href="/help/settings#database" label="Learn about database storage and location settings" />
         </div>
-      {/if}
-      {#if backupError !== null}
-        <p
-          class="mt-3 text-sm px-3 py-2 rounded border text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5"
-          role="status"
-          aria-live="polite"
-        >
-          Backup failed: {backupError}
+        <p class="text-xs muted-help mb-4">
+          Where Jura Trace keeps your library, fingerprints and past checks. Move it if your organisation needs the data on a managed drive.
         </p>
-      {/if}
-    </div>
 
-    <!-- Restore -->
-    <div class="mb-6 pt-5 border-t border-border-light dark:border-border-dark">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Restore</h3>
-      <p class="text-xs muted-help mb-2">
-        Replace everything in Jura Trace with a saved backup. Jura Trace checks the backup first. This cannot be undone, so back up first.
-      </p>
-      <button
-        onclick={handleRestorePreflight}
-        disabled={restoreBusy || !isTauri()}
-        class="px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-               {restoreBusy || !isTauri()
-                 ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                 : 'border-cinnabar/60 text-cinnabar dark:text-cinnabar-light hover:bg-cinnabar/10 hover:border-cinnabar'}"
-        aria-busy={restoreBusy}
-      >
-        {#if restoreBusy}
-          <span class="flex items-center gap-1.5">
-            <span class="w-3 h-3 border-2 border-cinnabar border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-            Working…
-          </span>
-        {:else}
-          Restore from Snapshot…
-        {/if}
-      </button>
-      {#if restoreFeedback !== null}
-        <p
-          class="mt-3 text-sm px-3 py-2 rounded border
-                 {restoreFeedback.ok
-                   ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                   : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-          role="status"
-          aria-live="polite"
-        >
-          {restoreFeedback.message}
-        </p>
-      {/if}
-    </div>
+        <div>
+          <label for="db-path" class="block text-[13px] font-medium text-text-light dark:text-quartz mb-1">
+            Current database file
+          </label>
+          <div class="flex gap-2 max-w-xl">
+            <input
+              id="db-path"
+              type="text"
+              value={currentDbPath || 'Loading…'}
+              readonly
+              class="flex-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm font-mono
+                     cursor-not-allowed opacity-70"
+              aria-readonly="true"
+              aria-describedby="db-path-hint"
+            />
+            <Button class="shrink-0" onclick={handleChangeDbLocation} disabled={dbPathChanging || !isTauri()} aria-busy={dbPathChanging}>
+              {#if dbPathChanging}
+                <span class="flex items-center gap-1.5">
+                  <span
+                    class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
+                    aria-hidden="true"
+                  ></span>
+                  Moving…
+                </span>
+              {:else}
+                Change location…
+              {/if}
+            </Button>
+          </div>
 
-    <!-- Import CSV catalogue -->
-    <div class="pt-5 border-t border-border-light dark:border-border-dark">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Import from a CSV file</h3>
-      <p class="text-xs muted-help mb-2">
-        Add many files to the library from a CSV file. The CSV must have a <code class="font-mono text-xs">file_path</code> column. Files already in the library are skipped and counted.
-      </p>
-      <button
-        onclick={handleImportCsv}
-        disabled={csvImportBusy || !isTauri()}
-        class="px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-               {csvImportBusy || !isTauri()
-                 ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                 : 'border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis'}"
-        aria-busy={csvImportBusy}
-      >
-        {#if csvImportBusy}
-          <span class="flex items-center gap-1.5">
-            <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-            Importing…
-          </span>
-        {:else}
-          Import from CSV…
-        {/if}
-      </button>
-      {#if csvImportResult !== null}
-        <div
-          class="mt-3 text-sm px-3 py-2 rounded border text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
-          role="status"
-          aria-live="polite"
-        >
-          <p>
-            {csvImportResult.imported} imported,
-            {csvImportResult.skippedDuplicates} skipped (already in library),
-            {csvImportResult.failed} failed.
+          <p id="db-path-hint" class="text-xs muted-help mt-1">
+            Jura Trace copies the database to the new place and checks the copy. The old file is not deleted.
           </p>
-          {#if csvImportResult.errors.length > 0}
-            <details class="mt-2">
-              <summary class="cursor-pointer text-xs text-flint-dark dark:text-flint-light">
-                Show {csvImportResult.errors.length} row error{csvImportResult.errors.length === 1 ? '' : 's'}
-              </summary>
-              <ul class="mt-1 text-xs text-cinnabar-dark dark:text-cinnabar-light list-disc list-inside space-y-0.5">
-                {#each csvImportResult.errors as err}
-                  <li>{err}</li>
-                {/each}
-              </ul>
-            </details>
+
+          {#if dbPathFeedback !== null}
+            <p
+              class="mt-3 text-sm px-3 py-2 rounded border
+                     {dbPathFeedback.ok
+                       ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                       : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+              role="status"
+              aria-live="polite"
+            >
+              {dbPathFeedback.message}
+            </p>
           {/if}
         </div>
-      {/if}
-      {#if csvImportError !== null}
-        <p
-          class="mt-3 text-sm px-3 py-2 rounded border text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5"
-          role="status"
-          aria-live="polite"
-        >
-          Import failed: {csvImportError}
+      </Card>
+
+      <!-- Data management (JTV-130) -->
+      <Card
+        aria-labelledby="data-mgmt-heading"
+      >
+        <div class="flex items-center gap-1.5 mb-1">
+          <h3 id="data-mgmt-heading" class="font-heading text-xl text-text-light dark:text-quartz">Data management</h3>
+        </div>
+        <p class="text-xs muted-help mb-5">
+          Back up or restore everything Jura Trace stores: your library, fingerprints, activity log and past checks.
         </p>
-      {/if}
-    </div>
-  </section>
+
+        <!-- Backup -->
+        <div class="mb-6">
+          <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1">Backup</h4>
+          <p class="text-xs muted-help mb-2">
+            Save a copy of the database to a folder you choose. A small file saved beside it lets Jura Trace check the copy later.
+          </p>
+          <Button onclick={handleBackupDatabase} disabled={backupBusy || !isTauri()} aria-busy={backupBusy}>
+            {#if backupBusy}
+              <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                Writing snapshot…
+              </span>
+            {:else}
+              Create snapshot…
+            {/if}
+          </Button>
+          {#if backupSuccess !== null}
+            <div
+              class="mt-3 text-sm px-3 py-2 rounded border text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
+              role="status"
+              aria-live="polite"
+            >
+              <p class="font-medium mb-1">Snapshot written.</p>
+              <dl class="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt class="muted-help">File</dt>
+                <dd class="break-all font-mono select-all">{backupSuccess.snapshotPath}</dd>
+                <dt class="muted-help">Manifest</dt>
+                <dd class="break-all font-mono select-all">{backupSuccess.manifestPath}</dd>
+                <dt class="muted-help">Schema</dt>
+                <dd>v{backupSuccess.schemaVersion}</dd>
+                <dt class="muted-help">SHA-256</dt>
+                <dd class="flex items-start gap-2 min-w-0">
+                  <code class="break-all font-mono text-xs select-all flex-1">{backupSuccess.sha256}</code>
+                  <button
+                    type="button"
+                    onclick={() => backupSuccess && copyToClipboard(backupSuccess.sha256)}
+                    class="shrink-0 px-2 py-0.5 text-xs rounded border border-border-light dark:border-border-dark text-lapis dark:text-lapis-light hover:bg-lapis/10
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                    aria-label="Copy SHA-256 to clipboard"
+                  >Copy</button>
+                </dd>
+              </dl>
+            </div>
+          {/if}
+          {#if backupError !== null}
+            <p
+              class="mt-3 text-sm px-3 py-2 rounded border text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5"
+              role="status"
+              aria-live="polite"
+            >
+              Backup failed: {backupError}
+            </p>
+          {/if}
+        </div>
+
+        <!-- Restore -->
+        <div class="mb-6 pt-5 border-t border-border-light dark:border-border-dark">
+          <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1">Restore</h4>
+          <p class="text-xs muted-help mb-2">
+            Replace everything in Jura Trace with a saved backup. Jura Trace checks the backup first. This cannot be undone, so back up first.
+          </p>
+          <button
+            onclick={handleRestorePreflight}
+            disabled={restoreBusy || !isTauri()}
+            class="px-4 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
+                   {restoreBusy || !isTauri()
+                     ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
+                     : 'border-cinnabar/60 text-cinnabar dark:text-cinnabar-light hover:bg-cinnabar/10 hover:border-cinnabar'}"
+            aria-busy={restoreBusy}
+          >
+            {#if restoreBusy}
+              <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 border-2 border-cinnabar border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                Working…
+              </span>
+            {:else}
+              Restore from snapshot…
+            {/if}
+          </button>
+          {#if restoreFeedback !== null}
+            <p
+              class="mt-3 text-sm px-3 py-2 rounded border
+                     {restoreFeedback.ok
+                       ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                       : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+              role="status"
+              aria-live="polite"
+            >
+              {restoreFeedback.message}
+            </p>
+          {/if}
+        </div>
+
+        <!-- Import CSV catalogue -->
+        <div class="pt-5 border-t border-border-light dark:border-border-dark">
+          <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1">Import from a CSV file</h4>
+          <p class="text-xs muted-help mb-2">
+            Add many files to the library from a CSV file. The CSV must have a <code class="font-mono text-xs">file_path</code> column. Files already in the library are skipped and counted.
+          </p>
+          <Button onclick={handleImportCsv} disabled={csvImportBusy || !isTauri()} aria-busy={csvImportBusy}>
+            {#if csvImportBusy}
+              <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                Importing…
+              </span>
+            {:else}
+              Import from CSV…
+            {/if}
+          </Button>
+          {#if csvImportResult !== null}
+            <div
+              class="mt-3 text-sm px-3 py-2 rounded border text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40"
+              role="status"
+              aria-live="polite"
+            >
+              <p>
+                {csvImportResult.imported} imported,
+                {csvImportResult.skippedDuplicates} skipped (already in library),
+                {csvImportResult.failed} failed.
+              </p>
+              {#if csvImportResult.errors.length > 0}
+                <details class="mt-2">
+                  <summary class="cursor-pointer text-xs text-flint-dark dark:text-flint-light">
+                    Show {csvImportResult.errors.length} row error{csvImportResult.errors.length === 1 ? '' : 's'}
+                  </summary>
+                  <ul class="mt-1 text-xs text-cinnabar-dark dark:text-cinnabar-light list-disc list-inside space-y-0.5">
+                    {#each csvImportResult.errors as err}
+                      <li>{err}</li>
+                    {/each}
+                  </ul>
+                </details>
+              {/if}
+            </div>
+          {/if}
+          {#if csvImportError !== null}
+            <p
+              class="mt-3 text-sm px-3 py-2 rounded border text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5"
+              role="status"
+              aria-live="polite"
+            >
+              Import failed: {csvImportError}
+            </p>
+          {/if}
+        </div>
+      </Card>
+
+      <!-- Danger Zone — JTV-204.
+           Destructive operations live here, visually separated by a cinnabar
+           border rule. Each action confirms with a typed phrase before firing.
+           Audit log is preserved across the wipe so the wipe itself is traceable. -->
+      <section
+        id="danger-zone"
+        class="scroll-mt-24 rounded-lg border border-cinnabar/40 bg-cinnabar/5 dark:bg-cinnabar/5 p-6"
+        aria-labelledby="danger-zone-heading"
+      >
+        <h3
+          id="danger-zone-heading"
+          class="font-heading text-xl text-cinnabar-dark dark:text-cinnabar-light mb-1"
+        >
+          Delete data
+        </h3>
+        <p class="text-xs text-flint-dark dark:text-flint-light mb-5 max-w-2xl">
+          This cannot be undone. You will be asked to type a phrase first.
+        </p>
+
+        <div class="flex flex-col gap-3 max-w-2xl">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 rounded border border-cinnabar/30 bg-white dark:bg-graphite">
+            <div class="flex-1 min-w-0">
+              <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1">Clear library</h4>
+              <p class="text-xs muted-help leading-relaxed">
+                Removes every file record, fingerprint, past check and note from this computer. Watched Locations, API keys, signing settings and the activity log are kept.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick={openClearLibraryModal}
+              class="self-start sm:self-center px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-cinnabar/60 text-cinnabar-dark dark:text-cinnabar-light
+                     hover:bg-cinnabar/10 hover:border-cinnabar transition-colors
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2
+                     focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite whitespace-nowrap"
+            >
+              Clear library
+            </button>
+          </div>
+        </div>
+
+        {#if clearLibraryFeedback !== null}
+          <p
+            class="mt-4 text-sm px-3 py-2 rounded border max-w-2xl
+                   {clearLibraryFeedback.ok
+                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+            role="status"
+            aria-live="polite"
+          >
+            {clearLibraryFeedback.message}
+          </p>
+        {/if}
+      </section>
+    </section>
+
+    <section id="about" class="scroll-mt-24 space-y-6" aria-labelledby="group-about-heading">
+      <h2 id="group-about-heading" class="font-heading text-2xl text-text-light dark:text-quartz">About</h2>
+
+      <!-- About -->
+      <Card
+        aria-labelledby="about-heading"
+      >
+        <h3 id="about-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-4">Version and updates</h3>
+        <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2 text-sm max-w-md">
+          <dt class="muted-help">Version</dt>
+          <dd class="text-text-light dark:text-quartz">{appVersion}</dd>
+          <dt class="muted-help">Licence</dt>
+          <dd class="text-text-light dark:text-quartz">AGPL-3.0-or-later</dd>
+          <dt class="muted-help">Developer</dt>
+          <dd class="text-text-light dark:text-quartz">
+            <a
+              href="https://juralabs.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-lapis-light underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            >Jura Labs CIC<span class="sr-only"> (opens in new tab)</span></a>
+          </dd>
+        </dl>
+
+        <!-- Software updates -->
+        <div class="mt-6">
+          <div class="flex items-center gap-4 flex-wrap">
+            <Button onclick={checkForUpdate} disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading' || updateStatus.state === 'installing'} aria-busy={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}>
+              {#if updateStatus.state === 'checking'}
+                <span class="flex items-center gap-1.5">
+                  <span
+                    class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
+                    aria-hidden="true"
+                  ></span>
+                  Checking for updates...
+                </span>
+              {:else if updateStatus.state === 'downloading'}
+                <span class="flex items-center gap-1.5">
+                  <span
+                    class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
+                    aria-hidden="true"
+                  ></span>
+                  Downloading update...
+                </span>
+              {:else if updateStatus.state === 'installing'}
+                <span class="flex items-center gap-1.5">
+                  <span
+                    class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
+                    aria-hidden="true"
+                  ></span>
+                  Installing, restarting shortly...
+                </span>
+              {:else}
+                Check for updates
+              {/if}
+            </Button>
+
+            <!-- Inline status feedback -->
+            {#if updateStatus.state === 'up-to-date'}
+              <p
+                class="text-sm text-text-light dark:text-quartz"
+                role="status"
+                aria-live="polite"
+              >
+                Jura Trace is up to date.
+              </p>
+            {:else if updateStatus.state === 'available'}
+              <p
+                class="text-sm text-lapis dark:text-lapis-light"
+                role="status"
+                aria-live="polite"
+              >
+                Version {updateStatus.version} is available, downloading...
+              </p>
+            {:else if updateStatus.state === 'error'}
+              <p
+                class="text-sm text-cinnabar-dark dark:text-cinnabar-light"
+                role="alert"
+                aria-live="assertive"
+              >
+                {updateStatus.message}
+              </p>
+            {/if}
+          </div>
+
+          <p class="text-xs muted-help mt-2">
+            Updates are downloaded and applied locally. No telemetry is sent.
+          </p>
+        </div>
+      </Card>
+
+      <!-- Newsletter and donation (DES-041): their own card in the About
+           group, away from the technical settings. -->
+      <Card
+        aria-labelledby="about-support-heading"
+      >
+        <h3 id="about-support-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-4">Newsletter and support</h3>
+
+        <!-- Newsletter (W38-3). Opens juralabs.org in the default browser; the
+             app never handles an email address. Not gated on network mode:
+             opening a page in the user's browser is a user action outside the
+             app. See $lib/newsletter.ts. -->
+        <div>
+          <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-2">{NEWSLETTER_HEADING}</h4>
+          <p class="text-xs muted-help mb-4 max-w-2xl leading-relaxed">
+            {NEWSLETTER_BODY}
+          </p>
+          <Button onclick={() => openNewsletterSignup()}>
+            {NEWSLETTER_BUTTON_LABEL}
+            <span class="sr-only">(opens in your browser)</span>
+          </Button>
+        </div>
+
+        <!-- Support development -->
+        <div class="mt-6">
+          <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-2">Support development</h4>
+          <p class="text-xs muted-help mb-4 max-w-2xl leading-relaxed">
+            {DONATE_BODY_SETTINGS}
+          </p>
+          <a
+            href={DONATE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
+                   border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+          >
+            {DONATE_BUTTON_LABEL}
+            <span class="sr-only">(opens in new tab)</span>
+          </a>
+        </div>
+      </Card>
+    </section>
+  </div>
+</div>
 
   <!-- Restore confirmation modal (JTV-130) -->
   {#if pendingRestore !== null}
@@ -1227,7 +2428,7 @@
       aria-labelledby="restore-modal-heading"
     >
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6">
-        <h2 id="restore-modal-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-3">
+        <h2 id="restore-modal-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3">
           Replace database with snapshot?
         </h2>
         <p class="text-sm text-text-light dark:text-quartz mb-3">
@@ -1263,19 +2464,14 @@
             </button>
           </p>
         {:else}
-          <p class="text-xs text-malachite-dark dark:text-malachite-light mb-5">
+          <p class="text-xs text-text-light dark:text-quartz mb-5">
             Current database backed up to <span class="font-mono break-all select-all">{backupSuccess.snapshotPath}</span>.
           </p>
         {/if}
         <div class="flex gap-3 justify-end">
-          <button
-            onclick={handleRestoreCancel}
-            disabled={restoreBusy}
-            class="px-4 py-2.5 min-h-[44px] rounded border border-border-light dark:border-border-dark text-sm text-text-light dark:text-quartz hover:bg-gray-50 dark:hover:bg-obsidian/50
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
+          <Button onclick={handleRestoreCancel} disabled={restoreBusy}>
             Cancel
-          </button>
+          </Button>
           <button
             onclick={handleRestoreConfirmed}
             disabled={restoreBusy || !pendingRestore.preflight.auditChainValid}
@@ -1297,1228 +2493,8 @@
     </div>
   {/if}
 
-  <!-- About -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="about-heading"
-  >
-    <h2 id="about-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-4">About</h2>
-    <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2 text-sm max-w-md">
-      <dt class="muted-help">Version</dt>
-      <dd class="text-text-light dark:text-quartz">{appVersion}</dd>
-      <dt class="muted-help">Licence</dt>
-      <dd class="text-text-light dark:text-quartz">AGPL-3.0-or-later</dd>
-      <dt class="muted-help">Developer</dt>
-      <dd class="text-text-light dark:text-quartz">
-        <a
-          href="https://juralabs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-lapis-light underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >Jura Labs CIC<span class="sr-only"> (opens in new tab)</span></a>
-      </dd>
-    </dl>
 
-    <!-- Software updates -->
-    <div class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
-      <div class="flex items-center gap-4 flex-wrap">
-        <button
-          onclick={checkForUpdate}
-          disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading' || updateStatus.state === 'installing'}
-          class="px-5 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                 {updateStatus.state === 'checking' || updateStatus.state === 'downloading' || updateStatus.state === 'installing'
-                   ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                   : 'border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis'}"
-          aria-busy={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
-        >
-          {#if updateStatus.state === 'checking'}
-            <span class="flex items-center gap-1.5">
-              <span
-                class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
-                aria-hidden="true"
-              ></span>
-              Checking for updates...
-            </span>
-          {:else if updateStatus.state === 'downloading'}
-            <span class="flex items-center gap-1.5">
-              <span
-                class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
-                aria-hidden="true"
-              ></span>
-              Downloading update...
-            </span>
-          {:else if updateStatus.state === 'installing'}
-            <span class="flex items-center gap-1.5">
-              <span
-                class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin"
-                aria-hidden="true"
-              ></span>
-              Installing, restarting shortly...
-            </span>
-          {:else}
-            Check for Updates
-          {/if}
-        </button>
-
-        <!-- Inline status feedback -->
-        {#if updateStatus.state === 'up-to-date'}
-          <p
-            class="text-sm text-malachite-dark dark:text-malachite-light"
-            role="status"
-            aria-live="polite"
-          >
-            Jura Trace is up to date.
-          </p>
-        {:else if updateStatus.state === 'available'}
-          <p
-            class="text-sm text-lapis dark:text-lapis-light"
-            role="status"
-            aria-live="polite"
-          >
-            Version {updateStatus.version} is available, downloading...
-          </p>
-        {:else if updateStatus.state === 'error'}
-          <p
-            class="text-sm text-cinnabar-dark dark:text-cinnabar-light"
-            role="alert"
-            aria-live="assertive"
-          >
-            {updateStatus.message}
-          </p>
-        {/if}
-      </div>
-
-      <p class="text-xs muted-help mt-2">
-        Updates are downloaded and applied locally. No telemetry is sent.
-      </p>
-    </div>
-
-    <!-- Newsletter (W38-3). Opens juralabs.org in the default browser; the
-         app never handles an email address. Not gated on network mode:
-         opening a page in the user's browser is a user action outside the
-         app. See $lib/newsletter.ts. -->
-    <div class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-2">{NEWSLETTER_HEADING}</h3>
-      <p class="text-xs muted-help mb-4 max-w-2xl leading-relaxed">
-        {NEWSLETTER_BODY}
-      </p>
-      <button
-        type="button"
-        onclick={() => openNewsletterSignup()}
-        class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-               border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-      >
-        {NEWSLETTER_BUTTON_LABEL}
-        <span class="sr-only">(opens in your browser)</span>
-      </button>
-    </div>
-
-    <!-- Support development -->
-    <div class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-2">Support development</h3>
-      <p class="text-xs muted-help mb-4 max-w-2xl leading-relaxed">
-        {DONATE_BODY_SETTINGS}
-      </p>
-      <a
-        href={DONATE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-               border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-      >
-        {DONATE_BUTTON_LABEL}
-        <span class="sr-only">(opens in new tab)</span>
-      </a>
-    </div>
-  </section>
-
-  <!-- Setup Wizard -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="setup-wizard-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="setup-wizard-heading" class="text-lg font-heading text-text-light dark:text-quartz">Setup Wizard</h2>
-      <ContextualHelpLink href="/help/settings#setup-wizard" label="Learn about the setup wizard" />
-    </div>
-    <p class="text-xs muted-help mb-4">
-      Run the setup steps again to check that the analysis engine works.
-      Useful after reinstalling or upgrading Jura Trace.
-    </p>
-
-    <button
-      onclick={handleRerunWizard}
-      class="px-5 py-2.5 min-h-[44px] rounded border text-sm font-medium transition-colors
-             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-             border-lapis/60 text-lapis dark:text-lapis-light hover:bg-lapis/10 hover:border-lapis"
-    >
-      Re-run Setup Wizard
-    </button>
-  </section>
-
-  <!-- Analysis preferences -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="analysis-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="analysis-heading" class="text-lg font-heading text-text-light dark:text-quartz">Analysis preferences</h2>
-    </div>
-    <p class="text-xs muted-help mb-4">
-      Choose how the analysis engine uses this computer's memory.
-    </p>
-
-    <!-- Power-saver mode -->
-    <div class="flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
-      <div class="min-w-0 flex-1">
-        <label for="power-saver-toggle" class="block text-sm font-medium text-text-light dark:text-quartz">
-          Power-saver mode
-        </label>
-        <p id="power-saver-hint" class="text-xs muted-help mt-1 leading-relaxed">
-          Stops the analysis engine after five minutes of inactivity, freeing about 300 to 500 MB of memory. The next check then takes 30 to 90 seconds longer. Use it only on computers with less than 16 GB of memory.
-        </p>
-      </div>
-      <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-        <input
-          id="power-saver-toggle"
-          type="checkbox"
-          class="sr-only peer"
-          checked={powerSaverMode}
-          disabled={powerSaverChanging}
-          onchange={handlePowerSaverToggle}
-          aria-describedby="power-saver-hint"
-        />
-        <span
-          class="w-11 h-6 bg-gray-300 dark:bg-flint/40 rounded-full peer peer-checked:bg-lapis dark:peer-checked:bg-lapis-light
-                 peer-focus-visible:ring-2 peer-focus-visible:ring-lapis peer-focus-visible:ring-offset-2
-                 dark:peer-focus-visible:ring-offset-graphite
-                 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed
-                 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full
-                 after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-5"
-          aria-hidden="true"
-        ></span>
-      </label>
-    </div>
-
-    {#if powerSaverFeedback !== null}
-      <p
-        class="mt-3 text-sm px-3 py-2 rounded border
-               {powerSaverFeedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                 : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-        role="status"
-        aria-live="polite"
-      >
-        {powerSaverFeedback.message}
-      </p>
-    {/if}
-  </section>
-
-  <!-- Signing Mode (BYOC) — gated for v1.0 live release.
-       V1_SHOW_CONFORMANT_SIGNING=false hides the dual-card mode selector.
-       Bedrock signing remains the implicit default; the backend signing
-       dispatcher still routes via the persisted signing_mode state (which
-       stays 'bedrock' for new installs). Re-enable for v1.1 by flipping
-       the flag in $lib/featureFlags.ts. See that file's comment for the
-       paired re-enable plan. -->
-  <!-- Signing: the organisation this install signs as. Always shown
-       (copy review SPM-001, SPM-034); it used to sit inside the hidden
-       Conformant block, so nobody could reach it. -->
-  <section
-    id="signing-organisation"
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="signing-organisation-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-4">
-      <h2 id="signing-organisation-heading" class="text-lg font-heading text-text-light dark:text-quartz">Signing</h2>
-      <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local Signing" />
-    </div>
-    <SigningOrganisation />
-  </section>
-
-  {#if V1_SHOW_CONFORMANT_SIGNING}
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="signing-mode-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="signing-mode-heading" class="text-lg font-heading text-text-light dark:text-quartz">Signing Mode</h2>
-      <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local and Conformant signing modes" />
-    </div>
-    <p class="text-xs muted-help mb-5">
-      Controls which certificate Jura Trace uses when embedding C2PA manifests into protected assets.
-    </p>
-
-    <!-- Mode cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5" role="group" aria-label="Signing mode selection">
-
-      <!-- Bedrock card -->
-      <div
-        class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-               {signingMode === 'bedrock'
-                 ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
-                 : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-        aria-current={signingMode === 'bedrock' ? 'true' : undefined}
-      >
-        {#if signingMode === 'bedrock'}
-          <span
-            class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
-            aria-label="Currently active"
-          >
-            Active
-          </span>
-        {/if}
-
-        <div class="mb-3">
-          <p class="text-sm font-semibold text-text-light dark:text-quartz">Local Signing</p>
-          <p class="text-xs muted-help mt-0.5">Offline-first default</p>
-        </div>
-
-        <p class="text-xs muted-help leading-relaxed mb-3">
-          Uses a per-install certificate authority generated on first launch. Fully offline,
-          with no account, no external connections, and no dependency on external services. Produces
-          fully valid C2PA v2.x manifests readable by any C2PA-capable tool worldwide.
-        </p>
-
-        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed pt-3 border-t border-border-light dark:border-border-dark">
-          Third-party tools will confirm this file's integrity. Your identity as signer will show
-          as <code class="font-mono text-xs">signingCredential.untrusted</code> in external
-          validators, expected in Local Signing mode (the manifest is valid; trust scope is local
-          to this install). Conformant Signing (verifiable against the C2PA trust list) is
-          planned, with no release date yet.
-        </p>
-
-        <!-- Certificate Details expandable -->
-        <div class="mt-3">
-          <button
-            onclick={() => showLocalCertDetails = !showLocalCertDetails}
-            class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline underline-offset-2 transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded flex items-center gap-1"
-            aria-expanded={showLocalCertDetails}
-            aria-controls="local-cert-details"
-          >
-            <svg
-              class="w-3 h-3 transition-transform {showLocalCertDetails ? 'rotate-90' : ''}"
-              fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
-            >
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-            </svg>
-            Certificate details
-          </button>
-          {#if showLocalCertDetails}
-            <div
-              id="local-cert-details"
-              class="mt-2 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-2"
-            >
-              <div>
-                <span class="font-medium text-text-light dark:text-quartz">Algorithm:</span>
-                ECDSA P-256 (industry-standard elliptic curve)
-              </div>
-              <div>
-                <span class="font-medium text-text-light dark:text-quartz">Key storage:</span>
-                Private key stored only on this device, in the application data directory with restricted file permissions. Never transmitted.
-              </div>
-              <div>
-                <span class="font-medium text-text-light dark:text-quartz">Scope:</span>
-                Unique to this installation. Each device generates its own certificate authority on first launch.
-              </div>
-              <div>
-                <span class="font-medium text-text-light dark:text-quartz">If reinstalled:</span>
-                A new certificate authority is generated. Files signed previously remain fully valid C2PA manifests, because the signature and assertions are intact regardless of whether the original certificate still exists.
-              </div>
-              <div>
-                <span class="font-medium text-text-light dark:text-quartz">Backup:</span>
-                Not required. The certificate proves <em>which device</em> signed a file, not <em>whether</em> the file is authentic. Verification works without the original signing device.
-              </div>
-            </div>
-          {/if}
-        </div>
-
-        {#if signingMode === 'conformant'}
-          <button
-            onclick={handleSwitchToBedrock}
-            disabled={signingModeLoading}
-            class="mt-4 self-start px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
-                   hover:bg-lapis/10 hover:border-lapis transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={signingModeLoading}
-          >
-            {#if signingModeLoading}
-              <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                Switching...
-              </span>
-            {:else}
-              Switch to Local Signing
-            {/if}
-          </button>
-        {/if}
-      </div>
-
-      <!-- Conformant card -->
-      <div
-        class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-               {signingMode === 'conformant'
-                 ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
-                 : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-        aria-current={signingMode === 'conformant' ? 'true' : undefined}
-      >
-        {#if signingMode === 'conformant'}
-          <span
-            class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
-            aria-label="Currently active"
-          >
-            Active
-          </span>
-        {/if}
-
-        <div class="mb-3">
-          <p class="text-sm font-semibold text-text-light dark:text-quartz">Conformant Signing</p>
-          <p class="text-xs muted-help mt-0.5">Trust-list certificate (optional)</p>
-        </div>
-
-        <p class="text-xs muted-help leading-relaxed mb-3">
-          Uses an institution-supplied certificate from a C2PA-approved certificate authority.
-          Manifests signed with this certificate validate cleanly in any conformant C2PA tool,
-          including Adobe Inspect and enterprise procurement gates. Requires an annual certificate
-          from a C2PA-approved CA (typically £200–£1,500).
-        </p>
-
-        {#if conformantCert === null}
-          <!-- No cert — offer import -->
-          <button
-            onclick={() => { showCertImport = true; offerModeSwitch = false; }}
-            class="mt-auto self-start px-4 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
-                   hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            Import certificate
-          </button>
-        {:else}
-          <!-- Cert present — show summary -->
-          <div class="mt-auto pt-3 border-t border-border-light dark:border-border-dark space-y-2">
-
-            <!-- Validity warning -->
-            {#if !conformantCert.isCurrentlyValid}
-              <p
-                class="text-xs px-3 py-2 rounded border border-cinnabar/30 bg-cinnabar/5 text-cinnabar-dark dark:text-cinnabar-light"
-                role="alert"
-              >
-                This certificate is expired or not yet valid. Signing with it will fail.
-              </p>
-            {/if}
-
-            <p class="text-sm font-medium text-text-light dark:text-quartz truncate" title={conformantCert.subjectCn}>
-              {conformantCert.subjectCn}
-            </p>
-            <p class="text-xs muted-help">
-              {formatAbsoluteDate(conformantCert.notBefore)} to {formatAbsoluteDate(conformantCert.notAfter)}
-              <span
-                class="ml-1 {conformantCert.isCurrentlyValid ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
-              >
-                ({humaniseDistance(conformantCert.notAfter)})
-              </span>
-            </p>
-            <p class="text-xs muted-help">Imported {humaniseAgo(conformantCert.importedAt)}</p>
-
-            <!-- Action row -->
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              {#if signingMode !== 'conformant'}
-                <button
-                  onclick={handleSwitchToConformant}
-                  disabled={modeSwitchLoading || !conformantCert.isCurrentlyValid}
-                  class="px-3 py-1.5 text-xs font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
-                         transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
-                         disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-busy={modeSwitchLoading}
-                >
-                  {#if modeSwitchLoading}
-                    <span class="flex items-center gap-1">
-                      <span class="w-2.5 h-2.5 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                      Activating...
-                    </span>
-                  {:else}
-                    Activate
-                  {/if}
-                </button>
-              {/if}
-              <button
-                onclick={() => { showCertImport = true; importError = null; }}
-                class="px-3 py-1.5 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light
-                       hover:bg-lapis/10 hover:border-lapis transition-colors
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-              >
-                Replace
-              </button>
-              {#if !pendingClearCert}
-                <button
-                  onclick={handleRequestClearCert}
-                  class="px-3 py-1.5 text-xs font-medium rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light
-                         hover:bg-cinnabar/10 hover:border-cinnabar/60 transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar"
-                >
-                  Remove
-                </button>
-              {:else}
-                <span class="flex items-center gap-2 text-xs text-cinnabar-dark dark:text-cinnabar-light">
-                  Remove certificate?
-                  <button
-                    onclick={handleConfirmClearCert}
-                    disabled={clearCertLoading}
-                    class="font-medium underline underline-offset-2 disabled:opacity-50
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
-                    aria-busy={clearCertLoading}
-                  >
-                    {clearCertLoading ? 'Removing...' : 'Confirm'}
-                  </button>
-                  <button
-                    onclick={handleCancelClearCert}
-                    class="text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-                  >
-                    Cancel
-                  </button>
-                </span>
-              {/if}
-            </div>
-
-            {#if modeSwitchError !== null}
-              <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert" aria-live="assertive">
-                {modeSwitchError}
-              </p>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    </div>
-
-    <!-- Post-import mode-switch offer -->
-    {#if offerModeSwitch}
-      <div
-        class="mb-4 p-4 rounded-lg border border-lapis/30 bg-lapis/5"
-        role="status"
-        aria-live="polite"
-      >
-        <p class="text-sm text-text-light dark:text-quartz mb-3">
-          Certificate imported. Switch active signing mode to Conformant now?
-        </p>
-        <div class="flex items-center gap-3">
-          <button
-            onclick={handleSwitchToConformant}
-            disabled={modeSwitchLoading}
-            class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
-                   transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={modeSwitchLoading}
-          >
-            {modeSwitchLoading ? 'Switching...' : 'Yes, switch now'}
-          </button>
-          <button
-            onclick={() => { offerModeSwitch = false; }}
-            class="px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light
-                   hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            Not now
-          </button>
-        </div>
-        {#if modeSwitchError !== null}
-          <p class="mt-2 text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert" aria-live="assertive">
-            {modeSwitchError}
-          </p>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- Cert import form -->
-    {#if showCertImport}
-      <div
-        class="p-5 rounded-lg border border-lapis/30 bg-gray-50 dark:bg-obsidian/40"
-        role="region"
-        aria-label="Import conformant certificate"
-      >
-        <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-4">Import certificate</h3>
-
-        <!-- Certificate chain picker -->
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-text-light dark:text-quartz mb-1" for="cert-path-display">
-            Certificate chain (PEM)
-          </label>
-          <div class="flex items-center gap-2">
-            <input
-              id="cert-path-display"
-              type="text"
-              readonly
-              value={certPath || 'No file selected'}
-              aria-label="Selected certificate chain path"
-              class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
-                     text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
-            />
-            <button
-              type="button"
-              onclick={handlePickCertFile}
-              class="shrink-0 px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
-                     hover:bg-lapis/10 hover:border-lapis transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                     focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-              aria-label="Browse for certificate chain file"
-            >
-              Browse…
-            </button>
-          </div>
-          <p class="text-xs muted-help mt-1">Accepted formats: .pem, .crt, .cer</p>
-        </div>
-
-        <!-- Private key picker -->
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-text-light dark:text-quartz mb-1" for="key-path-display">
-            Private key (PEM)
-          </label>
-          <div class="flex items-center gap-2">
-            <input
-              id="key-path-display"
-              type="text"
-              readonly
-              value={keyPath || 'No file selected'}
-              aria-label="Selected private key path"
-              class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
-                     text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
-            />
-            <button
-              type="button"
-              onclick={handlePickKeyFile}
-              class="shrink-0 px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
-                     hover:bg-lapis/10 hover:border-lapis transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                     focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-              aria-label="Browse for private key file"
-            >
-              Browse…
-            </button>
-          </div>
-          <p class="text-xs muted-help mt-1">Accepted formats: .pem, .key</p>
-        </div>
-
-        <!-- Help text -->
-        <div class="mb-4 p-3 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian/30 text-xs text-flint-dark dark:text-flint-light leading-relaxed space-y-1.5">
-          <p>
-            The <strong class="text-text-light dark:text-quartz">certificate chain</strong> is a PEM file containing your end-entity certificate followed by any intermediate CA certificates. Your institution's IT security team or the CA that issued the certificate will have provided this file.
-          </p>
-          <p>
-            The <strong class="text-text-light dark:text-quartz">private key</strong> is the PEM file generated alongside the certificate signing request (CSR). It never leaves this device. Jura Trace stores it in the application data directory with restricted permissions.
-          </p>
-          <p>
-            Certificates must be issued by a C2PA-approved certificate authority and carry the correct key usage and extended key usage extensions.
-            <a
-              href="/help/bedrock-signing"
-              class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline underline-offset-2
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-            >
-              Learn more about signing modes
-            </a>.
-          </p>
-        </div>
-
-        <!-- Import error -->
-        {#if importError !== null}
-          <div
-            class="mb-4 px-3 py-2 rounded border border-cinnabar/30 bg-cinnabar/5"
-            role="alert"
-            aria-live="assertive"
-          >
-            <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light">{importError}</p>
-          </div>
-        {/if}
-
-        <!-- Action row -->
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            onclick={handleImportCert}
-            disabled={!canImport || importLoading}
-            class="px-5 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
-                   hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={importLoading}
-          >
-            {#if importLoading}
-              <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                Importing...
-              </span>
-            {:else}
-              Import
-            {/if}
-          </button>
-          <button
-            type="button"
-            onclick={handleCancelImport}
-            disabled={importLoading}
-            class="px-4 py-2.5 min-h-[44px] text-sm font-medium rounded border border-border-light dark:border-border-dark
-                   text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz hover:border-lapis/50
-                   transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            Cancel
-          </button>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Cert detail panel (when cert present and import form closed) -->
-    {#if conformantCert !== null && !showCertImport}
-      <details class="group mt-4">
-        <summary
-          class="list-none flex items-center gap-2 cursor-pointer text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          aria-label="Certificate details"
-        >
-          <svg
-            class="w-3.5 h-3.5 motion-safe:group-open:rotate-90 transition-transform duration-200"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M6 3.5L11 8l-5 4.5V3.5z"/>
-          </svg>
-          Certificate details
-        </summary>
-
-        <div class="mt-3 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 space-y-3">
-
-          <!-- Fingerprint -->
-          <div>
-            <p class="text-xs font-medium text-text-light dark:text-quartz mb-1">SHA-256 fingerprint</p>
-            <div class="flex items-center gap-2">
-              <code
-                class="flex-1 min-w-0 px-2 py-1.5 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark
-                       text-xs font-mono text-text-light dark:text-quartz break-all select-all"
-                title="Full fingerprint: click to select all"
-              >
-                {conformantCert.fingerprintSha256.slice(0, 48)}…
-              </code>
-              <button
-                onclick={handleCopyFingerprint}
-                class="shrink-0 px-2.5 py-1.5 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light
-                       hover:bg-lapis/10 transition-colors
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-                aria-label="Copy full SHA-256 fingerprint"
-              >
-                {fingerprintCopied ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-          </div>
-
-          <!-- Issuer CN. The Rust side extracts this via x509-parser from
-               the tbsCertificate.issuer field. Hidden when the extraction
-               fails and returns an empty string, or when an older install
-               returns the legacy "(see certificate chain)" placeholder. -->
-          {#if conformantCert.issuerCn && !conformantCert.issuerCn.startsWith('(see')}
-            <div>
-              <p class="text-xs font-medium text-text-light dark:text-quartz mb-0.5">Issuer</p>
-              <p class="text-xs muted-help">{conformantCert.issuerCn}</p>
-            </div>
-          {/if}
-
-          <!-- Algorithm -->
-          <div>
-            <p class="text-xs font-medium text-text-light dark:text-quartz mb-0.5">Algorithm</p>
-            <p class="text-xs text-flint-dark dark:text-flint-light font-mono">{conformantCert.signingAlgorithm}</p>
-          </div>
-
-          <!-- Key usage chips -->
-          {#if conformantCert.keyUsage.length > 0}
-            <div>
-              <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Key usage</p>
-              <div class="flex flex-wrap gap-1.5" aria-label="Key usage flags">
-                {#each conformantCert.keyUsage as usage}
-                  <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
-                    {usage}
-                  </span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-
-          <!-- Extended key usage chips -->
-          {#if conformantCert.extendedKeyUsage.length > 0}
-            <div>
-              <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Extended key usage</p>
-              <div class="flex flex-wrap gap-1.5" aria-label="Extended key usage flags">
-                {#each conformantCert.extendedKeyUsage as eku}
-                  <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
-                    {eku}
-                  </span>
-                {/each}
-              </div>
-            </div>
-          {/if}
-        </div>
-      </details>
-    {/if}
-  </section>
-  {/if}
-
-  <!-- API Key Management. Shown to every tier from v1.2.0: the REST API and
-       the jura CLI are free in Community (decided 23 September 2026). Hidden
-       until then, which also hid that keys made here never authenticated
-       (they were hashed with their jt_ prefix; fixed in api::auth::new_key). -->
-  {#if V1_SHOW_API_KEYS}
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="api-keys-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="api-keys-heading" class="text-lg font-heading text-text-light dark:text-quartz">API Keys</h2>
-      <ContextualHelpLink href="/help/settings#api-keys" label="Learn about API key management" />
-    </div>
-    <p class="text-xs muted-help mb-4">
-      Keys let scripts and other programs on this computer, such as the <code>jura</code> command-line tool, run the same checks as this app. Each key is shown once, when you create it.
-    </p>
-    <p class="text-xs muted-help mb-4">
-      The <code>jura</code> and <code>jura-trace-api</code> programs are installed beside the app.
-      <a
-        href="/help/settings#api-keys"
-        class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >Help</a> says where they are and how to run a first verification.
-    </p>
-
-      <!-- Newly created key banner (shown once, dismissed by user) -->
-      {#if newlyCreatedKey}
-        <div
-          class="mb-4 p-4 rounded-lg border border-malachite/30 bg-malachite/5"
-          role="alert"
-          aria-live="polite"
-        >
-          <p class="text-sm font-medium text-malachite-dark dark:text-malachite-light mb-2">
-            API key created. Copy it now. It will not be shown again.
-          </p>
-          <div class="flex items-center gap-2 mb-3">
-            <code class="flex-1 px-3 py-2 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark text-xs font-mono text-text-light dark:text-quartz break-all select-all">
-              {newlyCreatedKey.key}
-            </code>
-            <button
-              onclick={handleCopyKey}
-              class="shrink-0 px-3 py-2 text-xs font-medium rounded border border-lapis/50 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-              aria-label="Copy API key to clipboard"
-            >
-              Copy
-            </button>
-          </div>
-          <div class="flex items-center justify-between text-xs text-flint-dark dark:text-flint-light">
-            <span>Name: <strong>{newlyCreatedKey.name}</strong> &middot; Rate limit: {newlyCreatedKey.rateLimit} requests per minute</span>
-            <button
-              onclick={handleDismissNewKey}
-              class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      {/if}
-
-      <!-- Create new key form -->
-      <div class="mb-5 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40">
-        <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-3">Create new key</h3>
-        <div class="flex flex-col sm:flex-row gap-3">
-          <div class="flex-1">
-            <label for="api-key-name" class="sr-only">Key name</label>
-            <input
-              id="api-key-name"
-              type="text"
-              bind:value={newKeyName}
-              placeholder="Key name (e.g. CI pipeline)"
-              maxlength="100"
-              class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-            />
-          </div>
-          <div class="w-28">
-            <label for="api-key-rate" class="sr-only">Rate limit per minute</label>
-            <input
-              id="api-key-rate"
-              type="number"
-              bind:value={newKeyRateLimit}
-              min="1"
-              max="10000"
-              class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
-              aria-label="Rate limit per minute"
-              title="Requests per minute"
-            />
-          </div>
-          <button
-            onclick={handleCreateKey}
-            disabled={creatingKey || !newKeyName.trim()}
-            class="shrink-0 px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {#if creatingKey}
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                Creating...
-              </span>
-            {:else}
-              Create Key
-            {/if}
-          </button>
-        </div>
-        <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-          Up to {newKeyRateLimit} requests a minute.
-        </p>
-      </div>
-
-      <!-- Feedback banner -->
-      {#if apiKeyFeedback}
-        <p
-          class="mb-4 text-sm px-3 py-2 rounded border
-                 {apiKeyFeedback.ok
-                   ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                   : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-          role="status"
-          aria-live="polite"
-        >
-          {apiKeyFeedback.message}
-        </p>
-      {/if}
-
-      <!-- Key list -->
-      {#if apiKeysLoading}
-        <div class="flex items-center gap-2 text-sm text-flint-dark dark:text-flint-light py-4">
-          <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-          Loading keys...
-        </div>
-      {:else if apiKeys.length === 0}
-        <p class="text-sm text-flint-dark dark:text-flint-light py-4">
-          No API keys created yet. Create one above to get started.
-        </p>
-      {:else}
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm" aria-label="API keys">
-            <thead>
-              <tr class="border-b border-border-light dark:border-border-dark text-left">
-                <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Name</th>
-                <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Key ID</th>
-                <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Rate Limit</th>
-                <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Status</th>
-                <th class="py-2 pr-4 font-medium text-flint-dark dark:text-flint-light">Created</th>
-                <th class="py-2 font-medium text-flint-dark dark:text-flint-light"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each apiKeys as key (key.keyId)}
-                <tr class="border-b border-border-light/50 dark:border-border-dark/50 {key.revoked ? 'opacity-50' : ''}">
-                  <td class="py-2.5 pr-4 text-text-light dark:text-quartz">{key.name}</td>
-                  <td class="py-2.5 pr-4">
-                    <code class="text-xs muted-help">{key.keyId.slice(0, 8)}...</code>
-                  </td>
-                  <td class="py-2.5 pr-4 text-flint-dark dark:text-flint-light">{key.rateLimit} requests per minute</td>
-                  <td class="py-2.5 pr-4">
-                    {#if key.revoked}
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-cinnabar/10 text-cinnabar-dark dark:text-cinnabar-light border border-cinnabar/20">
-                        Revoked
-                      </span>
-                    {:else}
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-malachite/10 text-malachite-dark dark:text-malachite-light border border-malachite/20">
-                        Active
-                      </span>
-                    {/if}
-                  </td>
-                  <td class="py-2.5 pr-4 text-xs text-flint-dark dark:text-flint-light">
-                    {new Date(key.createdAt).toLocaleDateString()}
-                  </td>
-                  <td class="py-2.5 text-right">
-                    {#if !key.revoked}
-                      {#if pendingRevokeId === key.keyId}
-                        <span class="inline-flex items-center gap-2">
-                          <button
-                            onclick={handleConfirmRevoke}
-                            class="text-xs font-medium text-cinnabar-dark hover:text-cinnabar-dark dark:text-cinnabar-light transition-colors
-                                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
-                          >
-                            Revoke: scripts using this key will stop working
-                          </button>
-                          <button
-                            onclick={handleCancelRevoke}
-                            class="text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-                          >
-                            Cancel
-                          </button>
-                        </span>
-                      {:else}
-                        <button
-                          onclick={() => handleRequestRevoke(key.keyId)}
-                          class="text-xs font-medium text-cinnabar-dark/70 hover:text-cinnabar-dark dark:text-cinnabar-light/70 dark:hover:text-cinnabar-light transition-colors
-                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
-                        >
-                          Revoke
-                        </button>
-                      {/if}
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">
-          {activeKeyCount} active key{activeKeyCount === 1 ? '' : 's'} &middot; {apiKeys.length} total
-        </p>
-      {/if}
-  </section>
-  {/if}
-
-  <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
-       Shown to every tier; the key is entered in either network mode, and
-       searching itself needs Enhanced mode (the section below). -->
-  <RisKeySettings {networkMode} />
-
-  <!-- Network Access -->
-  <section
-    id="network-access"
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="network-access-heading"
-  >
-    <h2 id="network-access-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-1">Network Access</h2>
-    <p class="text-xs muted-help mb-5">
-      Standard mode makes no automatic connections: no update check, weather lookup, Watched Locations schedule or reverse image search. Enhanced mode allows them. In both modes, actions you start still connect: Check for Updates, verifying a URL and Check now. Set signing timestamps below. Full list:
-      <a href="/help/compliance" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Help, IT Security Summary</a>.
-    </p>
-
-    <!-- Mode cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4" role="group" aria-label="Network access mode selection">
-
-      <!-- Standard card -->
-      <div
-        class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-               {networkMode === 'standard'
-                 ? 'border-lapis bg-lapis/5 dark:bg-lapis/5'
-                 : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-        aria-current={networkMode === 'standard' ? 'true' : undefined}
-      >
-        {#if networkMode === 'standard'}
-          <span
-            class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis text-white dark:bg-lapis-light dark:text-obsidian border border-lapis/0"
-            aria-label="Currently active"
-          >
-            Active
-          </span>
-        {/if}
-
-        <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h3>
-        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials are checked the same way in both modes.
-        </p>
-
-        {#if networkMode !== 'standard'}
-          <button
-            type="button"
-            onclick={() => handleNetworkModeChange('standard')}
-            disabled={networkModeChanging}
-            class="mt-auto self-start px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-lapis/60 text-lapis dark:text-lapis-light
-                   hover:bg-lapis/10 hover:border-lapis transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={networkModeChanging}
-          >
-            {#if networkModeChanging}
-              <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                Switching...
-              </span>
-            {:else}
-              Switch to Standard
-            {/if}
-          </button>
-        {/if}
-      </div>
-
-      <!-- Enhanced card -->
-      <div
-        class="relative flex flex-col rounded-lg border-2 p-5 transition-colors
-               {networkMode === 'enhanced'
-                 ? 'border-amber bg-amber/5 dark:bg-amber/5'
-                 : 'border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'}"
-        aria-current={networkMode === 'enhanced' ? 'true' : undefined}
-      >
-        {#if networkMode === 'enhanced'}
-          <span
-            class="absolute top-3 right-3 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30"
-            aria-label="Currently active"
-          >
-            Active
-          </span>
-        {/if}
-
-        <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h3>
-        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          Turns on weather lookup for photos with a location, scheduled Watched Locations checks, and reverse image search (you confirm each search). Content Credentials are checked the same way in both modes, against a trust list kept on this computer. Neither mode checks whether a certificate has been cancelled.
-        </p>
-
-        {#if networkMode !== 'enhanced'}
-          <button
-            type="button"
-            onclick={() => handleNetworkModeChange('enhanced')}
-            disabled={networkModeChanging}
-            class="mt-auto self-start px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
-                   hover:bg-lapis-dark transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                   focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
-                   disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-busy={networkModeChanging}
-          >
-            {#if networkModeChanging}
-              <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-amber border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
-                Switching...
-              </span>
-            {:else}
-              Switch to Enhanced
-            {/if}
-          </button>
-        {/if}
-      </div>
-    </div>
-
-    <!-- Current mode note -->
-    <p
-      class="text-xs px-3 py-2 rounded border inline-flex items-center gap-1.5
-             {networkMode === 'standard'
-               ? 'text-lapis dark:text-lapis-light border-lapis/20 bg-lapis/5'
-               : 'text-amber-dark dark:text-amber-light border-amber/20 bg-amber/5'}"
-      aria-live="polite"
-    >
-      <span class="font-medium">Current mode:</span>
-      {networkMode === 'standard' ? 'Standard' : 'Enhanced'}
-    </p>
-
-    {#if V1_SHOW_WATCHED_LOCATIONS}
-      <p class="mt-4 text-xs muted-help leading-relaxed" data-testid="settings-watched-locations">
-        {WATCHED_LOCATIONS_SETTINGS}
-      </p>
-    {/if}
-
-    {#if networkModeFeedback !== null}
-      <p
-        class="mt-3 text-sm px-3 py-2 rounded border
-               {networkModeFeedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                 : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-        role="status"
-        aria-live="polite"
-      >
-        {networkModeFeedback.message}
-      </p>
-    {/if}
-
-    <fieldset class="mt-6 pt-5 border-t border-border-light dark:border-border-dark">
-      <legend class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Signing timestamps in Standard mode</legend>
-      <p class="text-xs muted-help mb-3">
-        A trusted timestamp records when a file was signed. In Enhanced mode signatures always get one.
-        In Standard mode Jura Trace asks the first time you sign and remembers your answer here.
-      </p>
-      <div class="space-y-2">
-        {#each [
-            { value: null, label: 'Ask the next time I sign' },
-            { value: true, label: 'Use a trusted timestamp (sends a hash of the signature to DigiCert)' },
-            { value: false, label: 'Sign without a timestamp (nothing leaves this device; the signature has no trusted time)' },
-          ] as opt (String(opt.value))}
-          <label class="flex items-start gap-2 text-sm text-text-light dark:text-quartz cursor-pointer">
-            <input
-              type="radio"
-              name="signing-timestamp"
-              class="mt-1"
-              checked={signingTimestampAnswer === opt.value}
-              disabled={signingTimestampSaving}
-              onchange={() => void handleSigningTimestampChange(opt.value)}
-            />
-            <span>{opt.label}</span>
-          </label>
-        {/each}
-      </div>
-      {#if signingTimestampFeedback !== null}
-        <p
-          class="mt-2 text-xs {signingTimestampFeedback.ok ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
-          role="status"
-          aria-live="polite"
-        >
-          {signingTimestampFeedback.message}
-        </p>
-      {/if}
-    </fieldset>
-  </section>
-
-  <!-- Danger Zone — JTV-204.
-       Destructive operations live here, visually separated by a cinnabar
-       border rule. Each action confirms with a typed phrase before firing.
-       Audit log is preserved across the wipe so the wipe itself is traceable. -->
-  <section
-    id="danger-zone"
-    class="rounded-lg border border-cinnabar/40 bg-cinnabar/5 dark:bg-cinnabar/5 p-6 mt-8"
-    aria-labelledby="danger-zone-heading"
-  >
-    <h2
-      id="danger-zone-heading"
-      class="text-lg font-heading text-cinnabar-dark dark:text-cinnabar-light mb-1"
-    >
-      Delete data
-    </h2>
-    <p class="text-xs text-flint-dark dark:text-flint-light mb-5 max-w-2xl">
-      This cannot be undone. You will be asked to type a phrase first.
-    </p>
-
-    <div class="flex flex-col gap-3 max-w-2xl">
-      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 rounded border border-cinnabar/30 bg-white dark:bg-graphite">
-        <div class="flex-1 min-w-0">
-          <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Clear Asset Library</h3>
-          <p class="text-xs muted-help leading-relaxed">
-            Removes every file record, fingerprint, past check and note from this computer. Watched Locations, API keys, signing settings and the activity log are kept.
-          </p>
-        </div>
-        <button
-          type="button"
-          onclick={openClearLibraryModal}
-          class="self-start sm:self-center px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-cinnabar/60 text-cinnabar-dark dark:text-cinnabar-light
-                 hover:bg-cinnabar/10 hover:border-cinnabar transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2
-                 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite whitespace-nowrap"
-        >
-          Clear library
-        </button>
-      </div>
-    </div>
-
-    {#if clearLibraryFeedback !== null}
-      <p
-        class="mt-4 text-sm px-3 py-2 rounded border max-w-2xl
-               {clearLibraryFeedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                 : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-        role="status"
-        aria-live="polite"
-      >
-        {clearLibraryFeedback.message}
-      </p>
-    {/if}
-  </section>
-</div>
-
-<!-- Clear Asset Library confirmation modal (JTV-204). Renders outside the
+<!-- Clear library confirmation modal (JTV-204). Renders outside the
      main settings wrapper so it overlays everything. role="alertdialog" plus
      aria-modal communicates the modal nature to screen readers. -->
 {#if clearLibraryModalOpen}
@@ -2544,7 +2520,7 @@
     >
       <h3
         id="clear-library-modal-heading"
-        class="text-lg font-heading text-cinnabar-dark dark:text-cinnabar-light mb-2"
+        class="font-heading text-xl text-cinnabar-dark dark:text-cinnabar-light mb-2"
       >
         Clear the asset library?
       </h3>
@@ -2565,7 +2541,7 @@
               {backupBusy ? 'Writing a backup of the current database…' : 'Back up first'}
             </button>
           {:else}
-            <span class="text-malachite-dark dark:text-malachite-light">
+            <span class="text-text-light dark:text-quartz">
               Current database backed up to <span class="font-mono break-all select-all">{backupSuccess.snapshotPath}</span>.
             </span>
           {/if}
@@ -2585,7 +2561,7 @@
 
       <label
         for="clear-library-confirm-input"
-        class="block text-xs font-medium text-text-light dark:text-quartz mb-1"
+        class="block text-[13px] font-medium text-text-light dark:text-quartz mb-1"
       >
         Type the phrase to enable the button
       </label>
@@ -2605,17 +2581,9 @@
       />
 
       <div class="flex flex-col sm:flex-row gap-2 justify-end mt-5">
-        <button
-          type="button"
-          onclick={closeClearLibraryModal}
-          disabled={clearLibraryRunning}
-          class="px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-border-light dark:border-border-dark text-text-light dark:text-quartz
-                 hover:bg-gray-100 dark:hover:bg-graphite-light/40 transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
-                 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        <Button onclick={closeClearLibraryModal} disabled={clearLibraryRunning}>
           Cancel
-        </button>
+        </Button>
         <button
           type="button"
           onclick={handleClearLibrary}
