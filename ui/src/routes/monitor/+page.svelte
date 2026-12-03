@@ -556,60 +556,55 @@
 
     {#if overview && overview.trust.total > 0}
       {@const t = overview.trust}
+      <!-- Counts by the band each result showed, stored with the check
+           (schema v11, W48-17 answer 2). Older checks kept no band; they are
+           listed apart and never sorted by score. -->
+      {@const parts = [
+        { label: 'High Trust', n: t.highCount, cls: 'bg-malachite dark:bg-malachite-light' },
+        { label: 'Uncertain', n: t.mediumCount, cls: 'bg-amber dark:bg-amber-light' },
+        { label: 'Low Trust', n: t.lowCount, cls: 'bg-cinnabar dark:bg-cinnabar-light' },
+        { label: 'Inconclusive', n: t.inconclusiveCount ?? 0, cls: 'bg-flint-dark dark:bg-flint-light' },
+      ].filter((x) => x.n > 0)}
+      {@const unbanded = t.unbandedCount ?? 0}
 
-      <p class="text-sm muted-help leading-relaxed max-w-2xl mb-6">
-        Of {t.total.toLocaleString()} {t.total === 1 ? 'verification' : 'verifications'},
-        {t.highCount.toLocaleString()} {t.highCount === 1 ? 'was' : 'were'} High Trust,
-        {t.mediumCount.toLocaleString()} {t.mediumCount === 1 ? 'was' : 'were'} Uncertain,
-        and {t.lowCount.toLocaleString()} {t.lowCount === 1 ? 'was' : 'were'} Low Trust.
+      <p class="text-sm muted-help leading-relaxed max-w-2xl mb-6" data-testid="results-summary">
+        {t.total.toLocaleString()} {t.total === 1 ? 'check' : 'checks'}{#if parts.length > 0}: {parts.map((x) => `${x.n.toLocaleString()} ${x.label}`).join(', ')}{/if}.
+        {#if unbanded > 0}
+          {unbanded.toLocaleString()} {unbanded === 1 ? 'check was' : 'checks were'} made before Jura Trace kept the result band, so {unbanded === 1 ? 'it is' : 'they are'} not counted by band.
+        {/if}
         {#if t.latestAt}
           Last checked {formatDate(t.latestAt)}.
         {/if}
       </p>
 
-      <!-- Trust distribution bar -->
-      <div class="max-w-lg" aria-label="Trust distribution">
-        <div
-          class="flex h-2 rounded-full overflow-hidden mb-3 bg-gray-100 dark:bg-graphite-light/30"
-          role="img"
-          aria-label="Results: {t.highCount} High Trust, {t.mediumCount} Uncertain, {t.lowCount} Low Trust"
-        >
-          {#if t.highCount > 0}
-            <div
-              class="bg-malachite dark:bg-malachite-light"
-              style="width: {(t.highCount / t.total) * 100}%"
-            ></div>
-          {/if}
-          {#if t.mediumCount > 0}
-            <div
-              class="bg-amber dark:bg-amber-light"
-              style="width: {(t.mediumCount / t.total) * 100}%"
-            ></div>
-          {/if}
-          {#if t.lowCount > 0}
-            <div
-              class="bg-cinnabar dark:bg-cinnabar-light"
-              style="width: {(t.lowCount / t.total) * 100}%"
-            ></div>
-          {/if}
-        </div>
+      {#if parts.length > 0}
+        <div class="max-w-lg" aria-label="Results by band">
+          <div
+            class="flex h-2 rounded-full overflow-hidden mb-3 bg-gray-100 dark:bg-graphite-light/30"
+            role="img"
+            aria-label="Results: {parts.map((x) => `${x.n} ${x.label}`).join(', ')}{unbanded > 0 ? `, ${unbanded} with no band kept` : ''}"
+          >
+            {#each parts as part (part.label)}
+              <div class={part.cls} style="width: {(part.n / t.total) * 100}%"></div>
+            {/each}
+          </div>
 
-        <!-- Bar legend -->
-        <div class="flex gap-4 text-xs muted-help" aria-hidden="true">
-          <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-malachite dark:bg-malachite-light flex-shrink-0"></span>
-            High Trust ({t.highCount})
-          </span>
-          <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-amber dark:bg-amber-light flex-shrink-0"></span>
-            Uncertain ({t.mediumCount})
-          </span>
-          <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-cinnabar dark:bg-cinnabar-light flex-shrink-0"></span>
-            Low Trust ({t.lowCount})
-          </span>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs muted-help" aria-hidden="true">
+            {#each parts as part (part.label)}
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full {part.cls} flex-shrink-0"></span>
+                {part.label} ({part.n})
+              </span>
+            {/each}
+            {#if unbanded > 0}
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full border border-flint-dark dark:border-flint-light flex-shrink-0"></span>
+                No band kept ({unbanded})
+              </span>
+            {/if}
+          </div>
         </div>
-      </div>
+      {/if}
 
     {:else}
       <p class="text-sm muted-help leading-relaxed max-w-2xl">

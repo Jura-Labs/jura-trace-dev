@@ -38,6 +38,19 @@ pub enum Band {
     Inconclusive,
 }
 
+impl Band {
+    /// The name stored in the `verifications.verdict_band` column. The same
+    /// string serde writes, so the frontend reads one vocabulary.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Band::Trusted => "trusted",
+            Band::Uncertain => "uncertain",
+            Band::Untrusted => "untrusted",
+            Band::Inconclusive => "inconclusive",
+        }
+    }
+}
+
 /// Why the band is not simply the score's own band.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -693,5 +706,16 @@ mod tests {
             serde_json::to_value(&v).unwrap()["ceilingApplied"],
             "insufficientSignal"
         );
+    }
+    #[test]
+    fn band_as_str_matches_its_serde_name() {
+        for band in [
+            Band::Trusted,
+            Band::Uncertain,
+            Band::Untrusted,
+            Band::Inconclusive,
+        ] {
+            assert_eq!(serde_json::to_value(band).unwrap(), band.as_str());
+        }
     }
 }

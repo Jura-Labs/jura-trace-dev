@@ -164,6 +164,10 @@ pub struct VerificationResult {
     /// `None` only on a result deserialised from before v1.2.0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<super::verdict::Verdict>,
+    /// Size of the checked file in bytes (W48-17, Paul's answer 12), for
+    /// the identity strip. `None` on results saved before it was added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_size_bytes: Option<u64>,
     pub exif_analysis: Option<exif_anomaly::ExifAnalysis>,
     /// Raw EXIF/image metadata fields (Make, Model, DateTime, GPS, etc.).
     /// Exposed for the v2 verify page EXIF detail panel.
@@ -410,6 +414,7 @@ mod tests {
             claim_verdict: None,
             overall_trust: 0.0,
             verdict: None,
+            file_size_bytes: None,
             exif_analysis: None,
             image_metadata: None,
             c2pa_manifest: None,

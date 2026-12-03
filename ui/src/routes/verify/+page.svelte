@@ -2877,6 +2877,7 @@
           <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-flint-dark dark:text-flint-light mb-3" data-testid="identity-strip">
             {#if fileName}<span class="id-item font-medium text-obsidian dark:text-quartz break-all">{fileName}</span>{/if}
             {#if imageDimensions()}<span class="id-item">{imageDimensions()}</span>{/if}
+            {#if result.fileSizeBytes}<span class="id-item" data-testid="identity-size">{formatFileSize(result.fileSizeBytes)}</span>{/if}
             {#if result.inputSha256}
               
               <span class="id-item inline-flex items-center gap-1">

@@ -4,7 +4,9 @@
   // Watched Locations alerts. The product explanation lives in Help.
   import { onMount } from 'svelte';
   import { getStats, checkSidecarHealth, getVerificationHistory } from '$lib/api';
-  import type { AppStats, SidecarHealth, VerificationSummary } from '$lib/types';
+  import type { AppStats, SidecarHealth, VerdictBand, VerificationSummary } from '$lib/types';
+  import { VERDICT_BAND_LABEL } from '$lib/types';
+  import Badge from '$lib/components/ui/Badge.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
   import { monitorAlertCounts, totalAlertCount, navBadgeLabel } from '$lib/watchedLocations';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
@@ -65,23 +67,35 @@
     return parts.length > 0 ? `${parts.join(', ')}.` : null;
   });
 
-  // History rows store the score but not the verdict band, and the band
-  // can differ from the score (score caps, Inconclusive). So no band or
-  // band colour here, only the neutral score, until the band is stored
-  // (needs Paul, W48-17 question 13). Same rule as batch rows (VER-021).
+  // Each row shows the band its result showed, read from history (schema
+  // v11, W48-17 answers 12 and 13). Checks from before v11 kept no band:
+  // they show the neutral score only, never a band worked out from it
+  // (same rule as batch rows, VER-021). A PDF has no score.
+  const BAND_TONE: Record<VerdictBand, 'clear' | 'review' | 'concern' | 'neutral'> = {
+    trusted: 'clear',
+    uncertain: 'review',
+    untrusted: 'concern',
+    inconclusive: 'neutral',
+  };
+
+  function isDocument(check: VerificationSummary): boolean {
+    return check.contentType === 'document' || check.contentType === 'application/pdf';
+  }
+
+  // History stores the kind of content (`image`, `document`, `video`,
+  // `audio`), not a MIME type; older test data used MIME types, so both
+  // are read.
   function describeCheck(check: VerificationSummary): string {
-    const sub = (check.contentType.split('/')[1] ?? '').toLowerCase();
-    const format =
-      sub === 'jpeg' || sub === 'jpg' ? 'JPEG'
-      : sub === 'png' ? 'PNG'
-      : sub === 'webp' ? 'WebP'
-      : sub === 'tiff' ? 'TIFF'
-      : sub === 'pdf' ? 'PDF'
-      : sub ? sub.toUpperCase()
-      : '';
-    const kind = check.contentType.startsWith('image/') ? `${format} image`.trim() : format || 'File';
+    const ct = check.contentType.toLowerCase();
+    const kind =
+      ct === 'document' || ct === 'application/pdf' ? 'PDF document'
+      : ct === 'image' || ct.startsWith('image/') ? 'Image'
+      : ct === 'video' || ct.startsWith('video/') ? 'Video'
+      : ct === 'audio' || ct.startsWith('audio/') ? 'Audio'
+      : 'File';
     return check.sourceType === 'url' ? `${kind} from a web address` : kind;
   }
+
 
   function formatWhen(iso: string): string {
     const d = new Date(iso);
@@ -163,12 +177,17 @@
           {#each recentChecks as check (check.verificationId)}
             <li class="flex items-center justify-between gap-4 px-5 py-3">
               <div class="min-w-0">
-                <p class="text-sm text-text-light dark:text-quartz truncate">{describeCheck(check)}</p>
+                <p class="text-sm text-text-light dark:text-quartz truncate" title={check.fileName ?? undefined}>{check.fileName ?? describeCheck(check)}</p>
                 <p class="text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">
-                  <time datetime={check.createdAt}>{formatWhen(check.createdAt)}</time>
+                  {#if check.fileName}{describeCheck(check)}{' · '}{/if}<time datetime={check.createdAt}>{formatWhen(check.createdAt)}</time>
                 </p>
               </div>
-              <span class="flex-shrink-0 text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">Score {Math.round(check.overallTrust * 100)}</span>
+              <span class="flex-shrink-0 flex items-center gap-2 text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">
+                {#if check.verdictBand}
+                  <Badge tone={BAND_TONE[check.verdictBand]} data-testid="recent-band">{VERDICT_BAND_LABEL[check.verdictBand]}</Badge>
+                {/if}
+                {#if !isDocument(check)}<span>Score {Math.round(check.overallTrust * 100)}</span>{/if}
+              </span>
             </li>
           {/each}
         </ul>

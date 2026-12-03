@@ -590,6 +590,8 @@ export async function getMonitorOverview(): Promise<MonitorOverview> {
         highCount: 0,
         mediumCount: 0,
         lowCount: 0,
+        inconclusiveCount: 0,
+        unbandedCount: 0,
         averageTrust: 0,
       },
       recentActivity: [],

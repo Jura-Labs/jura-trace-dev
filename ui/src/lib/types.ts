@@ -590,6 +590,8 @@ export interface Verdict {
 export interface VerificationResult {
   /** Trust band with any cap applied. Absent on results saved before v1.2.0. */
   verdict?: Verdict | null;
+  /** Size of the checked file in bytes. Absent on older saved results. */
+  fileSizeBytes?: number;
   /** Investigation mode used: 'standard' | 'deep' | 'archival' */
   mode?: string;
   /** SHA-256 hash of the input file, if computed by the backend. */
@@ -1318,6 +1320,14 @@ export function verdictTrustLevel(
   return band ? (BAND_LEVEL[band] ?? null) : null;
 }
 
+/** The name each stored band is shown under (Home, Monitor). */
+export const VERDICT_BAND_LABEL: Record<VerdictBand, string> = {
+  trusted: 'High Trust',
+  uncertain: 'Uncertain',
+  untrusted: 'Low Trust',
+  inconclusive: 'Inconclusive',
+};
+
 /** Report wording for a result's trust level. */
 export function trustLevelLabel(result: Pick<VerificationResult, 'verdict' | 'overallTrust'>): string {
   const level = verdictTrustLevel(result) ?? getTrustLevel(result.overallTrust);
@@ -1569,6 +1579,12 @@ export interface VerificationSummary {
   /** Ordered list of detector IDs from schema v6 `detectors_run` column.
    *  Absent for rows written before schema v6. */
   detectorsRun?: string[];
+  /** The checked file's name (schema v11). For a web address, the last part
+   *  of its path. Absent on older rows and API uploads. */
+  fileName?: string;
+  /** The band the result showed (schema v11). Absent on older rows: never
+   *  work it out from `overallTrust`. */
+  verdictBand?: VerdictBand;
 }
 
 /** Aggregate trust distribution across all verifications */
@@ -1577,6 +1593,10 @@ export interface TrustDistribution {
   highCount: number;
   mediumCount: number;
   lowCount: number;
+  /** Stored band `inconclusive` (schema v11). */
+  inconclusiveCount?: number;
+  /** Checks from before schema v11, whose band was not kept. */
+  unbandedCount?: number;
   averageTrust: number;
   latestAt?: string;
 }

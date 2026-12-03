@@ -553,7 +553,7 @@ pub(crate) fn check_and_record(
     let url_id = monitor_url.url_id.as_str();
     let outcome = fetcher.fetch(&monitor_url.url).and_then(|fetched| {
         let path = fetched.path.to_string_lossy().to_string();
-        verify_content_inner_with(&path, "url", Some(mode), state, Record::MonitorOnly)
+        verify_content_inner_with(&path, "url", Some(mode), state, Record::MonitorOnly, None)
             .map(|result| (result, fetched.http_status))
             .map_err(|e| {
                 log::warn!("Watched Locations: could not read the file for {url_id}: {e:?}");

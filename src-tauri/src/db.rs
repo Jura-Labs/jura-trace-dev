@@ -48,7 +48,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 10;
+    const SCHEMA_VERSION: i32 = 11;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -261,6 +261,22 @@ impl Database {
             )?;
             conn.pragma_update(None, "user_version", 10)?;
             log::info!("Database migrated to schema version 10 (reverse image search count)");
+        }
+
+        // v11: each history row keeps the file name and the verdict band
+        // (W48-17, Paul's answers 2, 12 and 13, 3 December 2026). Home and
+        // Monitor show the band the result showed, never one worked out
+        // from the score. NULL on older rows: their band was not stored and
+        // is not guessed. A fresh install reaches here too (the initial
+        // schema has no such columns), so the ALTERs ignore "duplicate
+        // column" like v5 and v6.
+        if current_version < 11 {
+            let _ = conn.execute("ALTER TABLE verifications ADD COLUMN file_name TEXT", []);
+            let _ = conn.execute("ALTER TABLE verifications ADD COLUMN verdict_band TEXT", []);
+            conn.pragma_update(None, "user_version", 11)?;
+            log::info!(
+                "Database migrated to schema version 11 (file name and verdict band in history)"
+            );
         }
 
         Ok(())
@@ -914,6 +930,8 @@ impl Database {
         classifier_model_hash: Option<&str>,
         analysis_mode: Option<&str>,
         detectors_run: Option<&str>,
+        file_name: Option<&str>,
+        verdict_band: Option<&str>,
     ) -> SqliteResult<()> {
         let conn = self
             .conn
@@ -925,8 +943,8 @@ impl Database {
             "INSERT INTO verifications (verification_id, source_type, content_type,
              ela_score, deepfake_score, c2pa_valid, metadata_flags, overall_trust,
              pipeline_version, sidecar_version, classifier_model_hash, analysis_mode,
-             detectors_run, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+             detectors_run, file_name, verdict_band, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 verification_id,
                 source_type,
@@ -941,6 +959,8 @@ impl Database {
                 classifier_model_hash,
                 analysis_mode,
                 detectors_run,
+                file_name,
+                verdict_band,
                 now
             ],
         )?;
@@ -1287,7 +1307,8 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT verification_id, source_type, content_type,
                     ela_score, deepfake_score, c2pa_valid,
-                    overall_trust, created_at, detectors_run
+                    overall_trust, created_at, detectors_run,
+                    file_name, verdict_band
              FROM verifications
              ORDER BY created_at DESC
              LIMIT ?1 OFFSET ?2",
@@ -1311,56 +1332,65 @@ impl Database {
                 overall_trust: row.get(6)?,
                 created_at: row.get(7)?,
                 detectors_run,
+                file_name: row.get(9)?,
+                verdict_band: row.get(10)?,
             })
         })?;
 
         rows.collect()
     }
 
-    /// Compute the trust-score distribution across all stored verifications.
+    /// Count stored verifications by the band each result showed.
     ///
-    /// Thresholds: high >= 0.7, medium 0.4–0.7 (exclusive), low < 0.4.
+    /// The band is read from the `verdict_band` column (schema v11), never
+    /// worked out from the score: caps and Inconclusive mean the two can
+    /// differ (W48-17, Paul's answer 2). Rows from before v11 have no band
+    /// and are counted in `unbanded_count`, not guessed.
     pub fn get_trust_distribution(&self) -> SqliteResult<TrustDistribution> {
         let conn = self
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        let total: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample'",
+        let (
+            total,
+            high_count,
+            medium_count,
+            low_count,
+            inconclusive_count,
+            average_trust,
+            latest_at,
+        ): (u64, u64, u64, u64, u64, f64, Option<String>) = conn.query_row(
+            "SELECT COUNT(*),
+                    COALESCE(SUM(verdict_band = 'trusted'), 0),
+                    COALESCE(SUM(verdict_band = 'uncertain'), 0),
+                    COALESCE(SUM(verdict_band = 'untrusted'), 0),
+                    COALESCE(SUM(verdict_band = 'inconclusive'), 0),
+                    COALESCE(AVG(overall_trust), 0.0),
+                    MAX(created_at)
+             FROM verifications WHERE source_type != 'sample'",
             [],
-            |r| r.get(0),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )?;
-
-        let high_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.7",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let medium_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.4 AND overall_trust < 0.7",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let low_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust < 0.4",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let (average_trust, latest_at): (f64, Option<String>) = conn.query_row(
-            "SELECT COALESCE(AVG(overall_trust), 0.0), MAX(created_at) FROM verifications WHERE source_type != 'sample'",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        let banded = high_count + medium_count + low_count + inconclusive_count;
 
         Ok(TrustDistribution {
             total,
             high_count,
             medium_count,
             low_count,
+            inconclusive_count,
+            unbanded_count: total.saturating_sub(banded),
             average_trust,
             latest_at,
         })
@@ -3185,6 +3215,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
     }
@@ -3206,6 +3238,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
         db.insert_verification(
@@ -3217,6 +3251,8 @@ mod tests {
             None,
             &[],
             0.3,
+            None,
+            None,
             None,
             None,
             None,
@@ -3829,6 +3865,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
         db.insert_verification(
@@ -3840,6 +3878,8 @@ mod tests {
             None,
             &[],
             0.35,
+            None,
+            None,
             None,
             None,
             None,
@@ -3878,6 +3918,8 @@ mod tests {
                 None,
                 &[],
                 0.5,
+                None,
+                None,
                 None,
                 None,
                 None,
@@ -3929,6 +3971,8 @@ mod tests {
             None,
             None,
             Some(detectors_json.as_str()),
+            None,
+            None,
         )
         .unwrap();
 
@@ -3942,6 +3986,8 @@ mod tests {
             None,
             &[],
             0.50,
+            None,
+            None,
             None,
             None,
             None,
@@ -4006,17 +4052,22 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
+                None,
             )
             .unwrap();
         }
         let dist = db.get_trust_distribution().unwrap();
         assert_eq!(dist.total, 1);
-        assert_eq!(dist.low_count, 1);
+        // Inserted with no band, so it is counted as "band not stored".
+        assert_eq!(dist.unbanded_count, 1);
         assert_eq!(db.get_stats().unwrap().total_verifications, 1);
     }
 
     #[test]
-    fn get_trust_distribution_bucketing() {
+    fn get_trust_distribution_counts_the_stored_band_not_the_score() {
+        // W48-17 (Paul's answer 2): a capped 0.9 counts as Uncertain, a row
+        // with no stored band is not guessed from its score.
         let db = open_temp_db();
 
         // High: >= 0.7
@@ -4034,6 +4085,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("uncertain"),
         )
         .unwrap();
         db.insert_verification(
@@ -4050,6 +4103,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("trusted"),
         )
         .unwrap();
         // Medium: >= 0.4 and < 0.7
@@ -4062,6 +4117,8 @@ mod tests {
             None,
             &[],
             0.5,
+            None,
+            None,
             None,
             None,
             None,
@@ -4084,14 +4141,18 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("inconclusive"),
         )
         .unwrap();
 
         let dist = db.get_trust_distribution().unwrap();
         assert_eq!(dist.total, 4);
-        assert_eq!(dist.high_count, 2);
+        assert_eq!(dist.high_count, 1);
         assert_eq!(dist.medium_count, 1);
-        assert_eq!(dist.low_count, 1);
+        assert_eq!(dist.low_count, 0);
+        assert_eq!(dist.inconclusive_count, 1);
+        assert_eq!(dist.unbanded_count, 1);
         assert!(dist.average_trust > 0.0);
         assert!(dist.latest_at.is_some());
     }
@@ -4791,7 +4852,7 @@ mod tests {
         conn.pragma_update(None, "user_version", 8).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
     }
 
     #[test]
@@ -4805,7 +4866,7 @@ mod tests {
         conn.pragma_update(None, "user_version", 9).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 0);
         let (n, _day) = db
             .record_ris_search("google_vision", 50, "ab", "{}")
@@ -4816,6 +4877,95 @@ mod tests {
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 1);
+    }
+
+    #[test]
+    fn v11_migration_adds_history_name_and_band_to_a_v10_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        // Wind back to v10: an older install has neither column and a row.
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE verifications DROP COLUMN file_name;
+             ALTER TABLE verifications DROP COLUMN verdict_band;
+             INSERT INTO verifications (verification_id, source_type, content_type, overall_trust, created_at)
+             VALUES ('old', 'file', 'image/jpeg', 0.9, '2026-11-01T10:00:00Z');",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 10).unwrap();
+        drop(conn);
+
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 11);
+        db.insert_verification(
+            "new",
+            "file",
+            "image/jpeg",
+            None,
+            None,
+            None,
+            &[],
+            0.61,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("harbour.jpg"),
+            Some("uncertain"),
+        )
+        .unwrap();
+        let history = db.get_verification_history(10, 0).unwrap();
+        let new = history.iter().find(|h| h.verification_id == "new").unwrap();
+        assert_eq!(new.file_name.as_deref(), Some("harbour.jpg"));
+        assert_eq!(new.verdict_band.as_deref(), Some("uncertain"));
+        // The older row keeps no band: it is not worked out from 0.9.
+        let old = history.iter().find(|h| h.verification_id == "old").unwrap();
+        assert_eq!(old.file_name, None);
+        assert_eq!(old.verdict_band, None);
+        let dist = db.get_trust_distribution().unwrap();
+        assert_eq!(
+            (
+                dist.total,
+                dist.high_count,
+                dist.medium_count,
+                dist.unbanded_count
+            ),
+            (2, 0, 1, 1)
+        );
+
+        // A second start at v11 changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.get_verification_history(10, 0).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn fresh_database_has_history_name_and_band_columns() {
+        let db = open_temp_db();
+        db.insert_verification(
+            "v",
+            "url",
+            "image/png",
+            None,
+            None,
+            None,
+            &[],
+            0.3,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("photo.png"),
+            Some("untrusted"),
+        )
+        .unwrap();
+        let h = &db.get_verification_history(1, 0).unwrap()[0];
+        assert_eq!(h.file_name.as_deref(), Some("photo.png"));
+        assert_eq!(h.verdict_band.as_deref(), Some("untrusted"));
+        assert_eq!(db.get_trust_distribution().unwrap().low_count, 1);
     }
 
     #[test]

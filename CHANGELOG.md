@@ -42,6 +42,12 @@ New layout (design review, W48-17):
 - Buttons that delete or cannot be undone share one red outline style.
   Help pages keep green, amber and red for results only.
 - The window title is now "Jura Trace".
+- Check history now keeps each file's name and the band its result
+  showed. Home lists recent checks by name with that band, and Monitor
+  counts results by it, Inconclusive included. Checks made before this
+  version kept no band: they show their score only and are counted
+  apart, never sorted by score. For a web address only the last part of
+  its path is kept, never its query. The result shows the file's size.
 - The app follows your system's light or dark setting until you choose
   one. Text is never smaller than 12px, and labels are no longer in
   capitals.
