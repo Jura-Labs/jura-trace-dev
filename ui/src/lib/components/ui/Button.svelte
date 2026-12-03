@@ -1,0 +1,53 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  One button (DES-040, DES-048, W48-17). Three variants, one radius, one
+  focus ring, 44px minimum hit area. Give `href` to render a link that looks
+  like a button.
+    primary    the one main action on a screen
+    secondary  other actions
+    quiet      low-emphasis actions, text only
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
+
+  type Variant = 'primary' | 'secondary' | 'quiet';
+
+  let {
+    variant = 'secondary',
+    href = undefined,
+    type = 'button',
+    class: extra = '',
+    children,
+    ...rest
+  }: {
+    variant?: Variant;
+    href?: string;
+    type?: 'button' | 'submit' | 'reset';
+    class?: string;
+    children: Snippet;
+  } & Omit<HTMLButtonAttributes, 'type' | 'class' | 'children'> = $props();
+
+  const base =
+    'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded text-sm font-medium ' +
+    'transition-colors motion-reduce:transition-none ' +
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 ' +
+    'focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian ' +
+    'disabled:opacity-50 disabled:cursor-not-allowed';
+
+  const variants: Record<Variant, string> = {
+    primary: 'bg-lapis hover:bg-lapis-dark text-white dark:hover:bg-lapis-light dark:hover:text-obsidian',
+    secondary:
+      'border border-border-light dark:border-graphite-light text-text-light dark:text-quartz ' +
+      'hover:border-lapis hover:text-lapis dark:hover:border-lapis-light dark:hover:text-lapis-light',
+    quiet: 'px-2 text-lapis dark:text-lapis-light hover:underline underline-offset-2',
+  };
+
+  const cls = $derived(`${base} ${variants[variant]} ${extra}`.trim());
+</script>
+
+{#if href}
+  <a {href} class={cls}>{@render children()}</a>
+{:else}
+  <button {type} class={cls} {...rest}>{@render children()}</button>
+{/if}

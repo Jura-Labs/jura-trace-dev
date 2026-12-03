@@ -2118,7 +2118,7 @@
               class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
             >{FP_FEEDBACK_EMAIL}</a>
           </div>
-          <p class="text-[11px] muted-help leading-relaxed pt-2 border-t border-border-light dark:border-border-dark">
+          <p class="text-xs muted-help leading-relaxed pt-2 border-t border-border-light dark:border-border-dark">
             The email holds only the reason, the file type, the app version, your operating system and the time. Your notes stay on this computer.
           </p>
           <div class="flex justify-end pt-2">
@@ -2358,7 +2358,7 @@
           >
             {tab.label}
             {#if (tab as any).badge}
-              <span class="text-[10px] text-flint-dark dark:text-flint-light" aria-label="{(tab as any).badge} files queued">({(tab as any).badge})</span>
+              <span class="text-xs text-flint-dark dark:text-flint-light" aria-label="{(tab as any).badge} files queued">({(tab as any).badge})</span>
             {/if}
           </button>
         {/each}
@@ -2546,7 +2546,7 @@
             <!-- Results table -->
             <div class="mt-4 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg overflow-x-auto">
               <div class="grid grid-cols-[1fr_90px_70px_70px_36px] gap-3 px-4 py-2 border-b border-border-light dark:border-border-dark
-                          text-[10px] section-label uppercase tracking-wide min-w-[480px]">
+                          text-xs section-label uppercase tracking-wide min-w-[480px]">
                 <span>File</span>
                 <span>Status</span>
                 <span>Trust</span>
@@ -2749,7 +2749,7 @@
               class="w-full h-full object-cover block"
             />
             <span
-              class="absolute bottom-2 right-2 bg-black/60 text-obsidian dark:text-quartz text-[10px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150"
+              class="absolute bottom-2 right-2 bg-black/60 text-obsidian dark:text-quartz text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150"
               aria-hidden="true"
             >Enlarge</span>
           </button>
@@ -2800,7 +2800,7 @@
               <line x1="3" y1="9" x2="21" y2="9" />
               <line x1="9" y1="21" x2="9" y2="9" />
             </svg>
-            <p class="text-[11px] muted-help leading-tight">
+            <p class="text-xs muted-help leading-tight">
               {#if documentMode}
                 No preview for PDF files.
               {:else}
@@ -2896,7 +2896,7 @@
                expectation that the scoring method be discoverable in-context. -->
           <a
             href="/help/methodology#scoring-formula"
-            class="inline-block mb-2 text-[11px] text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis
+            class="inline-block mb-2 text-xs text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             How this score is calculated
@@ -3028,14 +3028,14 @@
                  on-demand tools are counted separately. DES-024: the engine
                  status shows here after a check, not in the pill above. -->
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[11px] {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'}">
+              <span class="text-xs {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'}">
                 Checks run{insufficientSignal() ? ' (partial)' : ''}
               </span>
               <span class="text-sm {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-bold' : 'text-obsidian dark:text-quartz font-medium'}" data-testid="checks-run">
                 {detectorsRun()} of {detectorsAvailable()}
               </span>
               {#if onDemandRemaining() > 0 || !sidecarAvailable}
-                <span class="text-[11px] muted-help">
+                <span class="text-xs muted-help">
                   {#if onDemandRemaining() > 0}{onDemandRemaining()} more on request{/if}{#if onDemandRemaining() > 0 && !sidecarAvailable}. {/if}{#if !sidecarAvailable}Analysis Engine not running{/if}
                 </span>
               {/if}
@@ -3044,7 +3044,7 @@
             <!-- DES-002: neutral when nothing was flagged. Green is kept for the
                  trusted band, so "none" never reads as an all-clear here. -->
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[11px] section-label">Findings</span>
+              <span class="text-xs section-label">Findings</span>
               <span class="text-sm font-medium {totalFindings > 0 ? 'text-amber-dark dark:text-amber-light' : 'text-obsidian dark:text-quartz'}" data-testid="flagged-count">
                 {totalFindings === 1 ? '1 flagged check' : `${totalFindings} flagged checks`}
               </span>
@@ -3052,14 +3052,14 @@
             {#if cameraLabel()}
               <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
               <div role="listitem" class="flex flex-col gap-0.5">
-                <span class="text-[11px] section-label">Camera</span>
+                <span class="text-xs section-label">Camera</span>
                 <span class="text-sm text-obsidian dark:text-quartz font-medium">{cameraLabel()}</span>
               </div>
             {/if}
             <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
             {/if}
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[11px] section-label">Content Credentials</span>
+              <span class="text-xs section-label">Content Credentials</span>
               <!--
                 Status labels per C2PA UX Rec v1.4 Table 4:
                   invalid -> "Content Credential unavailable or invalid" (verbatim).
@@ -3178,13 +3178,13 @@
     {#if !documentMode}
     <section aria-label="Signal overview, all detectors at a glance" class="mb-5">
       <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
-        <p class="text-[11px] section-label mb-3">Signal map: select a check to jump to its detail below</p>
+        <p class="text-xs section-label mb-3">Signal map: select a check to jump to its detail below</p>
 
         <div class="flex items-start gap-0" role="group" aria-label="Detector signals grouped by category">
 
           <!-- Provenance group -->
           <div class="flex-1 pr-4">
-            <p class="text-[11px] section-label mb-2" id="sm-prov">Provenance</p>
+            <p class="text-xs section-label mb-2" id="sm-prov">Provenance</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-prov">
               {#each signalDots().provenance as dot}
                 <button
@@ -3208,7 +3208,7 @@
 
           <!-- Integrity group -->
           <div class="flex-[2] px-4">
-            <p class="text-[11px] section-label mb-2" id="sm-int">Integrity</p>
+            <p class="text-xs section-label mb-2" id="sm-int">Integrity</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-int">
               {#each signalDots().integrity as dot}
                 <button
@@ -3232,7 +3232,7 @@
 
           <!-- AI Detection group -->
           <div class="flex-1 pl-4">
-            <p class="text-[11px] section-label mb-2" id="sm-ai">AI detection</p>
+            <p class="text-xs section-label mb-2" id="sm-ai">AI detection</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-ai">
               {#each signalDots().ai as dot}
                 <button
@@ -3316,20 +3316,20 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 mb-1 flex-wrap">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Filename Analysis</span>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border
+                        <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border
                           {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
                            : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'
                            : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
                            : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
                           {fa.pattern.replace('_', ' ')}
                         </span>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
+                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
                           {Math.round(fa.confidence * 100)}% confidence
                         </span>
                       </div>
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{fa.summary}</p>
                       {#if fa.matchedPattern}
-                        <p class="text-[11px] mt-1 font-mono text-flint-dark dark:text-flint-light break-all">{fa.matchedPattern}</p>
+                        <p class="text-xs mt-1 font-mono text-flint-dark dark:text-flint-light break-all">{fa.matchedPattern}</p>
                       {/if}
                     </div>
                   </div>
@@ -3366,14 +3366,14 @@
                           role="note"
                           aria-label="Camera maker data"
                         >
-                          <span class="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
+                          <span class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
                             Camera data
                           </span>
                           <div class="flex-1 min-w-0">
                             <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light leading-snug">
                               Camera maker data found
                             </p>
-                            <p class="text-[11px] text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
+                            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
                               The file holds a camera maker's private data block. AI tools rarely add one, but it can be copied from another photo.
                               Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
                             </p>
@@ -3426,117 +3426,117 @@
                     {#if result.imageMetadata}
                       {@const meta = result.imageMetadata}
                       <details class="mt-2">
-                        <summary class="text-[11px] text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
+                        <summary class="text-xs text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
                           View EXIF metadata fields
                         </summary>
                         <div class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                           {#if meta.cameraMake || meta.cameraModel}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Camera</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Camera</p>
                               <p class="text-obsidian dark:text-quartz">{[meta.cameraMake, meta.cameraModel].filter(Boolean).join(' ')}</p>
                             </div>
                           {/if}
                           {#if meta.software}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Software</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Software</p>
                               <p class="text-obsidian dark:text-quartz">{meta.software}</p>
                             </div>
                           {/if}
                           {#if meta.datetimeOriginal}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Date taken</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Date taken</p>
                               <p class="text-obsidian dark:text-quartz">{meta.datetimeOriginal}</p>
                             </div>
                           {/if}
                           {#if meta.datetimeModified}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Date modified</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Date modified</p>
                               <p class="text-obsidian dark:text-quartz">{meta.datetimeModified}</p>
                             </div>
                           {/if}
                           {#if meta.iso}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">ISO</p>
+                              <p class="text-xs section-label uppercase tracking-wider">ISO</p>
                               <p class="text-obsidian dark:text-quartz">{meta.iso}</p>
                             </div>
                           {/if}
                           {#if meta.focalLength}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Focal length</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Focal length</p>
                               <p class="text-obsidian dark:text-quartz">{meta.focalLength}</p>
                             </div>
                           {/if}
                           {#if meta.exposureTime}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Exposure</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Exposure</p>
                               <p class="text-obsidian dark:text-quartz">{meta.exposureTime}</p>
                             </div>
                           {/if}
                           {#if meta.fNumber}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Aperture</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Aperture</p>
                               <p class="text-obsidian dark:text-quartz">{meta.fNumber}</p>
                             </div>
                           {/if}
                           {#if meta.colorSpace}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Colour space</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Colour space</p>
                               <p class="text-obsidian dark:text-quartz">{meta.colorSpace}</p>
                             </div>
                           {/if}
                           {#if meta.exifWidth && meta.exifHeight}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">EXIF dimensions</p>
+                              <p class="text-xs section-label uppercase tracking-wider">EXIF dimensions</p>
                               <p class="text-obsidian dark:text-quartz">{meta.exifWidth} x {meta.exifHeight}</p>
                             </div>
                           {/if}
                           {#if meta.gpsLatitude != null && meta.gpsLongitude != null}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">GPS</p>
+                              <p class="text-xs section-label uppercase tracking-wider">GPS</p>
                               <p class="text-obsidian dark:text-quartz">
                                 {meta.gpsLatitude.toFixed(6)}, {meta.gpsLongitude.toFixed(6)}
                                 <a
                                   href="https://www.openstreetmap.org/?mlat={meta.gpsLatitude}&mlon={meta.gpsLongitude}#map=16/{meta.gpsLatitude}/{meta.gpsLongitude}"
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  class="ml-1.5 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline text-[11px]"
+                                  class="ml-1.5 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline text-xs"
                                 >View on map</a>
                               </p>
                             </div>
                           {/if}
                           {#if meta.iccProfileDescription}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">ICC Profile</p>
+                              <p class="text-xs section-label uppercase tracking-wider">ICC Profile</p>
                               <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
                             </div>
                           {/if}
                           {#if meta.jpegQuantTables?.estimatedQuality != null}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">JPEG Quality</p>
+                              <p class="text-xs section-label uppercase tracking-wider">JPEG Quality</p>
                               <p class="text-obsidian dark:text-quartz tabular-nums">{meta.jpegQuantTables.estimatedQuality} / 100</p>
                             </div>
                           {/if}
                           {#if meta.jpegQuantTables?.knownSource}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Q-table encoder</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Q-table encoder</p>
                               <p class="text-obsidian dark:text-quartz">{meta.jpegQuantTables.knownSource}</p>
                             </div>
                           {/if}
                           {#if meta.artist}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Artist</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Artist</p>
                               <p class="text-obsidian dark:text-quartz">{meta.artist}</p>
                             </div>
                           {/if}
                           {#if meta.copyright}
                             <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Copyright</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Copyright</p>
                               <p class="text-obsidian dark:text-quartz">{meta.copyright}</p>
                             </div>
                           {/if}
                           {#if meta.description}
                             <div class="col-span-2">
-                              <p class="text-[10px] section-label uppercase tracking-wider">Description</p>
+                              <p class="text-xs section-label uppercase tracking-wider">Description</p>
                               <p class="text-obsidian dark:text-quartz">{meta.description}</p>
                             </div>
                           {/if}
@@ -3550,7 +3550,7 @@
                         {Math.round(result.exifAnalysis.trustScore * 100)}%
                       </span>
                       {#if showRawScores}
-                        <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">trust score</span>
+                        <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">trust score</span>
                       {/if}
                     </div>
                   {/if}
@@ -3569,8 +3569,8 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 mb-2">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Weather Context</span>
-                        <span class="text-[10px] px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
-                        <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect trust score</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect trust score</span>
                       </div>
                       <p class="text-xs text-flint-dark dark:text-flint-light mb-3">
                         Historical weather at {gpsCoords.lat.toFixed(4)}, {gpsCoords.lon.toFixed(4)} on {exifDate()} ~{exifHour()}:00 UTC.
@@ -3581,11 +3581,11 @@
                       {#if weatherData}
                         <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs" aria-label="Historical weather conditions">
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Temperature</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">Temperature</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.temperature.toFixed(1)} °C</dd>
                           </div>
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Cloud cover</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">Cloud cover</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.cloudCover.toFixed(0)}%
                               {#if weatherData.cloudCover > 80}
                                 <span class="text-flint-dark dark:text-flint-light ml-1">(overcast, no sharp shadows expected)</span>
@@ -3597,11 +3597,11 @@
                             </dd>
                           </div>
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Precipitation</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">Precipitation</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.precipitation.toFixed(1)} mm</dd>
                           </div>
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Visibility</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">Visibility</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{(weatherData.visibility / 1000).toFixed(1)} km
                               {#if weatherData.visibility < 1000}
                                 <span class="text-amber-dark dark:text-amber-light ml-1">(fog/mist)</span>
@@ -3609,7 +3609,7 @@
                             </dd>
                           </div>
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">Wind speed</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">Wind speed</dt>
                             <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.windSpeed.toFixed(1)} km/h</dd>
                           </div>
                         </dl>
@@ -3639,7 +3639,7 @@
                             Fetch historical weather
                           {/if}
                         </button>
-                        <p class="mt-1.5 text-[10px] text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
+                        <p class="mt-1.5 text-xs text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
                       {/if}
                     </div>
                   </div>
@@ -3663,15 +3663,15 @@
                       <div class="flex items-center gap-2 mb-1 flex-wrap">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Platform Fingerprint</span>
                         {#if pf.detected && pf.platform}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-graphite-light text-obsidian dark:text-quartz border border-border-light dark:border-border-dark">
+                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-graphite-light text-obsidian dark:text-quartz border border-border-light dark:border-border-dark">
                             {pf.platform}
                           </span>
                           {#if pf.confidence != null}
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
+                            <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
                               {Math.round(pf.confidence * 100)}% confidence
                             </span>
                           {/if}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20">
+                          <span class="text-xs px-1.5 py-0.5 rounded font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20">
                             Informational
                           </span>
                         {/if}
@@ -3686,14 +3686,14 @@
                       {/if}
                       {#if pf.detected && pf.allCandidates && pf.allCandidates.length > 1}
                         <details class="mt-2 group">
-                          <summary class="list-none text-[11px] text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
+                          <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
                                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
                             <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                             Other candidates
                           </summary>
                           <ul class="mt-1.5 space-y-1" aria-label="Platform fingerprint candidates">
                             {#each pf.allCandidates as candidate}
-                              <li class="flex items-center justify-between gap-3 text-[11px]">
+                              <li class="flex items-center justify-between gap-3 text-xs">
                                 <span class="text-flint-dark dark:text-flint-light">{candidate.platform}</span>
                                 <span class="tabular-nums text-obsidian dark:text-quartz">{Math.round(candidate.confidence * 100)}%</span>
                               </li>
@@ -3840,19 +3840,19 @@
                           <!-- App or device used — prominent standalone field like Adobe -->
                           {#if result.c2paManifest.appOrDevice}
                             <div>
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">App or device used</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">App or device used</p>
                               <p class="text-xs text-obsidian dark:text-quartz font-medium">{result.c2paManifest.appOrDevice}</p>
                             </div>
                           {/if}
 
                           <!-- Issued by — mandatory per C2PA UX Rec v1.4 §4.2 -->
                           <div>
-                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Issued by</p>
+                            <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Issued by</p>
                             <p class="text-xs text-obsidian dark:text-quartz">
                               {c2paSignerName ?? 'Unknown'}
                             </p>
                             {#if result.c2paManifest.signedByIssuer}
-                              <p class="text-[11px] text-flint-dark dark:text-flint-light mt-0.5">
+                              <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
                                 via {result.c2paManifest.signedByIssuer}
                               </p>
                             {/if}
@@ -3863,7 +3863,7 @@
                                carries no trusted time, which a Standard-mode user can
                                now choose (BL-CLAIM-004). Say so rather than omit it. -->
                           <div>
-                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Date</p>
+                            <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Date</p>
                             {#if c2paSignedDate()}
                               <p class="text-xs text-obsidian dark:text-quartz">{c2paSignedDate()}</p>
                             {:else}
@@ -3874,15 +3874,15 @@
                           <!-- Edits and activity — per C2PA UX Rec v1.4 §4.3 -->
                           {#if c2paActions().length > 0}
                             <div>
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Edits and activity</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Edits and activity</p>
                               <ul class="space-y-2" aria-label="Recorded edits and activity">
                                 {#each c2paActions() as action}
                                   <li class="flex items-start gap-2">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] shrink-0
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs shrink-0
                                                  bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-obsidian dark:text-quartz">
                                       {action.label}
                                     </span>
-                                    <div class="text-[11px] leading-snug">
+                                    <div class="text-xs leading-snug">
                                       {#if action.description}
                                         <p class="text-obsidian dark:text-quartz">{action.description}</p>
                                       {/if}
@@ -3909,12 +3909,12 @@
                           <!-- How it was made, as the signer states it (C2PA UX Rec v1.4 §4.4; v1.3.0 plain words) -->
                           {#if c2paSourceLabel()}
                             <div data-testid="c2pa-source-statement">
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">How it was made, as the signer states it</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">How it was made, as the signer states it</p>
                               <p class="text-xs text-obsidian dark:text-quartz">{c2paSourceLabel()}</p>
                               {#if c2paAiToolNamed()}
                                 <p class="text-xs text-obsidian dark:text-quartz">AI tool named by the signer: {c2paAiToolNamed()}</p>
                               {/if}
-                              <p class="text-[11px] muted-help">The signer stated this when signing. Jura Trace does not check it.</p>
+                              <p class="text-xs muted-help">The signer stated this when signing. Jura Trace does not check it.</p>
                             </div>
                           {/if}
 
@@ -3926,7 +3926,7 @@
                           {#if c2paTrainingMiningPolicy()}
                             {@const policy = c2paTrainingMiningPolicy()!}
                             <div>
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1">AI training and data mining</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1">AI training and data mining</p>
                               <ul class="text-xs text-obsidian dark:text-quartz space-y-0.5">
                                 {#each Object.entries(C2PA_TRAINING_MINING_REASONS) as [reasonId, reasonLabel]}
                                   {@const value = policy[reasonId]}
@@ -3950,7 +3950,7 @@
                             {@const middleIngredients = chain.ingredients.slice(0, -1)}
                             {@const shouldCollapse = chain.manifestCount >= 4}
                             <div class="mt-1 pt-3 border-t border-border-light dark:border-border-dark/40">
-                              <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Provenance chain</p>
+                              <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Provenance chain</p>
                               <ol
                                 class="relative ml-1.5"
                                 aria-label="Content Credentials provenance chain"
@@ -3978,13 +3978,13 @@
                                     {/if}
                                     <div>
                                       <!-- "Active" label per C2PA UX Rec v1.4 §5.3 and §5.4. -->
-                                      <p class="text-[10px] font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Active</p>
+                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Active</p>
                                       <p class="text-xs text-obsidian dark:text-quartz leading-snug">{chain.active.appOrDevice ?? chainSignerName(chain.active)}</p>
                                       {#if chainSignedDate(chain.active)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light">{chainSignedDate(chain.active)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light">{chainSignedDate(chain.active)}</p>
                                       {/if}
                                       {#if chainActionSummary(chain.active)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light italic">{chainActionSummary(chain.active)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light italic">{chainActionSummary(chain.active)}</p>
                                       {/if}
                                     </div>
                                   </div>
@@ -4001,7 +4001,7 @@
                                     <button
                                       type="button"
                                       onclick={() => { c2paChainExpanded = true; }}
-                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium
                                              bg-gray-100 dark:bg-obsidian border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light
                                              hover:text-obsidian dark:hover:text-quartz hover:border-lapis/50 transition-colors
                                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 dark:focus-visible:ring-offset-obsidian"
@@ -4026,10 +4026,10 @@
                                       ></span>
                                       <p class="text-xs text-obsidian dark:text-quartz leading-snug">{chainSignerName(ingredient)}</p>
                                       {#if chainSignedDate(ingredient)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light">{chainSignedDate(ingredient)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light">{chainSignedDate(ingredient)}</p>
                                       {/if}
                                       {#if chainActionSummary(ingredient)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light italic">{chainActionSummary(ingredient)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light italic">{chainActionSummary(ingredient)}</p>
                                       {/if}
                                     </li>
                                   {/each}
@@ -4043,7 +4043,7 @@
                                       <button
                                         type="button"
                                         onclick={() => { c2paChainExpanded = false; }}
-                                        class="text-[11px] text-lapis dark:text-lapis-light hover:no-underline underline underline-offset-2
+                                        class="text-xs text-lapis dark:text-lapis-light hover:no-underline underline underline-offset-2
                                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
                                       >
                                         Show fewer
@@ -4069,13 +4069,13 @@
                                     {/if}
                                     <div>
                                       <!-- "Origin" label per C2PA UX Rec v1.4 §5.4 and Figure 12. -->
-                                      <p class="text-[10px] font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Origin</p>
+                                      <p class="text-xs font-semibold text-flint-dark dark:text-flint-light uppercase tracking-wider leading-none mb-0.5">Origin</p>
                                       <p class="text-xs text-obsidian dark:text-quartz leading-snug">{originManifest.appOrDevice ?? chainSignerName(originManifest)}</p>
                                       {#if chainSignedDate(originManifest)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light">{chainSignedDate(originManifest)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light">{chainSignedDate(originManifest)}</p>
                                       {/if}
                                       {#if chainActionSummary(originManifest)}
-                                        <p class="text-[11px] text-flint-dark dark:text-flint-light italic">{chainActionSummary(originManifest)}</p>
+                                        <p class="text-xs text-flint-dark dark:text-flint-light italic">{chainActionSummary(originManifest)}</p>
                                       {/if}
                                     </div>
                                   </div>
@@ -4127,7 +4127,7 @@
                                     <button
                                       role="tab"
                                       aria-selected={isSelected}
-                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium
+                                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium
                                              transition-colors duration-150
                                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                                              focus-visible:ring-offset-1 dark:focus-visible:ring-offset-obsidian
@@ -4157,13 +4157,13 @@
                                     <div class="flex gap-4 flex-wrap">
                                       {#if sm.title}
                                         <div>
-                                          <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Title</p>
+                                          <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Title</p>
                                           <p class="text-xs text-obsidian dark:text-quartz">{sm.title}</p>
                                         </div>
                                       {/if}
                                       {#if sm.format}
                                         <div>
-                                          <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Format</p>
+                                          <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Format</p>
                                           <p class="text-xs text-obsidian dark:text-quartz font-mono">{sm.format}</p>
                                         </div>
                                       {/if}
@@ -4181,7 +4181,7 @@
                                     {@const failCount = checks.filter(c => c.outcome === 'fail').length}
                                     {@const infoCount = checks.filter(c => c.outcome === 'info').length}
                                     <div>
-                                      <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Validation summary</p>
+                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-2">Validation summary</p>
                                       <div class="space-y-1.5">
                                         <div class="flex items-center gap-2 text-xs">
                                           <span class="w-4 text-center {sigValid ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">{sigValid ? '\u2713' : '\u2717'}</span>
@@ -4236,7 +4236,7 @@
                                             </span>
                                           </div>
                                           {#if certUntil || certFrom || tsAsserted}
-                                            <dl class="ml-6 mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+                                            <dl class="ml-6 mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-xs">
                                               {#if certFrom}
                                                 <dt class="text-flint-dark dark:text-flint-light">Certificate valid from</dt>
                                                 <dd class="text-obsidian dark:text-quartz">{certFrom}</dd>
@@ -4264,7 +4264,7 @@
 
                                       <!-- L4: Raw validation codes (collapsible) -->
                                       <details class="mt-2">
-                                        <summary class="text-[11px] text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
+                                        <summary class="text-xs text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
                                           Show raw validation codes
                                         </summary>
                                         <ul class="mt-1.5 space-y-1 ml-1" aria-label="Raw C2PA validation codes">
@@ -4278,9 +4278,9 @@
                                                 aria-hidden="true"
                                               ></span>
                                               <div>
-                                                <span class="text-[11px] font-mono text-flint-dark dark:text-flint-light">{check.code}</span>
+                                                <span class="text-xs font-mono text-flint-dark dark:text-flint-light">{check.code}</span>
                                                 {#if check.explanation}
-                                                  <p class="text-[11px] text-obsidian/70 dark:text-quartz/70 mt-0.5">{check.explanation}</p>
+                                                  <p class="text-xs text-obsidian/70 dark:text-quartz/70 mt-0.5">{check.explanation}</p>
                                                 {/if}
                                               </div>
                                             </li>
@@ -4296,12 +4296,12 @@
                                        and why (e.g. "Rights-holder request"). -->
                                   {#if sm && sm.redactions && sm.redactions.length > 0}
                                     <div>
-                                      <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">
+                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">
                                         Redactions ({sm.redactions.length})
                                       </p>
                                       <ul class="space-y-2" aria-label="Redacted assertions">
                                         {#each sm.redactions as redaction}
-                                          <li class="text-[11px] border-l-2 border-amber/60 pl-2">
+                                          <li class="text-xs border-l-2 border-amber/60 pl-2">
                                             <span class="font-mono text-flint-dark dark:text-flint-light break-all">
                                               {redaction.target}
                                             </span>
@@ -4319,10 +4319,10 @@
                                   <!-- Assertions -->
                                   {#if sm && sm.assertions.length > 0}
                                     <div>
-                                      <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Assertions</p>
+                                      <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider mb-1.5">Assertions</p>
                                       <ul class="space-y-1" aria-label="Manifest assertions">
                                         {#each sm.assertions as assertion}
-                                          <li class="text-[11px]">
+                                          <li class="text-xs">
                                             <span class="font-mono text-flint-dark dark:text-flint-light">{assertion.label}</span>
                                           </li>
                                         {/each}
@@ -4378,28 +4378,28 @@
                       <div class="flex items-center gap-2 mb-2 flex-wrap">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">What the PDF records about itself</span>
                         {#if pdf.hasDigitalSignature}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Signature field</span>
+                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Signature field</span>
                         {/if}
                         {#if pdf.hasIncrementalSaves}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Saved more than once</span>
+                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Saved more than once</span>
                         {/if}
                         {#if pdf.hasRedactionAnnotations}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
+                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
                         {/if}
                       </div>
-                      <p class="text-[11px] text-flint-dark dark:text-flint-light italic mb-2" data-testid="pdf-scope-note">
+                      <p class="text-xs text-flint-dark dark:text-flint-light italic mb-2" data-testid="pdf-scope-note">
                         {PDF_PANEL_SCOPE_NOTE}
                       </p>
                       <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                         {#each pdfProvenanceRows(pdf) as row (row.label)}
                           <div>
-                            <dt class="text-[10px] section-label uppercase tracking-wider">{row.label}</dt>
+                            <dt class="text-xs section-label uppercase tracking-wider">{row.label}</dt>
                             <dd class="text-obsidian dark:text-quartz break-words">{row.value}</dd>
                           </div>
                         {/each}
                       </dl>
                       {#if pdf.producer || pdf.creator}
-                        <p class="text-[11px] text-flint-dark dark:text-flint-light mt-2">{PDF_PRODUCER_NOTE}</p>
+                        <p class="text-xs text-flint-dark dark:text-flint-light mt-2">{PDF_PRODUCER_NOTE}</p>
                       {/if}
                     </div>
                   </div>
@@ -4464,7 +4464,7 @@
           <div class="px-5 pb-3 pt-0">
             <button
               type="button"
-              class="text-[11px] text-flint-dark dark:text-flint-light underline underline-offset-2 hover:text-lapis dark:hover:text-lapis-light hover:no-underline transition-colors min-h-[24px]
+              class="text-xs text-flint-dark dark:text-flint-light underline underline-offset-2 hover:text-lapis dark:hover:text-lapis-light hover:no-underline transition-colors min-h-[24px]
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
               onclick={() => jumpToCard('integrity')}
               aria-label="Further investigation tools available. Open the integrity card to access them."
@@ -4488,7 +4488,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {ela.score.toFixed(4)} · threshold: {(ela as any).threshold?.toFixed(4) ?? '—'}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {ela.score.toFixed(4)} · threshold: {(ela as any).threshold?.toFixed(4) ?? '—'}</span>
                     {/if}
                   {/snippet}
                   {#if ela.elaImageUrl}
@@ -4535,7 +4535,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {noise.score.toFixed(4)}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {noise.score.toFixed(4)}</span>
                     {/if}
                   {/snippet}
                   {#if noise.suspicious}
@@ -4556,7 +4556,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {cm.score.toFixed(4)}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {cm.score.toFixed(4)}</span>
                     {/if}
                   {/snippet}
                   {#if cm.suspicious && cm.cloneRegions.length > 0}
@@ -4595,7 +4595,7 @@
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {jg.score.toFixed(4)} · weight: 0.5×</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {jg.score.toFixed(4)} · weight: 0.5×</span>
                     {/if}
                   {/snippet}
                   {#if jg.heatmapUrl}
@@ -4624,7 +4624,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {sela.score.toFixed(4)}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {sela.score.toFixed(4)}</span>
                     {/if}
                   {/snippet}
                   {#if sela.suspicious}
@@ -4658,7 +4658,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {ct.score.toFixed(4)}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {ct.score.toFixed(4)}</span>
                     {/if}
                   {/snippet}
                   {#if ct.suspicious}
@@ -4676,7 +4676,7 @@
                     </div>
                   {/if}
                   {#if showRawScores}
-                    <div class="mt-1 ml-6 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[10px] text-flint-dark dark:text-flint-light tabular-nums">
+                    <div class="mt-1 ml-6 grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-flint-dark dark:text-flint-light tabular-nums">
                       <span>Global A (green-red): {ct.globalMeanA.toFixed(2)}</span>
                       <span>Global B (blue-yellow): {ct.globalMeanB.toFixed(2)}</span>
                     </div>
@@ -4697,7 +4697,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {sh.score.toFixed(4)} · light dir: {sh.globalLightDirection.toFixed(1)}&deg;</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {sh.score.toFixed(4)} · light dir: {sh.globalLightDirection.toFixed(1)}&deg;</span>
                     {/if}
                   {/snippet}
                   {#if sh.suspicious}
@@ -4730,7 +4730,7 @@
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {sb.score.toFixed(4)} · {sb.suspiciousBoundaries}/{sb.totalBoundariesChecked} boundaries</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {sb.score.toFixed(4)} · {sb.suspiciousBoundaries}/{sb.totalBoundariesChecked} boundaries</span>
                     {/if}
                   {/snippet}
                   {#if sb.suspicious}
@@ -4749,19 +4749,19 @@
                   {/if}
                   {#if sb.boundaries.length > 0}
                     <details class="mt-2 ml-6 group">
-                      <summary class="list-none text-[11px] text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
+                      <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
                                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
                         <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                         {sb.suspiciousBoundaries} candidate {sb.suspiciousBoundaries === 1 ? 'boundary' : 'boundaries'}
                       </summary>
                       <ul class="mt-1.5 space-y-1" aria-label="Splice boundary candidates">
                         {#each sb.boundaries as boundary, i (i)}
-                          <li class="text-[11px] text-flint-dark dark:text-flint-light flex items-center justify-between gap-2">
+                          <li class="text-xs text-flint-dark dark:text-flint-light flex items-center justify-between gap-2">
                             <span class="font-mono">({boundary.x}, {boundary.y}) {boundary.width}&times;{boundary.height}px</span>
                             <span class="flex items-center gap-1.5 shrink-0">
-                              {#if boundary.jpegGridAligned}<span class="text-[10px] px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">JPEG grid</span>{/if}
-                              {#if boundary.noiseAsymmetric}<span class="text-[10px] px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Noise</span>{/if}
-                              {#if boundary.featheringDetected}<span class="text-[10px] px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Feathering</span>{/if}
+                              {#if boundary.jpegGridAligned}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">JPEG grid</span>{/if}
+                              {#if boundary.noiseAsymmetric}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Noise</span>{/if}
+                              {#if boundary.featheringDetected}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Feathering</span>{/if}
                               <span class="tabular-nums">{(boundary.confidence * 100).toFixed(0)}%</span>
                             </span>
                           </li>
@@ -4784,11 +4784,11 @@
                   helpLabel={`What does ${onDemandName('npr')} check?`}
                 >
                   {#snippet badges()}
-                    <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">On-demand</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">On-demand</span>
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">score: {npr.score.toFixed(4)} · threshold: 40%</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {npr.score.toFixed(4)} · threshold: 40%</span>
                     {/if}
                   {/snippet}
                   {#if npr.suspicious}
@@ -4806,7 +4806,7 @@
                     </div>
                   {/if}
                   {#if showRawScores}
-                    <div class="mt-1 ml-6 grid grid-cols-3 gap-x-4 gap-y-0.5 text-[10px] text-flint-dark dark:text-flint-light tabular-nums">
+                    <div class="mt-1 ml-6 grid grid-cols-3 gap-x-4 gap-y-0.5 text-xs text-flint-dark dark:text-flint-light tabular-nums">
                       <span>H-V correlation: {npr.hvCorrelation.toFixed(4)}</span>
                       <span>Diff variance ratio: {npr.diffVarianceRatio.toFixed(4)}</span>
                       <span>HF energy ratio: {npr.hfEnergyRatio.toFixed(4)}</span>
@@ -4827,12 +4827,12 @@
                   helpLabel="What does DCT analysis check?"
                 >
                   {#snippet badges()}
-                    <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
                     <ExperimentalPill variant="not-in-scoring" tooltip="DCT block analysis is informational and does not contribute to the trust score." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">AC CV: {dct.acCoefficientOfVariation.toFixed(4)}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">AC CV: {dct.acCoefficientOfVariation.toFixed(4)}</span>
                     {/if}
                   {/snippet}
                   {#if dct.suspicious}
@@ -4850,7 +4850,7 @@
                     </div>
                   {/if}
                   {#if showRawScores}
-                    <div class="mt-1 ml-6 grid grid-cols-3 gap-x-4 gap-y-0.5 text-[10px] text-flint-dark dark:text-flint-light tabular-nums">
+                    <div class="mt-1 ml-6 grid grid-cols-3 gap-x-4 gap-y-0.5 text-xs text-flint-dark dark:text-flint-light tabular-nums">
                       <span>DC std: {dct.dcStd.toFixed(4)}</span>
                       <span>AC mean: {dct.acMean.toFixed(4)}</span>
                       <span>AC std: {dct.acStd.toFixed(4)}</span>
@@ -4876,12 +4876,12 @@
                   helpLabel="What does Fourier analysis check?"
                 >
                   {#snippet badges()}
-                    <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
                     <ExperimentalPill variant="not-in-scoring" tooltip="Fourier analysis is informational and does not contribute to the trust score." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-[10px] text-flint-dark dark:text-flint-light tabular-nums">peaks: {fou.peakCount}</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">peaks: {fou.peakCount}</span>
                     {/if}
                   {/snippet}
                   <p class="text-xs text-flint-dark dark:text-flint-light mt-1 ml-6 leading-relaxed max-w-prose">
@@ -4908,7 +4908,7 @@
                           : 'Tap to enlarge: spread of brightness from centre is the natural pattern'}
                       />
                     </div>
-                    <p class="mt-1 ml-6 text-[10px] text-flint-dark dark:text-flint-light tabular-nums">peak count: {fou.peakCount}</p>
+                    <p class="mt-1 ml-6 text-xs text-flint-dark dark:text-flint-light tabular-nums">peak count: {fou.peakCount}</p>
                   {/if}
                 </DetectorRow>
               {/if}
@@ -4939,10 +4939,10 @@
             {#if !result.shadowConsistencyResult || !result.spliceBoundaryResult || !result.nprResult}
               <div class="px-5 py-3 border-t border-border-light dark:border-border-dark/40 bg-white/[0.01]">
                 <div class="mb-2">
-                  <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider font-semibold mb-0.5">
+                  <p class="text-xs text-flint-dark dark:text-flint-light uppercase tracking-wider font-semibold mb-0.5">
                     Further investigation
                   </p>
-                  <p class="text-[11px] text-flint-dark dark:text-flint-light leading-snug max-w-prose">
+                  <p class="text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose">
                     These tools run on request and are for cross-examination only.
                     Running them <strong class="text-text-light dark:text-quartz">will not change the trust score above</strong>.
                     They are left out of the score because they often flag ordinary photos. Use them to test a specific question.
@@ -4995,12 +4995,12 @@
                   </p>
                 {/if}
                 {#if !sidecarAvailable}
-                  <p class="mt-2 text-[11px] text-flint-dark dark:text-flint-light">
+                  <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
                     Analysis Engine not running. <a href="/settings" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
                   </p>
                 {/if}
                 {#if !filePath}
-                  <p class="mt-2 text-[11px] text-flint-dark dark:text-flint-light">
+                  <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
                     The original file path was not kept. Check the file again to run these tools.
                   </p>
                 {/if}
@@ -5111,7 +5111,7 @@
                     {/snippet}
                     <!-- VER-047: 10,712 training images (docs/model-cards/gbm-v4.md);
                          the help page gives about 14 generator families. -->
-                    <p class="text-[10px] text-flint-dark dark:text-flint-light leading-snug mb-1">
+                    <p class="text-xs text-flint-dark dark:text-flint-light leading-snug mb-1">
                       Trained on more than 10,000 images from about 14 families of AI tools.
                       <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
                     </p>
@@ -5133,13 +5133,13 @@
                          individually tripped, explain the architecture so
                          the accordion below does not read as a contradiction. -->
                     {#if gbmHighScoreNoSignals && gbmSignals.length > 0}
-                      <p class="text-[11px] text-flint-dark dark:text-flint-light italic mt-1.5 leading-snug">
+                      <p class="text-xs text-flint-dark dark:text-flint-light italic mt-1.5 leading-snug">
                         The score comes from all the measurements together. None of the {gbmSignals.length} named measurements was high enough on its own.
                       </p>
                     {/if}
                     {#if gbmSignals.length > 0}
                       <details class="mt-2 group {gbmTriggered === 0 ? 'opacity-60' : ''}">
-                        <summary class="list-none text-[11px] text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
+                        <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
                                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
                           <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                           {#if gbmTriggered === 0}
@@ -5150,7 +5150,7 @@
                         </summary>
                         <ul class="mt-1.5 space-y-1 ml-4" aria-label="AI classifier measurements">
                           {#each gbmSignals as sig}
-                            <li class="flex items-center justify-between gap-3 text-[11px]">
+                            <li class="flex items-center justify-between gap-3 text-xs">
                               <span class="text-flint-dark dark:text-flint-light" title={sig.name}>
                                 {gbmSignalLabel(sig.name)}
                               </span>
@@ -5163,7 +5163,7 @@
                       </details>
                     {/if}
                     {#if showRawScores}
-                      <p class="text-[10px] text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
+                      <p class="text-xs text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
                         score: {gbm.score.toFixed(6)} · threshold: {(gbm as any).threshold?.toFixed(6) ?? '—'}
                       </p>
                     {/if}
@@ -5178,7 +5178,7 @@
                     suspicious={clip.verdictLevel === 'synthetic'}
                   >
                     <!-- VER-047: 50,710 training images (docs/model-cards/v10onnx.md). -->
-                    <p class="text-[10px] text-flint-dark dark:text-flint-light leading-snug mb-1">
+                    <p class="text-xs text-flint-dark dark:text-flint-light leading-snug mb-1">
                       Trained on more than 50,000 images in JPEG, PNG, TIFF, WebP and HEIC.
                       <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
                     </p>
@@ -5203,7 +5203,7 @@
                       {#if !showZeroShot && isAuxiliary}
                         <button
                           type="button"
-                          class="mt-2 text-[11px] text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-obsidian dark:hover:text-quartz min-h-[24px]
+                          class="mt-2 text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-obsidian dark:hover:text-quartz min-h-[24px]
                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
                           onclick={() => (showClipZeroShot = true)}
                         >
@@ -5213,7 +5213,7 @@
                       {#if showZeroShot}
                         <div class="mt-2 space-y-1" aria-label="CLIP class probability distribution">
                           <div class="flex items-center justify-between mb-1">
-                            <p class="text-[10px] section-label uppercase tracking-wider">
+                            <p class="text-xs section-label uppercase tracking-wider">
                               {#if isAuxiliary}
                                 Label scores (not used in the trust score)
                               {:else}
@@ -5223,7 +5223,7 @@
                             {#if showClipZeroShot && !showRawScores}
                               <button
                                 type="button"
-                                class="text-[10px] text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 min-h-[24px]
+                                class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 min-h-[24px]
                                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
                                 onclick={() => (showClipZeroShot = false)}
                                 aria-label="Hide the label scores"
@@ -5232,26 +5232,26 @@
                           </div>
                           {#each Object.entries(clip.classProbs) as [cls, prob]}
                             <div class="flex items-center gap-2">
-                              <span class="text-[10px] text-flint-dark dark:text-flint-light w-20 shrink-0 truncate" title={cls}>{cls}</span>
+                              <span class="text-xs text-flint-dark dark:text-flint-light w-20 shrink-0 truncate" title={cls}>{cls}</span>
                               <div class="flex-1 bg-gray-200 dark:bg-graphite-light/50 rounded-full h-1.5 overflow-hidden" role="progressbar" aria-valuenow={Math.round(prob * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="{cls}: {Math.round(prob * 100)}%">
                                 <div
                                   class="h-full rounded-full {prob > 0.5 ? 'bg-amber dark:bg-amber-light' : 'bg-lapis dark:bg-lapis-light'}"
                                   style="width: {Math.round(prob * 100)}%"
                                 ></div>
                               </div>
-                              <span class="text-[10px] tabular-nums {forensicScoreClass(prob)} w-8 text-right">{Math.round(prob * 100)}%</span>
+                              <span class="text-xs tabular-nums {forensicScoreClass(prob)} w-8 text-right">{Math.round(prob * 100)}%</span>
                             </div>
                           {/each}
                         </div>
                       {/if}
                     {/if}
                     {#if clip.univfdAvailable && showRawScores && clip.univfdScore != null}
-                      <p class="text-[10px] text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
+                      <p class="text-xs text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
                         UnivFD probe score: {clip.univfdScore.toFixed(6)}
                       </p>
                     {/if}
                     {#if showRawScores}
-                      <p class="text-[10px] text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
+                      <p class="text-xs text-flint-dark dark:text-flint-light mt-1 tabular-nums font-mono">
                         score: {clip.score.toFixed(6)} · confidence: {clip.confidence}
                       </p>
                     {/if}
@@ -5327,7 +5327,7 @@
             <h2 id="catalogue-check-heading" class="font-serif text-base text-obsidian dark:text-quartz">
               Library check
             </h2>
-            <p class="text-[11px] text-flint-dark dark:text-flint-light mt-0.5">
+            <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
               Informational. Does not affect the trust score.
             </p>
           </div>
@@ -5399,7 +5399,7 @@
                         <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">
                           {Math.round(match.similarity * 100)}% similar
                         </span>
-                        <span class="text-[10px] px-1.5 py-px rounded-full font-medium
+                        <span class="text-xs px-1.5 py-px rounded-full font-medium
                           {match.matchBand === 'exact'
                             ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30'
                             : match.matchBand === 'likely'
@@ -5435,7 +5435,7 @@
               {/if}
             </div>
           {/if}
-          <p class="mt-3 text-[11px] text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
+          <p class="mt-3 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
             Matching tolerates re-encoding, resizing, and full-frame screenshots.
             It may not match heavy crops, rotations, or edited versions.
           </p>

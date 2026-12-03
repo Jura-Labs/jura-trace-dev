@@ -442,7 +442,7 @@
             {item.label}
             {#if item.href === '/monitor' && monitorBadge}
               <span
-                class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white align-middle"
+                class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-semibold bg-cinnabar-dark text-white align-middle"
                 data-testid="monitor-alert-count"
               ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
             {/if}
@@ -513,7 +513,7 @@
               {item.label}
               {#if item.href === '/monitor' && monitorBadge}
                 <span
-                  class="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white"
+                  class="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-semibold bg-cinnabar-dark text-white"
                   data-testid="monitor-alert-count-mobile"
                 ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
               {/if}

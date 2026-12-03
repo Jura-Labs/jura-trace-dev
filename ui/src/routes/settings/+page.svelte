@@ -942,7 +942,7 @@
               <p class="text-xs muted-help leading-relaxed">
                 The analysis engine is not running (development build). To enable
                 full forensic analysis in dev mode, start the sidecar manually:
-                <code class="text-[10px] font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
+                <code class="text-xs font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
               </p>
             {:else}
               <p class="text-xs muted-help leading-relaxed">
@@ -1094,11 +1094,11 @@
             <dd>v{backupSuccess.schemaVersion}</dd>
             <dt class="muted-help">SHA-256</dt>
             <dd class="flex items-start gap-2 min-w-0">
-              <code class="break-all font-mono text-[11px] select-all flex-1">{backupSuccess.sha256}</code>
+              <code class="break-all font-mono text-xs select-all flex-1">{backupSuccess.sha256}</code>
               <button
                 type="button"
                 onclick={() => backupSuccess && copyToClipboard(backupSuccess.sha256)}
-                class="shrink-0 px-2 py-0.5 text-[11px] rounded border border-border-light dark:border-border-dark text-lapis dark:text-lapis-light hover:bg-lapis/10
+                class="shrink-0 px-2 py-0.5 text-xs rounded border border-border-light dark:border-border-dark text-lapis dark:text-lapis-light hover:bg-lapis/10
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                 aria-label="Copy SHA-256 to clipboard"
               >Copy</button>
@@ -1160,7 +1160,7 @@
     <div class="pt-5 border-t border-border-light dark:border-border-dark">
       <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Import from a CSV file</h3>
       <p class="text-xs muted-help mb-2">
-        Add many files to the library from a CSV file. The CSV must have a <code class="font-mono text-[11px]">file_path</code> column. Files already in the library are skipped and counted.
+        Add many files to the library from a CSV file. The CSV must have a <code class="font-mono text-xs">file_path</code> column. Files already in the library are skipped and counted.
       </p>
       <button
         onclick={handleImportCsv}
@@ -1585,7 +1585,7 @@
 
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed pt-3 border-t border-border-light dark:border-border-dark">
           Third-party tools will confirm this file's integrity. Your identity as signer will show
-          as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in external
+          as <code class="font-mono text-xs">signingCredential.untrusted</code> in external
           validators, expected in Local Signing mode (the manifest is valid; trust scope is local
           to this install). Conformant Signing (verifiable against the C2PA trust list) is
           planned, with no release date yet.
@@ -2002,7 +2002,7 @@
             <div class="flex items-center gap-2">
               <code
                 class="flex-1 min-w-0 px-2 py-1.5 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark
-                       text-[11px] font-mono text-text-light dark:text-quartz break-all select-all"
+                       text-xs font-mono text-text-light dark:text-quartz break-all select-all"
                 title="Full fingerprint: click to select all"
               >
                 {conformantCert.fingerprintSha256.slice(0, 48)}…
@@ -2042,7 +2042,7 @@
               <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Key usage</p>
               <div class="flex flex-wrap gap-1.5" aria-label="Key usage flags">
                 {#each conformantCert.keyUsage as usage}
-                  <span class="px-2 py-0.5 rounded text-[11px] bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
+                  <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
                     {usage}
                   </span>
                 {/each}
@@ -2056,7 +2056,7 @@
               <p class="text-xs font-medium text-text-light dark:text-quartz mb-1.5">Extended key usage</p>
               <div class="flex flex-wrap gap-1.5" aria-label="Extended key usage flags">
                 {#each conformantCert.extendedKeyUsage as eku}
-                  <span class="px-2 py-0.5 rounded text-[11px] bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
+                  <span class="px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light">
                     {eku}
                   </span>
                 {/each}
