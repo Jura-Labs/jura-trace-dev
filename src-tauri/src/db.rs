@@ -197,7 +197,12 @@ impl Database {
         // and a copy of the credentials once the marked copy is signed. The
         // mark itself carries only the ID; this table is what gives it a
         // meaning, and it never leaves the machine.
-        if current_version < 8 {
+        // `|| !table_exists`: an rc.25-era test build (JTV-98 Stage 0, May
+        // 2026) also used version 8, for a `ris_quota` table. A database it
+        // touched is at version 8 with no watermark register, and skipping
+        // this block made start-up panic (3 Dec 2026). The block is safe to
+        // run twice.
+        if current_version < 8 || !table_exists(&conn, "watermark_register")? {
             conn.execute_batch(
                 "CREATE TABLE IF NOT EXISTS watermark_register (
                     mark_id          TEXT PRIMARY KEY,
@@ -213,7 +218,9 @@ impl Database {
                 CREATE INDEX IF NOT EXISTS idx_watermark_register_asset
                     ON watermark_register(asset_id);",
             )?;
-            conn.pragma_update(None, "user_version", 8)?;
+            if current_version < 8 {
+                conn.pragma_update(None, "user_version", 8)?;
+            }
             log::info!("Database migrated to schema version 8 (watermark register)");
         }
 
@@ -222,7 +229,7 @@ impl Database {
         // was copied onto a different picture, so a register match is shown
         // beside this thumbnail for a person to compare. Also an index on the
         // marked copy's hash, which signing looks up.
-        if current_version < 9 {
+        if current_version < 9 || !column_exists(&conn, "watermark_register", "thumbnail_jpeg")? {
             // Ignored error: the column exists if an earlier start stopped
             // between this and the version update (same as v2).
             let _ = conn.execute(
@@ -234,7 +241,9 @@ impl Database {
                     ON watermark_register(marked_sha256)",
                 [],
             )?;
-            conn.pragma_update(None, "user_version", 9)?;
+            if current_version < 9 {
+                conn.pragma_update(None, "user_version", 9)?;
+            }
             log::info!("Database migrated to schema version 9 (watermark thumbnails)");
         }
 
@@ -2542,6 +2551,27 @@ impl Database {
     }
 }
 
+/// True when `table` exists in the main schema.
+fn table_exists(conn: &Connection, table: &str) -> SqliteResult<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [table],
+        |row| row.get(0),
+    )
+}
+
+/// True when `table` has a column named `column`.
+fn column_exists(conn: &Connection, table: &str, column: &str) -> SqliteResult<bool> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names = stmt.query_map([], |row| row.get::<_, String>(1))?;
+    for name in names {
+        if name? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4603,5 +4633,31 @@ mod tests {
         drop(conn);
         let db = Database::open(&path).unwrap();
         assert_eq!(db.schema_version().unwrap(), 9);
+    }
+
+    #[test]
+    fn old_rc25_version_8_without_a_watermark_register_still_opens() {
+        // An rc.25-era test build set user_version 8 for a `ris_quota` table.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "DROP TABLE watermark_register;
+             CREATE TABLE ris_quota (provider TEXT PRIMARY KEY, day TEXT, count INTEGER);",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 8).unwrap();
+        drop(conn);
+
+        let db = Database::open(&path).expect("opens instead of panicking");
+        assert!(db.schema_version().unwrap() >= 9);
+        let conn = db.conn.lock().unwrap();
+        assert!(table_exists(&conn, "watermark_register").unwrap());
+        assert!(column_exists(&conn, "watermark_register", "thumbnail_jpeg").unwrap());
+        assert!(
+            table_exists(&conn, "ris_quota").unwrap(),
+            "old table left alone"
+        );
     }
 }
