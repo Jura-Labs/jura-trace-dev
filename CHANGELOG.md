@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Start-up fix:
+
+- Jura Trace no longer crashes at start on a database touched by an
+  rc.25-era test build. That build used schema version 8 for a different
+  table, so the watermark register was never created and start-up
+  stopped. The register is now created whenever it is missing.
+
 Current C2PA trust lists:
 
 - The C2PA trust lists are refreshed (fetched 1 December 2026, were
