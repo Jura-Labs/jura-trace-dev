@@ -3,7 +3,7 @@
 //! SQLite persistence layer for Jura Trace.
 //!
 //! Owns the [`Database`] wrapper (a `Mutex<Connection>` opened in WAL mode)
-//! and the versioned schema (currently v7, tracked via SQLite `user_version`
+//! and the versioned schema (currently v10, tracked via SQLite `user_version`
 //! with incremental migrations). Tables cover protected assets, perceptual
 //! fingerprints, verification results, monitor URLs and events, annotations,
 //! false-positive reports, API keys, and a hash-chained audit log whose
@@ -48,7 +48,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 9;
+    const SCHEMA_VERSION: i32 = 10;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -236,6 +236,22 @@ impl Database {
             )?;
             conn.pragma_update(None, "user_version", 9)?;
             log::info!("Database migrated to schema version 9 (watermark thumbnails)");
+        }
+
+        // v10: a per-provider, per-day count of reverse image searches (B3,
+        // 3 December 2026). It enforces the daily cap. It holds no image, no
+        // hash and no key: the audit log records each search.
+        if current_version < 10 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS ris_calls (
+                    provider TEXT NOT NULL,
+                    day      TEXT NOT NULL,
+                    count    INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (provider, day)
+                );",
+            )?;
+            conn.pragma_update(None, "user_version", 10)?;
+            log::info!("Database migrated to schema version 10 (reverse image search count)");
         }
 
         Ok(())
@@ -1473,6 +1489,28 @@ impl Database {
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Self::append_audit(
+            &conn,
+            action,
+            target_type,
+            target_id,
+            details,
+            operator_id,
+            algorithm_metadata,
+        )
+    }
+
+    /// The body of [`Self::log_action`] on a connection the caller already
+    /// holds, so an audit entry can share a transaction with another write.
+    fn append_audit(
+        conn: &Connection,
+        action: &str,
+        target_type: &str,
+        target_id: &str,
+        details: Option<&str>,
+        operator_id: Option<&str>,
+        algorithm_metadata: Option<&str>,
+    ) -> SqliteResult<()> {
         let log_id = uuid::Uuid::new_v4().to_string();
         // Use millisecond precision to reduce the probability of two entries
         // sharing the same `created_at` value (which would make the chain
@@ -1518,6 +1556,127 @@ impl Database {
             params![log_id, action, target_type, target_id, details, op, algorithm_metadata, now, prev_hash, entry_hash],
         )?;
         Ok(())
+    }
+
+    /// Count one reverse image search for `provider` today (local date) and
+    /// write its `ris_search` audit entry, in one transaction: both or
+    /// neither. Returns the new count and the day it was counted on, or
+    /// `None` when today's count has already reached `cap`, in which case
+    /// nothing is written. Two searches at once cannot both take the last
+    /// free slot.
+    pub fn record_ris_search(
+        &self,
+        provider: &str,
+        cap: u32,
+        image_sha256: &str,
+        details: &str,
+    ) -> SqliteResult<Option<(u32, String)>> {
+        let day = Self::ris_today();
+        Ok(self
+            .record_ris_search_on(provider, cap, &day, Some((image_sha256, details)))?
+            .map(|n| (n, day)))
+    }
+
+    /// Undo [`Self::record_ris_search`] for a search that provably never
+    /// left the machine (no connection was made). The audit log is hash
+    /// chained, so the `ris_search` entry stays and a `ris_search_not_sent`
+    /// entry is appended beside it, in the same transaction as the refund.
+    pub fn refund_ris_search(
+        &self,
+        provider: &str,
+        day: &str,
+        image_sha256: &str,
+        details: &str,
+    ) -> SqliteResult<()> {
+        let mut conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute(
+            "UPDATE ris_calls SET count = count - 1
+             WHERE provider = ?1 AND day = ?2 AND count > 0",
+            params![provider, day],
+        )?;
+        Self::append_audit(
+            &tx,
+            "ris_search_not_sent",
+            "image_sha256",
+            image_sha256,
+            Some(details),
+            None,
+            None,
+        )?;
+        tx.commit()
+    }
+
+    /// Today's reverse image search count for `provider` (local date).
+    pub fn ris_calls_today(&self, provider: &str) -> SqliteResult<u32> {
+        self.ris_calls_on(provider, &Self::ris_today())
+    }
+
+    fn ris_today() -> String {
+        chrono::Local::now().format("%Y-%m-%d").to_string()
+    }
+
+    fn record_ris_search_on(
+        &self,
+        provider: &str,
+        cap: u32,
+        day: &str,
+        audit: Option<(&str, &str)>,
+    ) -> SqliteResult<Option<u32>> {
+        let mut conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let current: u32 = tx
+            .query_row(
+                "SELECT count FROM ris_calls WHERE provider = ?1 AND day = ?2",
+                params![provider, day],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(0);
+        if current >= cap {
+            return Ok(None);
+        }
+        let new_count: u32 = tx.query_row(
+            "INSERT INTO ris_calls (provider, day, count) VALUES (?1, ?2, 1)
+             ON CONFLICT(provider, day) DO UPDATE SET count = count + 1
+             RETURNING count",
+            params![provider, day],
+            |r| r.get(0),
+        )?;
+        if let Some((sha, details)) = audit {
+            Self::append_audit(
+                &tx,
+                "ris_search",
+                "image_sha256",
+                sha,
+                Some(details),
+                None,
+                None,
+            )?;
+        }
+        tx.commit()?;
+        Ok(Some(new_count))
+    }
+
+    fn ris_calls_on(&self, provider: &str, day: &str) -> SqliteResult<u32> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(conn
+            .query_row(
+                "SELECT count FROM ris_calls WHERE provider = ?1 AND day = ?2",
+                params![provider, day],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(0))
     }
 
     /// Write a defragmented snapshot of the live database to `dest_path`
@@ -4602,6 +4761,97 @@ mod tests {
         conn.pragma_update(None, "user_version", 8).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 9);
+        assert_eq!(db.schema_version().unwrap(), 10);
+    }
+
+    #[test]
+    fn v10_migration_adds_ris_calls_to_a_v9_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        // Wind back to v9 as an older install would be.
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("DROP TABLE ris_calls;").unwrap();
+        conn.pragma_update(None, "user_version", 9).unwrap();
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(db.ris_calls_today("google_vision").unwrap(), 0);
+        let (n, _day) = db
+            .record_ris_search("google_vision", 50, "ab", "{}")
+            .unwrap()
+            .unwrap();
+        assert_eq!(n, 1);
+        // A second start at v10 changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.ris_calls_today("google_vision").unwrap(), 1);
+    }
+
+    #[test]
+    fn record_ris_search_stops_at_the_cap_and_resets_next_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let day1 = "2026-12-03";
+        let day2 = "2026-12-04";
+        for n in 1..=3 {
+            assert_eq!(
+                db.record_ris_search_on("google_vision", 3, day1, None)
+                    .unwrap(),
+                Some(n)
+            );
+        }
+        assert_eq!(
+            db.record_ris_search_on("google_vision", 3, day1, None)
+                .unwrap(),
+            None
+        );
+        assert_eq!(db.ris_calls_on("google_vision", day1).unwrap(), 3);
+        // Another provider has its own count.
+        assert_eq!(
+            db.record_ris_search_on("tineye", 3, day1, None).unwrap(),
+            Some(1)
+        );
+        // The next day starts from zero.
+        assert_eq!(db.ris_calls_on("google_vision", day2).unwrap(), 0);
+        assert_eq!(
+            db.record_ris_search_on("google_vision", 3, day2, None)
+                .unwrap(),
+            Some(1)
+        );
+        assert_eq!(db.ris_calls_on("google_vision", day1).unwrap(), 3);
+    }
+
+    #[test]
+    fn record_ris_search_writes_count_and_audit_together_and_refund_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let (n, day) = db
+            .record_ris_search("google_vision", 2, "abc", r#"{"provider":"google_vision"}"#)
+            .unwrap()
+            .unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(db.get_audit_log(10, Some("ris_search")).unwrap().len(), 1);
+        db.refund_ris_search("google_vision", &day, "abc", "{}")
+            .unwrap();
+        assert_eq!(db.ris_calls_today("google_vision").unwrap(), 0);
+        // The first entry stays; the refund is a second entry.
+        assert_eq!(db.get_audit_log(10, Some("ris_search")).unwrap().len(), 1);
+        assert_eq!(
+            db.get_audit_log(10, Some("ris_search_not_sent"))
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(db.verify_audit_chain().unwrap());
+        // At the cap, neither the count nor the audit log changes.
+        db.record_ris_search("google_vision", 2, "a", "{}").unwrap();
+        db.record_ris_search("google_vision", 2, "b", "{}").unwrap();
+        assert_eq!(
+            db.record_ris_search("google_vision", 2, "c", "{}").unwrap(),
+            None
+        );
+        assert_eq!(db.get_audit_log(10, Some("ris_search")).unwrap().len(), 3);
+        assert_eq!(db.ris_calls_today("google_vision").unwrap(), 2);
     }
 }

@@ -78,6 +78,7 @@
   import DetectorRow from '$lib/components/DetectorRow.svelte';
   import AiDetectorRow from '$lib/components/AiDetectorRow.svelte';
   import ImageZoom from '$lib/components/ImageZoom.svelte';
+  import ReverseImageSearch from '$lib/components/ReverseImageSearch.svelte';
   import { forensicScoreClass } from '$lib/scoring';
   import SignalAgreement from '$lib/components/SignalAgreement.svelte';
   import MethodologyPanel from '$lib/components/MethodologyPanel.svelte';
@@ -1968,6 +1969,7 @@
       result = item.result;
       fileName = item.fileName;
       filePath = item.filePath;
+      sampleName = null;
       checked = true;
       error = null;
       errorType = null;
@@ -5454,6 +5456,17 @@
         {/if}
       </div>
     </section>
+    {/if}
+
+    <!-- ── Reverse image search (B3, on-demand, non-scoring) ──────────
+         Bring your own Google Cloud Vision key, Enhanced mode only, and a
+         confirmation before every search. The component hides itself for
+         URL verifies (no local file) and for the bundled practice images.
+         Keyed on the file so results never sit under a different image. -->
+    {#if !documentMode && result.contentType === 'image'}
+      {#key filePath}
+        <ReverseImageSearch {filePath} {sampleName} />
+      {/key}
     {/if}
 
     <!-- ── Actions footer ──────────────────────────────────────────── -->

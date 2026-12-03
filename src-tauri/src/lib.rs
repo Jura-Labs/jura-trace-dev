@@ -60,6 +60,7 @@ mod monitor_scheduler;
 mod net_guard;
 mod network_mode;
 mod pdf_provenance;
+mod ris;
 pub mod sidecar;
 pub mod sidecar_supervisor;
 mod startup;
@@ -2123,6 +2124,167 @@ fn analyse_video_deepfake(
     app.sidecar
         .analyse_video_deepfake(&path, effective_mode)
         .map_err(AppError::Sidecar)
+}
+
+// ===== Reverse image search (B3, v1.3.0) =====
+//
+// Bring your own key, Google Cloud Vision only, Enhanced mode only, and a
+// confirmation for each search. The checks and their order live in
+// `ris::run_search`; these commands only gather the app's state. Key store
+// calls block (and may show a system prompt), so they run on the blocking
+// pool. The key never comes back over IPC and is never logged.
+
+/// Enhanced network mode, failing closed when the data directory cannot be
+/// resolved.
+fn ris_enhanced(app_handle: &tauri::AppHandle) -> bool {
+    app_handle
+        .path()
+        .app_data_dir()
+        .map(|d| network_mode::is_enhanced(&d))
+        .unwrap_or(false)
+}
+
+fn ris_join_error(e: impl std::fmt::Display) -> AppError {
+    AppError::Internal(format!("key store task failed: {e}"))
+}
+
+/// The status Settings and Verify show. It never reads the key, so it
+/// cannot raise a key store unlock prompt: "configured" is the non-secret
+/// marker file in the app data directory. It never fails.
+async fn ris_status(app_handle: &tauri::AppHandle, state: &Arc<Mutex<AppState>>) -> ris::RisStatus {
+    let keystore_available = tauri::async_runtime::spawn_blocking(ris::keystore_available)
+        .await
+        .unwrap_or(false);
+    let marker = app_handle
+        .path()
+        .app_data_dir()
+        .map(|d| ris::key_marker_present(&d))
+        .unwrap_or(false);
+    let calls_today = state
+        .lock()
+        .ok()
+        .and_then(|g| g.db.ris_calls_today(ris::PROVIDER).ok())
+        .unwrap_or(0);
+    ris::RisStatus::new(
+        ris_enhanced(app_handle),
+        keystore_available,
+        marker,
+        calls_today,
+    )
+}
+
+fn ris_audit_key_change(state: &Arc<Mutex<AppState>>, action: &str) {
+    match state.lock() {
+        Ok(g) => {
+            if let Err(e) =
+                g.db.log_action(action, "ris_provider", ris::PROVIDER, None, None, None)
+            {
+                log::warn!("{action}: audit entry not written: {e}");
+            }
+        }
+        Err(_) => log::warn!("{action}: audit entry not written: state lock failed"),
+    }
+}
+
+fn ris_data_dir(app_handle: &tauri::AppHandle) -> Result<std::path::PathBuf, AppError> {
+    app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(format!("app data dir unavailable: {e}")))
+}
+
+#[tauri::command]
+async fn ris_get_status(
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<ris::RisStatus, AppError> {
+    Ok(ris_status(&app_handle, state.inner()).await)
+}
+
+/// Save (or replace) the Google Cloud Vision key in the OS key store, then
+/// write the "key saved" marker.
+#[tauri::command]
+async fn ris_set_key(
+    key: String,
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<ris::RisStatus, AppError> {
+    let key = key.trim().to_string();
+    ris::validate_key(ris::PROVIDER, &key)?;
+    let data_dir = ris_data_dir(&app_handle)?;
+    tauri::async_runtime::spawn_blocking(move || ris::store_ris_key(ris::PROVIDER, &key))
+        .await
+        .map_err(ris_join_error)??;
+    ris::set_key_marker(&data_dir, true)?;
+    ris_audit_key_change(state.inner(), "ris_key_set");
+    Ok(ris_status(&app_handle, state.inner()).await)
+}
+
+/// Remove the saved key and the marker. Removing when there is none is not
+/// an error.
+#[tauri::command]
+async fn ris_delete_key(
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<ris::RisStatus, AppError> {
+    tauri::async_runtime::spawn_blocking(|| ris::delete_ris_key(ris::PROVIDER))
+        .await
+        .map_err(ris_join_error)??;
+    if let Ok(data_dir) = ris_data_dir(&app_handle) {
+        ris::set_key_marker(&data_dir, false)?;
+    }
+    ris_audit_key_change(state.inner(), "ris_key_removed");
+    Ok(ris_status(&app_handle, state.inner()).await)
+}
+
+/// Check the image and hash it for the confirmation dialog. Sends nothing.
+#[tauri::command]
+async fn ris_preflight(file_path: String) -> Result<ris::RisPreflight, AppError> {
+    tauri::async_runtime::spawn_blocking(move || ris::preflight(&file_path))
+        .await
+        .map_err(|e| AppError::Internal(format!("preflight task failed: {e}")))?
+}
+
+/// Send the image to Google Cloud Vision and return the pages found. This
+/// is the only place the key is read.
+#[tauri::command]
+async fn ris_search(
+    file_path: String,
+    consent_given: bool,
+    expected_sha256: String,
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+    cooldowns: State<'_, ris::RisCooldowns>,
+) -> Result<ris::RisSearchResult, AppError> {
+    let load_key = || async {
+        let key = tauri::async_runtime::spawn_blocking(|| ris::load_ris_key(ris::PROVIDER))
+            .await
+            .map_err(ris_join_error)??;
+        if key.is_none() {
+            // The marker says a key was saved but the key store has none
+            // (removed outside the app): drop the stale marker.
+            if let Ok(data_dir) = ris_data_dir(&app_handle) {
+                if let Err(e) = ris::set_key_marker(&data_dir, false) {
+                    log::warn!("ris_search: stale key marker not removed: {e}");
+                }
+            }
+        }
+        Ok(key)
+    };
+    ris::run_search(
+        ris::SearchInput {
+            file_path: &file_path,
+            consent_given,
+            expected_sha256: &expected_sha256,
+        },
+        || ris_enhanced(&app_handle),
+        state.inner(),
+        cooldowns.inner(),
+        load_key,
+        ris::GoogleVisionProvider::new,
+    )
+    .await
+    .map_err(AppError::log)
 }
 
 // ===== On-demand investigation tools =====
@@ -4539,6 +4701,9 @@ pub fn run() {
             //
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
+            // Reverse image search pause between searches (B3). Its own
+            // state, so a search never takes the AppState lock to check it.
+            app.manage(ris::RisCooldowns::default());
 
             // ── Watched Locations scheduler (Monitor tab) ────────────────────
             // Spawns a background task that wakes every 60 s and checks any
@@ -4795,6 +4960,11 @@ pub fn run() {
             fetch_weather_context,
             get_power_saver_mode,
             set_power_saver_mode,
+            ris_get_status,
+            ris_set_key,
+            ris_delete_key,
+            ris_preflight,
+            ris_search,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Jura Trace")

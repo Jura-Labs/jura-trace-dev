@@ -186,9 +186,9 @@
       authority. A valid C2PA manifest is strong evidence of provenance.
     </li>
     <li>
-      Use "Investigate Further" for reverse image search. Note the privacy disclosure:
-      sharing URLs with external search services may reveal your investigation to third
-      parties.
+      Use reverse image search to find where else an image appears. It sends the image
+      to Google under your own key, so it can reveal your investigation to Google. Do not
+      use it for images from sources you need to protect.
     </li>
     <li>
       Export a PDF trust report or ZIP case file for your records. Both formats include
@@ -216,7 +216,7 @@
     <li>Three-way verdict classification: Authentic, Inconclusive, or Synthetic</li>
     <li>Signal Agreement dashboard: per-detector consensus at a glance</li>
     <li>PDF trust reports and ZIP case export for editorial records</li>
-    <li>Reverse image search integration with source-protection disclosure</li>
+    <li>Reverse image search with your own Google key, confirmed before every search</li>
   </ul>
 
   <!-- Tips callout -->
@@ -240,9 +240,8 @@
         authenticity. Use it to prioritise further investigation, not to end it.
       </li>
       <li>
-        Be aware of source protection when using reverse image search. The privacy
-        disclosure on the results page explains exactly what is shared with the search
-        service.
+        Be aware of source protection when using reverse image search. The confirmation
+        before each search says exactly what is sent to Google.
       </li>
     </ul>
   </div>

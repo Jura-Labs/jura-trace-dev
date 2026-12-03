@@ -217,10 +217,10 @@
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Reverse image search:</strong>
-        the results panel offers links to external search services. Jura Trace sends
-        nothing to them; a link opens in your browser only when you click it, and what
-        is shared from there is between you and that service. Built-in reverse image
-        search is not part of this release.
+        in Enhanced mode only, and only when you ask for it. With your own Google Cloud
+        Vision API key, kept in your operating system's key store, and after you confirm
+        each search, the image is sent to <code>vision.googleapis.com</code> under your
+        Google account. Jura Labs does not see it. In Standard mode it is off.
       </li>
     </ul>
 

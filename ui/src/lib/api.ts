@@ -8,7 +8,7 @@
  * UI can be developed without the Rust backend running.
  */
 
-import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
+import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, RisPreflight, RisSearchResult, RisStatus, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
 import type { VerificationRecordExport } from './verificationRecord';
 import type { HowMade } from './howMade';
 
@@ -1586,4 +1586,102 @@ export async function fetchWeatherContext(
     });
   }
   throw new Error('Weather context lookup is only available in the desktop application.');
+}
+
+
+// ── Reverse image search (B3, v1.3.0) ──────────────────────────────
+// Bring your own Google Cloud Vision key. The key goes to the backend in
+// `risSetKey` and nowhere else: it is never returned, cached or logged here.
+// The backend enforces Enhanced mode, the per-search consent, the file hash
+// binding and the daily cap; the UI only mirrors those gates.
+//
+// Browser mocks (plain `npm run dev`) keep one boolean for "a key is saved",
+// never the key itself, so the whole flow can be exercised without Rust.
+
+const RIS_MOCK_CAP = 50;
+const RIS_MOCK_MAX_BYTES = 7 * 1024 * 1024;
+let risMockConfigured = false;
+let risMockCalls = 0;
+
+function risMockStatus(): RisStatus {
+  return {
+    enhanced: true,
+    keystoreAvailable: true,
+    provider: 'google_vision',
+    configured: risMockConfigured,
+    callsToday: risMockCalls,
+    dailyCap: RIS_MOCK_CAP,
+    maxImageBytes: RIS_MOCK_MAX_BYTES,
+  };
+}
+
+function risMockError(kind: string, message: string): AppErrorResponse {
+  return { code: 'Ris', kind: kind as AppErrorResponse['kind'], message };
+}
+
+/** Reverse image search status: mode, key store, whether a key is saved, today's count. */
+export async function risGetStatus(): Promise<RisStatus> {
+  if (isTauri) return invoke<RisStatus>('ris_get_status');
+  return risMockStatus();
+}
+
+/** Save (or replace) the Google Cloud Vision key in the OS key store. */
+export async function risSetKey(key: string): Promise<RisStatus> {
+  if (isTauri) return invoke<RisStatus>('ris_set_key', { key });
+  if (key.trim().length < 20) throw risMockError('invalid_key_format', 'mock: key too short');
+  risMockConfigured = true;
+  return risMockStatus();
+}
+
+/** Remove the saved key. Idempotent. */
+export async function risDeleteKey(): Promise<RisStatus> {
+  if (isTauri) return invoke<RisStatus>('ris_delete_key');
+  risMockConfigured = false;
+  return risMockStatus();
+}
+
+/** Hash and size the file locally before asking for consent. Sends nothing. */
+export async function risPreflight(filePath: string): Promise<RisPreflight> {
+  if (isTauri) return invoke<RisPreflight>('ris_preflight', { filePath });
+  return {
+    imageSha256: '0'.repeat(64),
+    sizeBytes: 1_234_567,
+    maxImageBytes: RIS_MOCK_MAX_BYTES,
+    fileName: filePath.split(/[\\/]/).pop() || filePath,
+  };
+}
+
+/**
+ * Send the image to Google Cloud Vision. Call only after the person has
+ * confirmed the dialog; `expectedSha256` comes from `risPreflight`, so a
+ * file changed in between is refused (`file_changed`) before anything is sent.
+ */
+export async function risSearch(
+  filePath: string,
+  consentGiven: boolean,
+  expectedSha256: string,
+): Promise<RisSearchResult> {
+  if (isTauri) return invoke<RisSearchResult>('ris_search', { filePath, consentGiven, expectedSha256 });
+  if (!consentGiven) throw risMockError('consent_required', 'mock: no consent');
+  if (!risMockConfigured) throw risMockError('no_key', 'mock: no key');
+  if (risMockCalls >= RIS_MOCK_CAP) throw risMockError('daily_cap_reached', 'mock: cap');
+  risMockCalls += 1;
+  await new Promise((r) => setTimeout(r, 600));
+  return {
+    provider: 'google_vision',
+    imageSha256: expectedSha256,
+    searchedAt: new Date().toISOString(),
+    total: 4,
+    fullCount: 2,
+    partialCount: 1,
+    similarCount: 1,
+    callsToday: risMockCalls,
+    dailyCap: RIS_MOCK_CAP,
+    matches: [
+      { domain: 'example.org', pageUrl: 'https://example.org/news/2026/flood', pageTitle: 'Flooding in the valley', imageUrl: 'https://example.org/img/flood.jpg', matchKind: 'full' },
+      { domain: 'example.com', pageUrl: 'https://example.com/gallery?id=42', pageTitle: null, imageUrl: null, matchKind: 'full' },
+      { domain: 'example.net', pageUrl: 'http://example.net/blog/post', pageTitle: 'A blog post', imageUrl: 'http://example.net/crop.jpg', matchKind: 'partial' },
+      { domain: 'example.edu', pageUrl: 'https://example.edu/archive/1998', pageTitle: 'Archive, 1998', imageUrl: null, matchKind: 'similar' },
+    ],
+  };
 }

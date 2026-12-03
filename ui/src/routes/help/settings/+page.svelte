@@ -66,6 +66,12 @@
         7. API keys and the command line
       </a>
     </li>
+    <li>
+      <a href="#reverse-image-search"
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
+        8. Reverse image search
+      </a>
+    </li>
   </ol>
 </nav>
 
@@ -609,6 +615,48 @@ jura --help                (everything else)</code></pre>
       <strong class="text-text-light dark:text-text-dark">A key is a password.</strong>
       Anyone with it can run analyses and sign files as this installation, from this computer.
       Keep it out of shared scripts and screenshots, and revoke it if it is exposed.
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     8. Reverse image search (B3)
+     ══════════════════════════════════════════════════════════════════ -->
+<section id="reverse-image-search" class="mb-12" aria-labelledby="heading-reverse-image-search">
+  <h2 id="heading-reverse-image-search" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
+    8. Reverse image search
+  </h2>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Reverse image search on the Verify page looks for other pages on the web that show an
+    image. It uses Google Cloud Vision with your own API key. Jura Trace does not provide a
+    key, and Jura Labs does not see your searches.
+  </p>
+
+  <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Get a key</strong> in the Google Cloud console: choose or create a project, turn on the Cloud Vision API, then create an API key under APIs and Services, Credentials. Restrict the key to the Cloud Vision API. Google asks for billing details and may charge your account for searches.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Save the key</strong> in Settings, Reverse image search. It is kept in your operating system's key store (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux), not in Jura Trace's files, and it is never shown again. On Linux without a Secret Service, such as GNOME Keyring or KWallet, a key cannot be saved.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Replace or remove the key</strong> in the same place. Removing it stops reverse image search until you add a key again.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Searching needs Enhanced mode</strong>, in Settings, Network Access. Jura Trace asks before every search, allows 50 searches a day, and Google accepts images up to 7 MB.</span>
+    </li>
+  </ul>
+
+  <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+      <strong class="text-text-light dark:text-text-dark">A key is a password.</strong>
+      Searches made with it are charged to your Google account. If it is exposed, delete it in
+      the Google Cloud console and save a new one here.
     </p>
   </div>
 </section>
