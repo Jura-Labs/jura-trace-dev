@@ -223,3 +223,45 @@ export function watermarkManifestCaveat(
   }
   return WATERMARK_MANIFEST_NOT_TRUSTED;
 }
+
+// DES-003 (W48-17): one plain next step under the band name on the result
+// page. New copy, waiting for Paul's review.
+export function nextStepFor(level: string | null | undefined): string | null {
+  if (level === 'high') return 'Compare it with your other evidence before you rely on it.';
+  if (level === 'medium') return 'Read why below, and try to find the original file.';
+  if (level === 'low') return 'Look at what was flagged below, and look for other evidence before you decide.';
+  if (level === 'inconclusive') return 'Rely on your other checks. Too few of these ran to help.';
+  return null;
+}
+
+// VER-049: plain names for the AI classifier's named measurements. The ids
+// come from sidecar/app/services/deepfake.py (_heuristic_score). An id not
+// listed here is shown as it is.
+export const GBM_SIGNAL_LABELS: Record<string, string> = {
+  prnu_asymmetry: 'Camera sensor noise pattern',
+  benford_divergence: 'Distribution of compression values',
+  bitplane_regularity: 'Regularity of the lowest pixel bits',
+  ca_absence: 'Missing lens colour fringing',
+  channel_correlation: 'Colour channel correlation',
+  color_gamut: 'Range of colours',
+  cross_channel_noise_corr: 'Noise shared across colour channels',
+  demosaicing_traces: 'Camera sensor colour pattern',
+  frequency_energy: 'Fine detail energy',
+  glcm_texture_structure: 'Texture structure',
+  multiscale_gradient: 'Edges at different scales',
+  noise_autocorr_tau: 'Noise grain size',
+  noise_consistency: 'Noise consistency across the image',
+  noise_residual: 'Noise level',
+  noise_smoothed_kurtosis: 'Noise shape',
+  patch_spectral_variance: 'Detail variation between areas',
+  sat_lum_anomaly: 'Saturation and brightness balance',
+  sharpness_consistency: 'Sharpness consistency',
+  spectral_decay: 'Fall-off of fine detail',
+  texture_consistency: 'Texture consistency',
+  vae_grid_artefacts: 'Grid pattern left by AI image tools',
+  screenshot_detected: 'Looks like a screenshot',
+};
+
+export function gbmSignalLabel(id: string): string {
+  return GBM_SIGNAL_LABELS[id] ?? id;
+}

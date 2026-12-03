@@ -71,6 +71,7 @@
     parseTrainingMiningEntries,
     isTrainingMiningLabel,
   } from '$lib/c2pa-labels';
+  import { nextStepFor, gbmSignalLabel } from '$lib/resultWording';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
   // EnhancedModeBanner removed — see comment near its previous mount point.
   import ExperimentalPill from '$lib/components/ExperimentalPill.svelte';
@@ -80,7 +81,17 @@
   import AiDetectorRow from '$lib/components/AiDetectorRow.svelte';
   import ImageZoom from '$lib/components/ImageZoom.svelte';
   import ReverseImageSearch from '$lib/components/ReverseImageSearch.svelte';
-  import { forensicScoreClass } from '$lib/scoring';
+  import {
+    forensicScoreClass,
+    checkState as checkStateFor,
+    cardState as cardStateFor,
+    dotFor as dotForCheck,
+    cardStatusLabel,
+    PROVENANCE_CHECK_IDS,
+    INTEGRITY_CHECK_IDS,
+    AI_CHECK_IDS,
+  } from '$lib/scoring';
+  import type { CheckState, DotState } from '$lib/scoring';
   import SignalAgreement from '$lib/components/SignalAgreement.svelte';
   import MethodologyPanel from '$lib/components/MethodologyPanel.svelte';
   import { generateTrustReport } from '$lib/pdf';
@@ -525,16 +536,8 @@
       : null
   );
 
-  // DES-003: one plain next step under the band name. New copy for Paul to
-  // review; it belongs in resultWording.ts with the other band wording.
-  const nextStepLine = $derived(() => {
-    const lv = insufficientSignal() ? 'inconclusive' : trustLevel();
-    if (lv === 'high') return 'Compare it with your other evidence before you rely on it.';
-    if (lv === 'medium') return 'Read why below, and try to find the original file.';
-    if (lv === 'low') return 'Look at what was flagged below, and look for other evidence before you decide.';
-    if (lv === 'inconclusive') return 'Rely on your other checks. Too few of these ran to help.';
-    return null;
-  });
+  // DES-003: one plain next step under the band name (resultWording.ts).
+  const nextStepLine = $derived(() => nextStepFor(insufficientSignal() ? 'inconclusive' : trustLevel()));
 
   const aiDetectionSuppressed = $derived(
     result?.contentTypeResult != null &&
@@ -827,117 +830,25 @@
   //   grey   (not-run/empty/suppressed) — no positive OR negative signal to surface
   // The map mirrors the overall-trust pill vocabulary so the per-detector dots
   // do not contradict the headline verdict.
-  type DotState = 'pass' | 'concern' | 'suspicious' | 'inconclusive' | 'suppressed' | 'not-run' | 'empty-data';
-
-  // ── One state per check (DES-001, DES-004) ─────────────────────────
-  // The signal-map dot, the card header and the flagged-check counts all
-  // read from checkState(), so they can never disagree. Inconclusive is
-  // neutral (flint), never green: only 'clear' may be shown in green.
-  // TODO: move to lib/scoring.ts so the PDF and batch rows can share it.
-  type CheckState = 'clear' | 'concern' | 'inconclusive' | 'not-run';
-
-  const PROVENANCE_CHECK_IDS = ['exif_anomaly', 'c2pa'];
-  const INTEGRITY_CHECK_IDS = [
-    'ela', 'noise', 'copy_move', 'jpeg_ghost', 'segmented_ela',
-    'colour_temperature', 'shadow_consistency', 'splice_boundary',
-  ];
-  const AI_CHECK_IDS = ['deepfake', 'clip'];
-
-  function aiCheckState(r: { suspicious?: boolean; verdictLevel?: string } | null | undefined): CheckState {
-    if (!r) return 'not-run';
-    if (r.suspicious === true || r.verdictLevel === 'synthetic') return 'concern';
-    if (r.verdictLevel === 'authentic') return 'clear';
-    return 'inconclusive';
-  }
-
-  function integrityResult(id: string): { suspicious: boolean } | null | undefined {
-    if (!result) return null;
-    switch (id) {
-      case 'ela': return result.elaResult;
-      case 'noise': return result.noiseResult;
-      case 'copy_move': return result.copyMoveResult;
-      case 'jpeg_ghost': return result.jpegGhostResult;
-      case 'segmented_ela': return result.segmentedElaResult;
-      case 'colour_temperature': return result.colourTemperatureResult;
-      case 'shadow_consistency': return result.shadowConsistencyResult;
-      case 'splice_boundary': return result.spliceBoundaryResult;
-      case 'npr': return result.nprResult;
-      default: return null;
-    }
-  }
-
+  // Check states live in lib/scoring.ts (DES-004). These wrappers bind the
+  // current result so the template can keep calling checkState(id).
+  const checkCtx = $derived({ aiSuppressed: aiDetectionSuppressed, c2paDeclaresAi: c2paDeclaresAi() });
   function checkState(id: string): CheckState {
-    if (!result) return 'not-run';
-    switch (id) {
-      case 'exif_anomaly': {
-        if (!result.exifAnalysis) return 'not-run';
-        const high = (result.exifAnalysis.findings ?? []).some(
-          (f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'
-        );
-        if (high) return 'concern';
-        // Clear only for positive camera evidence: a recognised MakerNote or
-        // both Make and Model (they live on imageMetadata). Thin or missing
-        // metadata is common on real and AI images alike, so it is
-        // inconclusive, not a concern and never green.
-        const meta = result.imageMetadata as any;
-        const make = meta?.cameraMake ?? meta?.make ?? null;
-        const model = meta?.cameraModel ?? meta?.model ?? null;
-        const cameraBonus = result.exifAnalysis.cameraAuthenticityBonus ?? 0;
-        return cameraBonus > 0 || (make && model) ? 'clear' : 'inconclusive';
-      }
-      case 'c2pa':
-        if (result.c2paValid === false) return 'concern';
-        if (result.c2paValid !== true) return 'not-run';
-        // Valid credentials that say the file was made with AI are a concern
-        // for this question, even though the signature is fine.
-        return c2paDeclaresAi() ? 'concern' : 'clear';
-      case 'deepfake':
-        return aiDetectionSuppressed ? 'not-run' : aiCheckState(result.deepfakeResult);
-      case 'clip':
-        return aiDetectionSuppressed ? 'not-run' : aiCheckState(result.clipResult);
-      default: {
-        const r = integrityResult(id);
-        if (!r) return 'not-run';
-        return r.suspicious ? 'concern' : 'clear';
-      }
-    }
+    return checkStateFor(result, id, checkCtx);
   }
-
-  /** A card's state: concern if any check raised one, clear only if every check that ran is clear. */
   function cardState(ids: string[]): CheckState {
-    const ran = ids.map(checkState).filter((st) => st !== 'not-run');
-    if (ran.length === 0) return 'not-run';
-    if (ran.includes('concern')) return 'concern';
-    if (ran.every((st) => st === 'clear')) return 'clear';
-    return 'inconclusive';
+    return cardStateFor(result, ids, checkCtx);
   }
-
   function flaggedCount(ids: string[]): number {
     return ids.filter((id) => checkState(id) === 'concern').length;
   }
-
   function ranCount(ids: string[]): number {
     return ids.filter((id) => checkState(id) !== 'not-run').length;
   }
-
-  /** The signal-map dot for a check, from checkState(). Red or amber only says how strong the concern is. */
   function dotFor(id: string): DotState {
-    if ((id === 'deepfake' || id === 'clip') && aiDetectionSuppressed) return 'suppressed';
-    const st = checkState(id);
-    if (st === 'clear') return 'pass';
-    if (st === 'inconclusive') return 'inconclusive';
-    if (st === 'not-run') return 'not-run';
-    // Credentials that honestly declare AI are amber; failed ones are red.
-    if (id === 'c2pa' && result?.c2paValid === true) return 'concern';
-    return 'suspicious';
+    return dotForCheck(result, id, checkCtx);
   }
 
-  function cardStatusLabel(st: CheckState): string {
-    if (st === 'clear') return 'Clear';
-    if (st === 'concern') return 'Concern';
-    if (st === 'inconclusive') return 'Inconclusive';
-    return 'Not run';
-  }
 
   function cardStatusClass(st: CheckState): string {
     if (st === 'clear') return 'text-malachite-dark dark:text-malachite-light';
@@ -1867,37 +1778,7 @@
     return [...findings].sort((a, b) => (order[a.severity] ?? 5) - (order[b.severity] ?? 5));
   }
 
-  // VER-049: plain names for the AI classifier's named measurements. The ids
-  // come from sidecar/app/services/deepfake.py (_heuristic_score). An id not
-  // listed here is shown as it is.
-  const GBM_SIGNAL_LABELS: Record<string, string> = {
-    prnu_asymmetry: 'Camera sensor noise pattern',
-    benford_divergence: 'Distribution of compression values',
-    bitplane_regularity: 'Regularity of the lowest pixel bits',
-    ca_absence: 'Missing lens colour fringing',
-    channel_correlation: 'Colour channel correlation',
-    color_gamut: 'Range of colours',
-    cross_channel_noise_corr: 'Noise shared across colour channels',
-    demosaicing_traces: 'Camera sensor colour pattern',
-    frequency_energy: 'Fine detail energy',
-    glcm_texture_structure: 'Texture structure',
-    multiscale_gradient: 'Edges at different scales',
-    noise_autocorr_tau: 'Noise grain size',
-    noise_consistency: 'Noise consistency across the image',
-    noise_residual: 'Noise level',
-    noise_smoothed_kurtosis: 'Noise shape',
-    patch_spectral_variance: 'Detail variation between areas',
-    sat_lum_anomaly: 'Saturation and brightness balance',
-    sharpness_consistency: 'Sharpness consistency',
-    spectral_decay: 'Fall-off of fine detail',
-    texture_consistency: 'Texture consistency',
-    vae_grid_artefacts: 'Grid pattern left by AI image tools',
-    screenshot_detected: 'Looks like a screenshot',
-  };
 
-  function gbmSignalLabel(id: string): string {
-    return GBM_SIGNAL_LABELS[id] ?? id;
-  }
 
   // An on-demand check's name without "(on demand)": its row already has an On-demand chip.
   function onDemandName(id: string): string {

@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { cardState, checkState, dotFor } from './scoring';
+import { nextStepFor, gbmSignalLabel } from './resultWording';
+
+const ctx = { aiSuppressed: false, c2paDeclaresAi: false };
+
+describe('checkState', () => {
+  it('is not-run without a result', () => {
+    expect(checkState(null, 'ela', ctx)).toBe('not-run');
+  });
+  it('never calls thin EXIF clear', () => {
+    expect(checkState({ exifAnalysis: { findings: [] } }, 'exif_anomaly', ctx)).toBe('inconclusive');
+  });
+  it('calls EXIF with make and model clear', () => {
+    const r = { exifAnalysis: { findings: [] }, imageMetadata: { cameraMake: 'X', cameraModel: 'Y' } };
+    expect(checkState(r, 'exif_anomaly', ctx)).toBe('clear');
+  });
+  it('treats valid credentials that declare AI as a concern, shown amber', () => {
+    const r = { c2paValid: true };
+    const ai = { ...ctx, c2paDeclaresAi: true };
+    expect(checkState(r, 'c2pa', ai)).toBe('concern');
+    expect(dotFor(r, 'c2pa', ai)).toBe('concern');
+  });
+  it('suppresses the AI checks when unsuitable', () => {
+    const r = { deepfakeResult: { verdictLevel: 'synthetic' } };
+    expect(checkState(r, 'deepfake', { ...ctx, aiSuppressed: true })).toBe('not-run');
+    expect(dotFor(r, 'deepfake', { ...ctx, aiSuppressed: true })).toBe('suppressed');
+  });
+  it('makes a card inconclusive, not clear, when one check is inconclusive', () => {
+    const r = { exifAnalysis: { findings: [] }, c2paValid: true };
+    expect(cardState(r, ['exif_anomaly', 'c2pa'], ctx)).toBe('inconclusive');
+  });
+  it('makes a card a concern if any check raised one', () => {
+    const r = { elaResult: { suspicious: false }, noiseResult: { suspicious: true } };
+    expect(cardState(r, ['ela', 'noise'], ctx)).toBe('concern');
+  });
+});
+
+describe('result wording', () => {
+  it('has a next step for every band', () => {
+    for (const lv of ['high', 'medium', 'low', 'inconclusive']) expect(nextStepFor(lv)).toBeTruthy();
+    expect(nextStepFor(null)).toBeNull();
+  });
+  it('falls back to the id for an unknown signal', () => {
+    expect(gbmSignalLabel('vae_grid_artefacts')).toBe('Grid pattern left by AI image tools');
+    expect(gbmSignalLabel('new_signal')).toBe('new_signal');
+  });
+});
