@@ -2717,7 +2717,7 @@
             <p class="text-sm text-amber-light">
               AI detection has been suppressed: this file appears to be
               <strong class="font-medium">{result.contentTypeResult.category}</strong>
-              content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type.
+              content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
             </p>
             <details class="mt-2 group">
               <summary class="list-none text-xs text-amber-dark dark:text-amber-light/70 cursor-pointer flex items-center gap-1.5 hover:text-amber-light transition-colors min-h-[24px]

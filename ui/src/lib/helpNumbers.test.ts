@@ -83,7 +83,7 @@ describe('help/methodology quotes the numbers the code uses', () => {
     );
     // The page says the same, in the labels the app shows.
     expect(page).toContain('id="document-mode"');
-    expect(page).toContain('A PDF gets no score. Its band comes from its Content Credentials alone');
+    expect(page).toMatch(/A PDF gets no score\. Its band comes from its Content Credentials, and from\s+whether the file names an AI tool/);
     const row = (cond: string, band: string) =>
       new RegExp(`<td[^>]*>${cond}[^<]*</td>\\s*<td[^>]*>${band}</td>`);
     expect(page).toMatch(row('Declare AI generation, or fail validation', 'Low Trust'));

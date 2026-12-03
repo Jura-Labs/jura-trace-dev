@@ -290,8 +290,9 @@
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      A PDF gets no score. Its band comes from its Content Credentials alone,
-      and nothing else about the file moves it:
+      A PDF gets no score. Its band comes from its Content Credentials, and from
+      whether the file names an AI tool as the software that made it. Nothing
+      else about the file moves it:
     </p>
 
     <div class="overflow-x-auto mb-4">
@@ -304,7 +305,7 @@
         </thead>
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
-            <td class="py-2.5 pr-6 muted-help">Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too</td>
+            <td class="py-2.5 pr-6 muted-help">Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too, and so does a Producer or Creator field that names an AI tool such as ChatGPT</td>
             <td class="py-2.5 text-cinnabar-dark dark:text-cinnabar-light font-medium">Low Trust</td>
           </tr>
           <tr>
@@ -327,6 +328,20 @@
       move the band. A PDF with more than one set of Content Credentials cannot be
       read yet, and the result says so. Jura Trace is a C2PA Conformant Validator
       for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
+    </p>
+
+    <p id="receipts" class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4 scroll-mt-20">
+      <strong class="font-medium">Receipts, invoices and other documents.</strong>
+      AI image tools can now make a receipt or invoice that looks real. Jura
+      Trace can show that a file declares an AI tool, through its Content
+      Credentials or its metadata. It cannot show that a receipt is genuine. A
+      screenshot, a print or a photo of the screen removes Content Credentials
+      and metadata. When an image looks like a scanned page, Jura Trace turns
+      off its AI-image detector, because that detector is not reliable on
+      documents, and an AI-made receipt looks the same to that check. Jura Trace
+      does not read the text on a receipt or check its totals. Matching the
+      receipt to the card payment, and asking the shop, are still the checks
+      that decide.
     </p>
 
     <!-- Not legal proof callout -->

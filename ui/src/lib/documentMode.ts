@@ -32,7 +32,8 @@ export const PDF_SIGN_REFUSAL = 'Jura Trace does not sign or watermark PDF files
 
 /** How the band is set for a PDF (B5 decision Q1), for the report's methodology block. */
 export const DOCUMENT_BAND_RULE =
-  'No score. The band comes from Content Credentials only. Credentials that declare AI generation, or that are invalid, give Low Trust. ' +
+  'No score. The band comes from Content Credentials, and from whether the file names an AI tool as the software that made it. ' +
+  'Credentials that declare AI generation, credentials that are invalid, or a Producer or Creator field that names an AI tool give Low Trust. ' +
   'Valid credentials from a signer on a C2PA trust list give Uncertain at most. Anything else gives Inconclusive.';
 
 /** Scope note at the top of the PDF details panel. */
