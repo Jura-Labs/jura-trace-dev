@@ -49,7 +49,7 @@ const SENTENCES: Record<MonitorEventType, string> = {
   content_changed:
     'The file at this address has changed. Its Content Credentials are the same as before.',
   check_ok: 'No change since the last check.',
-  error: 'Could not check this address. Jura Trace will try again at the next scheduled time.',
+  error: 'Could not check this address. Jura Trace tries again at the next scheduled check, in Enhanced mode.',
 };
 
 function known(type: string | null | undefined): type is MonitorEventType {

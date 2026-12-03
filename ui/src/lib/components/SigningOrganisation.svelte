@@ -34,7 +34,7 @@
       draft = current ?? '';
       feedback = {
         ok: true,
-        text: `Saved. A new signing certificate was issued. Its fingerprint (SHA-256) is ${fingerprint}. If you have shared your old fingerprint with anyone, send them this one.`,
+        text: `Saved. A new signing certificate was issued. Its certificate ID (SHA-256) is ${fingerprint}. If you shared the old certificate ID with anyone, send them this one.`,
       };
     } catch (e) {
       feedback = { ok: false, text: parseAppError(e).message };

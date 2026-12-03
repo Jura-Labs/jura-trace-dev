@@ -12,6 +12,7 @@
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import RisKeySettings from '$lib/components/RisKeySettings.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
+  import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
   import { DONATE_URL, DONATE_BODY_SETTINGS, DONATE_BUTTON_LABEL } from '$lib/donate';
   import {
     NEWSLETTER_HEADING,
@@ -65,6 +66,24 @@
     // reports it true when the TrustMark model files are present.
   ]);
 
+  // Engine capability keys to the check names used everywhere else
+  // (DETECTOR_ID_LABELS); copy review SPM-039.
+  const CAPABILITY_DETECTOR_IDS: Record<string, string> = {
+    ela: 'ela',
+    noise: 'noise',
+    copyMove: 'copy_move',
+    deepfake: 'deepfake',
+    jpegGhost: 'jpeg_ghost',
+    npr: 'npr',
+    watermark: 'watermark',
+    clipDetect: 'clip',
+  };
+
+  function capabilityLabel(cap: string): string {
+    const id = CAPABILITY_DETECTOR_IDS[cap];
+    return (id && DETECTOR_ID_LABELS[id]) || cap;
+  }
+
   const sidecarOnline = $derived(sidecarHealth?.status === 'ok');
 
   async function refreshHealth() {
@@ -101,7 +120,7 @@
 
       const result = await setDbPath(newPath);
       currentDbPath = result;
-      dbPathFeedback = { ok: true, message: 'Database location updated. Restart the application for the change to take full effect.' };
+      dbPathFeedback = { ok: true, message: 'Database moved. Restart Jura Trace to finish.' };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       dbPathFeedback = { ok: false, message: `Failed to move database: ${msg}` };
@@ -228,7 +247,7 @@
       const { open } = await import('@tauri-apps/plugin-dialog');
       const { importAssetsCsv } = await import('$lib/api');
       const selected = await open({
-        title: 'Select CSV catalogue file',
+        title: 'Select CSV file',
         filters: [{ name: 'CSV', extensions: ['csv'] }],
       });
       if (!selected || typeof selected !== 'string') {
@@ -770,7 +789,7 @@
       const deleted = await clearAssetLibrary();
       clearLibraryFeedback = {
         ok: true,
-        message: `Asset library cleared. ${deleted} ${deleted === 1 ? 'asset' : 'assets'} removed. Audit log preserved.`,
+        message: `Library cleared. ${deleted} ${deleted === 1 ? 'file' : 'files'} removed. Activity log kept.`,
       };
       clearLibraryModalOpen = false;
       clearLibraryConfirmText = '';
@@ -794,7 +813,7 @@
       networkModeFeedback = {
         ok: true,
         message: mode === 'standard'
-          ? 'Network mode set to Standard. Automatic update checks and weather lookups are off. Signing asks once whether to add a trusted timestamp.'
+          ? 'Standard mode is on. Automatic update checks, weather lookups, Watched Locations checks and reverse image search are off.'
           : 'Network mode set to Enhanced. Optional online features are now available. Content Credential verification is unchanged.',
       };
     } catch (err: unknown) {
@@ -900,31 +919,38 @@
                          ? 'bg-malachite/10 text-malachite-light border border-malachite/20'
                          : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border border-border-light dark:border-graphite-light'}"
                 title={cap === 'clipDetect' && !enabled
-                  ? 'CLIP ONNX models missing or onnxruntime unavailable. UnivFD v10onnx probe and zero-shot AI cross-check are both offline. GBM v4 base classifier still runs but recall on diffusion models is degraded.'
+                  ? `Some AI model files are missing, so the ${DETECTOR_ID_LABELS.clip} is off. The ${DETECTOR_ID_LABELS.deepfake} still runs but will miss more AI images. Reinstall Jura Trace to fix this.`
                   : cap === 'watermark' && !enabled
                     ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Verify cannot read one.'
                     : ''}
               >
-                {cap === 'clipDetect' ? 'AI cross-check (CLIP)' : cap === 'watermark' ? 'Watermark (TrustMark)' : cap}
+                {capabilityLabel(cap)}
               </span>
             {/each}
           </div>
         {:else if sidecarStartup.status === 'connecting'}
           <div class="mt-2 space-y-2">
             <p class="text-xs muted-help leading-relaxed">
-              The first launch after install can take 1–2 minutes while the
-              analysis engine extracts. The verify and protect features remain
-              fully usable once this indicator turns green; meanwhile, core
-              checks (provenance, metadata, EXIF, C2PA) continue to work.
+              The first start after installing can take 1 to 2 minutes. Content
+              Credentials and metadata checks work now. The forensic and AI
+              checks start when this shows Ready.
             </p>
           </div>
         {:else if sidecarStartup.status === 'notPresent'}
           <div class="mt-2 space-y-2">
-            <p class="text-xs muted-help leading-relaxed">
-              The analysis engine is not running (development build). To enable
-              full forensic analysis in dev mode, start the sidecar manually:
-              <code class="text-[10px] font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
-            </p>
+            {#if import.meta.env.DEV}
+              <p class="text-xs muted-help leading-relaxed">
+                The analysis engine is not running (development build). To enable
+                full forensic analysis in dev mode, start the sidecar manually:
+                <code class="text-[10px] font-mono px-1 py-0.5 rounded bg-gray-100 dark:bg-graphite-light">cd sidecar &amp;&amp; uvicorn main:app --host 127.0.0.1 --port 8200</code>
+              </p>
+            {:else}
+              <p class="text-xs muted-help leading-relaxed">
+                The analysis engine did not start. Restart Jura Trace. If it still
+                does not start, email
+                <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
+              </p>
+            {/if}
           </div>
         {:else}
           <div class="mt-2 space-y-2">
@@ -932,10 +958,11 @@
               Analysis Engine: not responding
             </p>
             <p class="text-xs muted-help leading-relaxed">
-              Core checks (provenance and metadata) work without it. For full
+              Content Credentials and metadata checks work without it. For full
               forensic analysis including AI detection, restart Jura Trace. If
               the engine remains unavailable after restarting, visit the Help
-              section or contact support.
+              section, or email
+              <a href="mailto:feedback@juralabs.org" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">feedback@juralabs.org</a>.
             </p>
           </div>
         {/if}
@@ -953,7 +980,7 @@
       <ContextualHelpLink href="/help/settings#database" label="Learn about database storage and location settings" />
     </div>
     <p class="text-xs muted-help mb-4">
-      Where assets, fingerprints, and verification records are stored. Useful for institutional deployments where data must reside on a shared or managed drive.
+      Where Jura Trace keeps your library, fingerprints and past checks. Move it if your organisation needs the data on a managed drive.
     </p>
 
     <div>
@@ -996,7 +1023,7 @@
       </div>
 
       <p id="db-path-hint" class="text-xs muted-help mt-1">
-        The database will be copied atomically to the new location. The original file is not deleted until the move is verified.
+        Jura Trace copies the database to the new place and checks the copy. The old file is not deleted.
       </p>
 
       {#if dbPathFeedback !== null}
@@ -1023,14 +1050,14 @@
       <h2 id="data-mgmt-heading" class="text-lg font-heading text-text-light dark:text-quartz">Data Management</h2>
     </div>
     <p class="text-xs muted-help mb-5">
-      Disaster-recovery tools for institutional deployments. Snapshots include the full asset catalogue, fingerprints, audit log, and verification history.
+      Back up or restore everything Jura Trace stores: your library, fingerprints, activity log and past checks.
     </p>
 
     <!-- Backup -->
     <div class="mb-6">
       <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Backup</h3>
       <p class="text-xs muted-help mb-2">
-        Write a defragmented snapshot of the current database to a folder of your choice. A JSON manifest sidecar records the schema version and a SHA-256 checksum for later verification.
+        Save a copy of the database to a folder you choose. A small file saved beside it lets Jura Trace check the copy later.
       </p>
       <button
         onclick={handleBackupDatabase}
@@ -1094,7 +1121,7 @@
     <div class="mb-6 pt-5 border-t border-border-light dark:border-border-dark">
       <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Restore</h3>
       <p class="text-xs muted-help mb-2">
-        Replace the current database with a previously-saved snapshot. The audit trail in the snapshot is verified before any destructive change is made. This cannot be undone.
+        Replace everything in Jura Trace with a saved backup. Jura Trace checks the backup first. This cannot be undone, so back up first.
       </p>
       <button
         onclick={handleRestorePreflight}
@@ -1131,9 +1158,9 @@
 
     <!-- Import CSV catalogue -->
     <div class="pt-5 border-t border-border-light dark:border-border-dark">
-      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Import CSV catalogue</h3>
+      <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">Import from a CSV file</h3>
       <p class="text-xs muted-help mb-2">
-        Bulk-add assets to the catalogue from a CSV file. The CSV must have a <code class="font-mono text-[11px]">file_path</code> column. Rows whose SHA-256 already exists in the catalogue are skipped silently.
+        Add many files to the library from a CSV file. The CSV must have a <code class="font-mono text-[11px]">file_path</code> column. Files already in the library are skipped and counted.
       </p>
       <button
         onclick={handleImportCsv}
@@ -1162,7 +1189,7 @@
         >
           <p>
             {csvImportResult.imported} imported,
-            {csvImportResult.skippedDuplicates} skipped (already in catalogue),
+            {csvImportResult.skippedDuplicates} skipped (already in library),
             {csvImportResult.failed} failed.
           </p>
           {#if csvImportResult.errors.length > 0}
@@ -1213,8 +1240,8 @@
           <dd class="text-text-light dark:text-quartz">{pendingRestore.preflight.assetCount}</dd>
           <dt class="muted-help">Schema version</dt>
           <dd class="text-text-light dark:text-quartz">v{pendingRestore.preflight.snapshotSchemaVersion}{pendingRestore.preflight.snapshotSchemaVersion !== pendingRestore.preflight.currentSchemaVersion ? ` → v${pendingRestore.preflight.currentSchemaVersion} (forward migration on open)` : ''}</dd>
-          <dt class="muted-help">Audit chain</dt>
-          <dd class="text-text-light dark:text-quartz">{pendingRestore.preflight.auditChainValid ? 'Verified' : 'Invalid'}</dd>
+          <dt class="muted-help">Activity log</dt>
+          <dd class="text-text-light dark:text-quartz">{pendingRestore.preflight.auditChainValid ? 'Intact' : 'Changed or damaged. Jura Trace will not restore this backup.'}</dd>
         </dl>
         <p class="text-xs muted-help mb-3">
           The application will reload after the restore completes.
@@ -1287,7 +1314,7 @@
           href="https://juralabs.org"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-lapis dark:text-lapis-light underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          class="text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-lapis-light underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
         >Jura Labs CIC<span class="sr-only"> (opens in new tab)</span></a>
       </dd>
     </dl>
@@ -1418,7 +1445,7 @@
       <ContextualHelpLink href="/help/settings#setup-wizard" label="Learn about the setup wizard" />
     </div>
     <p class="text-xs muted-help mb-4">
-      Re-run the first-launch setup wizard to check the Analysis Engine and FFmpeg.
+      Run the setup steps again to check that the analysis engine works.
       Useful after reinstalling or upgrading Jura Trace.
     </p>
 
@@ -1432,47 +1459,6 @@
     </button>
   </section>
 
-  <!-- Your Plan -->
-  <section
-    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
-    aria-labelledby="plan-heading"
-  >
-    <div class="flex items-center gap-1.5 mb-1">
-      <h2 id="plan-heading" class="text-lg font-heading text-text-light dark:text-quartz">Your Plan</h2>
-      <ContextualHelpLink href="/help/settings#your-plan" label="Learn about licence plans and features" />
-    </div>
-    <p class="text-xs muted-help mb-4">
-      Jura Trace is free for everyone under AGPL-3.0-or-later. The asset-locked
-      Community Interest Company structure guarantees a free Community release in perpetuity.
-    </p>
-
-    <!-- One Community release. The tier selector is hidden; the reserved
-         LicenceTier values stay in source for config compatibility. -->
-    <div class="flex flex-col gap-3 max-w-xl rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 p-4">
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-malachite text-white dark:bg-malachite-light dark:text-obsidian">
-          Community
-        </span>
-        <span class="text-sm text-text-light dark:text-quartz">
-          The full Jura Trace application. Free under AGPL-3.0-or-later.
-        </span>
-      </div>
-    </div>
-
-    {#if tierFeedback !== null}
-      <p
-        class="mt-3 text-sm px-3 py-2 rounded border
-               {tierFeedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
-                 : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
-        role="status"
-        aria-live="polite"
-      >
-        {tierFeedback.message}
-      </p>
-    {/if}
-  </section>
-
   <!-- Analysis preferences -->
   <section
     class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
@@ -1482,7 +1468,7 @@
       <h2 id="analysis-heading" class="text-lg font-heading text-text-light dark:text-quartz">Analysis preferences</h2>
     </div>
     <p class="text-xs muted-help mb-4">
-      Control which optional analysis stages run during verify. Turning stages off makes verify faster.
+      Choose how the analysis engine uses this computer's memory.
     </p>
 
     <!-- Power-saver mode -->
@@ -1492,7 +1478,7 @@
           Power-saver mode
         </label>
         <p id="power-saver-hint" class="text-xs muted-help mt-1 leading-relaxed">
-          Stops the analysis engine after five minutes of inactivity to free approximately 300–500 MB of RAM. The first verification afterwards takes 30–90 seconds longer while the engine reloads. Recommended only on machines with under 16 GB of RAM.
+          Stops the analysis engine after five minutes of inactivity, freeing about 300 to 500 MB of memory. The next check then takes 30 to 90 seconds longer. Use it only on computers with less than 16 GB of memory.
         </p>
       </div>
       <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
@@ -1538,6 +1524,21 @@
        stays 'bedrock' for new installs). Re-enable for v1.1 by flipping
        the flag in $lib/featureFlags.ts. See that file's comment for the
        paired re-enable plan. -->
+  <!-- Signing: the organisation this install signs as. Always shown
+       (copy review SPM-001, SPM-034); it used to sit inside the hidden
+       Conformant block, so nobody could reach it. -->
+  <section
+    id="signing-organisation"
+    class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
+    aria-labelledby="signing-organisation-heading"
+  >
+    <div class="flex items-center gap-1.5 mb-4">
+      <h2 id="signing-organisation-heading" class="text-lg font-heading text-text-light dark:text-quartz">Signing</h2>
+      <ContextualHelpLink href="/help/bedrock-signing" label="Learn about Local Signing" />
+    </div>
+    <SigningOrganisation />
+  </section>
+
   {#if V1_SHOW_CONFORMANT_SIGNING}
   <section
     class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
@@ -1550,8 +1551,6 @@
     <p class="text-xs muted-help mb-5">
       Controls which certificate Jura Trace uses when embedding C2PA manifests into protected assets.
     </p>
-
-    <SigningOrganisation />
 
     <!-- Mode cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5" role="group" aria-label="Signing mode selection">
@@ -2084,7 +2083,7 @@
       <ContextualHelpLink href="/help/settings#api-keys" label="Learn about API key management" />
     </div>
     <p class="text-xs muted-help mb-4">
-      Keys for the local REST API on 127.0.0.1:8300, which lets scripts and other tools (CI pipelines, n8n workflows, the <code>jura</code> command-line client) run the same analysis as this app, on this machine. A key is shown once, when you create it.
+      Keys let scripts and other programs on this computer, such as the <code>jura</code> command-line tool, run the same checks as this app. Each key is shown once, when you create it.
     </p>
     <p class="text-xs muted-help mb-4">
       The <code>jura</code> and <code>jura-trace-api</code> programs are installed beside the app.
@@ -2102,7 +2101,7 @@
           aria-live="polite"
         >
           <p class="text-sm font-medium text-malachite-dark dark:text-malachite-light mb-2">
-            API key created. Copy it now, it will not be shown again.
+            API key created. Copy it now. It will not be shown again.
           </p>
           <div class="flex items-center gap-2 mb-3">
             <code class="flex-1 px-3 py-2 rounded bg-white dark:bg-obsidian border border-border-light dark:border-border-dark text-xs font-mono text-text-light dark:text-quartz break-all select-all">
@@ -2178,7 +2177,7 @@
           </button>
         </div>
         <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-          Rate limit: {newKeyRateLimit} requests/min. Keys use <code class="text-xs">Authorization: Bearer jt_...</code> header format.
+          Up to {newKeyRateLimit} requests a minute.
         </p>
       </div>
 
@@ -2250,7 +2249,7 @@
                             class="text-xs font-medium text-cinnabar-dark hover:text-cinnabar-dark dark:text-cinnabar-light transition-colors
                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
                           >
-                            Confirm revoke
+                            Revoke: scripts using this key will stop working
                           </button>
                           <button
                             onclick={handleCancelRevoke}
@@ -2296,7 +2295,8 @@
   >
     <h2 id="network-access-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-1">Network Access</h2>
     <p class="text-xs muted-help mb-5">
-      Controls the optional outbound connections Jura Trace makes on its own. Standard mode turns off the automatic update check, the weather lookup, the scheduled checks of Watched Locations and reverse image search. Enhanced mode allows them. In either mode, checking for updates by hand, verifying a URL and Check now in Watched Locations still connect out, and in Standard mode signing requests a trusted timestamp only if you choose it below; see Help, Compliance for the full list.
+      Standard mode makes no automatic connections: no update check, weather lookup, Watched Locations schedule or reverse image search. Enhanced mode allows them. In both modes, actions you start still connect: Check for Updates, verifying a URL and Check now. Set signing timestamps below. Full list:
+      <a href="/help/compliance" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Help, IT Security Summary</a>.
     </p>
 
     <!-- Mode cards -->
@@ -2321,7 +2321,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          No automatic outbound connections. Signing asks once whether to request a trusted timestamp, and verifying a URL downloads it. Content Credentials are verified identically in both modes.
+          No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials are checked the same way in both modes.
         </p>
 
         {#if networkMode !== 'standard'}
@@ -2367,7 +2367,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, and reverse image search with your own Google key (only after you confirm each search). It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and certificate revocation status is not checked in either.
+          Turns on weather lookup for photos with a location, scheduled Watched Locations checks, and reverse image search (you confirm each search). Content Credentials are checked the same way in both modes, against a trust list kept on this computer. Neither mode checks whether a certificate has been cancelled.
         </p>
 
         {#if networkMode !== 'enhanced'}
@@ -2436,7 +2436,7 @@
         {#each [
             { value: null, label: 'Ask the next time I sign' },
             { value: true, label: 'Use a trusted timestamp (sends a hash of the signature to DigiCert)' },
-            { value: false, label: 'Sign without a timestamp (nothing leaves this device; the seal has no trusted time)' },
+            { value: false, label: 'Sign without a timestamp (nothing leaves this device; the signature has no trusted time)' },
           ] as opt (String(opt.value))}
           <label class="flex items-start gap-2 text-sm text-text-light dark:text-quartz cursor-pointer">
             <input
@@ -2476,10 +2476,10 @@
       id="danger-zone-heading"
       class="text-lg font-heading text-cinnabar-dark dark:text-cinnabar-light mb-1"
     >
-      Danger Zone
+      Delete data
     </h2>
     <p class="text-xs text-flint-dark dark:text-flint-light mb-5 max-w-2xl">
-      These actions are permanent. They cannot be reversed by an undo or by closing the app without saving. Each action asks you to type a phrase before it runs.
+      This cannot be undone. You will be asked to type a phrase first.
     </p>
 
     <div class="flex flex-col gap-3 max-w-2xl">
@@ -2487,7 +2487,7 @@
         <div class="flex-1 min-w-0">
           <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1">Clear Asset Library</h3>
           <p class="text-xs muted-help leading-relaxed">
-            Removes every asset, every fingerprint, every verification record, and every annotation from the local database. Audit log entries, monitor URLs, API keys, and signing configuration are preserved.
+            Removes every file record, fingerprint, past check and note from this computer. Watched Locations, API keys, signing settings and the activity log are kept.
           </p>
         </div>
         <button
@@ -2550,10 +2550,33 @@
       </h3>
       <div id="clear-library-modal-body" class="text-sm text-flint-dark dark:text-flint-light leading-relaxed mb-4 space-y-2">
         <p>
-          Every asset, fingerprint, verification record, and annotation will be removed from the local database.
+          Every file record, fingerprint, past check and note will be removed from this computer.
         </p>
         <p>
-          The audit log will be preserved so the clear action itself is recorded. Monitor URLs, API keys, and signing configuration are not affected.
+          {#if !backupSuccess}
+            <button
+              type="button"
+              onclick={handleBackupDatabase}
+              disabled={backupBusy || clearLibraryRunning}
+              class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-obsidian dark:hover:text-quartz
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded
+                     {backupBusy || clearLibraryRunning ? 'opacity-50 cursor-not-allowed' : ''}"
+            >
+              {backupBusy ? 'Writing a backup of the current database…' : 'Back up first'}
+            </button>
+          {:else}
+            <span class="text-malachite-dark dark:text-malachite-light">
+              Current database backed up to <span class="font-mono break-all select-all">{backupSuccess.snapshotPath}</span>.
+            </span>
+          {/if}
+          {#if backupError !== null && !backupSuccess}
+            <span class="block mt-1 text-cinnabar-dark dark:text-cinnabar-light" role="alert">
+              Backup failed: {backupError}
+            </span>
+          {/if}
+        </p>
+        <p>
+          The activity log is kept, so this clear is recorded. Watched Locations, API keys and signing settings are not affected.
         </p>
         <p>
           This cannot be undone. Type <span class="font-mono text-text-light dark:text-quartz bg-cinnabar/10 px-1.5 py-0.5 rounded">{CLEAR_LIBRARY_PHRASE}</span> below to confirm.

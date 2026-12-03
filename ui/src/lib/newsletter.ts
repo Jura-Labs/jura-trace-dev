@@ -30,7 +30,7 @@ export const NEWSLETTER_URL = 'https://juralabs.org/newsletter?source=trace-app'
 export const NEWSLETTER_HEADING = 'Hear when a new version is out';
 
 export const NEWSLETTER_BODY =
-  'Jura Trace checks for updates itself. If you would also like an email ' +
+  'In Enhanced mode Jura Trace checks for updates itself. For an email ' +
   'when a release ships, with occasional news from Jura Labs, you can sign ' +
   'up on our website. The app never sees your email address.';
 

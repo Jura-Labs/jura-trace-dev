@@ -31,7 +31,7 @@ test.describe('Page smoke tests', () => {
       const chaptersSection = page.locator('section[aria-label="What you can do"]');
       await expect(chaptersSection).toBeVisible();
 
-      await expect(chaptersSection.getByRole('link', { name: /Sign your work with a C2PA provenance manifest/i })).toBeVisible();
+      await expect(chaptersSection.getByRole('link', { name: /Sign your work with Content Credentials/i })).toBeVisible();
       await expect(chaptersSection.getByRole('link', { name: /Check what you're looking at/i })).toBeVisible();
     });
   });
@@ -102,14 +102,14 @@ test.describe('Page smoke tests', () => {
       await page.goto('/monitor');
       const chronicle = page.locator('#chronicle-heading');
       await expect(chronicle).toBeVisible();
-      await expect(chronicle).toContainText('protected collection');
+      await expect(chronicle).toContainText('Your files');
     });
 
     test('shows Trust Landscape section', async ({ page }) => {
       await page.goto('/monitor');
       const trustHeading = page.locator('#trust-heading');
       await expect(trustHeading).toBeVisible();
-      await expect(trustHeading).toContainText('verified content');
+      await expect(trustHeading).toContainText('Results of your checks');
     });
 
     test('shows Activity Record section', async ({ page }) => {
@@ -152,7 +152,7 @@ test.describe('Page smoke tests', () => {
   test.describe('Help: Signing Modes (/help/bedrock-signing)', () => {
     test('signing modes help page loads', async ({ page }) => {
       await page.goto('/help/bedrock-signing');
-      await expect(page.locator('h1')).toContainText('Local and Conformant Signing');
+      await expect(page.locator('h1')).toContainText('Signing modes');
     });
   });
 });
