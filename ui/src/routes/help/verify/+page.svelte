@@ -557,9 +557,10 @@
         clone regions for copy-move detection, and the feature breakdown for AI detection.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The Signal Agreement panel summarises which detectors agree and which disagree.
-        When multiple independent detectors flag the same concern, the agreement is stronger
-        evidence than any single signal alone.
+        A one-line summary above the cards says whether the checks agree. The full Signal
+        Agreement table, check by check, is in "How was this analysed?" at the bottom of the
+        result. When several independent checks flag the same concern, that is stronger
+        evidence than any one check alone.
       </p>
     </div>
 
@@ -898,8 +899,9 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    Once analysis is complete, you can export the results in two formats. The export buttons
-    appear at the bottom of the results panel.
+    Once analysis is complete, use <strong class="text-text-light dark:text-text-dark">Save evidence</strong>
+    at the bottom of the result. It offers the PDF report (Short or Full), the case files as
+    a ZIP, and a signed record of the result.
   </p>
 
   <!-- ── Analyst Declaration ──────────────────────────────────────── -->

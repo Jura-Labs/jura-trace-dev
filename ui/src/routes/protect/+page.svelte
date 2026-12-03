@@ -1302,15 +1302,7 @@
           </span>
           {#if assets.length > 0 && (signedCount > 0 || cataloguedCount > 0)}
             <span aria-hidden="true">·</span>
-            {#if signedCount > 0}
-              <span>{signedCount} signed</span>
-            {/if}
-            {#if cataloguedCount > 0}
-              {#if signedCount > 0}
-                <span aria-hidden="true">,</span>
-              {/if}
-              <span>{cataloguedCount} not signed</span>
-            {/if}
+            <span>{[signedCount > 0 ? `${signedCount} signed` : '', cataloguedCount > 0 ? `${cataloguedCount} not signed` : ''].filter(Boolean).join(', ')}</span>
           {/if}
         </div>
         {#if displayedAssets.length > 0}
@@ -1706,7 +1698,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          {selectedAssetIds.size > 0 ? 'Add Credentials to Selected' : 'Add Credentials to All'}
+          {selectedAssetIds.size > 0 ? 'Add credentials to selected' : 'Add credentials to all'}
           <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-medium px-1" aria-hidden="true">
             {unsignedAssets.length}
           </span>
@@ -2449,7 +2441,7 @@
                 <!-- Status badge overlay (item 4 dot truth + item 2 fingerprint chip) -->
                 {#if asset.c2paSigned}
                   <span
-                    class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-malachite/90 flex items-center justify-center"
+                    class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-obsidian/80 flex items-center justify-center"
                     title="Signed"
                     aria-label="Content credential signed"
                   >
@@ -2675,7 +2667,7 @@
             <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-flint-light flex-shrink-0" aria-hidden="true">{contentTypeIcon(asset.contentType)}</span>
             <p class="text-sm text-text-light dark:text-quartz truncate flex-1">{asset.fileName}</p>
             {#if asset.c2paSigned}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light flex-shrink-0">Signed</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-quartz flex-shrink-0">Signed</span>
             {/if}
             {#if asset.watermarked}
               <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light flex-shrink-0">Watermarked</span>
@@ -2761,15 +2753,15 @@
             <span
               class="w-2.5 h-2.5 rounded-full flex-shrink-0
                      {asset.c2paSigned
-                       ? 'bg-malachite dark:bg-malachite-light'
+                       ? 'bg-text-light dark:bg-quartz'
                        : asset.fingerprinted
-                         ? 'bg-lapis dark:bg-lapis-light'
-                         : 'bg-amber dark:bg-amber-light'}"
+                         ? 'bg-flint-dark dark:bg-flint-light'
+                         : 'border border-flint-dark dark:border-flint-light'}"
               aria-hidden="true"
             ></span>
 
             {#if asset.c2paSigned}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light leading-tight">Signed</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-quartz leading-tight">Signed</span>
               <span
                 class="text-xs px-1.5 py-0.5 rounded bg-lapis/10 text-lapis-dark dark:text-lapis-light leading-tight"
                 title="Current signing mode"

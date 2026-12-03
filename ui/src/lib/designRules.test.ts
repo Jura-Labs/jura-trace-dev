@@ -34,7 +34,14 @@ function offenders(test: (line: string) => boolean): string[] {
 
 describe('design rules', () => {
   it('uses no text smaller than 12px', () => {
-    expect(offenders((l) => /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/.test(l))).toEqual([]);
+    expect(
+      offenders(
+        (l) =>
+          /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/.test(l) ||
+          /text-\[0?\.(?:[0-6]\d*|7[0-4]\d*)r?em\]/.test(l) ||
+          /font-size:\s*(?:[0-9]|1[01])(?:\.\d+)?px/.test(l)
+      )
+    ).toEqual([]);
   });
 
   it('uses no all-caps labels', () => {

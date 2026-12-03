@@ -26,6 +26,22 @@ On-screen wording reviewed (copy review, W48-17):
 - Dark mode: links, headings and nav items no longer show as links all
   the time.
 
+New layout (design review, W48-17):
+
+- The nav reads Verify, Protect, Monitor, then Help and Settings. The
+  Dashboard is now Home, reached from the wordmark: check a file, see
+  your last five checks and any Watched Locations alerts.
+- The result screen leads with the band name, then shows the score on a
+  0 to 100 bar with the band boundaries marked. A strip under it gives
+  the file's SHA-256, the check mode and the time. Each card lists its
+  checks with their dots, and one Save evidence menu holds the PDF, the
+  case ZIP and the signed record.
+- Settings is in four groups: Analysis; Privacy and network; Data and
+  backups; About. Help opens on three common tasks.
+- The app follows your system's light or dark setting until you choose
+  one. Text is never smaller than 12px, and labels are no longer in
+  capitals.
+
 Start-up fix:
 
 - Jura Trace no longer crashes at start on a database touched by an

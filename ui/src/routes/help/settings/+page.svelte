@@ -10,6 +10,15 @@
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
+<p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-8">
+  Settings has four groups, with links to each at the side:
+  <strong class="text-text-light dark:text-text-dark">Analysis</strong> (service status, analysis preferences, setup wizard),
+  <strong class="text-text-light dark:text-text-dark">Privacy and network</strong> (network access, reverse image search, API keys, signing),
+  <strong class="text-text-light dark:text-text-dark">Data and backups</strong> (database location, backup and restore, delete data) and
+  <strong class="text-text-light dark:text-text-dark">About</strong> (version and updates, newsletter and support).
+  The sections below explain each setting.
+</p>
+
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
   <p class="text-xs section-label mb-3">
@@ -311,7 +320,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    The About section displays the installed application version and licensing information.
+    Version and updates, in the About group, shows the installed version and the licence.
   </p>
 
   <dl class="space-y-4">

@@ -342,7 +342,7 @@
   </div>
 
 {:else}
-<div class="space-y-0">
+<div>
 
   <!-- ── Page header (DES-039) ──────────────────────────────────
     Copy reset 2026-04-28 after pilot UX review: name the boundary first
@@ -353,13 +353,13 @@
     title="Monitor"
     description="What this machine knows about your content: what you have done in Jura Trace on this computer, and the image addresses you watch."
   />
-  <p class="-mt-5 mb-8 text-sm muted-help max-w-prose leading-relaxed">
+  <p class="-mt-5 mb-10 text-sm muted-help max-w-prose leading-relaxed">
     It does not search the web or detect whether your content has been reused without your knowledge.
     Everything here is stored on this computer. Watched Locations connects to the addresses you add.
   </p>
 
   <!-- ── Earth line: header to sections ────────────────────────── -->
-  <div class="earth-line mt-6" aria-hidden="true"></div>
+  <div class="earth-line" aria-hidden="true"></div>
 
   <!-- ── Activity Record ───────────────────────────────────────── -->
   <section

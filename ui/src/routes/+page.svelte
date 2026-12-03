@@ -5,13 +5,11 @@
   import { onMount } from 'svelte';
   import { getStats, checkSidecarHealth, getVerificationHistory } from '$lib/api';
   import type { AppStats, SidecarHealth, VerificationSummary } from '$lib/types';
-  import { getTrustLevel, trustLevelLabel } from '$lib/types';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
   import { monitorAlertCounts, totalAlertCount, navBadgeLabel } from '$lib/watchedLocations';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Card from '$lib/components/ui/Card.svelte';
-  import Badge from '$lib/components/ui/Badge.svelte';
   import {
     NEWSLETTER_HEADING,
     NEWSLETTER_BODY,
@@ -67,17 +65,10 @@
     return parts.length > 0 ? `${parts.join(', ')}.` : null;
   });
 
-  type BadgeTone = 'neutral' | 'clear' | 'review' | 'concern';
-
-  // History rows carry the stored score, not the verdict, so the band
-  // comes from the score through the same label function as the result.
-  function bandFor(check: VerificationSummary): { label: string; tone: BadgeTone } {
-    const label = trustLevelLabel({ verdict: null, overallTrust: check.overallTrust });
-    const level = getTrustLevel(check.overallTrust);
-    const tone: BadgeTone = level === 'high' ? 'clear' : level === 'medium' ? 'review' : 'concern';
-    return { label, tone };
-  }
-
+  // History rows store the score but not the verdict band, and the band
+  // can differ from the score (score caps, Inconclusive). So no band or
+  // band colour here, only the neutral score, until the band is stored
+  // (needs Paul, W48-17 question 13). Same rule as batch rows (VER-021).
   function describeCheck(check: VerificationSummary): string {
     const sub = (check.contentType.split('/')[1] ?? '').toLowerCase();
     const format =
@@ -170,7 +161,6 @@
       <Card padded={false}>
         <ul class="divide-y divide-border-light dark:divide-border-dark">
           {#each recentChecks as check (check.verificationId)}
-            {@const band = bandFor(check)}
             <li class="flex items-center justify-between gap-4 px-5 py-3">
               <div class="min-w-0">
                 <p class="text-sm text-text-light dark:text-quartz truncate">{describeCheck(check)}</p>
@@ -178,7 +168,7 @@
                   <time datetime={check.createdAt}>{formatWhen(check.createdAt)}</time>
                 </p>
               </div>
-              <Badge tone={band.tone}>{band.label}</Badge>
+              <span class="flex-shrink-0 text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">Score {Math.round(check.overallTrust * 100)}</span>
             </li>
           {/each}
         </ul>

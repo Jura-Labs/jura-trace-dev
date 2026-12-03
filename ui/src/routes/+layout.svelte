@@ -446,7 +446,7 @@
         aria-current={currentPath === '/' ? 'page' : undefined}
       >
         <LogoMark size={64} />
-        <span class="brand-name text-[21px] text-text-light dark:text-text-dark">Jura Trace</span>
+        <span class="brand-name whitespace-nowrap text-lg sm:text-[21px] text-text-light dark:text-text-dark">Jura Trace</span>
       </a>
 
       <!-- Desktop nav -->
