@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Start-up fix:
+
+- Jura Trace no longer crashes at start on a database touched by an
+  rc.25-era test build. That build used schema version 8 for a different
+  table, so the watermark register was never created and start-up
+  stopped. The register is now created whenever it is missing.
+
 Current C2PA trust lists:
 
 - The C2PA trust lists are refreshed (fetched 1 December 2026, were
@@ -106,6 +113,31 @@ Results say what they rest on:
   result in the Uncertain band could say "Low Trust" above a "Review"
   badge.
 
+Reverse image search (B3):
+
+- Verify can search the web for other copies of an image, using Google
+  Cloud Vision. You bring your own API key, saved in Settings. It is kept
+  in your operating system's key store (Keychain, Credential Manager or
+  Secret Service), never in the database or the log, and never shown
+  again. Jura Trace ships no key. On Linux without a Secret Service, a key
+  cannot be saved, and Settings says why.
+- It runs in Enhanced network mode only. Each search asks first, and only
+  then sends that one image to `vision.googleapis.com` under your Google
+  account. Google's terms apply and Google may charge you.
+- Results list the pages where Google found the image or similar ones,
+  grouped as full, partial and similar matches, as text links. They show
+  where else the image appears. They do not show whether it is authentic.
+  No images from the results are loaded.
+- Limits: JPEG, PNG, GIF, WebP, BMP, TIFF and ICO, up to 7 MB, 50 searches
+  a day and a 2 second pause between searches. HEIC and AVIF files cannot
+  be searched.
+- Each search is written to the audit log by the image's SHA-256, with no
+  file path, before the image is sent. If no connection to Google could be
+  made, the search is not counted and a second entry says it was not sent.
+  Saving and removing the key are logged too, without the key.
+- Database schema v10 adds a daily search count.
+- Not in the REST API or the `jura` command line in this release.
+
 AI-made receipts and documents:
 
 - The EXIF Software and XMP CreatorTool checks now also recognise OpenAI,
@@ -181,6 +213,12 @@ The help matches the code:
   Verification Record, trust lists and revocation.
 - A test reads the scoring constants from the code and fails when the
   Methodology page quotes different numbers.
+- What This Does Not Prove, on the How Analysis Works page, now says Jura
+  Trace does not say whether text was written by AI, and why: methods that
+  run privately on your own computer wrongly flag human writing far too
+  often or miss most text from current AI systems, worst for short,
+  translated and non-English text. Format Support points to it. For a
+  PDF, the Content Credentials are the text evidence Trace reads.
 
 Invisible watermarks:
 

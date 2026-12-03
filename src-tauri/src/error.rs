@@ -51,6 +51,63 @@ pub enum AppError {
     /// An unexpected internal error with no better category.
     #[error("An internal error occurred")]
     Internal(String),
+
+    /// Reverse image search (B3) refused or failed. The frontend writes all
+    /// of its copy from `kind`; `message` is detail for the process log and
+    /// never crosses the IPC boundary. It must never contain the API key.
+    #[error("{}", .kind.summary())]
+    Ris {
+        kind: RisErrorKind,
+        message: String,
+        retry_after_seconds: Option<u64>,
+    },
+}
+
+/// Why a reverse image search did not run or did not finish. Serialised in
+/// snake_case as the `kind` field of a `Ris` error; part of the IPC contract
+/// in docs/release/b3-ris-plan-2026-12.md, so renaming one breaks the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RisErrorKind {
+    NotEnhanced,
+    ConsentRequired,
+    NoKey,
+    KeystoreUnavailable,
+    InvalidKeyFormat,
+    Cooldown,
+    DailyCapReached,
+    ImageTooLarge,
+    UnsupportedFormat,
+    FileChanged,
+    KeyRejected,
+    NotAuthorised,
+    ProviderQuota,
+    Network,
+    ProviderError,
+}
+
+impl RisErrorKind {
+    /// A short, generic sentence for logs and the `message` field. It names
+    /// the kind only and carries no detail.
+    pub fn summary(self) -> &'static str {
+        match self {
+            Self::NotEnhanced => "Reverse image search needs Enhanced network mode",
+            Self::ConsentRequired => "Reverse image search needs your confirmation",
+            Self::NoKey => "No reverse image search key is saved",
+            Self::KeystoreUnavailable => "The system key store is not available",
+            Self::InvalidKeyFormat => "That does not look like an API key",
+            Self::Cooldown => "Wait a moment before searching again",
+            Self::DailyCapReached => "The daily search limit is reached",
+            Self::ImageTooLarge => "The image is too large to search",
+            Self::UnsupportedFormat => "This image format cannot be searched",
+            Self::FileChanged => "The file changed after it was checked",
+            Self::KeyRejected => "The search provider rejected the API key",
+            Self::NotAuthorised => "The API key is not authorised for this search",
+            Self::ProviderQuota => "The search provider's quota is used up",
+            Self::Network => "The search provider could not be reached",
+            Self::ProviderError => "The search provider returned an error",
+        }
+    }
 }
 
 impl AppError {
@@ -71,6 +128,9 @@ impl AppError {
             AppError::Validation(detail) => log::warn!("Validation error: {detail}"),
             AppError::C2pa(detail) => log::error!("C2PA error: {detail}"),
             AppError::Internal(detail) => log::error!("Internal error: {detail}"),
+            AppError::Ris { kind, message, .. } => {
+                log::warn!("Reverse image search error ({kind:?}): {message}")
+            }
         }
         self
     }
@@ -99,7 +159,24 @@ impl serde::Serialize for AppError {
             AppError::Validation(_) => "Validation",
             AppError::C2pa(_) => "C2pa",
             AppError::Internal(_) => "Internal",
+            AppError::Ris { .. } => "Ris",
         };
+        if let AppError::Ris {
+            kind,
+            retry_after_seconds,
+            ..
+        } = self
+        {
+            let len = 3 + usize::from(retry_after_seconds.is_some());
+            let mut map = serializer.serialize_map(Some(len))?;
+            map.serialize_entry("code", code)?;
+            map.serialize_entry("kind", kind)?;
+            map.serialize_entry("message", &self.to_string())?;
+            if let Some(secs) = retry_after_seconds {
+                map.serialize_entry("retryAfterSeconds", secs)?;
+            }
+            return map.end();
+        }
         let mut map = serializer.serialize_map(Some(2))?;
         map.serialize_entry("code", code)?;
         map.serialize_entry("message", &self.to_string())?;
@@ -190,6 +267,14 @@ mod tests {
             (AppError::Validation("v".into()), "Validation"),
             (AppError::C2pa("c".into()), "C2pa"),
             (AppError::Internal("i".into()), "Internal"),
+            (
+                AppError::Ris {
+                    kind: RisErrorKind::NoKey,
+                    message: "r".into(),
+                    retry_after_seconds: None,
+                },
+                "Ris",
+            ),
         ];
         for (err, expected_code) in cases {
             let json = serde_json::to_string(&err).expect("should serialize");
@@ -199,6 +284,55 @@ mod tests {
                 "wrong code for {expected_code}"
             );
             assert!(parsed["message"].is_string(), "message should be a string");
+        }
+    }
+
+    #[test]
+    fn ris_error_serialises_kind_and_hides_detail() {
+        let err = AppError::Ris {
+            kind: RisErrorKind::Cooldown,
+            message: "secret detail AIzaFAKE".into(),
+            retry_after_seconds: Some(2),
+        };
+        let v = serde_json::to_value(&err).unwrap();
+        assert_eq!(v["code"], "Ris");
+        assert_eq!(v["kind"], "cooldown");
+        assert_eq!(v["retryAfterSeconds"], 2);
+        assert!(v["message"].is_string());
+        assert!(!v.to_string().contains("secret detail"));
+        assert_eq!(v.as_object().unwrap().len(), 4);
+
+        let err = AppError::Ris {
+            kind: RisErrorKind::KeyRejected,
+            message: String::new(),
+            retry_after_seconds: None,
+        };
+        let v = serde_json::to_value(&err).unwrap();
+        assert_eq!(v["kind"], "key_rejected");
+        assert!(v.get("retryAfterSeconds").is_none());
+    }
+
+    #[test]
+    fn ris_error_kinds_serialise_to_contract_names() {
+        let all = [
+            (RisErrorKind::NotEnhanced, "not_enhanced"),
+            (RisErrorKind::ConsentRequired, "consent_required"),
+            (RisErrorKind::NoKey, "no_key"),
+            (RisErrorKind::KeystoreUnavailable, "keystore_unavailable"),
+            (RisErrorKind::InvalidKeyFormat, "invalid_key_format"),
+            (RisErrorKind::Cooldown, "cooldown"),
+            (RisErrorKind::DailyCapReached, "daily_cap_reached"),
+            (RisErrorKind::ImageTooLarge, "image_too_large"),
+            (RisErrorKind::UnsupportedFormat, "unsupported_format"),
+            (RisErrorKind::FileChanged, "file_changed"),
+            (RisErrorKind::KeyRejected, "key_rejected"),
+            (RisErrorKind::NotAuthorised, "not_authorised"),
+            (RisErrorKind::ProviderQuota, "provider_quota"),
+            (RisErrorKind::Network, "network"),
+            (RisErrorKind::ProviderError, "provider_error"),
+        ];
+        for (kind, name) in all {
+            assert_eq!(serde_json::to_value(kind).unwrap(), name);
         }
     }
 

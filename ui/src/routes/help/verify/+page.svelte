@@ -685,17 +685,31 @@
         Reverse image search
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-        The results panel includes links to external reverse image search services. These
-        can help you find earlier versions of an image, identify its origin, or find other
-        contexts in which it has been published.
+        Reverse image search looks for other pages on the web that show the image you are
+        checking. It can help you find earlier copies, where the image first appeared, or
+        other places it has been published. It uses Google Cloud Vision with your own API key,
+        which you add in Settings, Reverse image search.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        It works only in Enhanced network mode, and only for an image file on your computer:
+        not for a URL check or the practice images. Choose <strong>Search with Google</strong>
+        under the results. Jura Trace asks you before every search, and sends nothing until
+        you choose <strong>Send to Google and search</strong>. Google accepts images up to
+        7 MB, and Jura Trace allows 50 searches a day.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        The results list the pages Google found, grouped as the same image, part of it, or
+        similar images. Each shows the site, the page title and its address as text. Nothing
+        from those pages is loaded in Jura Trace; a page opens in your browser only when you
+        choose it. The results show where else an image appears. They do not show whether it
+        is authentic or who made it, and they do not change the trust score.
       </p>
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           <strong class="text-text-light dark:text-text-dark">Privacy note:</strong>
-          Using reverse image search requires uploading or sharing the image with an external
-          service. If the content is sensitive, unpublished, or subject to confidentiality,
-          do not use these links. The links are provided for convenience; Jura Trace does
-          not send any data to these services on your behalf.
+          A search sends the image to Google, under your Google account, and Google's terms
+          apply. Jura Labs does not see it. If the image is confidential, unpublished, or could
+          put someone at risk, do not search with it.
         </p>
       </div>
     </div>

@@ -10,6 +10,7 @@
   import { WATCHED_LOCATIONS_SETTINGS } from '$lib/watchedLocations';
   import { checkForUpdate as runCheckForUpdate, type UpdateStatus } from '$lib/updater';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
+  import RisKeySettings from '$lib/components/RisKeySettings.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
   import { DONATE_URL, DONATE_BODY_SETTINGS, DONATE_BUTTON_LABEL } from '$lib/donate';
   import {
@@ -2282,6 +2283,11 @@
   </section>
   {/if}
 
+  <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
+       Shown to every tier; the key is entered in either network mode, and
+       searching itself needs Enhanced mode (the section below). -->
+  <RisKeySettings {networkMode} />
+
   <!-- Network Access -->
   <section
     id="network-access"
@@ -2290,7 +2296,7 @@
   >
     <h2 id="network-access-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-1">Network Access</h2>
     <p class="text-xs muted-help mb-5">
-      Controls the optional outbound connections Jura Trace makes on its own. Standard mode turns off the automatic update check, the weather lookup and the scheduled checks of Watched Locations. Enhanced mode allows them. In either mode, checking for updates by hand, verifying a URL and Check now in Watched Locations still connect out, and in Standard mode signing requests a trusted timestamp only if you choose it below; see Help, Compliance for the full list.
+      Controls the optional outbound connections Jura Trace makes on its own. Standard mode turns off the automatic update check, the weather lookup, the scheduled checks of Watched Locations and reverse image search. Enhanced mode allows them. In either mode, checking for updates by hand, verifying a URL and Check now in Watched Locations still connect out, and in Standard mode signing requests a trusted timestamp only if you choose it below; see Help, Compliance for the full list.
     </p>
 
     <!-- Mode cards -->
@@ -2361,7 +2367,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          Enables optional online features such as historical weather lookup for GPS-tagged images and the scheduled checks of Watched Locations. It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and certificate revocation status is not checked in either.
+          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, and reverse image search with your own Google key (only after you confirm each search). It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and certificate revocation status is not checked in either.
         </p>
 
         {#if networkMode !== 'enhanced'}

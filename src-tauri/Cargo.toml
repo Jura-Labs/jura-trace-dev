@@ -48,8 +48,9 @@ required-features = ["api"]
 # it beside the app and sign it with the app (v1.2.0 stage 5). cli/ stays a
 # crate of its own for development and its tests (`cargo test` there); this
 # target compiles the same source with this crate's dependency versions and
-# reports the app's version. Its two extra dependencies are optional and
-# behind `cli`, so a default build does not pull them in.
+# reports the app's version. Its extra dependency, clap, is optional and
+# behind `cli`, so a default build does not pull it in. keyring is a normal
+# dependency since B3, which keeps the reverse image search key in it.
 [[bin]]
 name = "jura"
 path = "../cli/src/main.rs"
@@ -125,7 +126,9 @@ reqwest = { version = "0.12", features = ["blocking", "multipart", "json"] }
 # For the `jura` binary only (feature `cli`), at the versions cli/Cargo.toml
 # names.
 clap = { version = "4.6", features = ["derive"], optional = true }
-keyring = { version = "4.2", optional = true }
+# The OS key store: the `jura` CLI's API key, and the bring-your-own
+# Google Cloud Vision key for reverse image search in the app (B3).
+keyring = "4.2"
 url = "2"
 
 # Temp files for URL verification
@@ -166,7 +169,7 @@ api = ["axum", "tower", "tower-http", "utoipa", "utoipa-swagger-ui", "dashmap", 
 # The `gen-detectors` build tool. See its [[bin]] entry.
 codegen = []
 # The `jura` binary. See its [[bin]] entry.
-cli = ["dep:clap", "dep:keyring"]
+cli = ["dep:clap"]
 # The REST watermark embed route, which answers 503. Off by default, so the
 # route and its OpenAPI entry are compiled out rather than advertised. Marks
 # are read through POST /api/v1/verify (watermarkCheck).

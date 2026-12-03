@@ -16,8 +16,79 @@
  * Use `parseAppError` in api.ts to handle both forms.
  */
 export interface AppErrorResponse {
-  code: 'Database' | 'FileSystem' | 'Sidecar' | 'Validation' | 'C2pa' | 'Internal';
+  code: 'Database' | 'FileSystem' | 'Sidecar' | 'Validation' | 'C2pa' | 'Internal' | 'Ris';
   message: string;
+  /** Reverse image search only (`code: 'Ris'`): what went wrong. The UI
+   *  writes its copy from this; `message` is for logs. */
+  kind?: RisErrorKind;
+  /** Reverse image search only, with `kind: 'cooldown'`. */
+  retryAfterSeconds?: number;
+}
+
+// ── Reverse image search (B3, v1.3.0) ──────────────────────────────
+// Bring your own Google Cloud Vision key, Enhanced mode only, confirmed
+// before every search. See docs/release/b3-ris-plan-2026-12.md.
+
+export type RisErrorKind =
+  | 'not_enhanced'
+  | 'consent_required'
+  | 'no_key'
+  | 'keystore_unavailable'
+  | 'invalid_key_format'
+  | 'cooldown'
+  | 'daily_cap_reached'
+  | 'image_too_large'
+  | 'unsupported_format'
+  | 'file_changed'
+  | 'key_rejected'
+  | 'not_authorised'
+  | 'provider_quota'
+  | 'network'
+  | 'provider_error';
+
+export type RisProvider = 'google_vision';
+
+/** `ris_get_status`, `ris_set_key`, `ris_delete_key`. Never carries the key. */
+export interface RisStatus {
+  enhanced: boolean;
+  keystoreAvailable: boolean;
+  provider: RisProvider;
+  configured: boolean;
+  callsToday: number;
+  dailyCap: number;
+  maxImageBytes: number;
+}
+
+/** `ris_preflight`: reads the file locally and sends nothing. */
+export interface RisPreflight {
+  imageSha256: string;
+  sizeBytes: number;
+  maxImageBytes: number;
+  fileName: string;
+}
+
+export type RisMatchKind = 'full' | 'partial' | 'similar';
+
+export interface RisMatch {
+  domain: string;
+  pageUrl: string;
+  pageTitle: string | null;
+  imageUrl: string | null;
+  matchKind: RisMatchKind;
+}
+
+/** `ris_search`. No numeric score by design. */
+export interface RisSearchResult {
+  provider: RisProvider;
+  imageSha256: string;
+  searchedAt: string;
+  total: number;
+  fullCount: number;
+  partialCount: number;
+  similarCount: number;
+  callsToday: number;
+  dailyCap: number;
+  matches: RisMatch[];
 }
 
 /**

@@ -17,6 +17,11 @@
 //! mode it is sent only if the user said yes when asked, and signing is
 //! refused until they have answered.
 //!
+//! Reverse image search (B3, `ris.rs`) is also asked for by a person, but it
+//! sends the image itself, so it is allowed in Enhanced mode only and needs a
+//! confirmation for every search. It goes to `vision.googleapis.com` under the
+//! user's own Google key.
+//!
 //! Localhost calls (Python sidecar on port 8200, the
 //! local REST API on port 8300) are **not** outbound network traffic and are
 //! therefore always permitted regardless of mode.

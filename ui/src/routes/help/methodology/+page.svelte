@@ -1434,6 +1434,24 @@
         </div>
       </li>
 
+      <li class="flex gap-3 text-sm">
+        <span
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          aria-hidden="true"
+        >&#215;</span>
+        <div>
+          <p class="font-medium text-text-light dark:text-quartz mb-1">Jura Trace does not say whether text was written by AI.</p>
+          <p class="muted-help leading-relaxed">
+            Independent studies up to 2026 show that the methods that can run privately
+            on your own computer wrongly flag human writing far too often, or miss most
+            text from current AI systems. This is worst for short, translated and
+            non-English text. Provenance and source checks are more reliable. For a PDF,
+            Jura Trace reads any Content Credentials, which can show who signed the file
+            and whether they declared AI use.
+          </p>
+        </div>
+      </li>
+
     </ul>
 
   </section>
