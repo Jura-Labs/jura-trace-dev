@@ -284,3 +284,10 @@ models/encoder_Q.onnx
 models/decoder_Q.onnx
 src-tauri/models/encoder_Q.onnx
 src-tauri/models/decoder_Q.onnx
+
+# B2 (v1.3.0) image encoders, fp16 ONNX (178 MB and 41 MB). Distributed via the
+# model-assets-b2-v1 release, hashes in scripts/b2-model-sha256.manifest.
+models/pe-core-b16-224-features-fp16.onnx
+models/commfor-vits16-384-features-fp16.onnx
+src-tauri/models/pe-core-b16-224-features-fp16.onnx
+src-tauri/models/commfor-vits16-384-features-fp16.onnx

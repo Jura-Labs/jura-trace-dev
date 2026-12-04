@@ -729,8 +729,39 @@ jobs:
           mkdir -p src-tauri/models
           cp models/deepfake_classifier.joblib src-tauri/models/ 2>/dev/null || true
           cp models/univfd_probe.joblib src-tauri/models/ 2>/dev/null || true
+          # B2 (v1.3.0): the probe and the content gate are required.
+          cp models/univfd_probe_b2.joblib src-tauri/models/
+          cp models/content_gate.joblib src-tauri/models/
           ls -la src-tauri/models/
         shell: bash
+
+      # ── B2 image encoders (v1.3.0) ────────────────────────────────────────
+      # PE-Core-B16 (Apache-2.0) and Community Forensics ViT-S (MIT), fp16 ONNX,
+      # from the model-assets-b2-v1 release, checked against
+      # scripts/b2-model-sha256.manifest. A missing file or a mismatch fails
+      # the build: without them the probe reports unavailable.
+      - name: Download B2 encoders
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
+          B2_ASSET_TAG: model-assets-b2-v1
+        run: |
+          set -euo pipefail
+          mkdir -p b2-verify/models
+          gh release download "${B2_ASSET_TAG}" \
+            --repo Jura-Labs/jura-trace \
+            --pattern "pe-core-b16-224-features-fp16.onnx" \
+            --pattern "commfor-vits16-384-features-fp16.onnx" \
+            --dir b2-verify/models
+          grep -v '^\s*#' scripts/b2-model-sha256.manifest | grep -v '^\s*$' > /tmp/b2-hashes.txt
+          if command -v sha256sum >/dev/null; then
+            (cd b2-verify && sha256sum -c /tmp/b2-hashes.txt)
+          else
+            (cd b2-verify && shasum -a 256 -c /tmp/b2-hashes.txt)
+          fi
+          cp b2-verify/models/*.onnx src-tauri/models/
+          rm -rf b2-verify
+          ls -lh src-tauri/models/
 
       # ── Download CLIP ONNX models (Windows + Linux only) ───────────────────
       # The CLIP/UnivFD ONNX models (~607 MB total) are too large to commit to

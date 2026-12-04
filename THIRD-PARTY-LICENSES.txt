@@ -181,6 +181,35 @@ NOTICE file are reproduced in the generated appendix.
     Image Detectors that Generalize Across Generative Models" (CVPR 2023). Cited
     in the in-app Model Cards.
 
+  Perception Encoder PE-Core-B16-224, image tower (pe-core-b16-224-features-fp16.onnx)
+    Weights (c) Meta Platforms, Inc., Apache License 2.0.
+    Source: https://huggingface.co/timm/vit_pe_core_base_patch16_224.fb
+    (revision 0f9fb1ee), a timm remap of facebook/PE-Core-B16-224
+    (revision a16450b4). Loaded with timm (Apache-2.0); no perception_models
+    code is used or shipped.
+    Changes by Jura Labs CIC: image tower only, pooled 768-d features,
+    exported to ONNX and converted to fp16. Used as one input to Jura
+    Trace's own AI image probe.
+    Citation: Bolya et al., "Perception Encoder: The best visual embeddings
+    are not at the output of the network", arXiv:2504.13181, 2025.
+
+  Community Forensics ViT-S/16-384 (commfor-vits16-384-features-fp16.onnx)
+    Code and weights: MIT, Copyright (c) 2025 Jeongsoo Park.
+    Source: https://huggingface.co/OwensLab/commfor-model-384 (revision
+    6076002bf0); https://github.com/JeongsooP/Community-Forensics.
+    Fine-tuned from timm vit_small_patch16_384.augreg_in21k_ft_in1k
+    (Google, Apache License 2.0).
+    Changes by Jura Labs CIC: classification head removed, 384-d features,
+    exported to ONNX and converted to fp16. Used as one input to Jura
+    Trace's own AI image probe, not as a detector on its own; its authors
+    caution that the stand-alone classifiers are not reliable enough to be
+    used directly in the wild.
+    Training data (not redistributed): the Community Forensics dataset
+    (CC BY 4.0), whose real images include LAION, ImageNet, CelebA and FFHQ,
+    some of them under non-commercial terms.
+    Citation: Park and Owens, "Community Forensics: Using Thousands of
+    Generators to Train Fake Image Detectors", CVPR 2025, pp. 8245-8257.
+
   Adobe TrustMark: variant Q weights (encoder_Q.onnx, decoder_Q.onnx)
     https://github.com/adobe/trustmark
     Used for the invisible watermark. MIT licence: the README of the
