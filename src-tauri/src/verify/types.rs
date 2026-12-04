@@ -67,7 +67,8 @@ pub struct ModelHashes {
     /// when the model is not loaded.
     pub deepfake_classifier: Option<String>,
     /// SHA-256 hex digest of the UnivFD CLIP-LogReg probe joblib
-    /// (`models/univfd_probe.joblib`), or `None` when the optional CLIP
+    /// (`models/univfd_probe_b2.joblib` when present, else
+    /// `models/univfd_probe.joblib`), or `None` when the optional CLIP
     /// detector is not installed.
     pub univfd_probe: Option<String>,
 }
@@ -93,7 +94,8 @@ pub struct MethodologyRecord {
     pub sidecar_version: Option<String>,
     /// SHA-256 hex digest of the GBM classifier model file, if present.
     pub classifier_model_hash: Option<String>,
-    /// SHA-256 hex digest of the UnivFD CLIP probe (`models/univfd_probe.joblib`),
+    /// SHA-256 hex digest of the UnivFD CLIP probe (`models/univfd_probe_b2.joblib` when present, else
+    /// `models/univfd_probe.joblib`),
     /// if present. Added in JTV-181 (v1.0 CLI groundwork) so downstream
     /// reproducibility tooling — including the v1.0.1 `jura` CLI — can pin
     /// the exact CLIP ensemble used to produce a verification result.

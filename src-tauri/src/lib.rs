@@ -4628,17 +4628,19 @@ pub fn run() {
             // resolution pattern as the GBM classifier so packaged .app builds
             // (resource_dir) and `make dev` runs (./models/) both work.
             // `None` when the optional CLIP probe is not installed.
+            // The B2 probe file, when present, is the one the engine uses.
             let univfd_probe_hash = {
-                let model_name = "univfd_probe.joblib";
                 let app_dir = app.path().resource_dir().ok();
                 let candidates: Vec<PathBuf> = [
-                    app_dir.as_ref().map(|d| d.join("models").join(model_name)),
-                    Some(PathBuf::from("models").join(model_name)),
+                    app_dir.as_ref().map(|d| d.join("models")),
+                    Some(PathBuf::from("models")),
                 ]
                 .into_iter()
                 .flatten()
                 .collect();
-                candidates.iter().find_map(|p| compute_file_sha256(p))
+                candidates
+                    .iter()
+                    .find_map(|d| verify::pipeline::active_probe_sha256(d))
             };
             if let Some(ref h) = univfd_probe_hash {
                 log::info!("UnivFD probe hash: {}", &h[..16]);

@@ -15,6 +15,13 @@ Start-up fix:
   table, so the watermark register was never created and start-up
   stopped. The register is now created whenever it is missing.
 
+The probe's hash in results:
+
+- `provenance.modelHashes.univfdProbe` now gives the SHA-256 of the AI
+  image probe that produced the score: `univfd_probe_b2.joblib` when it is
+  installed, otherwise `univfd_probe.joblib`. It had kept naming the older
+  file's hash after the B2 probe was added.
+
 Current C2PA trust lists:
 
 - The C2PA trust lists are refreshed (fetched 1 December 2026, were
