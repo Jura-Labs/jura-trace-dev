@@ -515,7 +515,7 @@ def _probe_auc() -> str:
 _B2_THRESHOLD_BASIS = (
     "B2 probe (v1.3.0): StandardScaler + LogisticRegression on CLIP ViT-B/32, "
     "PE-Core-B16 and Community Forensics ViT-S features, trained on the v10 "
-    "set plus 2026 generators (Qwen-Image-Bench, non-exam prompts). Same "
+    "set plus images from 2026 generators. Same "
     "0.60 / 0.35 boundaries as v10onnx. Evaluation: "
     "docs/calibration/b2-sealed-exam-log.md and the model card."
 )
