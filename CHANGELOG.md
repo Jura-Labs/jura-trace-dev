@@ -8,6 +8,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Better AI image detection (B2):
+
+- A new AI image check replaces the v10onnx probe. It reads each image
+  with three image models instead of one (CLIP, as before, plus Meta's
+  PE-Core and the Community Forensics model) and was trained on the
+  earlier set plus AI images from generators released in 2026. The blend
+  and the thresholds are unchanged: 0.50 probe, 0.30 GBM v4, 0.20
+  heuristic; synthetic above 0.60, authentic below 0.35; bands at 70% and
+  40%. Results name it `b2-probe-clip-pecore-commfor-2026-12`.
+- Measured on the whole app, deep mode, against v1.2.0 on the same images,
+  in one final test on prompts that were never used in training (17
+  generators, 150 images each). The test is not of generators the check
+  has never seen.
+  - AI images rated Low Trust, mean per generator: 94.7% (v1.2.0: 84.7%).
+    Generators at 95% or more: 9 of 17 (1). Lowest: 84% (63%).
+  - Photorealistic AI images after JPEG quality 75 at 1080 px, as on
+    social media: 93.3% (62.2%). Lowest: 76.5% (44%).
+  - No AI image was rated High Trust, in either version.
+  - On an outside test set (DeepShield), before and after sharing on
+    Facebook, Telegram and X: AI images at Low Trust 97.5% (86%), real
+    photos at Low Trust 0 of 240 (2).
+  - Real photographs at JPEG quality 75 rated Low Trust: phone 0 of 20 and
+    social media 0 of 22 (unchanged), stock 4 of 23 (5), scans 3 of 20 (14).
+    Stock photos remain the real images most likely to be flagged.
+- A small learned check now spots scans and screenshots that the existing
+  rules called photographs. It runs only on an image with no camera
+  metadata, and only when the rules said photograph. When it fires, the AI
+  checks are set aside for that image, as they already were for
+  screenshots, and the result says why. Its cost: about 1 in 75 AI images
+  in the final test was routed this way and ended Uncertain.
+- **Cost, accepted for this release:** the two new image models add about
+  210 MB to every installer (v1.3.0 installers are about 270 to 280 MB
+  larger than v1.2.0 in all, with the watermark models and practice
+  images), and about 0.1 s per image on an Apple M4, 0.25 s on a 4-core
+  x86 Linux machine and 0.33 s on a 4-core Windows machine. Older
+  computers will be slower.
+- The models ship with the app and run on your computer; no image is sent
+  anywhere. If either new model file is missing or fails its checksum, the
+  AI check reports itself unavailable rather than falling back to the old
+  probe.
+- Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
+  Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
+  `THIRD-PARTY-LICENSES.txt`.
+
 Start-up fix:
 
 - Jura Trace no longer crashes at start on a database touched by an
