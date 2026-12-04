@@ -362,6 +362,18 @@ mkdir -p src-tauri/models
 cp models/deepfake_classifier.joblib src-tauri/models/ 2>/dev/null || warn "deepfake_classifier.joblib not found in models/ — verify external USB mount."
 cp models/univfd_probe.joblib src-tauri/models/ 2>/dev/null || warn "univfd_probe.joblib not found in models/ — verify external USB mount."
 
+# B2 (v1.3.0): the AI image probe on CLIP, PE-Core and Community Forensics
+# features, and the learned scan and screenshot gate. All four files must be
+# present: without them the sidecar quietly uses the v10onnx probe, which is
+# not what v1.3.0 was tested as. Encoders: model-assets-b2-v1 release.
+for f in univfd_probe_b2.joblib content_gate.joblib pe-core-b16-224-features-fp16.onnx commfor-vits16-384-features-fp16.onnx; do
+  [[ -f "models/$f" ]] || die "models/$f missing. The B2 probe ships in v1.3.0; fetch the encoders from the model-assets-b2-v1 release (scripts/b2-model-sha256.manifest)."
+done
+(cd models && shasum -a 256 -c <(grep -v '^\s*#' ../scripts/b2-model-sha256.manifest | grep -v '^\s*$' | sed 's#models/##')) >/dev/null \
+  || die "B2 encoder files in models/ do not match scripts/b2-model-sha256.manifest."
+cp models/univfd_probe_b2.joblib models/content_gate.joblib \
+   models/pe-core-b16-224-features-fp16.onnx models/commfor-vits16-384-features-fp16.onnx src-tauri/models/
+
 # CLIP (B4, BL-SIZE-001): the vision encoder and the precomputed prompt
 # embeddings ship; the text encoder (243 MiB) does not. First prove, with
 # the onnxruntime the sidecar was just frozen from, that encoding the

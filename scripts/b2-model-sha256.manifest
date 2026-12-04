@@ -1,0 +1,10 @@
+# B2 (v1.3.0) image encoder SHA-256 manifest
+# Exported 4 Dec 2026 (experiments/e2e-2026-12-04/scripts/export_onnx.py), fp16,
+# Cast nodes kept in fp32. Not committed (gitignored, too large); uploaded once
+# to the GitHub Release model-assets-b2-v1 on Jura-Labs/jura-trace.
+# The same hashes are pinned in sidecar/app/services/clip_detector.py
+# (_B2_ENCODERS); a mismatch there makes the probe report unavailable.
+#   PE-Core-B16-224 image tower: Apache-2.0, timm/vit_pe_core_base_patch16_224.fb @ 0f9fb1ee
+#   Community Forensics ViT-S/16-384: MIT, OwensLab/commfor-model-384 @ 6076002bf0
+88dde9e596b23f3f2c35fdd6985633f34dc46f375a94d147ed4e214f8a78e842  models/pe-core-b16-224-features-fp16.onnx
+76516292e78db9c4533acf7578ac2cc2460f5efe7f7d343da81aa793b559d75d  models/commfor-vits16-384-features-fp16.onnx
