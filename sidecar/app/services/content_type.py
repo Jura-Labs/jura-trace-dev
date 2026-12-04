@@ -305,8 +305,86 @@ def _saturation_variance(arr: np.ndarray) -> float:
     return float(np.var(hsv[:, :, 1]))
 
 
+# ── Learned scan and screenshot check (v1.3.0, BL-DET-001 step 1) ─────────
+# A 3-class LogisticRegression (0 photo-like, 1 screenshot, 2 scan) on the
+# CLIP ViT-B/32 embedding the AI check already computes. It only runs when the
+# heuristics above say "photograph" and the file has no camera EXIF, and only
+# when its model file is in the models dir. Routes when P(not photo) >= the
+# threshold below, set so at most 1% of photo-like validation images move.
+# Measured (dev sets): scans routed 85%, screenshots 65 to 85%, phone, social
+# and stock photos 0%, 2026 AI images 0 to 0.8% per generator.
+_GATE_FILE = "content_gate.joblib"
+_GATE_SHA256 = "b9d26881a69fa6ef6dd8dc96fbabb669c5db2acfe7b1c952709a7345fe140989"
+_GATE_THRESHOLD = 0.35759364345858136
+_gate_state: dict | None = None
+
+
+def _load_gate() -> dict:
+    global _gate_state
+    if _gate_state is not None:
+        return _gate_state
+    _gate_state = {}
+    try:
+        import hashlib
+        import os
+
+        import joblib
+
+        from app.services.clip_detector import _models_dir
+
+        path = os.path.join(_models_dir(), _GATE_FILE)
+        if os.path.exists(path):
+            with open(path, "rb") as fh:
+                digest = hashlib.sha256(fh.read()).hexdigest()
+            if digest == _GATE_SHA256:
+                _gate_state = {"model": joblib.load(path)}
+    except Exception:
+        _gate_state = {}
+    return _gate_state
+
+
+def _learned_gate(image_bytes: bytes) -> tuple[str, float] | None:
+    """Return ("screenshot" | "document", p_not_photo) when the gate routes."""
+    gate = _load_gate()
+    if not gate:
+        return None
+    try:
+        from app.services import clip_detector
+
+        if not clip_detector._ensure_model():
+            return None
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        emb = clip_detector._encode_image(img).astype(np.float64).reshape(1, -1)
+        p = gate["model"].predict_proba(emb)[0]
+    except Exception:
+        return None
+    p_not_photo = 1.0 - float(p[0])
+    if p_not_photo < _GATE_THRESHOLD:
+        return None
+    return ("screenshot" if p[1] >= p[2] else "document"), p_not_photo
+
+
 # ── Main classification ────────────────────────────────────────────────────
 def classify_content(image_bytes: bytes) -> ContentTypeResult:
+    """Heuristic classification, then the learned scan and screenshot check."""
+    result = _classify_heuristic(image_bytes)
+    if result.category != "photograph" or result.signals.get("has_camera_exif"):
+        return result
+    routed = _learned_gate(image_bytes)
+    if routed is None:
+        return result
+    category, p_not_photo = routed
+    label = "a scanned document" if category == "document" else "a screenshot"
+    return ContentTypeResult(
+        category=category,  # type: ignore[arg-type]
+        confidence=round(p_not_photo, 3),
+        ai_detection_suitable=False,
+        signals={**result.signals, "learned_gate_p_not_photo": round(p_not_photo, 3)},
+        reasoning=f"{category}: learned content check says this looks like {label}",
+    )
+
+
+def _classify_heuristic(image_bytes: bytes) -> ContentTypeResult:
     """Classify an image's content type via fast heuristics.
 
     See module docstring for design intent and signal catalogue.

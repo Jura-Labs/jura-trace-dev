@@ -70,6 +70,25 @@ _UNIVFD_PROBE_SHA256 = (
     "0534a9e80e352a5bd8af5fc447d03e37be2e1aa68a05d81f05736d6ef8956a86"
 )
 
+# B2 candidate probe (v1.3.0, BL-DET-001): StandardScaler + LogisticRegression
+# on [CLIP 512 | PE-Core-B16 768 | Community Forensics ViT-S 384] = 1,664
+# features. Used instead of the v10onnx probe when its file is present in the
+# models dir; it then needs both extra encoders. If the file is present but an
+# encoder is missing or fails, the probe reports unavailable (never a silent
+# fall back to the v10onnx probe, whose thresholds mean something else).
+# Encoders are fp16 ONNX exports (inputs and outputs fp32); parity with the
+# training features: cosine >= 0.9998, probe score within 0.005 on 325 images.
+_B2_PROBE_FILE = "univfd_probe_b2.joblib"
+_B2_PROBE_SHA256 = "de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a"
+_B2_ENCODERS = {
+    "pe": ("pe-core-b16-224-features-fp16.onnx",
+           "88dde9e596b23f3f2c35fdd6985633f34dc46f375a94d147ed4e214f8a78e842"),
+    "cf": ("commfor-vits16-384-features-fp16.onnx",
+           "76516292e78db9c4533acf7578ac2cc2460f5efe7f7d343da81aa793b559d75d"),
+}
+_B2_MODEL_VERSION = "b2-probe-clip-pecore-commfor-2026-12"
+_b2_state: Optional[dict] = None  # None = not looked for yet; {} = absent
+
 # Text prompts for zero-shot classification.
 # Prompts 0-1 describe real photographs; 2-4 describe AI/synthetic content.
 _TEXT_PROMPTS = [
@@ -119,9 +138,10 @@ def unload_clip_model() -> dict:
 
     Returns a dict with ``unloaded`` (bool) and ``previously_loaded`` (bool).
     """
-    global _vision_session, _text_session, _text_prompt_cache, _model_load_attempted
+    global _vision_session, _text_session, _text_prompt_cache, _model_load_attempted, _b2_state
 
     previously_loaded = _vision_session is not None
+    _b2_state = None  # the B2 encoders reload with the next request
     _vision_session = None
     _text_session = None
     _text_prompt_cache = None
@@ -137,8 +157,8 @@ def _verdict_thresholds() -> VerdictThresholds:
     return VerdictThresholds(
         synthetic_min=_SYNTHETIC_THRESHOLD,
         authentic_max=_AUTHENTIC_THRESHOLD,
-        model_version=_MODEL_VERSION,
-        threshold_basis=_THRESHOLD_BASIS,
+        model_version=_active_model_version(),
+        threshold_basis=_B2_THRESHOLD_BASIS if _b2_active() else _THRESHOLD_BASIS,
     )
 
 
@@ -394,6 +414,113 @@ def _load_univfd_probe():
     return _univfd_probe
 
 
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _load_b2() -> dict:
+    """Load the B2 candidate probe and its two encoders, once.
+
+    Returns {} when the candidate probe file is absent (the v10onnx probe is
+    used). Returns {"broken": reason} when the file is present but it or an
+    encoder cannot be used: the probe then reports unavailable.
+    """
+    global _b2_state
+    if _b2_state is not None:
+        return _b2_state
+    models_dir = _models_dir()
+    probe_path = os.path.join(models_dir, _B2_PROBE_FILE)
+    if not os.path.exists(probe_path):
+        _b2_state = {}
+        return _b2_state
+    try:
+        import joblib
+        import onnxruntime as ort
+
+        if _sha256_file(probe_path) != _B2_PROBE_SHA256:
+            raise RuntimeError(f"{_B2_PROBE_FILE} failed its SHA-256 check")
+        state = {"probe": joblib.load(probe_path)}
+        for key, (fname, sha) in _B2_ENCODERS.items():
+            path = os.path.join(models_dir, fname)
+            if not os.path.exists(path):
+                raise RuntimeError(f"{fname} missing from {models_dir}")
+            if _sha256_file(path) != sha:
+                raise RuntimeError(f"{fname} failed its SHA-256 check")
+            state[key] = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+        _b2_state = state
+        logger.info("B2 candidate probe loaded (%s)", _B2_MODEL_VERSION)
+    except Exception as exc:
+        logger.error("B2 candidate probe present but unusable: %s", exc)
+        _b2_state = {"broken": str(exc)}
+    return _b2_state
+
+
+_IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(3, 1, 1)
+_IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(3, 1, 1)
+
+
+def _short_side_crop(img: Image.Image, short: int, crop: int, resample) -> np.ndarray:
+    """Resize the shorter side to `short`, centre-crop `crop`, CHW float in [0, 1]."""
+    w, h = img.size
+    if w < h:
+        new_w, new_h = short, int(round(h * short / w))
+    else:
+        new_w, new_h = int(round(w * short / h)), short
+    img = img.resize((new_w, new_h), resample)
+    left = (new_w - crop) // 2
+    top = (new_h - crop) // 2
+    img = img.crop((left, top, left + crop, top + crop))
+    return np.asarray(img, dtype=np.float32).transpose(2, 0, 1) / 255.0
+
+
+def _b2_features(state: dict, image: Image.Image) -> np.ndarray:
+    """[CLIP | PE-Core | Community Forensics] features, as the probe was trained on.
+
+    Preprocessing matches the training extraction exactly: PE-Core bicubic
+    shorter side 224, centre crop, mean/std 0.5; Community Forensics bilinear
+    shorter side 440, centre crop 384, ImageNet mean/std.
+    """
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    clip = _encode_image(image)
+    pe_in = ((_short_side_crop(image, 224, 224, Image.BICUBIC) - 0.5) / 0.5)[None]
+    cf_in = ((_short_side_crop(image, 440, 384, Image.BILINEAR) - _IMAGENET_MEAN) / _IMAGENET_STD)[None]
+    pe = state["pe"].run(None, {state["pe"].get_inputs()[0].name: pe_in.astype(np.float32)})[0][0]
+    cf = state["cf"].run(None, {state["cf"].get_inputs()[0].name: cf_in.astype(np.float32)})[0][0]
+    return np.concatenate([clip, pe, cf]).astype(np.float64).reshape(1, -1)
+
+
+def _b2_active() -> bool:
+    b2 = _load_b2()
+    return bool(b2) and "broken" not in b2
+
+
+def _active_model_version() -> str:
+    return _B2_MODEL_VERSION if _b2_active() else _MODEL_VERSION
+
+
+def _probe_name() -> str:
+    return "The AI image probe (CLIP, PE-Core and Community Forensics features)" if _b2_active() else "CLIP UnivFD probe"
+
+
+def _probe_auc() -> str:
+    # The v10onnx figure only; the B2 probe's figures go in its model card.
+    return "" if _b2_active() else ", AUC 0.9929"
+
+
+_B2_THRESHOLD_BASIS = (
+    "B2 probe (v1.3.0): StandardScaler + LogisticRegression on CLIP ViT-B/32, "
+    "PE-Core-B16 and Community Forensics ViT-S features, trained on the v10 "
+    "set plus 2026 generators (Qwen-Image-Bench, non-exam prompts). Same "
+    "0.60 / 0.35 boundaries as v10onnx. Evaluation: "
+    "docs/calibration/b2-sealed-exam-log.md and the model card."
+)
+
+
 def _encode_image(image: Image.Image) -> np.ndarray:
     """Run an image through the ONNX vision encoder, return l2-normalised 512-d vector."""
     image_input = _preprocess_image(image)
@@ -429,6 +556,16 @@ def _score_univfd_probe(image: Image.Image) -> float | None:
     JTV-143: ONNX-derived embeddings validated bit-identical to the
     PyTorch reference the probe was trained against (cosine 1.000000).
     """
+    b2 = _load_b2()
+    if b2:
+        if "broken" in b2:
+            return None
+        try:
+            return float(b2["probe"].predict_proba(_b2_features(b2, image))[0][1])
+        except Exception:
+            logger.exception("B2 candidate probe scoring failed")
+            return None
+
     probe = _load_univfd_probe()
     if probe is None:
         return None
@@ -564,21 +701,21 @@ def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
     if univfd_available:
         if verdict_level == "synthetic":
             summary = (
-                f"CLIP UnivFD probe classifies this image as likely "
-                f"AI-generated (probe score={score:.2f}, AUC 0.9929). "
+                f"{_probe_name()} classifies this image as likely "
+                f"AI-generated (probe score={score:.2f}{_probe_auc()}). "
                 f"Zero-shot CLIP labels below are auxiliary text-similarity "
                 f"scores and are not arithmetically related to the probe score."
             )
         elif verdict_level == "authentic":
             summary = (
-                f"CLIP UnivFD probe classifies this image as likely a real "
-                f"photograph (probe score={score:.2f}, AUC 0.9929). "
+                f"{_probe_name()} classifies this image as likely a real "
+                f"photograph (probe score={score:.2f}{_probe_auc()}). "
                 f"Zero-shot CLIP labels below are auxiliary text-similarity "
                 f"scores and are not arithmetically related to the probe score."
             )
         else:
             summary = (
-                f"CLIP UnivFD probe classification is inconclusive "
+                f"{_probe_name()} classification is inconclusive "
                 f"(probe score={score:.2f})"
             )
     else:
