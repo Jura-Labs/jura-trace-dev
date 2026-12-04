@@ -1,0 +1,160 @@
+# Model card: B2 AI image probe (CLIP, PE-Core and Community Forensics features)
+
+Documentation version 0.1 (draft), 4 December 2026. Describes the probe
+planned for Jura Trace v1.3.0. It replaces the v10onnx probe described in
+[v10onnx.md](v10onnx.md); the other detection model,
+[GBM v4](gbm-v4.md), is unchanged.
+
+Structured like the v10onnx card, following NIST's public-facing AI
+documentation zero draft (July 2026) and NIST AI 300-1 initial public
+draft, Table 2. It is not an attestation of conformity to that draft.
+
+## 1. Identifying descriptors
+
+| Field | Value | Source |
+|---|---|---|
+| Name | B2 AI image probe | |
+| Version identifier in results | `b2-probe-clip-pecore-commfor-2026-12` | `sidecar/app/services/clip_detector.py` (`_B2_MODEL_VERSION`) |
+| Shipped files | `univfd_probe_b2.joblib` (probe), `pe-core-b16-224-features-fp16.onnx`, `commfor-vits16-384-features-fp16.onnx` (encoders); the CLIP encoder is shared with v10onnx | `models/`; encoders from the `model-assets-b2-v1` release |
+| SHA-256 of the probe | `de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a` | pinned in `clip_detector.py` (`_B2_PROBE_SHA256`) |
+| SHA-256 of the encoders | see `scripts/b2-model-sha256.manifest` | also pinned in `clip_detector.py` (`_B2_ENCODERS`) |
+| Trained | 3 December 2026 | |
+| Developer | Jura Labs CIC | |
+| Point of contact | feedback@juralabs.org | |
+| Lineage | v10onnx (11 May 2026), then B2 (BL-DET-001) | |
+
+## 2. Intended use
+
+Unchanged from v10onnx: one score from 0 to 1 for how closely a still image
+resembles AI-generated images. It is one input to the verification result,
+never a verdict on its own. People read it next to the provenance (C2PA)
+result and the other checks and make the decision themselves.
+
+It is blended exactly as v10onnx was: 0.50 probe, 0.30 GBM v4, 0.20
+heuristic, and the same thresholds (probe synthetic above 0.60, authentic
+below 0.35; trust bands 0.70 and 0.40).
+
+**Learned content gate (new in v1.3.0).** A second small model,
+`content_gate.joblib` (SHA-256
+`b9d26881a69fa6ef6dd8dc96fbabb669c5db2acfe7b1c952709a7345fe140989`), reads
+the same CLIP embedding. When the existing checks call an image a
+photograph and it has no camera EXIF, the gate can route it to "document"
+(scans) or "screenshot". The AI checks are then set aside for that image,
+as they already were for screenshots, and the app says so
+(`sidecar/app/services/content_type.py`).
+
+**Out of scope.** Video, audio, text. Deciding whether a document is
+genuine: a document made with an AI image tool looks the same to this
+check. Images edited by hand rather than generated.
+
+## 3. Usage rights
+
+The probe and gate are Jura Labs CIC's, released under the AGPL-3.0 with
+the app. The two encoders are third-party, used unchanged except for
+conversion (full notices in `THIRD-PARTY-LICENSES.txt`):
+
+| Encoder | Licence | Source |
+|---|---|---|
+| CLIP ViT-B/32 (OpenCLIP, LAION-2B) | MIT | as in v10onnx |
+| PE-Core-B16-224, image tower (Meta) | Apache-2.0 | timm/vit_pe_core_base_patch16_224.fb rev 0f9fb1ee |
+| Community Forensics ViT-S/16-384 (Park and Owens, University of Michigan) | MIT, fine-tuned from an Apache-2.0 timm model | OwensLab/commfor-model-384 rev 6076002bf0 |
+
+Residual risk, stated: the encoders were trained by their authors on
+large image sets that include web-scraped pairs (CLIP, PE-Core) and real
+photographs under non-commercial terms (Community Forensics: LAION,
+ImageNet, CelebA, FFHQ). None of those images ship with Jura Trace.
+
+## 4. Design
+
+Each image is encoded three times and the features joined into one vector
+of 1,664 numbers: CLIP (512, bicubic resize to 224), PE-Core (768, bicubic
+to 224) and Community Forensics (384, bilinear to 440 then a 384 centre
+crop). A StandardScaler and a logistic regression (C = 0.0005) turn the
+vector into the score. The encoders run as fp16 ONNX on onnxruntime, on
+the user's own computer; nothing is sent anywhere.
+
+Precision: fp16 was checked against the training features on 325 images
+(JPEG, PNG, WebP, HEIC, TIFF): cosine similarity at least 0.9998 for every
+encoder, largest probe difference 0.004, no image crossing 0.60. int8 was
+rejected (probe differences up to 0.27).
+
+Cost: about 219 MB more on disk and about 110 ms more per image on an
+Apple M4 (4 threads). Windows and Linux figures: to be added.
+
+Failure behaviour: if the probe file is present but either encoder is
+missing or fails its hash, the probe reports itself unavailable rather
+than falling back to v10onnx.
+
+## 5. Training
+
+Training data: the v10 set, plus AI images from 2026 generators and real
+photographs. The detailed list of sources is held back while permissions
+from some image providers are confirmed; it will be added here. No
+training images are published.
+
+What can be said now:
+
+- The 150 prompts used for the sealed exam (section 6) were never used in
+  training, for any generator.
+- The sealed exam is therefore prompt-held-out. It is **not** a test of
+  generators the probe has never seen.
+- Candidate choice used only development data (a separate 250-prompt
+  holdout and DeepShield), never the sealed exam.
+
+## 6. Evaluation
+
+"Caught" means the app put the AI image at Low Trust (band `untrusted`).
+All figures are for the whole app (probe, GBM, heuristic, content gate),
+deep mode, against v1.2.0 on the same images. App-level figures for
+v1.2.0 are from 2 December 2026.
+
+**Sealed exam, run once on the frozen build (4 December 2026).**
+18 generators, 150 prompts each.
+
+| | v1.2.0 | v1.3.0 (B2) |
+|---|---|---|
+| AI images caught, originals (2,700), mean per generator | 84.6% | 94.7% |
+| Generators at 95% or more | 1 of 18 | 9 of 18 |
+| Lowest generator | 63% | 84.0% |
+| Photorealistic AI images after JPEG quality 75, 1080 px (612), mean | 62.5% | 93.1% |
+| Lowest generator after compression | 44% | 76.5% |
+| AI images rated Trusted | 0 | 0 |
+
+Real photographs at JPEG quality 75 (development images, not sealed):
+phone 0 of 20 and social media 0 of 22 at Low Trust (v1.2.0: 0 and 0);
+stock 4 of 23 (5); scans 3 of 20 (14).
+
+The probe on its own scored higher (96.9% on originals); the blend with
+the other checks costs about 2 to 3 points. The content gate routed 44 of
+the 3,312 sealed AI images (1.4%) to
+"document" or "screenshot", and those ended Uncertain. Both are recorded
+as known costs; neither was tuned after the exam.
+
+**DeepShield (outside data, not used for training).** 60 images per
+platform per class, before and after sharing on Facebook, Telegram and X.
+
+| | v1.2.0 | v1.3.0 |
+|---|---|---|
+| AI images caught (240) | 86% | 97.5% |
+| Real photos at Low Trust (240) | 2 | 0 |
+
+**Golden set (217 images).** 3 results changed, all towards the expected
+result; all 60 AI images still at Low Trust. With the content gate, real
+scans at Low Trust fell from 12 of 20 to 3 of 20.
+
+**Limits of these figures.** Small groups (34 photorealistic images per
+generator after compression) move several points with a few images. The
+2026 images come from one benchmark. Generators released after December
+2026 are not covered. Stock photographs remain the most likely real
+images to be flagged.
+
+## 7. Maintenance and monitoring
+
+Same process as v10onnx. The sealed exam set has now been used for its
+one app-level scoring; the next probe needs a new sealed set.
+
+## 8. Governance
+
+Evaluation protocol: BL-DET-001 (development set, fixed checkpoints, one
+sealed scoring per final candidate, every scoring logged). Release
+decision: Paul Griffiths, director, Jura Labs CIC.
