@@ -81,10 +81,14 @@ _UNIVFD_PROBE_SHA256 = (
 _B2_PROBE_FILE = "univfd_probe_b2.joblib"
 _B2_PROBE_SHA256 = "de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a"
 _B2_ENCODERS = {
-    "pe": ("pe-core-b16-224-features-fp16.onnx",
-           "88dde9e596b23f3f2c35fdd6985633f34dc46f375a94d147ed4e214f8a78e842"),
-    "cf": ("commfor-vits16-384-features-fp16.onnx",
-           "76516292e78db9c4533acf7578ac2cc2460f5efe7f7d343da81aa793b559d75d"),
+    "pe": (
+        "pe-core-b16-224-features-fp16.onnx",
+        "88dde9e596b23f3f2c35fdd6985633f34dc46f375a94d147ed4e214f8a78e842",
+    ),
+    "cf": (
+        "commfor-vits16-384-features-fp16.onnx",
+        "76516292e78db9c4533acf7578ac2cc2460f5efe7f7d343da81aa793b559d75d",
+    ),
 }
 _B2_MODEL_VERSION = "b2-probe-clip-pecore-commfor-2026-12"
 _b2_state: Optional[dict] = None  # None = not looked for yet; {} = absent
@@ -138,7 +142,12 @@ def unload_clip_model() -> dict:
 
     Returns a dict with ``unloaded`` (bool) and ``previously_loaded`` (bool).
     """
-    global _vision_session, _text_session, _text_prompt_cache, _model_load_attempted, _b2_state
+    global \
+        _vision_session, \
+        _text_session, \
+        _text_prompt_cache, \
+        _model_load_attempted, \
+        _b2_state
 
     previously_loaded = _vision_session is not None
     _b2_state = None  # the B2 encoders reload with the next request
@@ -488,9 +497,16 @@ def _b2_features(state: dict, image: Image.Image) -> np.ndarray:
         image = image.convert("RGB")
     clip = _encode_image(image)
     pe_in = ((_short_side_crop(image, 224, 224, Image.BICUBIC) - 0.5) / 0.5)[None]
-    cf_in = ((_short_side_crop(image, 440, 384, Image.BILINEAR) - _IMAGENET_MEAN) / _IMAGENET_STD)[None]
-    pe = state["pe"].run(None, {state["pe"].get_inputs()[0].name: pe_in.astype(np.float32)})[0][0]
-    cf = state["cf"].run(None, {state["cf"].get_inputs()[0].name: cf_in.astype(np.float32)})[0][0]
+    cf_in = (
+        (_short_side_crop(image, 440, 384, Image.BILINEAR) - _IMAGENET_MEAN)
+        / _IMAGENET_STD
+    )[None]
+    pe = state["pe"].run(
+        None, {state["pe"].get_inputs()[0].name: pe_in.astype(np.float32)}
+    )[0][0]
+    cf = state["cf"].run(
+        None, {state["cf"].get_inputs()[0].name: cf_in.astype(np.float32)}
+    )[0][0]
     return np.concatenate([clip, pe, cf]).astype(np.float64).reshape(1, -1)
 
 
@@ -504,7 +520,11 @@ def _active_model_version() -> str:
 
 
 def _probe_name() -> str:
-    return "The AI image probe (CLIP, PE-Core and Community Forensics features)" if _b2_active() else "CLIP UnivFD probe"
+    return (
+        "The AI image probe (CLIP, PE-Core and Community Forensics features)"
+        if _b2_active()
+        else "CLIP UnivFD probe"
+    )
 
 
 def _probe_auc() -> str:

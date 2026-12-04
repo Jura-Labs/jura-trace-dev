@@ -12,7 +12,9 @@ from app.services import clip_detector, content_type
 
 def _png() -> bytes:
     buf = io.BytesIO()
-    Image.fromarray((np.random.default_rng(0).random((64, 64, 3)) * 255).astype("uint8")).save(buf, "PNG")
+    Image.fromarray(
+        (np.random.default_rng(0).random((64, 64, 3)) * 255).astype("uint8")
+    ).save(buf, "PNG")
     return buf.getvalue()
 
 
