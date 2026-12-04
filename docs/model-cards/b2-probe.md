@@ -96,10 +96,12 @@ than falling back to v10onnx.
 
 ## 5. Training
 
-Training data: the v10 set, plus AI images from 2026 generators and real
-photographs. The detailed list of sources is held back while permissions
-from some image providers are confirmed; it will be added here. No
-training images are published.
+Training data: 83,110 images (38,575 real, 44,535 AI). They are the v10
+training split, JPEG quality 75 copies of its real images, and AI images
+from 2026 generators (each as published and as a JPEG quality 75 copy).
+No new real photographs were added. The detailed list of sources is held
+back while permissions from some image providers are confirmed; it will be
+added here. No training images are published.
 
 What can be said now:
 
