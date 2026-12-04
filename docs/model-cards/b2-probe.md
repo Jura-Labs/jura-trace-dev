@@ -78,8 +78,17 @@ Precision: fp16 was checked against the training features on 325 images
 encoder, largest probe difference 0.004, no image crossing 0.60. int8 was
 rejected (probe differences up to 0.27).
 
-Cost: about 219 MB more on disk and about 110 ms more per image on an
-Apple M4 (4 threads). Windows and Linux figures: to be added.
+Cost: about 219 MB more on disk (about 212 MB more in a compressed
+installer). Added time per image for the two encoders, median of 30 runs,
+4 threads, 4 December 2026:
+
+| Machine | PE-Core | Community Forensics | Added per image |
+|---|---|---|---|
+| Apple M4 (macOS) | 49 ms | 43 ms | about 0.1 s |
+| GitHub Linux runner, x86-64, 4 vCPU | 127 ms | 124 ms | about 0.25 s |
+| GitHub Windows runner, x86-64, 4 vCPU | 170 ms | 162 ms | about 0.33 s |
+
+Older laptops will be slower than the runners.
 
 Failure behaviour: if the probe file is present but either encoder is
 missing or fails its hash, the probe reports itself unavailable rather
