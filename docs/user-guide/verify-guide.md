@@ -79,7 +79,7 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 ### Common metadata flags
 
-**Missing camera data** — the file has no record of a camera model or lens. Authentic photographs almost always contain this information. AI-generated images often do not.
+**Missing camera data**: the file has no record of a camera model or lens. Camera originals usually carry it. Shared copies usually do not, because messaging apps and social platforms remove it, so its absence is not by itself a sign of AI.
 
 **Timestamp inconsistency** — the date embedded in the EXIF data does not match the file's modification date, or internal timestamps are mutually inconsistent.
 
@@ -87,7 +87,7 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 **Software field present** — the EXIF data records that the image was processed by specific software (e.g. Adobe Photoshop, GIMP, Stable Diffusion). This is a flag, not a finding — many legitimate photographs pass through editing software.
 
-**Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera.
+**Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera, or that a messaging app or platform removed it.
 
 Metadata flags contribute to the trust score but are not individually determinative. A photograph that has been professionally edited will often have several flags that are entirely legitimate.
 

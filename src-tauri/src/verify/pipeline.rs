@@ -652,56 +652,11 @@ pub fn verify_content_inner_with(
     let exif_analysis = if info.content_type == format_router::ContentType::Image {
         let mut analysis = exif_anomaly::analyse(raw_exif_meta.as_ref(), img_w, img_h);
 
-        // Reduce missing-metadata penalties for formats where camera EXIF is
-        // not routinely carried: modern web codecs (AVIF, WebP, HEIC) are
-        // stripped by CMS/CDN pipelines for bandwidth and privacy; PNG has
-        // an eXIf chunk (PNG 1.2, 2017) but tooling overwhelmingly omits it
-        // because PNG is mostly used for screenshots, diagrams, and graphics.
-        // For these formats, metadata absence is standard behaviour.
-        let is_metadata_optional_format = matches!(
+        exif_anomaly::adjust_for_missing_metadata(
+            &mut analysis,
             info.mime_type.as_str(),
-            "image/avif" | "image/webp" | "image/heic" | "image/png"
+            raw_exif_meta.as_ref().map(|m| &m.xmp),
         );
-        if !analysis.has_exif && is_metadata_optional_format {
-            for finding in &mut analysis.findings {
-                if finding.check_id == "no_exif_data" {
-                    finding.severity = exif_anomaly::Severity::Low;
-                    finding.description = format!(
-                        "No EXIF data present. For {} files this is standard behaviour — \
-                         camera EXIF is routinely absent in CMS/CDN pipelines (WebP/AVIF/HEIC) \
-                         and in PNG tooling that does not write the optional eXIf chunk. \
-                         This is not inherently suspicious.",
-                        info.mime_type
-                    );
-                }
-            }
-            // Recalculate trust score with reduced penalty
-            let mut score = 1.0_f64;
-            for finding in &analysis.findings {
-                score -= finding.severity.deduction();
-            }
-            analysis.trust_score = score.max(0.0);
-        }
-
-        // Inject metadata_completely_absent finding when applicable.
-        // This fires when both EXIF and XMP are absent — a stronger signal
-        // than the individual no_exif_data finding which fires on EXIF alone.
-        // Suppressed for metadata-optional formats (see comment above): for
-        // those formats a bare file with no EXIF and no XMP is the norm.
-        if !is_metadata_optional_format {
-            if let Some(absent_finding) = exif_anomaly::check_metadata_completely_absent(
-                analysis.has_exif,
-                raw_exif_meta.as_ref().map(|m| &m.xmp),
-            ) {
-                analysis.trust_score =
-                    (analysis.trust_score - absent_finding.severity.deduction()).max(0.0);
-                analysis.findings.push(absent_finding);
-                // Re-sort: Critical first
-                analysis
-                    .findings
-                    .sort_by_key(|f| std::cmp::Reverse(f.severity));
-            }
-        }
 
         Some(analysis)
     } else {

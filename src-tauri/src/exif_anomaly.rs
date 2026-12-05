@@ -139,11 +139,11 @@ pub fn analyse(
         None => {
             findings.push(AnomalyFinding {
                 check_id: "no_exif_data".into(),
-                title: "No EXIF data present".into(),
-                description: "This file contains no EXIF metadata. Authentic camera images \
-                                  always have EXIF data — absence may indicate AI generation, \
-                                  social media reprocessing, or deliberate stripping."
-                    .into(),
+                title: "No EXIF metadata".into(),
+                // v1.3.0 A4: plain wording. The severity stays High for now
+                // because it feeds the EXIF trust score and the verdict's
+                // camera route; changing it goes through the blend replay.
+                description: NO_EXIF_DESCRIPTION.into(),
                 severity: Severity::High,
                 category: "completeness".into(),
             });
@@ -171,6 +171,61 @@ pub fn analyse(
         gps_longitude,
         camera_authenticity_bonus,
         is_known_camera_make,
+    }
+}
+
+/// What the `no_exif_data` finding says (v1.3.0 A4). A missing EXIF block
+/// is normal for shared copies, so it is not presented as a sign of AI.
+pub const NO_EXIF_DESCRIPTION: &str = "This file has no EXIF metadata. Messaging apps and \
+     social platforms remove it routinely, and so do many editors, so this is common for \
+     shared copies and is not by itself a sign of AI or editing. It means the camera, time \
+     and place cannot be read from the file.";
+
+/// Adjust an analysis for a file with no EXIF block, by format.
+///
+/// Moved here from the verify pipeline (v1.3.0 A4) so it can be tested.
+pub fn adjust_for_missing_metadata(
+    analysis: &mut ExifAnalysis,
+    mime_type: &str,
+    xmp: Option<&crate::metadata::XmpMetadata>,
+) {
+    // Reduce missing-metadata penalties for formats where camera EXIF is
+    // not routinely carried: modern web codecs (AVIF, WebP, HEIC) are
+    // stripped by CMS/CDN pipelines for bandwidth and privacy; PNG has
+    // an eXIf chunk (PNG 1.2, 2017) but tooling overwhelmingly omits it
+    // because PNG is mostly used for screenshots, diagrams, and graphics.
+    // For these formats, metadata absence is standard behaviour.
+    let is_metadata_optional_format = matches!(
+        mime_type,
+        "image/avif" | "image/webp" | "image/heic" | "image/png"
+    );
+    if !analysis.has_exif && is_metadata_optional_format {
+        for finding in &mut analysis.findings {
+            if finding.check_id == "no_exif_data" {
+                finding.severity = Severity::Low;
+                finding.description = format!(
+                    "This file has no EXIF metadata. That is normal for {mime_type} files: \
+                     web services usually remove it from WebP, AVIF and HEIC files, and most \
+                     PNG tools never write it. It is not by itself a sign of AI or editing."
+                );
+            }
+        }
+        let mut score = 1.0_f64;
+        for finding in &analysis.findings {
+            score -= finding.severity.deduction();
+        }
+        analysis.trust_score = score.max(0.0);
+    }
+
+    // A file with no EXIF and no XMP used to get a second, Medium finding
+    // ("No metadata found") for the same fact. v1.3.0 A4 shows one finding,
+    // but keeps that finding's 0.10 deduction so no trust score moves.
+    // BLEND REPLAY: whether a stripped file should lose this 0.10 (and the
+    // 0.20 of `no_exif_data`) is for the v1.3.0 blend replay to decide.
+    if !is_metadata_optional_format {
+        if let Some(absent) = check_metadata_completely_absent(analysis.has_exif, xmp) {
+            analysis.trust_score = (analysis.trust_score - absent.severity.deduction()).max(0.0);
+        }
     }
 }
 
@@ -1533,6 +1588,48 @@ mod tests {
         assert_eq!(result.findings.len(), 1);
         assert_eq!(result.findings[0].severity, Severity::High);
         assert!(result.trust_score < 1.0);
+    }
+
+    /// A JPEG with no EXIF and no XMP (a typical messaging-app copy) keeps
+    /// the EXIF trust it had before v1.3.0 A4: 1.0 minus 0.20 minus 0.10.
+    /// The wording changed, the score did not; any change goes through the
+    /// blend replay. It now shows one finding for the one fact, not two.
+    #[test]
+    fn no_metadata_jpeg_keeps_its_exif_trust() {
+        let mut result = analyse(None, None, None);
+        adjust_for_missing_metadata(&mut result, "image/jpeg", None);
+        assert!(
+            (result.trust_score - 0.70).abs() < 1e-9,
+            "{}",
+            result.trust_score
+        );
+        assert_eq!(result.findings.len(), 1, "{:?}", result.findings);
+        assert_eq!(result.findings[0].check_id, "no_exif_data");
+    }
+
+    /// The finding says a missing EXIF block is common for shared copies,
+    /// and no longer claims camera images always have it.
+    #[test]
+    fn no_metadata_wording_names_shared_copies() {
+        let result = analyse(None, None, None);
+        let d = &result.findings[0].description;
+        assert!(d.contains("Messaging apps and social platforms remove it routinely"));
+        assert!(!d.to_lowercase().contains("always"));
+        assert!(!d.contains('\u{2014}'), "no em dash: {d}");
+    }
+
+    /// The metadata-optional formats keep their Low finding and score.
+    #[test]
+    fn no_metadata_png_keeps_its_exif_trust() {
+        let mut result = analyse(None, None, None);
+        adjust_for_missing_metadata(&mut result, "image/png", None);
+        assert!(
+            (result.trust_score - 0.95).abs() < 1e-9,
+            "{}",
+            result.trust_score
+        );
+        assert_eq!(result.findings.len(), 1);
+        assert_eq!(result.findings[0].severity, Severity::Low);
     }
 
     // ── Clean camera metadata ───────────────────────────────────────
