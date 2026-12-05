@@ -951,7 +951,7 @@ pub fn verify_content_inner_with(
             }
         }
     };
-    let c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
+    let mut c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
     // A manifest whose data hash leaves part of the file unsigned
     // (BL-C2PA-004) is not valid provenance for that file, even when
     // c2pa-rs passes it: c2pa-rs reports extra exclusions only as
@@ -1037,7 +1037,7 @@ pub fn verify_content_inner_with(
     //
     // The AppState mutex is re-acquired exactly once at the end for the DB
     // write (insert_verification + log_action).
-    let (sidecar, classifier_hash_snap, univfd_hash_snap) = {
+    let (sidecar, classifier_hash_snap, univfd_hash_snap, db_path_snap) = {
         let app = state.lock().map_err(|e| {
             log::error!("AppState mutex poisoned in verify pipeline: {e}");
             AppError::Internal("Failed to acquire application state".to_string())
@@ -1046,9 +1046,32 @@ pub fn verify_content_inner_with(
             app.sidecar.clone(),
             app.classifier_model_hash.clone(),
             app.univfd_probe_model_hash.clone(),
+            app.db_path.clone(),
         )
         // `app` (MutexGuard) is dropped here — lock released.
     };
+
+    // ── Own-install credential (B1, Paul's decision F1, 5 Dec 2026) ─────
+    // Whether this install made the file's credential: its signing
+    // certificate was issued by this install's own local CA. The CA is
+    // found where the API's signing route keeps it, beside the database
+    // (`<db dir>/certs/`). When the database lives elsewhere the check
+    // finds no CA and the credential counts as any other self-signed one.
+    let own_certs_dir = std::path::Path::new(&db_path_snap)
+        .parent()
+        .map(std::path::Path::to_path_buf);
+    let signed_by_this_install = c2pa_manifest
+        .as_ref()
+        .and_then(|m| m.signer_chain_pem.as_deref())
+        .zip(own_certs_dir.as_deref())
+        .is_some_and(|(pem, dir)| c2pa::signed_by_own_ca(pem, dir));
+    if let Some(m) = c2pa_manifest.as_mut() {
+        m.signed_by_this_install = signed_by_this_install;
+    }
+    let c2pa_chain = c2pa_chain.map(|mut ch| {
+        ch.active.signed_by_this_install = signed_by_this_install;
+        ch
+    });
 
     // 'archival' was retired 2026-04-22 because it shared the Deep code path
     // end-to-end with no detector or threshold differences.  The value is
@@ -3316,5 +3339,65 @@ mod engine_down_tests {
             engine_detectors_expected("image/jpeg", false),
             vec!["ela", "deepfake", "clip"]
         );
+    }
+}
+
+/// B1 end to end: a file signed by this install is marked as its own; one
+/// signed by another Trace install is not. The test state keeps its
+/// database, and so its local CA, in the temp directory.
+#[cfg(test)]
+mod own_install_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    fn signed_by(data_dir: &std::path::Path, out_dir: &std::path::Path) -> std::path::PathBuf {
+        let (cert, key) = c2pa::ensure_certificate(data_dir).unwrap();
+        let src = out_dir.join("src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 30]))
+            .save(&src)
+            .unwrap();
+        let out = out_dir.join("signed.jpg");
+        c2pa::sign_file(
+            &src,
+            &out,
+            "Pipeline test",
+            None,
+            c2pa::SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .unwrap();
+        out
+    }
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn this_installs_credential_is_marked_and_another_installs_is_not() {
+        let install = tempfile::tempdir().unwrap();
+        let file = signed_by(install.path(), install.path());
+        let r = verify(&file, install.path());
+        assert_eq!(r.c2pa_valid, Some(true));
+        let m = r.c2pa_manifest.as_ref().unwrap();
+        assert!(m.signed_by_this_install);
+        assert!(r.c2pa_chain.as_ref().unwrap().active.signed_by_this_install);
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["c2paManifest"]["signedByThisInstall"], true);
+        assert!(json["c2paManifest"].get("signerChainPem").is_none());
+
+        let elsewhere = tempfile::tempdir().unwrap();
+        let foreign = signed_by(elsewhere.path(), elsewhere.path());
+        let r = verify(&foreign, install.path());
+        assert_eq!(r.c2pa_valid, Some(true));
+        assert!(!r.c2pa_manifest.as_ref().unwrap().signed_by_this_install);
     }
 }

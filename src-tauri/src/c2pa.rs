@@ -44,6 +44,20 @@ pub struct ManifestInfo {
     /// ingredients and when c2pa-rs said nothing about the signer's trust.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trust_source: Option<TrustSource>,
+    /// The active manifest's signing certificate chain as PEM, kept so the
+    /// verify pipeline can tell whether this install signed it. Never
+    /// serialised. `None` for ingredients.
+    #[serde(skip)]
+    pub signer_chain_pem: Option<String>,
+    /// True when this install made the credential: its signing certificate
+    /// was issued by this install's own local (Sovereign) CA, checked by the
+    /// CA's signature on the certificate, not by name (Paul, 5 December
+    /// 2026, decision F1). Set by the verify pipeline; `false` for
+    /// ingredients, for every other signer, and when the check could not be
+    /// made. Independent of `trustSource`, which says whether a trust list
+    /// vouches for the signer.
+    #[serde(default)]
+    pub signed_by_this_install: bool,
     /// True when the leaf signing certificate's `notAfter` is in the past at
     /// the time of this verification.  Independent of `is_valid`: a manifest
     /// can be fully valid (trusted chain + trusted timestamp) AND have a
@@ -1767,6 +1781,8 @@ fn extract_manifest_info(
         valid_at_signing,
         unsigned_bytes: None,
         trust_source: None,
+        signer_chain_pem: None,
+        signed_by_this_install: false,
         // Populated in `read_manifest` / `read_manifest_chain` from the
         // typed Reader API — the reader JSON omits `cert_chain`, so the
         // info constructed here leaves this as `None` and the caller
@@ -2032,6 +2048,65 @@ fn trust_source(chain_pem: &str, checks: &[ValidationCheck]) -> Option<TrustSour
         TrustSource::InterimTrustList
     } else {
         TrustSource::Other
+    })
+}
+
+/// The local (Sovereign) CA certificates this install has signed under, as
+/// DER: the CA in `<data_dir>/certs/jura_cert.pem` and the CAs of chains
+/// retired by an organisation change (`certs/retired/*/jura_cert.pem`), so
+/// files this install signed before the change still count as its own.
+fn own_ca_ders(data_dir: &Path) -> Vec<Vec<u8>> {
+    use x509_parser::certificate::X509Certificate;
+    use x509_parser::prelude::FromDer;
+    let certs = data_dir.join("certs");
+    let mut files = vec![certs.join("jura_cert.pem")];
+    if let Ok(retired) = std::fs::read_dir(certs.join("retired")) {
+        files.extend(retired.flatten().map(|e| e.path().join("jura_cert.pem")));
+    }
+    files
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .flat_map(|pem| pem_ders(&pem))
+        .filter(|der| X509Certificate::from_der(der).is_ok_and(|(_, c)| c.is_ca()))
+        .collect()
+}
+
+/// True when the leaf of `chain_pem` (the certificate c2pa-rs checked the
+/// claim signature with) was issued by this install's own local CA (B1,
+/// Paul's decision F1, 5 December 2026).
+///
+/// The test is cryptographic: the CA's public key must verify the leaf's
+/// own signature. Every install's CA has the same name, and this install's
+/// CA certificate is public (it is in every file it signs), so a matching
+/// issuer name, key identifier, or a copy of the CA certificate appended
+/// to another chain proves nothing. The CA's private key is never stored
+/// after the leaf is issued, so only this install's leaf passes.
+pub fn signed_by_own_ca(chain_pem: &str, data_dir: &Path) -> bool {
+    use x509_parser::certificate::X509Certificate;
+    use x509_parser::prelude::FromDer;
+    let Some(leaf_der) = pem_ders(chain_pem).into_iter().next() else {
+        return false;
+    };
+    let Ok((_, leaf)) = X509Certificate::from_der(&leaf_der) else {
+        return false;
+    };
+    own_ca_ders(data_dir).iter().any(|ca_der| {
+        let Ok((_, ca)) = X509Certificate::from_der(ca_der) else {
+            return false;
+        };
+        if ca.subject().as_raw() != leaf.issuer().as_raw() {
+            return false;
+        }
+        // Local CAs are ECDSA P-256 with SHA-256 (`ensure_certificate`).
+        ring::signature::UnparsedPublicKey::new(
+            &ring::signature::ECDSA_P256_SHA256_ASN1,
+            ca.public_key().subject_public_key.data.as_ref(),
+        )
+        .verify(
+            leaf.tbs_certificate.as_ref(),
+            leaf.signature_value.data.as_ref(),
+        )
+        .is_ok()
     })
 }
 
@@ -2429,6 +2504,7 @@ pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>
     info.unsigned_bytes = measure_unsigned_bytes(&reader, path);
     if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
         info.trust_source = trust_source(si.cert_chain(), &info.validation_checks);
+        info.signer_chain_pem = Some(si.cert_chain().to_string());
     }
 
     Ok(Some(info))
@@ -2621,6 +2697,7 @@ fn manifest_chain_from_reader(
     active.unsigned_bytes = measure_unsigned_bytes_as(reader, path, ext);
     if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
         active.trust_source = trust_source(si.cert_chain(), &active.validation_checks);
+        active.signer_chain_pem = Some(si.cert_chain().to_string());
     }
 
     // Build a lookup map from ingredient assertion URI → validationDeltas so
@@ -3773,6 +3850,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4490,6 +4569,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6002,6 +6083,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6041,6 +6124,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6077,6 +6162,8 @@ mod tests {
                 valid_at_signing: false,
                 unsigned_bytes: None,
                 trust_source: None,
+                signer_chain_pem: None,
+                signed_by_this_install: false,
                 certificate_expired: None,
                 cert_not_before: None,
                 cert_not_after: None,
@@ -6232,6 +6319,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6941,6 +7030,149 @@ pub(crate) mod read_error_fixtures {
         bytes[at..at + 4].copy_from_slice(b"xxxx");
         std::fs::write(&signed, bytes).expect("write");
         signed
+    }
+}
+
+/// B1, Paul's decision F1: telling this install's own credentials apart.
+#[cfg(test)]
+mod own_ca_tests {
+    use super::*;
+
+    /// Sign a small JPEG with the local certificate of `data_dir` and
+    /// return the active manifest as read back.
+    fn sign_with(data_dir: &Path, name: &str) -> ManifestInfo {
+        let (cert, key) = ensure_certificate(data_dir).expect("cert");
+        let src = data_dir.join(format!("{name}_src.jpg"));
+        image::RgbImage::from_fn(48, 32, |x, y| image::Rgb([x as u8, y as u8, 60]))
+            .save(&src)
+            .unwrap();
+        let out = data_dir.join(format!("{name}.jpg"));
+        sign_file(
+            &src,
+            &out,
+            "Own CA test",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign");
+        read_manifest(&out, false).unwrap().expect("manifest")
+    }
+
+    fn chain(m: &ManifestInfo) -> &str {
+        m.signer_chain_pem.as_deref().expect("chain kept")
+    }
+
+    #[test]
+    fn own_install_signature_is_recognised_and_another_install_is_not() {
+        let mine = tempfile::tempdir().unwrap();
+        let theirs = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        assert!(m.is_valid);
+        assert_eq!(m.trust_source, Some(TrustSource::None), "self-signed");
+        assert!(signed_by_own_ca(chain(&m), mine.path()));
+
+        // Another Trace install: same CA name, different key.
+        let other = sign_with(theirs.path(), "theirs");
+        assert!(!signed_by_own_ca(chain(&other), mine.path()));
+        assert!(signed_by_own_ca(chain(&other), theirs.path()));
+        // No local CA at all.
+        let empty = tempfile::tempdir().unwrap();
+        assert!(!signed_by_own_ca(chain(&m), empty.path()));
+    }
+
+    #[test]
+    fn a_trust_listed_signer_is_not_this_install() {
+        let mine = tempfile::tempdir().unwrap();
+        ensure_certificate(mine.path()).unwrap();
+        let v = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/c2pa-conformance/test-vectors/openai_generated.png");
+        if !v.exists() {
+            return;
+        }
+        let m = read_manifest(&v, false).unwrap().expect("manifest");
+        assert_eq!(m.trust_source, Some(TrustSource::C2paTrustList));
+        assert!(!signed_by_own_ca(chain(&m), mine.path()));
+    }
+
+    #[test]
+    fn files_signed_before_an_organisation_change_still_count() {
+        let mine = tempfile::tempdir().unwrap();
+        let before = sign_with(mine.path(), "before");
+        set_signing_organisation(mine.path(), Some("Example Archive")).unwrap();
+        let after = sign_with(mine.path(), "after");
+        assert!(signed_by_own_ca(chain(&before), mine.path()));
+        assert!(signed_by_own_ca(chain(&after), mine.path()));
+    }
+
+    /// This install's CA certificate is public: it is in every file it
+    /// signs. Appending it to another chain proves nothing.
+    #[test]
+    fn our_ca_appended_to_a_foreign_chain_does_not_count() {
+        let mine = tempfile::tempdir().unwrap();
+        let theirs = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        let other = sign_with(theirs.path(), "theirs");
+        let ours: Vec<Vec<u8>> = pem_ders(chain(&m));
+        let our_ca_pem = x509_parser::pem::Pem::iter_from_buffer(chain(&m).as_bytes())
+            .nth(1)
+            .expect("CA in chain")
+            .unwrap();
+        assert_eq!(our_ca_pem.contents, ours[1]);
+        let their_leaf = chain(&other)
+            .split_inclusive("-----END CERTIFICATE-----")
+            .next()
+            .unwrap()
+            .to_string();
+        let our_ca = chain(&m)
+            .split_inclusive("-----END CERTIFICATE-----")
+            .nth(1)
+            .unwrap()
+            .to_string();
+        let spliced = format!("{their_leaf}{our_ca}");
+        assert!(!signed_by_own_ca(&spliced, mine.path()));
+    }
+
+    /// A CA made elsewhere with the same name and a copied key identifier,
+    /// issuing a leaf whose issuer name and authority key identifier match
+    /// ours, still fails: its signature is not our CA's.
+    #[test]
+    fn a_forged_ca_with_our_name_and_key_id_does_not_count() {
+        use x509_parser::certificate::X509Certificate;
+        use x509_parser::prelude::FromDer;
+        let mine = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        let ders = pem_ders(chain(&m));
+        let (_, our_ca) = X509Certificate::from_der(&ders[1]).unwrap();
+        let (our_ski, _) = key_ids(&our_ca);
+        let our_ski = our_ski.expect("CA has a subject key id");
+
+        let forged_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
+        ca.distinguished_name.push(
+            rcgen::DnType::CommonName,
+            rcgen::DnValue::Utf8String("Jura Trace Local CA".to_string()),
+        );
+        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        ca.key_usages = vec![
+            rcgen::KeyUsagePurpose::KeyCertSign,
+            rcgen::KeyUsagePurpose::DigitalSignature,
+        ];
+        ca.key_identifier_method = rcgen::KeyIdMethod::PreSpecified(our_ski.clone());
+        let forged_ca = ca.self_signed(&forged_key).unwrap();
+        let leaf_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut leaf = rcgen::CertificateParams::new(vec!["x.local".to_string()]).unwrap();
+        leaf.use_authority_key_identifier_extension = true;
+        leaf.is_ca = rcgen::IsCa::ExplicitNoCa;
+        let forged_leaf = leaf.signed_by(&leaf_key, &forged_ca, &forged_key).unwrap();
+
+        let (_, parsed) = X509Certificate::from_der(forged_leaf.der()).unwrap();
+        assert_eq!(parsed.issuer().as_raw(), our_ca.subject().as_raw());
+        assert_eq!(key_ids(&parsed).1, Some(our_ski), "AKI copied");
+        let forged_chain = format!("{}{}", forged_leaf.pem(), forged_ca.pem());
+        assert!(!signed_by_own_ca(&forged_chain, mine.path()));
     }
 }
 
