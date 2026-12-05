@@ -119,6 +119,12 @@ All figures are for the whole app (probe, GBM, heuristic, content gate),
 deep mode, against v1.2.0 on the same images. App-level figures for
 v1.2.0 are from 2 December 2026.
 
+> **Superseded before release.** The figures in this section are from the
+> build frozen on 4 December 2026. v1.3.0 is held for fixes to the blend
+> and to the screen-size rule, followed by one new sealed run on generator
+> families held out of training. This section will be replaced by that
+> run's figures; do not quote these as v1.3.0 results.
+
 **Sealed exam, run once on the frozen build (4 December 2026).**
 150 prompts per generator. Figures cover 17 generators: one generator
 whose terms bar testing on its output is left out of published figures,
@@ -132,6 +138,13 @@ though it is in the training data.
 | Photorealistic AI images after JPEG quality 75, 1080 px (578), mean | 62.2% | 93.3% |
 | Lowest generator after compression | 44% | 76.5% |
 | AI images rated Trusted | 0 | 0 |
+
+The last row is not the detector's work alone. An image with no camera
+details and no Content Credentials from a trust-listed signer is held at
+Uncertain however its AI checks score (the no-positive-sign rule), so an
+AI image cannot reach Trusted that way. The new sealed run will give the
+count of AI images that scored 70% or more and were held at Uncertain by
+that rule.
 
 Real photographs at JPEG quality 75 (development images, not sealed):
 phone 0 of 20 and social media 0 of 22 at Low Trust (v1.2.0: 0 and 0);

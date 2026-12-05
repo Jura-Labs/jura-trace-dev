@@ -13,31 +13,21 @@ Better AI image detection (B2):
 - A new AI image check replaces the v10onnx probe. It reads each image
   with three image models instead of one (CLIP, as before, plus Meta's
   PE-Core and the Community Forensics model) and was trained on the
-  earlier set plus AI images from generators released in 2026. The blend
-  and the thresholds are unchanged: 0.50 probe, 0.30 GBM v4, 0.20
-  heuristic; synthetic above 0.60, authentic below 0.35; bands at 70% and
-  40%. Results name it `b2-probe-clip-pecore-commfor-2026-12`.
-- Measured on the whole app, deep mode, against v1.2.0 on the same images,
-  in one final test on prompts that were never used in training (17
-  generators, 150 images each). The test is not of generators the check
-  has never seen.
-  - AI images rated Low Trust, mean per generator: 94.7% (v1.2.0: 84.7%).
-    Generators at 95% or more: 9 of 17 (1). Lowest: 84% (63%).
-  - Photorealistic AI images after JPEG quality 75 at 1080 px, as on
-    social media: 93.3% (62.2%). Lowest: 76.5% (44%).
-  - No AI image was rated High Trust, in either version.
-  - On an outside test set (DeepShield), before and after sharing on
-    Facebook, Telegram and X: AI images at Low Trust 97.5% (86%), real
-    photos at Low Trust 0 of 240 (2).
-  - Real photographs at JPEG quality 75 rated Low Trust: phone 0 of 20 and
-    social media 0 of 22 (unchanged), stock 4 of 23 (5), scans 3 of 20 (14).
-    Stock photos remain the real images most likely to be flagged.
-- A small learned check now spots scans and screenshots that the existing
+  earlier set plus AI images from generators released in 2026. Results
+  name it `b2-probe-clip-pecore-commfor-2026-12`.
+- A small learned check spots scans and screenshots that the existing
   rules called photographs. It runs only on an image with no camera
   metadata, and only when the rules said photograph. When it fires, the AI
   checks are set aside for that image, as they already were for
-  screenshots, and the result says why. Its cost: about 1 in 75 AI images
-  in the final test was routed this way and ended Uncertain.
+  screenshots, and the result says why.
+- **Open before the tag:** how well it works. v1.3.0 is held for fixes to
+  the blend and to the screen-size rule (copies from messaging apps land
+  on screen sizes), then one new sealed run on generator families held
+  out of training. The figures for this entry, against v1.2.0, come from
+  that run: AI images rated Low Trust, after compression as on social
+  media, real photographs flagged, and how many AI images the scan and
+  screenshot check sets aside. Figures from the 4 December build are
+  superseded and are not quoted here.
 - **Cost, accepted for this release:** the two new image models add about
   210 MB to every installer (v1.3.0 installers are about 270 to 280 MB
   larger than v1.2.0 in all, with the watermark models and practice
@@ -51,6 +41,55 @@ Better AI image detection (B2):
 - Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
   Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
   `THIRD-PARTY-LICENSES.txt`.
+
+What the AI image check cannot do:
+
+- AI-edited photographs may not be detected.
+- Images altered on purpose to fool it can defeat it.
+- Generators it has not seen are caught less often. The measured figure
+  comes with the new sealed run.
+- A screenshot or scan of an AI image has its AI check set aside, so it
+  ends Uncertain, not Low Trust.
+- Stock photographs are the real images most likely to be flagged as AI.
+- AI images made on a local computer with 4-bit models may differ from
+  hosted output.
+- Some AI images are caught by their Content Credentials, not by the
+  detector; the figures will say which.
+- No AI image reaching High Trust is partly the work of a rule, not the
+  detector: an image with no camera details and no Content Credentials
+  from a trust-listed signer is held at Uncertain however it scores. The
+  count of AI images held that way comes with the new figures.
+
+Content Credentials and shared copies (provenance review):
+
+- A signer on no trust list gets its own seal, never the green one, and
+  no "Issued by"; the PDF report follows. A signer Jura Trace cannot match
+  to the C2PA or Interim trust list is treated the same way.
+- Only a signer on the C2PA or Interim trust list, or a credential made by
+  this install with its own certificate, counts as positive evidence for
+  High Trust. Any other signer counts for nothing, and signing never lifts
+  an AI cap. **This moves bands.**
+- Every verify result has a new `credentials` block: state, signer,
+  online address, read error, ingredients, AI declared, probably stripped
+  and a sentence ready to show `[schema]`, additive. Field names and
+  values are fixed for 1.x.
+- Credentials a file keeps online are fetched only in Enhanced mode, and
+  are reported, never scored. With Enhanced mode off the result says they
+  were not read and how to read them.
+- A JPEG photo with no credentials and no camera details is called a
+  likely shared copy, with what to ask the sender for. JPEG quality is
+  read from the file's own table (the old figure was about 100 minus the
+  real quality) and shown for shared copies too. Platform labels such as
+  "No social media processing detected" are withdrawn until rebuilt.
+- Credentials that could not be read show as invalid or unreadable, not
+  as none. Other signers' claims are attributed ("The signer says"), and
+  the "Authentic" pill and "MakerNote signature verified" are gone.
+- XMP is read when a file has no EXIF block, so AI declarations there are
+  no longer missed. A missing EXIF block is one informational finding,
+  not two.
+- The URL check caps its download, checks the format and pins every
+  redirect. A deep check with the analysis engine down says the AI checks
+  did not run. c2pa-rs 0.92.3 to 0.92.5.
 
 Start-up fix:
 
@@ -156,8 +195,9 @@ Results say what they rest on:
 - "No Content Credentials attached" now explains that most images have
   none, real or AI-made, so their absence tells you nothing either way. In
   the app, the help page and the PDF.
-- The credentials panel says revocation is not checked, as information,
-  not a warning.
+- The credentials panel says what revocation check was made: c2pa-rs reads
+  an OCSP response stored in the file, offline, and nothing is fetched in
+  any mode. Shown as information, not a warning.
 - The middle band is called "Uncertain" everywhere: the headline, the PDF
   report and the help. It was "Moderate Trust" in some places and
   "Uncertain" in others. The headline now always agrees with the badge; a
