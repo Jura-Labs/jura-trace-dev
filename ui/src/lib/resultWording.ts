@@ -194,6 +194,26 @@ export function untrustedSignerLine(source: string | undefined | null): string {
   return source === 'none' ? UNTRUSTED_SIGNER_LINE : UNKNOWN_SIGNER_TRUST_LINE;
 }
 
+/**
+ * The provenance card's count (provenance review A9). With no credentials
+ * only the EXIF check counted, so "2 of 2 passed" overstated it; a valid
+ * credential from an unconfirmed signer passes validation but says so.
+ */
+export function provenanceCountLine(
+  exifConcern: boolean,
+  c2paValid: boolean | null | undefined,
+  readError: boolean,
+  seal: C2paSealState
+): string {
+  const exifPassed = exifConcern ? 0 : 1;
+  if (c2paValid == null) {
+    const why = readError ? 'Content Credentials could not be read' : 'no Content Credentials';
+    return `${exifPassed} of 1 passed, ${why}`;
+  }
+  const passed = exifPassed + (c2paValid ? 1 : 0);
+  return `${passed} of 2 passed${seal === 'untrusted' ? ', signer not confirmed' : ''}`;
+}
+
 /** PDF report Status for a credential (three values, not "Valid" alone). */
 export function c2paStatusText(isValid: boolean, source: string | undefined | null): string | null {
   if (!isValid) return null;

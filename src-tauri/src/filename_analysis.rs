@@ -22,7 +22,9 @@ pub struct FilenameAnalysis {
     /// Provenance category:
     /// - `"camera"` — matches a known camera naming convention
     /// - `"screenshot"` — matches screenshot naming patterns
-    /// - `"ai_generated"` — UUID, prompt-like, or AI-tool pattern
+    /// - `"ai_generated"` — prompt-like or AI-tool pattern
+    /// - `"random_name"` — UUID or long hash (v1.3.0 provenance review A9:
+    ///   common for web downloads, messaging apps and AI tools alike)
     /// - `"web_download"` — generic web download name
     /// - `"edited"` — edited/export suffix detected
     /// - `"unknown"` — no pattern matched
@@ -192,23 +194,23 @@ pub(crate) fn classify(file_name: &str, stem: &str, ext: &str) -> FilenameAnalys
         };
     }
 
-    // ── AI-generated / UUID patterns ─────────────────────────────────────
+    // ── Random or hash names (v1.3.0 provenance review A9) ───────────────
+    // A UUID or hash name says nothing about how the picture was made: web
+    // downloads, messaging apps (WhatsApp Web), content systems and AI
+    // tools all produce them. It used to be labelled "ai_generated" with an
+    // amber badge; it is now a neutral category.
 
     // UUID v4: 8-4-4-4-12 hex pattern
     if is_uuid_like(stem) {
         return FilenameAnalysis {
-            pattern: "ai_generated".to_string(),
+            pattern: "random_name".to_string(),
             confidence: 0.75,
-            matched_pattern: Some(
-                "UUID / hash filename (AI generator or web download)".to_string(),
-            ),
-            summary: "Filename is a UUID or hash string — typical of AI image generators, CDN \
-                 downloads, and web content management pipelines."
-                .to_string(),
+            matched_pattern: Some("UUID or hash file name".to_string()),
+            summary: RANDOM_NAME_SUMMARY.to_string(),
         };
     }
 
-    // Long hex strings (32–64 chars) — common from stable diffusion outputs, DALL-E
+    // Long hex strings (32–64 chars)
     if stem.len() >= 32
         && stem.len() <= 64
         && stem
@@ -216,11 +218,10 @@ pub(crate) fn classify(file_name: &str, stem: &str, ext: &str) -> FilenameAnalys
             .all(|c| c.is_ascii_hexdigit() || c == '-' || c == '_')
     {
         return FilenameAnalysis {
-            pattern: "ai_generated".to_string(),
+            pattern: "random_name".to_string(),
             confidence: 0.70,
-            matched_pattern: Some("Long hex / hash filename (AI generator output)".to_string()),
-            summary: "Filename is a long hexadecimal string — common in AI generator outputs."
-                .to_string(),
+            matched_pattern: Some("Long hexadecimal or hash file name".to_string()),
+            summary: RANDOM_NAME_SUMMARY.to_string(),
         };
     }
 
@@ -374,6 +375,11 @@ fn camera(pattern: &str, confidence: f64, label: &str) -> FilenameAnalysis {
     }
 }
 
+/// Summary for a UUID or hash file name: neutral, since many sources make them.
+const RANDOM_NAME_SUMMARY: &str = "The file name is a random or hash string. This is common \
+     for web downloads, messaging apps and AI tools, so it says nothing about how the \
+     picture was made.";
+
 /// Rough check for UUID-like strings (lowercase hex groups separated by '-').
 fn is_uuid_like(s: &str) -> bool {
     let parts: Vec<&str> = s.split('-').collect();
@@ -487,13 +493,22 @@ mod tests {
     }
 
     #[test]
-    fn ai_uuid() {
+    fn uuid_is_a_random_name_not_ai() {
         let r = classify(
             "a3f5e7b2-1c4d-4e8f-b9a0-d2e6c7f8a1b3.png",
             "a3f5e7b2-1c4d-4e8f-b9a0-d2e6c7f8a1b3",
             "png",
         );
-        assert_eq!(r.pattern, "ai_generated");
+        assert_eq!(r.pattern, "random_name");
+        assert!(r.summary.contains("messaging apps"));
+        assert!(!r.summary.contains('\u{2014}'));
+    }
+
+    #[test]
+    fn long_hex_is_a_random_name_not_ai() {
+        let stem = "0123456789abcdef0123456789abcdef";
+        let r = classify(&format!("{stem}.jpg"), stem, "jpg");
+        assert_eq!(r.pattern, "random_name");
     }
 
     #[test]

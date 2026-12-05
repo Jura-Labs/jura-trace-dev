@@ -801,8 +801,9 @@ export interface ProvenanceModelHashes {
 export interface FilenameAnalysis {
   /**
    * Provenance category:
-   * `"camera"` | `"screenshot"` | `"ai_generated"` | `"web_download"` |
-   * `"edited"` | `"unknown"`
+   * `"camera"` | `"screenshot"` | `"ai_generated"` (an AI tool named in the
+   * file name) | `"random_name"` (UUID or hash, since v1.3.0) |
+   * `"web_download"` | `"edited"` | `"unknown"`
    */
   pattern: string;
   /** Confidence in the classification (0.0-1.0). */

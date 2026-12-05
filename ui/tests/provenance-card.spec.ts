@@ -217,6 +217,16 @@ test.describe('Provenance card — header', () => {
     await expect(header).toContainText('Pass');
   });
 
+  test('with no credentials, counts one check, not two (A9)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = null;
+    await injectAndOpenProvenanceCard(page, r);
+    const header = page.locator('button[aria-controls="card-provenance-body"]');
+    await expect(header).toContainText('1 of 1 passed, no Content Credentials');
+    await expect(header).not.toContainText('2 of 2 passed');
+  });
+
   test('says revocation was not checked, without a warning colour', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
@@ -516,6 +526,20 @@ test.describe('Provenance card — Filename Analysis', () => {
     const badge = cardBody.getByText('ai generated');
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/text-amber/);
+  });
+
+  test('a UUID file name gets a grey "random name" badge, not amber (A9)', async ({ page }) => {
+    const r = baseResult();
+    r.filenameAnalysis = {
+      pattern: 'random_name',
+      confidence: 0.75,
+      matchedPattern: 'UUID or hash file name',
+      summary: 'The file name is a random or hash string.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const badge = page.locator('#card-provenance-body').getByText('random name', { exact: true });
+    await expect(badge).toBeVisible();
+    await expect(badge).not.toHaveClass(/amber/);
   });
 
   test('matchedPattern is rendered in monospace when present', async ({ page }) => {

@@ -108,6 +108,19 @@ describe('revocation (provenance review A8)', () => {
   });
 });
 
+describe('provenance card count (provenance review A9)', () => {
+  it('does not count missing credentials as a pass', () => {
+    expect(W.provenanceCountLine(false, null, false, 'none')).toBe('1 of 1 passed, no Content Credentials');
+    expect(W.provenanceCountLine(true, undefined, false, 'none')).toBe('0 of 1 passed, no Content Credentials');
+    expect(W.provenanceCountLine(false, null, true, 'none')).toBe('1 of 1 passed, Content Credentials could not be read');
+  });
+  it('counts credentials when present, and flags an unconfirmed signer', () => {
+    expect(W.provenanceCountLine(false, true, false, 'valid')).toBe('2 of 2 passed');
+    expect(W.provenanceCountLine(false, true, false, 'untrusted')).toBe('2 of 2 passed, signer not confirmed');
+    expect(W.provenanceCountLine(true, false, false, 'invalid')).toBe('0 of 2 passed');
+  });
+});
+
 describe('shared copies (provenance review A5)', () => {
   it('an image with no EXIF looks like a shared copy', () => {
     expect(W.looksLikeSharedCopy('image', false)).toBe(true);

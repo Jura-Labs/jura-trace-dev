@@ -118,7 +118,7 @@ const DETECTOR_CITATIONS: Record<string, Citation> = {
   colourTemperature: { paper: 'Exposing Digital Image Forgeries by Illuminant Color Classification', authors: 'de Carvalho, T.J. et al.', year: 2013, prefix: 'Informed by' },
   spliceBoundary:    { paper: 'Multi-signal splice boundary heuristic ensemble (no external citation)', authors: 'Jura Trace', year: 2026 },
   npr:               { paper: 'Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection', authors: 'Tan, C. et al.', year: 2024, prefix: 'Adapted from' },
-  c2pa:              { paper: 'C2PA Technical Specification, version 2.2', authors: 'Coalition for Content Provenance and Authenticity', year: 2024, prefix: 'Conforms to' },
+  c2pa:              { paper: 'C2PA Technical Specification, version 2.2', authors: 'Coalition for Content Provenance and Authenticity', year: 2025, prefix: 'Conforms to' },
   watermark:         { paper: 'TrustMark: Universal Watermarking for Arbitrary Resolution Images', authors: 'Bui, T., Agarwal, S. & Collomosse, J.', year: 2023 },
   exifAnomaly:       { paper: 'Exchangeable image file format for digital still cameras: Exif Version 3.0 (CIPA DC-008-2023) and IPTC Photo Metadata Standard', authors: 'Camera & Imaging Products Association, JEITA & IPTC', year: 2023, prefix: 'Conforms to' },
 };

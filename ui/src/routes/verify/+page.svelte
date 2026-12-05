@@ -45,6 +45,7 @@
     c2paSealState as sealStateFor,
     SHARED_COPY_NOTE,
     looksLikeSharedCopy,
+    provenanceCountLine,
     untrustedSignerLine,
     aiCheckLead,
     basisLine,
@@ -3294,7 +3295,12 @@
             </span>
           {:else}
           <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
-            {provenanceFindings === 0 ? '2 of 2 passed' : `${2 - provenanceFindings} of 2 passed`}
+            {provenanceCountLine(
+              (result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'),
+              result.c2paValid,
+              !!result.c2paReadError,
+              c2paSealState(),
+            )}
           </span>
 
           <span class="text-xs font-semibold {cardPassClass(provenancePass())}">
@@ -3320,8 +3326,7 @@
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Filename Analysis</span>
                         <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border
                           {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
-                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'
-                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
+                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
                            : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
                           {fa.pattern.replace('_', ' ')}
                         </span>

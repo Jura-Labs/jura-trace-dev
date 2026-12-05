@@ -157,9 +157,9 @@ This is correct and deliberate behaviour. A valid C2PA credential on an AI-gener
 
 This is one case where a valid credential produces a 'Synthetic' verdict. A valid credential is evidence of what was signed; it is not a guarantee that what was signed was real.
 
-### What a valid credential does and does not prove
+### What a valid credential does and does not show
 
-A valid credential proves the file you are looking at is an unmodified copy of what was signed with Jura Trace (or another C2PA-compatible tool). It does not prove:
+A valid credential shows that the file you are looking at has not changed since it was signed with Jura Trace (or another C2PA-compatible tool). Who signed it is confirmed only when the signer is on a trust list. It does not show:
 - That the content depicts what it claims to depict
 - That the events shown occurred
 - That the file was not manipulated before it was signed
@@ -320,7 +320,7 @@ If you need to detect composite images — where different regions of an image c
 EXIF data can be written or rewritten by any image editing application. The presence of realistic-looking EXIF data does not confirm a photograph is genuine — it confirms that EXIF data is present.
 
 **C2PA does not solve everything.**
-As described above, a valid C2PA credential proves the file has not been altered since signing. It does not prove the content is authentic, and signing an AI-generated image creates a valid credential for that AI-generated image.
+As described above, a valid C2PA credential shows that the file has not changed since it was signed. It does not show that the content is authentic, and signing an AI-generated image creates a valid credential for that AI-generated image.
 
 **The system is not deterministic across formats.**
 Different file formats, codecs, and quality settings produce different baseline characteristics. A finding that is unusual for a camera JPEG might be normal for a WebP exported from a browser. Jura Trace accounts for this where possible, but results should always be interpreted in the context of the file's origin.
