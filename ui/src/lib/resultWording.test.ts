@@ -95,6 +95,20 @@ describe('trustSourceLine', () => {
   });
 });
 
+describe('shared copies (provenance review A5)', () => {
+  it('an image with no EXIF looks like a shared copy', () => {
+    expect(W.looksLikeSharedCopy('image', false)).toBe(true);
+    expect(W.looksLikeSharedCopy('image', true)).toBe(false);
+    expect(W.looksLikeSharedCopy('image', undefined)).toBe(false);
+    expect(W.looksLikeSharedCopy('document', false)).toBe(false);
+  });
+  it('says what a shared copy cannot show, and what to ask for', () => {
+    expect(W.SHARED_COPY_NOTE).toMatch(/cannot show where it came from/);
+    expect(W.SHARED_COPY_NOTE).toMatch(/ask the sender for the original file, or for the photo sent as a document/);
+    expect(W.SHARED_COPY_NOTE).not.toMatch(/verif|prove|guarantee|—/i);
+  });
+});
+
 describe('signer trust (provenance review A1)', () => {
   it('only a trust list makes the seal green', () => {
     expect(W.c2paSealState(true, 'c2pa-trust-list')).toBe('valid');

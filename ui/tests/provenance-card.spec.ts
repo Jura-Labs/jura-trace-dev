@@ -263,6 +263,27 @@ test.describe('Provenance card — header', () => {
     );
   });
 
+  test('a high score with no EXIF says it looks like a shared copy (A5)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    await injectAndOpenProvenanceCard(page, r);
+    const note = page.getByTestId('shared-copy-note');
+    await expect(note).toContainText('This looks like a shared copy.');
+    await expect(note).toContainText('ask the sender for the original file');
+  });
+
+  test('no shared-copy note when the file has EXIF (A5)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.95 }), hasExif: true };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
+  });
+
   test('a signer on no trust list gets no green seal and no "Issued by" (A1)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });

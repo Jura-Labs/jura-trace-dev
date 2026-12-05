@@ -43,6 +43,8 @@
     NO_CREDENTIALS_NOTE,
     REVOCATION_NOT_CHECKED,
     c2paSealState as sealStateFor,
+    SHARED_COPY_NOTE,
+    looksLikeSharedCopy,
     untrustedSignerLine,
     aiCheckLead,
     basisLine,
@@ -919,7 +921,7 @@
             : exifState === 'pass' ? 'Camera provenance present, no critical anomalies'
             : exifState === 'concern'
               ? (result.exifAnalysis?.hasExif === false
-                  ? 'No metadata, frequently seen on AI-generated images'
+                  ? 'No EXIF metadata, common for shared copies'
                   : 'No camera provenance in the metadata')
             : 'Not run',
         },
@@ -3020,6 +3022,10 @@
               Absence of suspicious findings alone is not enough to claim authenticity,
               particularly for re-encoded or format-converted files where compression-based
               forensics cannot run. Verdict capped at Uncertain / Review.
+              {#if looksLikeSharedCopy(result.contentType, result.exifAnalysis?.hasExif)}
+                <!-- Provenance review A5: say why, and what to ask for. -->
+                <span class="block mt-1.5" data-testid="shared-copy-note">{SHARED_COPY_NOTE}</span>
+              {/if}
             </div>
           {:else if isBenignUncertain}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-flint/30 bg-flint/5 text-xs text-flint-dark dark:text-flint-light leading-relaxed">

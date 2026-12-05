@@ -118,6 +118,22 @@ export function trustListLine(fetched: string | undefined | null): string | null
   return `Trust list: the C2PA trust list held on this device, fetched ${date}. A signer added after that date shows as not trusted.`;
 }
 
+// ── Shared copies (v1.3.0 provenance review A5) ──────────────────────
+// A messaging-app or social copy has lost the camera details, location and
+// credentials that could show where it came from. Said where a clean copy
+// lands: the "No positive provenance signal" note.
+
+export const SHARED_COPY_NOTE =
+  'This looks like a shared copy. Messaging apps and social platforms shrink photos, re-compress them and remove the camera details, location and Content Credentials, so a shared copy cannot show where it came from. If the source matters, ask the sender for the original file, or for the photo sent as a document, which many apps send unchanged.';
+
+/** True for an image with no EXIF block, the mark of most shared copies. */
+export function looksLikeSharedCopy(
+  contentType: string | undefined,
+  hasExif: boolean | undefined | null
+): boolean {
+  return contentType === 'image' && hasExif === false;
+}
+
 // ── Signer trust (v1.3.0 provenance review A1) ───────────────────────
 // A valid credential says the file has not changed since it was signed. It
 // says who signed only when a trust list vouches for the signer: anyone can
