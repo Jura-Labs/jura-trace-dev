@@ -439,7 +439,7 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       A score above 71% is classified as
-      <strong class="text-malachite-dark dark:text-malachite-light">Authentic</strong>.
+      <strong class="text-malachite-dark dark:text-malachite-light">High Trust</strong>.
       Between 40% and 70% it is
       <strong class="text-amber-dark dark:text-amber-light">Inconclusive</strong>.
       The evidence is mixed and human review is recommended. Below 40%, the balance

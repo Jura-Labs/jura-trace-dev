@@ -355,10 +355,11 @@ test.describe('Provenance card — EXIF section', () => {
 
     const cardBody = page.locator('#card-provenance-body');
     await expect(
-      cardBody.getByText('Camera MakerNote signature verified'),
+      cardBody.getByText("Camera maker's note present and consistent with the camera make"),
     ).toBeVisible();
-    // The Authentic badge inside the call-out
-    await expect(cardBody.getByText('Authentic', { exact: true })).toBeVisible();
+    // Provenance review A3: no "Authentic" pill and no "verified".
+    await expect(cardBody.getByText('Authentic', { exact: true })).toHaveCount(0);
+    await expect(cardBody.getByText(/MakerNote signature verified/)).toHaveCount(0);
     // Confidence percentage rendered
     await expect(cardBody.getByText(/Confidence: 85%/)).toBeVisible();
   });
@@ -373,7 +374,7 @@ test.describe('Provenance card — EXIF section', () => {
 
     await expect(
       page.locator('#card-provenance-body').getByText(
-        'Camera MakerNote signature verified',
+        "Camera maker's note present and consistent with the camera make",
       ),
     ).toHaveCount(0);
   });

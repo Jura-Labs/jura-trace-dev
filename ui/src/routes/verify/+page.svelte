@@ -2891,7 +2891,7 @@
             <h2 class="font-serif text-xl text-obsidian dark:text-quartz">{trustLabelText()}</h2>
             {#if trustLevel()}
               <span class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-full border {verdictBadgeClass()}" aria-hidden="true">
-                {trustLevel() === 'high' ? 'Authentic'
+                {trustLevel() === 'high' ? 'No concerns found'
                   : trustLevel() === 'medium' ? 'Review'
                   : trustLevel() === 'inconclusive' ? 'Insufficient signal'
                   : 'Suspicious'}
@@ -3125,7 +3125,7 @@
       >
         {#if trustLevel() === 'high'}
           <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mb-2">
-            No significant concerns were identified. The provenance and integrity signals are consistent with an authentic image.
+            No significant concerns were identified. The provenance and integrity signals are consistent with a camera image, but they do not show that it is real.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
             <button
@@ -3357,17 +3357,17 @@
                         <div
                           class="mb-2 flex items-start gap-2 rounded px-2.5 py-2 bg-malachite/10 border border-malachite/30"
                           role="note"
-                          aria-label="Camera MakerNote authenticity signal"
+                          aria-label="Camera maker's note"
                         >
                           <span class="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
-                            Authentic
+                            Camera
                           </span>
                           <div class="flex-1 min-w-0">
                             <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light leading-snug">
-                              Camera MakerNote signature verified
+                              Camera maker's note present and consistent with the camera make
                             </p>
                             <p class="text-[11px] text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
-                              Vendor-proprietary MakerNote blob detected. AI generators virtually never synthesise these.
+                              Camera firmware writes this block in its own format, and AI generators do not usually write one. It can be copied from another photo, and its content is not checked.
                               Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
                             </p>
                           </div>

@@ -1530,67 +1530,55 @@ fn build_content_summary(manifest: &serde_json::Value) -> Option<String> {
         .unwrap_or(0);
     let is_composite = ingredient_count > 1;
 
-    let signed_by_jura_trace = tool_name
-        .as_deref()
-        .is_some_and(|n| n.to_lowercase().contains("jura trace"));
-
-    // Build the summary sentence(s).
-    let mut parts: Vec<String> = Vec::new();
+    // Every sentence is the signer's own statement, attributed as such
+    // (provenance review A3, 5 Dec 2026): a credential says what its signer
+    // wrote, and for a signer on no trust list nobody has checked who that
+    // is. Trace signs; it does not capture, so capture never names a tool.
+    let using = |verb: &str| match tool_name.as_deref() {
+        Some(name) => format!("{verb} {name}"),
+        None => String::new(),
+    };
+    let mut claims: Vec<String> = Vec::new();
 
     if is_composite {
-        parts.push("This content combines multiple pieces of content.".to_string());
+        claims.push("this combines several pieces of content".to_string());
     }
 
     if has_ai {
-        parts.push("At least one component was generated or enhanced with an AI tool.".to_string());
+        claims.push("at least one part was made or changed with an AI tool".to_string());
     } else if has_computational_capture {
-        if let Some(ref name) = tool_name {
-            parts.push(format!(
-                "Captured using computational photography by {name}."
-            ));
-        } else {
-            parts.push("Captured using computational photography.".to_string());
-        }
-    } else if has_digital_capture && signed_by_jura_trace {
-        // Jura Trace signs; it does not capture. The source type is the
-        // signer's own statement (v1.3.0).
-        parts.push(
-            "The signer says this was made with a camera or scanner, without AI.".to_string(),
-        );
-    } else if has_digital_creation {
-        parts.push(
-            "The signer says this was made by people using software, without AI.".to_string(),
-        );
+        claims.push(format!(
+            "this was captured using computational photography{}",
+            prefixed(&using("with"))
+        ));
     } else if has_digital_capture {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Captured with a digital camera by {name}."));
-        } else {
-            parts.push("Captured with a digital camera.".to_string());
-        }
+        claims.push("this was made with a camera or scanner, without AI".to_string());
+    } else if has_digital_creation {
+        claims.push("this was made by people using software, without AI".to_string());
     } else if has_edited && !has_created {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Opened and edited using {name}."));
-        } else {
-            parts.push("Opened and edited in a photo application.".to_string());
-        }
+        claims.push(format!(
+            "this was opened and edited{}",
+            prefixed(&using("in"))
+        ));
     } else if has_created && !has_edited {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Created and signed by {name}."));
-        } else {
-            parts.push("Created and signed.".to_string());
-        }
+        claims.push(format!("this was created{}", prefixed(&using("with"))));
     } else if actions_found {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Processed using {name}."));
-        } else {
-            parts.push("Processed with a content tool.".to_string());
-        }
+        claims.push(format!("this was processed{}", prefixed(&using("with"))));
     }
 
-    if parts.is_empty() {
+    if claims.is_empty() {
         None
     } else {
-        Some(parts.join(" "))
+        Some(format!("The signer says {}.", claims.join(", and ")))
+    }
+}
+
+/// `" " + s` for a non-empty clause, else nothing.
+fn prefixed(s: &str) -> String {
+    if s.is_empty() {
+        String::new()
+    } else {
+        format!(" {s}")
     }
 }
 
@@ -4619,6 +4607,7 @@ mod tests {
             "summary should mention computational photography"
         );
         assert!(s.contains("Pixel Camera"), "summary should name the tool");
+        assert!(s.starts_with("The signer says"), "{s}");
     }
 
     #[test]
@@ -4672,9 +4661,60 @@ mod tests {
             }]
         });
         let summary = build_content_summary(&manifest);
-        assert!(summary.is_some());
-        let s = summary.unwrap();
-        assert!(s.contains("Jura Trace"), "summary should name Jura Trace");
+        assert_eq!(
+            summary.as_deref(),
+            Some("The signer says this was created with Jura Trace.")
+        );
+    }
+
+    /// Provenance review A3: other signers' claims are attributed, never
+    /// stated as fact, and a camera claim never names the signing tool.
+    #[test]
+    fn content_summary_attributes_every_claim_to_the_signer() {
+        let capture = serde_json::json!({
+            "claim_generator_info": [{ "name": "Example Newsroom" }],
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture"
+                }] }
+            }]
+        });
+        assert_eq!(
+            build_content_summary(&capture).as_deref(),
+            Some("The signer says this was made with a camera or scanner, without AI.")
+        );
+
+        let composite_ai = serde_json::json!({
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.edited",
+                    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+                }] }
+            }],
+            "ingredients": [{ "title": "A.jpg" }, { "title": "B.jpg" }]
+        });
+        assert_eq!(
+            build_content_summary(&composite_ai).as_deref(),
+            Some(
+                "The signer says this combines several pieces of content, and at least one \
+                 part was made or changed with an AI tool."
+            )
+        );
+
+        let edited = serde_json::json!({
+            "claim_generator_info": [{ "name": "Photo Editor" }],
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{ "action": "c2pa.edited" }] }
+            }]
+        });
+        assert_eq!(
+            build_content_summary(&edited).as_deref(),
+            Some("The signer says this was opened and edited in Photo Editor.")
+        );
     }
 
     #[test]

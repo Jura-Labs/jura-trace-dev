@@ -309,11 +309,14 @@ fn check_maker_note_authenticity(
         };
         findings.push(AnomalyFinding {
             check_id: "authentic_maker_note".into(),
-            title: "Camera MakerNote signature detected".into(),
+            title: "Camera maker's note present".into(),
+            // Provenance review A3: present and consistent with the make,
+            // not "verified". Its content is not checked.
             description: format!(
-                "This file carries a {make}{model_part} MakerNote ({} bytes), a vendor-proprietary \
-                 binary signature embedded by genuine camera firmware. AI image generators do not \
-                 synthesise MakerNotes — this is a positive authenticity signal.",
+                "This file carries a {make}{model_part} maker's note ({} bytes), a block that \
+                 camera firmware writes in its own format. AI image generators do not usually \
+                 write one, so it counts towards a camera origin, but a maker's note can be \
+                 copied from another photo.",
                 meta.maker_note_length
             ),
             severity: Severity::Info,

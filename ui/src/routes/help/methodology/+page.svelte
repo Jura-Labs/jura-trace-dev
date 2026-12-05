@@ -101,7 +101,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">70% to 100%</td>
-            <td class="py-2.5 pr-6 text-malachite-dark dark:text-malachite-light font-medium">Authentic</td>
+            <td class="py-2.5 pr-6 text-malachite-dark dark:text-malachite-light font-medium">No concerns found</td>
             <td class="py-2.5 muted-help">No detectors flagged anomalies, and at least one positive sign of authenticity was found (see below).</td>
           </tr>
           <tr>
