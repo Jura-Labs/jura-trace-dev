@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * The C2PA section of the trust report (provenance review A1, 5 Dec 2026):
+ * a credential from a signer on no trust list must not read as a pass or
+ * as "validated against the C2PA trust list".
+ *
+ * jsPDF's output is compressed, so this replaces it with a recorder that
+ * keeps every string the report writes (as pdf.documentMode.test.ts does).
+ *
+ * Run with: cd ui && npm test
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const written: string[] = [];
+
+vi.mock('jspdf', () => {
+  class FakeJsPdf {
+    constructor() {
+      return new Proxy(this, {
+        get(target, prop) {
+          if (prop === 'text') {
+            return (t: string | string[]) => {
+              written.push(Array.isArray(t) ? t.join(' ') : String(t));
+              return target;
+            };
+          }
+          if (prop === 'splitTextToSize') return (t: string) => [t];
+          if (prop === 'getNumberOfPages') return () => 1;
+          if (prop === 'getTextWidth') return () => 10;
+          if (prop === 'output') return () => new Blob(['%PDF']);
+          if (prop === 'internal') return { pageSize: { getWidth: () => 210, getHeight: () => 297 } };
+          if (prop === 'then') return undefined;
+          return () => target;
+        },
+      });
+    }
+  }
+  return { jsPDF: FakeJsPdf };
+});
+
+import { generateTrustReport } from './pdf';
+import type { ManifestInfo, VerificationResult } from './types';
+
+const meta = { fileName: 'photo.jpg', fileSize: 2048, analysedAt: '2026-12-05T12:00:00Z' };
+
+function imageResult(manifest: Partial<ManifestInfo>): VerificationResult {
+  return {
+    sourceType: 'file',
+    contentType: 'image',
+    metadataFlags: [],
+    overallTrust: 0.6,
+    mode: 'standard',
+    detectorsRun: ['c2pa'],
+    c2paValid: manifest.isValid ?? true,
+    c2paManifest: {
+      assertions: [],
+      isValid: true,
+      signedBy: 'Example Newsroom',
+      ...manifest,
+    },
+    verdict: {
+      band: 'inconclusive',
+      score: 0.6,
+      ceilingApplied: null,
+      bandBoundaries: { trusted: 0.7, uncertain: 0.4 },
+    },
+  } as VerificationResult;
+}
+
+describe('C2PA section of the trust report', () => {
+  beforeEach(() => {
+    written.length = 0;
+  });
+
+  it('an untrusted signer is not reported as a plain pass', async () => {
+    await generateTrustReport(imageResult({ trustSource: 'none' }), meta);
+    const all = written.join('\n');
+    expect(all).toContain('Valid, but the signer is not on a trust list, so who signed cannot be confirmed');
+    expect(all).not.toContain('validated against the C2PA trust list');
+    expect(all).toContain('no trust list vouches for the signer');
+    expect(written).toContain('Name in certificate');
+    expect(written).not.toContain('Issued by');
+    expect(written).not.toContain('Valid');
+  });
+
+  it('a trusted signer keeps "Issued by"', async () => {
+    await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
+    const all = written.join('\n');
+    expect(all).toContain('Valid, and the signer is on a trust list');
+    expect(written).toContain('Issued by');
+    expect(all).toContain('Signed with a certificate on the C2PA trust list.');
+  });
+});

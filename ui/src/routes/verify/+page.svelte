@@ -42,6 +42,8 @@
   import {
     NO_CREDENTIALS_NOTE,
     REVOCATION_NOT_CHECKED,
+    c2paSealState as sealStateFor,
+    untrustedSignerLine,
     aiCheckLead,
     basisLine,
     scoreCapLines,
@@ -573,13 +575,11 @@
   );
 
   // ── Content Credentials (C2PA) derived state ───────────────────────
-  // sealState drives the ContentCredentialsSeal icon colour.
-  const c2paSealState = $derived(() => {
-    if (!result) return 'none' as const;
-    if (result.c2paValid === true)  return 'valid' as const;
-    if (result.c2paValid === false) return 'invalid' as const;
-    return 'none' as const;
-  });
+  // sealState drives the ContentCredentialsSeal icon colour. Green only when
+  // a trust list vouches for the signer (provenance review A1).
+  const c2paSealState = $derived(() =>
+    result ? sealStateFor(result.c2paValid, result.c2paManifest?.trustSource) : 'none' as const
+  );
 
   // Signer display name: prefer signedBy (human-readable org), fall back to
   // claimGenerator (tool identifier). Both are permitted by the spec; signedBy
@@ -892,6 +892,8 @@
     if (result?.c2paValid !== true) return 'not-run';
     // Valid manifest.  Check whether it discloses AI.
     if (c2paDeclaresAi()) return 'concern';
+    // Provenance review A1: valid, but no trust list vouches for the signer.
+    if (c2paSealState() === 'untrusted') return 'concern';
     return 'pass';
   }
 
@@ -932,6 +934,8 @@
           // honest disclosure is not penalised but is also not a green-light signal.
           ariaDetail: c2paState === 'concern' && c2paAiType
             ? `Valid manifest — discloses AI generation (${c2paAiType})`
+            : c2paSealState() === 'untrusted'
+              ? 'Valid, but the signer is not confirmed by a trust list'
             : result.c2paValid === true
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
               : result.c2paValid === false ? C2PA_STATUS_INVALID : 'Not attached',
@@ -3081,7 +3085,7 @@
                 nuance preserved from Table 4 Valid, not a new state.
               -->
               <span
-                class="text-sm font-medium {result.c2paValid === true ? 'text-malachite-dark dark:text-malachite-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
+                class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
                 title={result.c2paValid === false
                   ? C2PA_STATUS_INVALID
                   : isValidAtSigning() ? C2PA_MSG_VALID_AT_SIGNING_DETAIL : undefined}
@@ -3089,7 +3093,9 @@
                   ? C2PA_STATUS_INVALID
                   : isValidAtSigning() ? `${C2PA_STATUS_VALID_AT_SIGNING}: ${C2PA_MSG_VALID_AT_SIGNING_DETAIL}` : undefined}
               >
-                {result.c2paValid === true
+                {c2paSealState() === 'untrusted'
+                  ? 'Valid, signer not confirmed'
+                  : result.c2paValid === true
                   ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
                   : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
                   : result.c2paReadError ? 'Could not be read' : 'Not attached'}
@@ -3727,6 +3733,19 @@
                     <!-- L1 one-line summary -->
                     {#if result.c2paValid === true && result.c2paManifest}
                       {@const manifest = result.c2paManifest}
+                      {#if c2paSealState() === 'untrusted'}
+                        <!-- Provenance review A1: anyone can put any name in a
+                             self-signed certificate, so no green and no "Issued by". -->
+                        <p class="text-xs text-obsidian/80 dark:text-quartz/80 leading-relaxed" data-testid="c2pa-untrusted-signer">
+                          {untrustedSignerLine(manifest.trustSource)}
+                        </p>
+                        {#if c2paSignerName || c2paSignedDate()}
+                          <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">
+                            {#if c2paSignerName}Name in the certificate: {c2paSignerName}.{/if}
+                            {#if c2paSignedDate()}Signed on {c2paSignedDate()}.{:else}No trusted timestamp.{/if}
+                          </p>
+                        {/if}
+                      {:else}
                       <p class="text-xs text-malachite-dark dark:text-malachite-light leading-relaxed">
                         {#if c2paSignerName && c2paSignedDate()}
                           Issued by {c2paSignerName} on {c2paSignedDate()}
@@ -3735,9 +3754,10 @@
                         {:else if c2paSignedDate()}
                           Signed on {c2paSignedDate()}
                         {:else}
-                          Provenance record attached and verified.
+                          Content Credentials attached and intact.
                         {/if}
                       </p>
+                      {/if}
 
                       <!-- Content summary — plain-language description like Adobe's tool -->
                       {#if manifest.contentSummary}
@@ -3776,7 +3796,7 @@
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
                         {REVOCATION_NOT_CHECKED}
                       </p>
-                      {#if trustSourceLine(result.c2paManifest?.trustSource)}
+                      {#if c2paSealState() !== 'untrusted' && trustSourceLine(result.c2paManifest?.trustSource)}
                         <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->
                         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-source">
                           {trustSourceLine(result.c2paManifest?.trustSource)}
@@ -3834,7 +3854,7 @@
 
                           <!-- Issued by — mandatory per C2PA UX Rec v1.4 §4.2 -->
                           <div>
-                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Issued by</p>
+                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">{c2paSealState() === 'untrusted' ? 'Name in the certificate' : 'Issued by'}</p>
                             <p class="text-xs text-obsidian dark:text-quartz">
                               {c2paSignerName ?? 'Unknown'}
                             </p>

@@ -143,6 +143,8 @@ When Jura Trace analyses a file, it automatically checks for an embedded C2PA pr
 
 **Valid** — the credential is present and the file's content matches the signed hash. The file has not been altered since signing.
 
+**Valid, signer not on a trust list** (amber seal): the file has not been altered since signing, but no trust list vouches for the signer. Anyone can put any name in a self-signed certificate, so the panel shows "Name in the certificate" rather than "Issued by", and who signed cannot be confirmed.
+
 **Invalid** — the credential is present but the content has been altered since signing. This could indicate deliberate manipulation, but it could also mean the file was re-saved, compressed, or had its metadata stripped by a platform.
 
 **Not present** — no C2PA credential was found. This is the most common result — the majority of files in circulation have never been signed.

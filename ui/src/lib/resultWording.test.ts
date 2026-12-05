@@ -89,9 +89,39 @@ describe('trustSourceLine', () => {
     expect(trustSourceLine('c2pa-trust-list')).toBe('Signed with a certificate on the C2PA trust list.');
     expect(trustSourceLine('interim-trust-list')).toMatch(/older Interim Trust List, which closed in January 2026/);
   });
-  it('says nothing when untrusted or unknown', () => {
-    expect(trustSourceLine('none')).toBeNull();
+  it('says when the signer is on no list (A1), and nothing when unknown', () => {
+    expect(trustSourceLine('none')).toMatch(/not on any trust list/);
     expect(trustSourceLine(undefined)).toBeNull();
+  });
+});
+
+describe('signer trust (provenance review A1)', () => {
+  it('only a trust list makes the seal green', () => {
+    expect(W.c2paSealState(true, 'c2pa-trust-list')).toBe('valid');
+    expect(W.c2paSealState(true, 'interim-trust-list')).toBe('valid');
+    expect(W.c2paSealState(true, 'other')).toBe('valid');
+    expect(W.c2paSealState(true, 'none')).toBe('untrusted');
+    expect(W.c2paSealState(true, undefined)).toBe('untrusted');
+    expect(W.c2paSealState(false, 'c2pa-trust-list')).toBe('invalid');
+    expect(W.c2paSealState(null, undefined)).toBe('none');
+  });
+
+  it('an untrusted signer reads as unconfirmed, never verified', () => {
+    expect(W.untrustedSignerLine('none')).toBe(
+      'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.'
+    );
+    // An older result with no trust source does not claim "not on a list".
+    expect(W.untrustedSignerLine(undefined)).not.toMatch(/is not on a trust list/);
+    for (const s of [W.UNTRUSTED_SIGNER_LINE, W.UNKNOWN_SIGNER_TRUST_LINE]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|Issued by/i);
+    }
+  });
+
+  it('the PDF status has three values', () => {
+    expect(W.c2paStatusText(true, 'c2pa-trust-list')).toBe('Valid, and the signer is on a trust list');
+    expect(W.c2paStatusText(true, 'none')).toMatch(/^Valid, but the signer is not on a trust list/);
+    expect(W.c2paStatusText(true, undefined)).toMatch(/could not tell/);
+    expect(W.c2paStatusText(false, 'c2pa-trust-list')).toBeNull();
   });
 });
 

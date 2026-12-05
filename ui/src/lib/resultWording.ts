@@ -118,13 +118,64 @@ export function trustListLine(fetched: string | undefined | null): string | null
   return `Trust list: the C2PA trust list held on this device, fetched ${date}. A signer added after that date shows as not trusted.`;
 }
 
+// ── Signer trust (v1.3.0 provenance review A1) ───────────────────────
+// A valid credential says the file has not changed since it was signed. It
+// says who signed only when a trust list vouches for the signer: anyone can
+// put any name in a self-signed certificate. As elsewhere on the page, only
+// positive trust counts.
+//
+// TODO(F1, Paul 5 Dec 2026): a credential made by this install's own
+// Sovereign CA should get its own label ("Signed on this computer"). The
+// verify result does not yet carry anything that tells this install's CA
+// apart from any other self-signed one (the claim generator name can be
+// written by anyone), so it is shown as untrusted until that field exists.
+
+export type C2paSealState = 'valid' | 'untrusted' | 'invalid' | 'none';
+
+/** True only when a trust list vouches for the signer. */
+export function signerTrusted(source: string | undefined | null): boolean {
+  return source === 'c2pa-trust-list' || source === 'interim-trust-list' || source === 'other';
+}
+
+/** The Content Credentials seal state: green only for a trusted signer. */
+export function c2paSealState(
+  c2paValid: boolean | null | undefined,
+  source: string | undefined | null
+): C2paSealState {
+  if (c2paValid === true) return signerTrusted(source) ? 'valid' : 'untrusted';
+  if (c2paValid === false) return 'invalid';
+  return 'none';
+}
+
+export const UNTRUSTED_SIGNER_LINE =
+  'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.';
+
+/** Older results carry no trust source, so do not say "not on a trust list". */
+export const UNKNOWN_SIGNER_TRUST_LINE =
+  'Content Credentials present; Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed.';
+
+/** The L1 line for a valid credential that no trust list vouches for. */
+export function untrustedSignerLine(source: string | undefined | null): string {
+  return source === 'none' ? UNTRUSTED_SIGNER_LINE : UNKNOWN_SIGNER_TRUST_LINE;
+}
+
+/** PDF report Status for a credential (three values, not "Valid" alone). */
+export function c2paStatusText(isValid: boolean, source: string | undefined | null): string | null {
+  if (!isValid) return null;
+  if (signerTrusted(source)) return 'Valid, and the signer is on a trust list';
+  return source === 'none'
+    ? 'Valid, but the signer is not on a trust list, so who signed cannot be confirmed'
+    : 'Valid, but Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed';
+}
+
 /**
  * Which trust list vouches for the signer, in plain words (v1.3.0 A3,
- * BL-C2PA-002). Null when it is not trusted or not known; the untrusted
- * case is already shown elsewhere.
+ * BL-C2PA-002). For a signer on no list it says so; null when not known.
  */
 export function trustSourceLine(source: string | undefined | null): string | null {
   switch (source) {
+    case 'none':
+      return 'The signer is not on any trust list held on this device. The name in its certificate has not been checked by anyone.';
     case 'c2pa-trust-list':
       return 'Signed with a certificate on the C2PA trust list.';
     case 'interim-trust-list':

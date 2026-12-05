@@ -263,6 +263,30 @@ test.describe('Provenance card — header', () => {
     );
   });
 
+  test('a signer on no trust list gets no green seal and no "Issued by" (A1)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      signedBy: 'Example Newsroom',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.untrusted', outcome: 'informational' }],
+      trustSource: 'none',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveText(
+      'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.'
+    );
+    await expect(section).toContainText('Name in the certificate: Example Newsroom.');
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /verified/);
+  });
+
   test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({

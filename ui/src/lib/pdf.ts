@@ -24,7 +24,13 @@ import {
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
-import { NO_CREDENTIALS_NOTE, scoreCapLines, trustSourceLine } from './resultWording';
+import {
+  NO_CREDENTIALS_NOTE,
+  c2paStatusText,
+  scoreCapLines,
+  signerTrusted,
+  trustSourceLine,
+} from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 import {
   DOCUMENT_BAND_RULE,
@@ -732,12 +738,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   heading('C2PA Provenance');
   if (result.c2paManifest) {
     const m = result.c2paManifest;
-    wrappedRow(
-      'Status',
-      m.isValid
-          ? 'Valid'
-          : C2PA_STATUS_INVALID
-    );
+    // Provenance review A1: three values, so a credential from a signer on
+    // no trust list never reads as a plain pass.
+    const trusted = signerTrusted(m.trustSource);
+    wrappedRow('Status', c2paStatusText(m.isValid, m.trustSource) ?? C2PA_STATUS_INVALID);
     // What was actually checked, stated separately from which network mode was
     // selected, because the two are independent and used to be conflated.
     //
@@ -759,8 +763,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // not checked, and removing the line would leave the reader to assume.
     wrappedRow(
       'Provenance checks performed',
-      'Signing certificate chain validated against the C2PA trust list held on ' +
-        'this device. Certificate revocation status was not checked.'
+      (trusted
+        ? 'Signing certificate chain checked against the trust lists held on this ' +
+          'device: the signer is on one of them.'
+        : 'Signing certificate chain checked against the trust lists held on this ' +
+          'device: no trust list vouches for the signer, so the name in its ' +
+          'certificate has not been checked by anyone.') +
+        ' Certificate revocation status was not checked.'
     );
     // v1.3.0 A2 (BL-C2PA-001): how current that trust list is.
     if (result.provenance?.trustListFetched) {
@@ -783,7 +792,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     if (m.appOrDevice) wrappedRow('App or device used', m.appOrDevice);
     if (m.signedBy) {
       const via = m.signedByIssuer ? ` (via ${m.signedByIssuer})` : '';
-      wrappedRow('Issued by', m.signedBy + via);
+      wrappedRow(trusted ? 'Issued by' : 'Name in certificate', m.signedBy + via);
     } else if (m.claimGenerator && !m.appOrDevice) {
       // Fall back to claim generator only when no richer label is available.
       wrappedRow('App or device used', m.claimGenerator);
