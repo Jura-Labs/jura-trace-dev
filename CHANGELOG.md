@@ -459,6 +459,15 @@ C2PA library (BL-C2PA-003, SR-34):
   `codes`), present only when the manifest carries a CAWG identity
   assertion. See `docs/API_WRAPPER.md`.
 
+The local API refuses requests for other host names:
+
+- The REST API answers only requests addressed to `localhost`,
+  `127.0.0.1` or `[::1]`. Anything else gets `403` with the code
+  `HostNotAllowed`, the routes that need no key included. This closes DNS
+  rebinding, where a web page makes its own name point at your computer and
+  then reads the API's open routes, such as health and the API description.
+  The API still listens on this computer only.
+
 Downloads:
 
 - Each file the release workflow builds now carries a signed build

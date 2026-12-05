@@ -18,12 +18,17 @@
 //! # CORS
 //! Only `localhost` origins are permitted.
 //!
+//! # Host header
+//! Requests addressed to any name but `localhost`, `127.0.0.1` or `[::1]`
+//! are refused with 403, which blocks DNS rebinding (see [`host`]).
+//!
 //! # OpenAPI
 //! The spec is served at `GET /openapi.json` (utoipa-generated).
 //! Swagger UI is served at `GET /swagger-ui/`.
 
 pub mod auth;
 pub mod error;
+pub mod host;
 pub mod rate_limit;
 pub mod routes;
 pub mod types;
@@ -279,6 +284,7 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
         .layer(body_limit)
         .layer(middleware::map_response(json_payload_too_large))
         .layer(multipart_limit)
+        .layer(middleware::from_fn(host::require_loopback_host))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
