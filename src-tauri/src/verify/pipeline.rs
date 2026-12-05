@@ -35,7 +35,6 @@ pub(crate) fn pdf_size_refusal(file_size: u64, cap: u64) -> Option<String> {
 // ===== SSRF host validation =====
 
 // The checks live in `net_guard`.
-use crate::net_guard::HostCheck;
 
 /// Compute the SHA-256 hash of a file, returning a lowercase hex string.
 /// Returns `None` if the file does not exist or cannot be read.
@@ -1971,64 +1970,66 @@ pub fn verify_url_inner(
             "Only http and https URLs are supported".to_string(),
         ));
     }
-    // SECURITY: block loopback/private ranges, as written and as resolved.
-    let mut pin: Option<(String, Vec<std::net::SocketAddr>)> = None;
-    if let Some(host) = parsed.host_str() {
-        match crate::net_guard::check_host(host) {
-            HostCheck::Blocked => {
-                return Err(AppError::Validation(
-                    "URL targets a local or private address".to_string(),
-                ));
-            }
-            HostCheck::Public(addrs) if !addrs.is_empty() => pin = Some((host.to_string(), addrs)),
-            HostCheck::Public(_) | HostCheck::Unresolved => {}
-        }
+    let download = download_for_url_check(url)?;
+    if let Some(reason) = unsupported_format_reason(&download.path) {
+        return Err(AppError::Validation(reason));
     }
+    verify_content_inner(&download.path.to_string_lossy(), "url", mode, state)
+}
 
-    // Download to a temp file then verify.
-    // SECURITY: custom redirect policy re-validates each hop against the SSRF blocklist
-    // to prevent open-redirect attacks that bounce through a public host to a private one.
-    let mut builder = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.error("too many redirects");
-            }
-            if let Some(host) = attempt.url().host_str() {
-                if crate::net_guard::check_host(host) == HostCheck::Blocked {
-                    return attempt.error("redirect to private address blocked");
-                }
-            }
-            attempt.follow()
-        }));
-    // Connect to the addresses that were checked, not to a second lookup.
-    if let Some((host, addrs)) = &pin {
-        builder = builder.resolve_to_addrs(host, addrs);
-    }
-    let client = builder
-        .build()
-        .map_err(|e| AppError::Internal(format!("Failed to build HTTP client: {e}")))?;
-    let resp = client
-        .get(url)
-        .send()
-        .map_err(|e| AppError::Sidecar(format!("Failed to fetch URL: {e}")))?;
-    if !resp.status().is_success() {
-        return Err(AppError::Validation(format!(
-            "URL returned status {}",
-            resp.status()
-        )));
-    }
-    let bytes = resp
-        .bytes()
-        .map_err(|e| AppError::Sidecar(format!("Failed to read response body: {e}")))?;
+/// Download a URL for checking (v1.3.0 A10), through the same fetcher as
+/// Watched Locations: every hop, redirects included, is checked against
+/// private and local addresses and the connection is pinned to the
+/// addresses that passed; redirects are followed by hand; the body is
+/// streamed to a temp file and refused past the upload route's 200 MB
+/// limit. The temp file is named for what its bytes are, not for the
+/// Content-Type the server sent. Deleted when the result is dropped.
+pub(crate) fn download_for_url_check(
+    url: &str,
+) -> Result<crate::monitor_scheduler::Fetched, AppError> {
+    download_with(&crate::monitor_scheduler::Fetcher::url_check(), url)
+}
 
-    use std::io::Write;
-    let mut tmp =
-        tempfile::NamedTempFile::new().map_err(|e| AppError::FileSystem(e.to_string()))?;
-    tmp.write_all(&bytes)
-        .map_err(|e| AppError::FileSystem(e.to_string()))?;
-    let tmp_path = tmp.path().to_string_lossy().to_string();
-    verify_content_inner(&tmp_path, "url", mode, state)
+pub(crate) fn download_with(
+    fetcher: &crate::monitor_scheduler::Fetcher,
+    url: &str,
+) -> Result<crate::monitor_scheduler::Fetched, AppError> {
+    let mut fetched = fetcher.fetch(url).map_err(AppError::Validation)?;
+    // Name the file by its magic bytes, as the upload route does; keep the
+    // Content-Type's extension when the bytes are not recognised.
+    let sniffed = infer::get_from_path(&fetched.path)
+        .ok()
+        .flatten()
+        .map(|k| match k.extension() {
+            "jpeg" => "jpg",
+            "tif" => "tiff",
+            other => other,
+        })
+        .filter(|e| !e.is_empty() && e.len() <= 5 && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    if let (Some(ext), Some(dir)) = (sniffed, fetched.path.parent()) {
+        let named = dir.join(format!("url_content.{ext}"));
+        std::fs::rename(&fetched.path, &named).map_err(|e| {
+            log::error!("URL check: could not name the download: {e}");
+            AppError::FileSystem("Failed to write temporary file".to_string())
+        })?;
+        fetched.path = named;
+    }
+    Ok(fetched)
+}
+
+/// Why the verification pipeline refuses a file, by the same detection it
+/// uses, or `None` when it takes it. Shared by the upload route and the URL
+/// check (v1.3.0 A10).
+pub(crate) fn unsupported_format_reason(path: &std::path::Path) -> Option<String> {
+    let info = format_router::detect(path);
+    if info.content_type == format_router::ContentType::Unknown {
+        return Some(format!(
+            "{} is not supported by the verification pipeline",
+            info.mime_type
+        ));
+    }
+    // Among documents only PDF is analysed (B5).
+    format_router::document_refusal(&info)
 }
 
 #[cfg(test)]
@@ -2977,5 +2978,205 @@ mod xmp_only_pipeline_tests {
             "{ids:?}"
         );
         assert!(!ids.iter().any(|c| c.starts_with("xmp_")), "{ids:?}");
+    }
+}
+
+/// The URL check's download (v1.3.0 A10), over a fake transport: loopback
+/// is refused by the real host check, so nothing here touches the network.
+#[cfg(test)]
+mod url_check_tests {
+    use super::*;
+    use crate::monitor_scheduler::{
+        FetchPurpose, Fetcher, RawResponse, Transport, URL_CHECK_MAX_BYTES, URL_CHECK_PRIVATE,
+        URL_CHECK_TOO_LARGE, URL_CHECK_WEB_PAGE,
+    };
+    use crate::net_guard::HostCheck;
+    use std::net::SocketAddr;
+
+    type Handler = dyn Fn(&url::Url) -> RawResponse + Send + Sync;
+
+    /// Records each request's URL and the addresses it was pinned to.
+    struct Recording {
+        calls: Mutex<Vec<(String, Vec<SocketAddr>)>>,
+        handler: Box<Handler>,
+    }
+
+    impl Transport for Recording {
+        fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push((url.to_string(), pin.to_vec()));
+            Ok((self.handler)(url))
+        }
+    }
+
+    /// a.example and b.example resolve to different public addresses;
+    /// evil.example resolves to a private one.
+    fn hosts(host: &str) -> HostCheck {
+        match host {
+            "a.example" => HostCheck::Public(vec!["93.184.216.34:0".parse().unwrap()]),
+            "b.example" => HostCheck::Public(vec!["93.184.216.35:0".parse().unwrap()]),
+            "evil.example" => HostCheck::Blocked,
+            _ => HostCheck::Unresolved,
+        }
+    }
+
+    fn ok(content_type: &str, body: Vec<u8>, length: Option<u64>) -> RawResponse {
+        RawResponse {
+            status: 200,
+            content_type: Some(content_type.to_string()),
+            content_length: length,
+            location: None,
+            body: Box::new(std::io::Cursor::new(body)),
+        }
+    }
+
+    fn redirect(to: &str) -> RawResponse {
+        RawResponse {
+            status: 302,
+            content_type: None,
+            content_length: None,
+            location: Some(to.to_string()),
+            body: Box::new(std::io::empty()),
+        }
+    }
+
+    fn png_bytes() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(16, 16, image::Rgb([1, 2, 3]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    }
+
+    fn fetcher(
+        max_bytes: u64,
+        handler: impl Fn(&url::Url) -> RawResponse + Send + Sync + 'static,
+    ) -> (Fetcher, Arc<Recording>) {
+        let t = Arc::new(Recording {
+            calls: Mutex::new(Vec::new()),
+            handler: Box::new(handler),
+        });
+        let f = Fetcher::with_transport(t.clone(), hosts, max_bytes, FetchPurpose::UrlCheck);
+        (f, t)
+    }
+
+    #[test]
+    fn url_check_uses_the_upload_limit() {
+        assert_eq!(URL_CHECK_MAX_BYTES, crate::MAX_IMPORT_FILE_SIZE_BYTES);
+        assert_eq!(URL_CHECK_MAX_BYTES, 200 * 1024 * 1024);
+    }
+
+    #[test]
+    fn each_redirect_hop_is_pinned_to_the_address_that_passed_the_check() {
+        let (f, t) = fetcher(1 << 20, |u| match u.host_str() {
+            Some("a.example") => redirect("http://b.example/final.png"),
+            _ => ok("image/png", png_bytes(), None),
+        });
+        let got = download_with(&f, "http://a.example/start").expect("download");
+        let calls = t.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].0, "http://a.example/start");
+        assert_eq!(calls[0].1, vec!["93.184.216.34:0".parse().unwrap()]);
+        assert_eq!(calls[1].0, "http://b.example/final.png");
+        assert_eq!(
+            calls[1].1,
+            vec!["93.184.216.35:0".parse::<SocketAddr>().unwrap()],
+            "the second hop connects to what its own check returned"
+        );
+        assert_eq!(unsupported_format_reason(&got.path), None);
+    }
+
+    #[test]
+    fn redirect_to_a_private_address_is_refused_before_connecting() {
+        let (f, t) = fetcher(1 << 20, |_| redirect("http://evil.example/x.png"));
+        let err = download_with(&f, "http://a.example/x").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_PRIVATE),
+            "{err:?}"
+        );
+        assert_eq!(
+            t.calls.lock().unwrap().len(),
+            1,
+            "no request to the private host"
+        );
+    }
+
+    #[test]
+    fn bodies_over_the_cap_are_refused_with_or_without_a_length() {
+        let big = vec![0u8; 2048];
+        let (f, _) = fetcher(1024, move |_| ok("image/jpeg", big.clone(), None));
+        let err = download_with(&f, "http://a.example/big.jpg").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_TOO_LARGE),
+            "{err:?}"
+        );
+
+        let (f, _) = fetcher(1024, |_| ok("image/jpeg", Vec::new(), Some(4096)));
+        let err = download_with(&f, "http://a.example/big.jpg").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_TOO_LARGE),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn temp_file_is_named_for_its_bytes_not_the_content_type() {
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok("application/octet-stream", png_bytes(), None)
+        });
+        let got = download_with(&f, "http://a.example/download").expect("download");
+        assert_eq!(
+            got.path.extension().and_then(|e| e.to_str()),
+            Some("png"),
+            "{}",
+            got.path.display()
+        );
+        // A JPEG label on PNG bytes is named for the bytes too.
+        let (f, _) = fetcher(1 << 20, |_| ok("image/jpeg", png_bytes(), None));
+        let got = download_with(&f, "http://a.example/photo.jpg").expect("download");
+        assert_eq!(got.path.extension().and_then(|e| e.to_str()), Some("png"));
+    }
+
+    #[test]
+    fn formats_the_pipeline_does_not_analyse_are_refused_as_for_uploads() {
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok(
+                "application/octet-stream",
+                b"\x00\x01 not an image".to_vec(),
+                None,
+            )
+        });
+        let got = download_with(&f, "http://a.example/blob").expect("download");
+        assert!(unsupported_format_reason(&got.path).is_some());
+
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok("text/html; charset=utf-8", b"<html>".to_vec(), None)
+        });
+        let err = download_with(&f, "http://a.example/article").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_WEB_PAGE),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn verify_url_inner_refuses_private_addresses() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = super::pdf_pipeline_tests::state(dir.path());
+        for url in [
+            "http://127.0.0.1/a.png",
+            "http://10.0.0.1/a.png",
+            "file:///etc/passwd",
+        ] {
+            assert!(
+                matches!(
+                    verify_url_inner(url, None, &state),
+                    Err(AppError::Validation(_))
+                ),
+                "{url}"
+            );
+        }
     }
 }
