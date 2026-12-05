@@ -222,8 +222,15 @@ fn has_positive_authenticity_signal(i: &VerdictInputs<'_>) -> bool {
         return true;
     }
     // (b) Valid Content Credentials that declare no source type, or declare
-    // camera captures and nothing else.
-    if i.c2pa_valid == Some(true) && !declares_non_capture_source_type(i) {
+    // camera captures and nothing else, from a signer that counts (B1): one
+    // on a trust list, as the score already requires, or this install
+    // itself. Any other self-signed credential counts for nothing: anyone
+    // can make a certificate and attach it to an AI image (Paul, decision
+    // F1, 5 December 2026). The AI caps still apply after this.
+    if i.c2pa_valid == Some(true)
+        && signer_counts_as_evidence(i)
+        && !declares_non_capture_source_type(i)
+    {
         return true;
     }
     // (c) A recognised camera make, a model, and no high-severity EXIF
@@ -245,6 +252,20 @@ fn has_positive_authenticity_signal(i: &VerdictInputs<'_>) -> bool {
         }
     }
     false
+}
+
+/// Whether the active manifest's signer can make valid Content Credentials
+/// positive evidence (B1): it chains to the C2PA or interim trust list, or
+/// this install made it with its own local CA.
+fn signer_counts_as_evidence(i: &VerdictInputs<'_>) -> bool {
+    let active = i.c2pa_manifest.or(i.c2pa_chain.map(|c| &c.active));
+    active.is_some_and(|m| {
+        m.signed_by_this_install
+            || matches!(
+                m.trust_source,
+                Some(c2pa::TrustSource::C2paTrustList) | Some(c2pa::TrustSource::InterimTrustList)
+            )
+    })
 }
 
 /// The declared source types that leave valid Content Credentials counting
@@ -336,11 +357,23 @@ mod tests {
         .unwrap()
     }
 
+    /// A manifest from a signer on the C2PA trust list, so that only its
+    /// declarations decide whether it counts.
     fn manifest(assertion_json: &str) -> c2pa::ManifestInfo {
+        signed_manifest(assertion_json, Some("c2pa-trust-list"), false)
+    }
+
+    fn signed_manifest(
+        assertion_json: &str,
+        trust_source: Option<&str>,
+        this_install: bool,
+    ) -> c2pa::ManifestInfo {
         serde_json::from_value(serde_json::json!({
             "title": null, "format": null, "claimGenerator": null,
             "assertions": [{ "label": "c2pa.actions", "value": assertion_json }],
-            "isValid": true
+            "isValid": true,
+            "trustSource": trust_source,
+            "signedByThisInstall": this_install
         }))
         .unwrap()
     }
@@ -579,6 +612,70 @@ mod tests {
         i.exif_analysis = Some(&clean);
         i.image_metadata = Some(&blank);
         assert_eq!(compute_verdict(&i).band, Band::Uncertain);
+    }
+
+    /// B1, Paul's decision F1 (5 Dec 2026): valid credentials are positive
+    /// evidence only from a trust-listed signer or from this install.
+    #[test]
+    fn only_trust_listed_or_own_install_signers_count_as_evidence() {
+        let capture = r#"{"digitalSourceType":"digitalCapture"}"#;
+        let band_for = |m: &c2pa::ManifestInfo| {
+            let mut i = inputs(0.8, IMAGE_RUN);
+            i.c2pa_valid = Some(true);
+            i.c2pa_manifest = Some(m);
+            let v = compute_verdict(&i);
+            (v.band, v.ceiling_applied)
+        };
+        // Trust-listed signers: the C2PA list and the interim list.
+        for list in ["c2pa-trust-list", "interim-trust-list"] {
+            assert_eq!(
+                band_for(&signed_manifest(capture, Some(list), false)),
+                (Band::Trusted, None),
+                "{list}"
+            );
+        }
+        // This install's own Sovereign signature counts.
+        assert_eq!(
+            band_for(&signed_manifest(capture, Some("none"), true)),
+            (Band::Trusted, None)
+        );
+        let held = (Band::Uncertain, Some(Ceiling::NoPositiveAuthenticitySignal));
+        // Any other self-signed certificate does not, whatever it declares.
+        assert_eq!(
+            band_for(&signed_manifest(capture, Some("none"), false)),
+            held
+        );
+        assert_eq!(band_for(&signed_manifest(capture, None, false)), held);
+        // Nor does one trusted by an anchor on neither list.
+        assert_eq!(
+            band_for(&signed_manifest(capture, Some("other"), false)),
+            held
+        );
+        // Another Trace install's Sovereign signature is self-signed too:
+        // the pipeline leaves signedByThisInstall false for it, and it
+        // counts for nothing (the certificate check is tested in c2pa.rs).
+        assert_eq!(
+            band_for(&signed_manifest(capture, Some("none"), false)),
+            held
+        );
+        // Own signing never lifts an AI declaration or the AI check's verdict.
+        let ai = signed_manifest(
+            r#"{"digitalSourceType":"trainedAlgorithmicMedia"}"#,
+            Some("none"),
+            true,
+        );
+        assert_eq!(band_for(&ai), held);
+        let own = signed_manifest(capture, Some("none"), true);
+        let df = deepfake("synthetic");
+        let mut i = inputs(0.8, IMAGE_RUN);
+        i.c2pa_valid = Some(true);
+        i.c2pa_manifest = Some(&own);
+        i.deepfake_result = Some(&df);
+        let v = compute_verdict(&i);
+        assert_eq!(
+            (v.band, v.ceiling_applied),
+            (Band::Uncertain, Some(Ceiling::DeepfakeSynthetic))
+        );
     }
 
     #[test]

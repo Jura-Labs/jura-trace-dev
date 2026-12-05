@@ -249,12 +249,22 @@ pub struct VerificationResult {
     /// digital signatures, redactions, PDF/A). Only populated for PDF documents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pdf_provenance: Option<pdf_provenance::PdfProvenance>,
-    /// Set for a PDF whose Content Credentials could not be read (B5): a
-    /// damaged file, or more than one manifest store. Plain English, ready
-    /// to show. `null` means they were read, or the PDF has none
-    /// (`c2paManifest` says which). Never set for other content.
+    /// Set when the file's Content Credentials could not be read. Plain
+    /// English, ready to show. `null` means they were read, or the file has
+    /// none (`c2paManifest` says which).
+    ///
+    /// For a PDF (B5): a damaged file, or more than one manifest store.
+    /// For any other file (v1.3.0 A2): a manifest store that is there but
+    /// damaged (then `c2paValid` is `false`), a manifest stored online that
+    /// Jura Trace does not fetch (then `c2paRemoteManifestUrl` is set and
+    /// `c2paValid` stays `null`), or a check that could not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_read_error: Option<String>,
+    /// The address of a manifest the file points to online (an XMP
+    /// `dcterms:provenance` URL) when it carries none itself (v1.3.0 A2).
+    /// Jura Trace does not fetch it. `null` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c2pa_remote_manifest_url: Option<String>,
     /// Stable string identifiers for every detector that produced a result
     /// for this verification. Consumers (PDF / ZIP renderers, Expert View
     /// badges) use this as an authoritative list of what ran, so that
@@ -278,8 +288,17 @@ pub struct VerificationResult {
     /// `fourier`, which run in deep mode but have no `detectors_run` id.
     /// Empty when everything that was asked for came back. `default` so
     /// results stored before v1.3.0 still load.
+    ///
+    /// When the analysis engine did not answer at all, every check it
+    /// would have run for this image and mode is listed (v1.3.0 A13), and
+    /// `analysisEngineNote` says so.
     #[serde(default)]
     pub failed_detectors: Vec<String>,
+    /// Set on an image result when the analysis engine did not answer, so
+    /// none of its checks, the AI checks included, ran (v1.3.0 A13). Plain
+    /// English, ready to show. `null` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_engine_note: Option<String>,
     /// Caps that set the trust score (v1.3.0 A5, BL-UX-007). Each names
     /// why the score is not higher and the value it was held to. Empty when
     /// no cap changed the score. `default` so older results still load.
@@ -443,8 +462,10 @@ mod tests {
             filename_analysis: None,
             pdf_provenance: None,
             c2pa_read_error: None,
+            c2pa_remote_manifest_url: None,
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
+            analysis_engine_note: None,
             score_caps: Vec::new(),
         };
         let json = serde_json::to_string(&result).unwrap();

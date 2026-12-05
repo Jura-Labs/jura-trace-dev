@@ -35,7 +35,6 @@ pub(crate) fn pdf_size_refusal(file_size: u64, cap: u64) -> Option<String> {
 // ===== SSRF host validation =====
 
 // The checks live in `net_guard`.
-use crate::net_guard::HostCheck;
 
 /// Compute the SHA-256 hash of a file, returning a lowercase hex string.
 /// Returns `None` if the file does not exist or cannot be read.
@@ -353,6 +352,37 @@ pub(crate) fn run_deep_sidecar_group(
     )
 }
 
+/// What an image result says when the analysis engine did not answer
+/// (v1.3.0 A13), in `analysisEngineNote`.
+pub(crate) const ENGINE_DOWN_NOTE: &str = "The analysis engine was not running, so the AI \
+checks and the other image checks did not run. This result comes from the file's metadata and \
+Content Credentials only, and cannot say whether the image was made or changed with AI.";
+
+/// The analysis engine's checks an image would have had in this mode, by
+/// the ids `failedDetectors` uses (v1.3.0 A13): the standard group (ELA for
+/// JPEG only, the AI check, CLIP), and in deep mode the deep group, with
+/// JPEG Ghost and segmented ELA for JPEG only, as their codec gates leave
+/// them. The watermark reader is left out: it never counts towards the
+/// score.
+pub(crate) fn engine_detectors_expected(mime: &str, deep: bool) -> Vec<&'static str> {
+    let mut ids = Vec::new();
+    if format_router::should_run_ela(mime) {
+        ids.push("ela");
+    }
+    ids.extend(["deepfake", "clip"]);
+    if deep {
+        ids.extend(["noise", "copy_move"]);
+        if format_router::should_run_jpeg_ghost(mime) {
+            ids.push("jpeg_ghost");
+        }
+        if format_router::should_run_ela(mime) {
+            ids.push("segmented_ela");
+        }
+        ids.extend(["colour_temperature", "dct", "fourier"]);
+    }
+    ids
+}
+
 /// Unwrap one sidecar detector's thread result (A5).
 ///
 /// A detector that errored (a timeout included) or whose thread panicked is
@@ -647,15 +677,28 @@ pub fn verify_content_inner_with(
         } else {
             None
         };
+    // XMP is a packet of its own: a file can carry one, an AI declaration
+    // included, and no EXIF block at all (v1.3.0 A7). `extract_exif` reads
+    // XMP only when EXIF is there, so read it here otherwise.
+    let raw_xmp: Option<metadata::XmpMetadata> = match &raw_exif_meta {
+        Some(m) => Some(m.xmp.clone()),
+        None if info.content_type == format_router::ContentType::Image => {
+            metadata::extract_xmp(&path)
+        }
+        None => None,
+    };
 
     // EXIF analysis (images only)
     let exif_analysis = if info.content_type == format_router::ContentType::Image {
         let mut analysis = exif_anomaly::analyse(raw_exif_meta.as_ref(), img_w, img_h);
+        if let (None, Some(xmp)) = (&raw_exif_meta, &raw_xmp) {
+            exif_anomaly::add_xmp_only_findings(&mut analysis, xmp);
+        }
 
         exif_anomaly::adjust_for_missing_metadata(
             &mut analysis,
             info.mime_type.as_str(),
-            raw_exif_meta.as_ref().map(|m| &m.xmp),
+            raw_xmp.as_ref(),
         );
 
         Some(analysis)
@@ -669,14 +712,7 @@ pub fn verify_content_inner_with(
     // can reference EXIF presence. The assessment itself is pure computation
     // on already-cached data and adds <5 ms to the pipeline.
     let input_quality: Option<InputQualityAssessment> = if is_image {
-        let q = assess_input_quality(
-            &path,
-            &info,
-            &exif_analysis,
-            raw_exif_meta.as_ref(),
-            img_w,
-            img_h,
-        );
+        let q = assess_input_quality(&path, &info, &exif_analysis, raw_xmp.as_ref(), img_w, img_h);
         log::info!(
             "Input quality: resolution={}, jpeg_q={:?}, screenshot={}, codec={}, meta_absent={}, degraded={:?}",
             q.resolution_category,
@@ -840,32 +876,53 @@ pub fn verify_content_inner_with(
     // actual network mode and forward it correctly.
     let t_c2pa = std::time::Instant::now();
     //
-    // For a PDF a read error is kept, not swallowed (B5): without it a PDF
-    // whose credentials cannot be read would show as one with none. Images
-    // keep their behaviour.
-    let (c2pa_chain, c2pa_read_error) = if is_pdf {
+    // A read error is kept, not swallowed: without it a file whose
+    // credentials cannot be read would show as one with none. PDFs since B5,
+    // every other file since v1.3.0 A2.
+    let (c2pa_chain, c2pa_read_error, c2pa_remote_manifest_url, c2pa_store_damaged) = if is_pdf {
         match c2pa::read_pdf_manifest_chain(&path) {
-            Ok(chain) => (chain, None),
+            Ok(chain) => (chain, None, None, false),
             Err(e) => {
                 log::warn!(
                     "Content Credentials could not be read from {}: {e:?}",
                     path.display()
                 );
-                (None, Some(e))
+                (None, Some(e.user_message().to_string()), None, false)
             }
         }
     } else {
-        (c2pa::read_manifest_chain(&path, false).ok().flatten(), None)
+        match c2pa::read_manifest_chain_checked(&path, false) {
+            Ok(chain) => (chain, None, None, false),
+            Err(e) => {
+                log::warn!(
+                    "Content Credentials could not be read from {}: {e:?}",
+                    path.display()
+                );
+                (
+                    None,
+                    Some(e.user_message().to_string()),
+                    e.remote_manifest_url().map(str::to_string),
+                    e.is_damaged(),
+                )
+            }
+        }
     };
-    let c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
+    let mut c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
     // A manifest whose data hash leaves part of the file unsigned
     // (BL-C2PA-004) is not valid provenance for that file, even when
     // c2pa-rs passes it: c2pa-rs reports extra exclusions only as
     // informational. `ManifestInfo.is_valid` and the validation codes stay
     // exactly as the library reports them; this is Trace's own reading.
-    let c2pa_valid = c2pa_manifest
-        .as_ref()
-        .map(|m| m.is_valid && m.unsigned_bytes.is_none());
+    //
+    // A manifest store that is there but cannot be parsed is not valid
+    // either (A2): it may have been damaged or tampered with. A manifest
+    // stored online is not read at all, so it stays `None`, as does a PDF
+    // whose credentials could not be read (B5).
+    let c2pa_valid = match &c2pa_manifest {
+        Some(m) => Some(m.is_valid && m.unsigned_bytes.is_none()),
+        None if c2pa_store_damaged => Some(false),
+        None => None,
+    };
     // Whether the signer is on a trust list: only then does a valid
     // credential raise the score (Paul, 1 December 2026).
     let c2pa_signer_trusted = c2pa_manifest.as_ref().is_some_and(|m| {
@@ -936,7 +993,7 @@ pub fn verify_content_inner_with(
     //
     // The AppState mutex is re-acquired exactly once at the end for the DB
     // write (insert_verification + log_action).
-    let (sidecar, classifier_hash_snap, univfd_hash_snap) = {
+    let (sidecar, classifier_hash_snap, univfd_hash_snap, db_path_snap) = {
         let app = state.lock().map_err(|e| {
             log::error!("AppState mutex poisoned in verify pipeline: {e}");
             AppError::Internal("Failed to acquire application state".to_string())
@@ -945,9 +1002,32 @@ pub fn verify_content_inner_with(
             app.sidecar.clone(),
             app.classifier_model_hash.clone(),
             app.univfd_probe_model_hash.clone(),
+            app.db_path.clone(),
         )
         // `app` (MutexGuard) is dropped here — lock released.
     };
+
+    // ── Own-install credential (B1, Paul's decision F1, 5 Dec 2026) ─────
+    // Whether this install made the file's credential: its signing
+    // certificate was issued by this install's own local CA. The CA is
+    // found where the API's signing route keeps it, beside the database
+    // (`<db dir>/certs/`). When the database lives elsewhere the check
+    // finds no CA and the credential counts as any other self-signed one.
+    let own_certs_dir = std::path::Path::new(&db_path_snap)
+        .parent()
+        .map(std::path::Path::to_path_buf);
+    let signed_by_this_install = c2pa_manifest
+        .as_ref()
+        .and_then(|m| m.signer_chain_pem.as_deref())
+        .zip(own_certs_dir.as_deref())
+        .is_some_and(|(pem, dir)| c2pa::signed_by_own_ca(pem, dir));
+    if let Some(m) = c2pa_manifest.as_mut() {
+        m.signed_by_this_install = signed_by_this_install;
+    }
+    let c2pa_chain = c2pa_chain.map(|mut ch| {
+        ch.active.signed_by_this_install = signed_by_this_install;
+        ch
+    });
 
     // 'archival' was retired 2026-04-22 because it shared the Deep code path
     // end-to-end with no detector or threshold differences.  The value is
@@ -1145,11 +1225,24 @@ pub fn verify_content_inner_with(
             Vec::new(),
         )
     };
-    let failed_detectors: Vec<String> = failed_standard
-        .into_iter()
-        .chain(failed_deep)
-        .map(String::from)
-        .collect();
+    // A13: with the analysis engine not answering, none of its checks ran.
+    // Name them as failed and say so in the result, so it cannot read as a
+    // normal one that simply found nothing.
+    let engine_unreachable = is_image && !is_quick && !sidecar_available;
+    let failed_detectors: Vec<String> = if engine_unreachable {
+        log::warn!("Analysis engine not answering: its checks did not run");
+        engine_detectors_expected(&info.mime_type, is_deep)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    } else {
+        failed_standard
+            .into_iter()
+            .chain(failed_deep)
+            .map(String::from)
+            .collect()
+    };
+    let analysis_engine_note = engine_unreachable.then(|| ENGINE_DOWN_NOTE.to_string());
 
     // PERF: release the cached file bytes — image sidecar calls are done.
     sidecar.clear_file_cache();
@@ -1785,9 +1878,11 @@ pub fn verify_content_inner_with(
         platform_fingerprint_result,
         filename_analysis: filename_analysis_result,
         pdf_provenance: pdf_provenance_result,
-        c2pa_read_error: c2pa_read_error.map(|e| e.user_message().to_string()),
+        c2pa_read_error,
+        c2pa_remote_manifest_url,
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
+        analysis_engine_note,
         score_caps,
     })
 }
@@ -1899,64 +1994,66 @@ pub fn verify_url_inner(
             "Only http and https URLs are supported".to_string(),
         ));
     }
-    // SECURITY: block loopback/private ranges, as written and as resolved.
-    let mut pin: Option<(String, Vec<std::net::SocketAddr>)> = None;
-    if let Some(host) = parsed.host_str() {
-        match crate::net_guard::check_host(host) {
-            HostCheck::Blocked => {
-                return Err(AppError::Validation(
-                    "URL targets a local or private address".to_string(),
-                ));
-            }
-            HostCheck::Public(addrs) if !addrs.is_empty() => pin = Some((host.to_string(), addrs)),
-            HostCheck::Public(_) | HostCheck::Unresolved => {}
-        }
+    let download = download_for_url_check(url)?;
+    if let Some(reason) = unsupported_format_reason(&download.path) {
+        return Err(AppError::Validation(reason));
     }
+    verify_content_inner(&download.path.to_string_lossy(), "url", mode, state)
+}
 
-    // Download to a temp file then verify.
-    // SECURITY: custom redirect policy re-validates each hop against the SSRF blocklist
-    // to prevent open-redirect attacks that bounce through a public host to a private one.
-    let mut builder = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.error("too many redirects");
-            }
-            if let Some(host) = attempt.url().host_str() {
-                if crate::net_guard::check_host(host) == HostCheck::Blocked {
-                    return attempt.error("redirect to private address blocked");
-                }
-            }
-            attempt.follow()
-        }));
-    // Connect to the addresses that were checked, not to a second lookup.
-    if let Some((host, addrs)) = &pin {
-        builder = builder.resolve_to_addrs(host, addrs);
-    }
-    let client = builder
-        .build()
-        .map_err(|e| AppError::Internal(format!("Failed to build HTTP client: {e}")))?;
-    let resp = client
-        .get(url)
-        .send()
-        .map_err(|e| AppError::Sidecar(format!("Failed to fetch URL: {e}")))?;
-    if !resp.status().is_success() {
-        return Err(AppError::Validation(format!(
-            "URL returned status {}",
-            resp.status()
-        )));
-    }
-    let bytes = resp
-        .bytes()
-        .map_err(|e| AppError::Sidecar(format!("Failed to read response body: {e}")))?;
+/// Download a URL for checking (v1.3.0 A10), through the same fetcher as
+/// Watched Locations: every hop, redirects included, is checked against
+/// private and local addresses and the connection is pinned to the
+/// addresses that passed; redirects are followed by hand; the body is
+/// streamed to a temp file and refused past the upload route's 200 MB
+/// limit. The temp file is named for what its bytes are, not for the
+/// Content-Type the server sent. Deleted when the result is dropped.
+pub(crate) fn download_for_url_check(
+    url: &str,
+) -> Result<crate::monitor_scheduler::Fetched, AppError> {
+    download_with(&crate::monitor_scheduler::Fetcher::url_check(), url)
+}
 
-    use std::io::Write;
-    let mut tmp =
-        tempfile::NamedTempFile::new().map_err(|e| AppError::FileSystem(e.to_string()))?;
-    tmp.write_all(&bytes)
-        .map_err(|e| AppError::FileSystem(e.to_string()))?;
-    let tmp_path = tmp.path().to_string_lossy().to_string();
-    verify_content_inner(&tmp_path, "url", mode, state)
+pub(crate) fn download_with(
+    fetcher: &crate::monitor_scheduler::Fetcher,
+    url: &str,
+) -> Result<crate::monitor_scheduler::Fetched, AppError> {
+    let mut fetched = fetcher.fetch(url).map_err(AppError::Validation)?;
+    // Name the file by its magic bytes, as the upload route does; keep the
+    // Content-Type's extension when the bytes are not recognised.
+    let sniffed = infer::get_from_path(&fetched.path)
+        .ok()
+        .flatten()
+        .map(|k| match k.extension() {
+            "jpeg" => "jpg",
+            "tif" => "tiff",
+            other => other,
+        })
+        .filter(|e| !e.is_empty() && e.len() <= 5 && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    if let (Some(ext), Some(dir)) = (sniffed, fetched.path.parent()) {
+        let named = dir.join(format!("url_content.{ext}"));
+        std::fs::rename(&fetched.path, &named).map_err(|e| {
+            log::error!("URL check: could not name the download: {e}");
+            AppError::FileSystem("Failed to write temporary file".to_string())
+        })?;
+        fetched.path = named;
+    }
+    Ok(fetched)
+}
+
+/// Why the verification pipeline refuses a file, by the same detection it
+/// uses, or `None` when it takes it. Shared by the upload route and the URL
+/// check (v1.3.0 A10).
+pub(crate) fn unsupported_format_reason(path: &std::path::Path) -> Option<String> {
+    let info = format_router::detect(path);
+    if info.content_type == format_router::ContentType::Unknown {
+        return Some(format!(
+            "{} is not supported by the verification pipeline",
+            info.mime_type
+        ));
+    }
+    // Among documents only PDF is analysed (B5).
+    format_router::document_refusal(&info)
 }
 
 #[cfg(test)]
@@ -2520,7 +2617,7 @@ mod pdf_pipeline_tests {
     use crate::c2pa::pdf_fixtures::{write_corrupt_pdf, write_signed_pdf, write_tiny_pdf};
     use crate::verify::verdict::{Band, Ceiling};
 
-    fn state(dir: &std::path::Path) -> Mutex<AppState> {
+    pub(super) fn state(dir: &std::path::Path) -> Mutex<AppState> {
         let db_path = dir.join("pdf_test.db");
         Mutex::new(AppState {
             db: crate::db::Database::open(&db_path).expect("open db"),
@@ -2674,5 +2771,601 @@ mod pdf_pipeline_tests {
             .as_deref(),
             Some("This PDF is larger than 200 MB, so Jura Trace did not open it.")
         );
+    }
+}
+
+/// Images whose Content Credentials cannot be read (v1.3.0 A2). The
+/// analysis engine is absent in these tests.
+#[cfg(test)]
+mod credential_read_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::c2pa::read_error_fixtures::{
+        write_damaged_manifest_jpeg, write_remote_manifest_jpeg,
+    };
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn damaged_image_credentials_are_invalid_not_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_damaged_manifest_jpeg(dir.path());
+        let r = verify(&path, dir.path());
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(r.c2pa_valid, Some(false), "damaged counts as not valid");
+        assert_eq!(
+            r.c2pa_read_error.as_deref(),
+            Some(c2pa::CredentialReadError::Damaged(String::new()).user_message())
+        );
+        assert_eq!(r.c2pa_remote_manifest_url, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["c2paReadError"].is_string(), "{json}");
+        assert_eq!(json["c2paValid"], serde_json::json!(false));
+    }
+
+    #[test]
+    fn remote_manifest_reference_is_reported_not_treated_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("remote.jpg");
+        let url = "https://example.org/manifests/abc.c2pa";
+        write_remote_manifest_jpeg(&path, url);
+        let r = verify(&path, dir.path());
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(r.c2pa_valid, None, "not read, so neither valid nor invalid");
+        assert_eq!(r.c2pa_remote_manifest_url.as_deref(), Some(url));
+        assert!(r.c2pa_read_error.is_some());
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["c2paRemoteManifestUrl"], serde_json::json!(url));
+    }
+
+    #[test]
+    fn unsigned_image_has_no_read_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plain.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 9]))
+            .save(&path)
+            .unwrap();
+        let r = verify(&path, dir.path());
+        assert_eq!(r.c2pa_valid, None);
+        assert_eq!(r.c2pa_read_error, None);
+        assert_eq!(r.c2pa_remote_manifest_url, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("c2paRemoteManifestUrl").is_none(), "{json}");
+    }
+}
+
+/// Files that declare AI generation in XMP and carry no EXIF block
+/// (v1.3.0 A7). The analysis engine is absent in these tests.
+#[cfg(test)]
+mod xmp_only_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    fn xmp_packet(source_type: &str) -> String {
+        format!(
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
+             xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+             <rdf:Description rdf:about=\"\" \
+             xmlns:Iptc4xmpExt=\"http://iptc.org/std/Iptc4xmpExt/2008-02-29/\" \
+             Iptc4xmpExt:DigitalSourceType=\"{source_type}\"/></rdf:RDF></x:xmpmeta>"
+        )
+    }
+
+    fn image() -> image::RgbImage {
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 77]))
+    }
+
+    /// A JPEG with an XMP APP1 segment and no EXIF.
+    fn write_xmp_only_jpeg(path: &std::path::Path, xmp: &str) {
+        let mut jpeg = Vec::new();
+        image()
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        let mut payload = b"http://ns.adobe.com/xap/1.0/\0".to_vec();
+        payload.extend_from_slice(xmp.as_bytes());
+        let len = u16::try_from(payload.len() + 2).unwrap();
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&jpeg[2..]);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in bytes {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    /// A PNG with an XMP iTXt chunk after IHDR and no eXIf chunk.
+    fn write_xmp_only_png(path: &std::path::Path, xmp: &str) {
+        let mut png = Vec::new();
+        image()
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let mut data = b"XML:com.adobe.xmp\0\0\0\0\0".to_vec();
+        data.extend_from_slice(xmp.as_bytes());
+        let mut chunk = (data.len() as u32).to_be_bytes().to_vec();
+        let mut typed = b"iTXt".to_vec();
+        typed.extend_from_slice(&data);
+        chunk.extend_from_slice(&typed);
+        chunk.extend_from_slice(&crc32(&typed).to_be_bytes());
+        // Signature (8) + IHDR chunk (4 + 4 + 13 + 4).
+        let ihdr_end = 8 + 25;
+        let mut out = png[..ihdr_end].to_vec();
+        out.extend_from_slice(&chunk);
+        out.extend_from_slice(&png[ihdr_end..]);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    fn check_ids(r: &VerificationResult) -> Vec<String> {
+        r.exif_analysis
+            .as_ref()
+            .expect("exif analysis")
+            .findings
+            .iter()
+            .map(|f| f.check_id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn xmp_only_ai_declaration_is_seen_in_jpeg_and_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let xmp =
+            xmp_packet("http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
+        let jpg = dir.path().join("ai.jpg");
+        write_xmp_only_jpeg(&jpg, &xmp);
+        let png = dir.path().join("ai.png");
+        write_xmp_only_png(&png, &xmp);
+        for path in [&jpg, &png] {
+            assert!(
+                metadata::extract_exif(path).is_none(),
+                "fixture has no EXIF"
+            );
+            let r = verify(path, dir.path());
+            let exif = r.exif_analysis.as_ref().unwrap();
+            assert!(!exif.has_exif, "still reported as no EXIF");
+            let ids = check_ids(&r);
+            assert!(
+                ids.iter().any(|c| c == "xmp_ai_digital_source"),
+                "{}: {ids:?}",
+                path.display()
+            );
+            assert!(ids.iter().any(|c| c == "no_exif_data"), "{ids:?}");
+            assert!(
+                !ids.iter().any(|c| c == "metadata_completely_absent"),
+                "the file has XMP: {ids:?}"
+            );
+            // The declaration reaches the score as a self-declared AI cap.
+            assert!(
+                r.overall_trust <= crate::verify::trust::SELF_DECLARED_AI_CEILING + 1e-9,
+                "{}: {}",
+                path.display(),
+                r.overall_trust
+            );
+            assert!(
+                !r.input_quality.as_ref().unwrap().metadata_completely_absent,
+                "input quality sees the XMP too"
+            );
+        }
+    }
+
+    #[test]
+    fn xmp_only_composite_declaration_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = dir.path().join("composite.jpg");
+        write_xmp_only_jpeg(&jpg, &xmp_packet("compositeWithTrainedAlgorithmicMedia"));
+        let r = verify(&jpg, dir.path());
+        assert!(check_ids(&r).iter().any(|c| c == "xmp_ai_composite_source"));
+    }
+
+    #[test]
+    fn file_with_neither_exif_nor_xmp_is_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = dir.path().join("bare.jpg");
+        image().save(&jpg).unwrap();
+        let r = verify(&jpg, dir.path());
+        let ids = check_ids(&r);
+        // v1.3.0 A4: one finding for the missing metadata, not two; the
+        // completely-absent deduction is kept and input quality still sees it.
+        assert_eq!(ids, vec!["no_exif_data".to_string()], "{ids:?}");
+        assert!(!ids.iter().any(|c| c.starts_with("xmp_")), "{ids:?}");
+        assert!(
+            r.input_quality.as_ref().unwrap().metadata_completely_absent,
+            "input quality sees no EXIF and no XMP"
+        );
+        let exif = r.exif_analysis.as_ref().unwrap();
+        let expected = 1.0
+            - exif_anomaly::Severity::Medium.deduction()
+            - exif.findings[0].severity.deduction();
+        assert!(
+            (exif.trust_score - expected.max(0.0)).abs() < 1e-9,
+            "completely-absent deduction kept: {}",
+            exif.trust_score
+        );
+    }
+}
+
+/// The URL check's download (v1.3.0 A10), over a fake transport: loopback
+/// is refused by the real host check, so nothing here touches the network.
+#[cfg(test)]
+mod url_check_tests {
+    use super::*;
+    use crate::monitor_scheduler::{
+        FetchPurpose, Fetcher, RawResponse, Transport, URL_CHECK_MAX_BYTES, URL_CHECK_PRIVATE,
+        URL_CHECK_TOO_LARGE, URL_CHECK_WEB_PAGE,
+    };
+    use crate::net_guard::HostCheck;
+    use std::net::SocketAddr;
+
+    type Handler = dyn Fn(&url::Url) -> RawResponse + Send + Sync;
+
+    /// Records each request's URL and the addresses it was pinned to.
+    struct Recording {
+        calls: Mutex<Vec<(String, Vec<SocketAddr>)>>,
+        handler: Box<Handler>,
+    }
+
+    impl Transport for Recording {
+        fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push((url.to_string(), pin.to_vec()));
+            Ok((self.handler)(url))
+        }
+    }
+
+    /// a.example and b.example resolve to different public addresses;
+    /// evil.example resolves to a private one.
+    fn hosts(host: &str) -> HostCheck {
+        match host {
+            "a.example" => HostCheck::Public(vec!["93.184.216.34:0".parse().unwrap()]),
+            "b.example" => HostCheck::Public(vec!["93.184.216.35:0".parse().unwrap()]),
+            "evil.example" => HostCheck::Blocked,
+            _ => HostCheck::Unresolved,
+        }
+    }
+
+    fn ok(content_type: &str, body: Vec<u8>, length: Option<u64>) -> RawResponse {
+        RawResponse {
+            status: 200,
+            content_type: Some(content_type.to_string()),
+            content_length: length,
+            location: None,
+            body: Box::new(std::io::Cursor::new(body)),
+        }
+    }
+
+    fn redirect(to: &str) -> RawResponse {
+        RawResponse {
+            status: 302,
+            content_type: None,
+            content_length: None,
+            location: Some(to.to_string()),
+            body: Box::new(std::io::empty()),
+        }
+    }
+
+    fn png_bytes() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(16, 16, image::Rgb([1, 2, 3]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    }
+
+    fn fetcher(
+        max_bytes: u64,
+        handler: impl Fn(&url::Url) -> RawResponse + Send + Sync + 'static,
+    ) -> (Fetcher, Arc<Recording>) {
+        let t = Arc::new(Recording {
+            calls: Mutex::new(Vec::new()),
+            handler: Box::new(handler),
+        });
+        let f = Fetcher::with_transport(t.clone(), hosts, max_bytes, FetchPurpose::UrlCheck);
+        (f, t)
+    }
+
+    #[test]
+    fn url_check_uses_the_upload_limit() {
+        assert_eq!(URL_CHECK_MAX_BYTES, crate::MAX_IMPORT_FILE_SIZE_BYTES);
+        assert_eq!(URL_CHECK_MAX_BYTES, 200 * 1024 * 1024);
+    }
+
+    #[test]
+    fn each_redirect_hop_is_pinned_to_the_address_that_passed_the_check() {
+        let (f, t) = fetcher(1 << 20, |u| match u.host_str() {
+            Some("a.example") => redirect("http://b.example/final.png"),
+            _ => ok("image/png", png_bytes(), None),
+        });
+        let got = download_with(&f, "http://a.example/start").expect("download");
+        let calls = t.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].0, "http://a.example/start");
+        assert_eq!(calls[0].1, vec!["93.184.216.34:0".parse().unwrap()]);
+        assert_eq!(calls[1].0, "http://b.example/final.png");
+        assert_eq!(
+            calls[1].1,
+            vec!["93.184.216.35:0".parse::<SocketAddr>().unwrap()],
+            "the second hop connects to what its own check returned"
+        );
+        assert_eq!(unsupported_format_reason(&got.path), None);
+    }
+
+    #[test]
+    fn redirect_to_a_private_address_is_refused_before_connecting() {
+        let (f, t) = fetcher(1 << 20, |_| redirect("http://evil.example/x.png"));
+        let err = download_with(&f, "http://a.example/x").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_PRIVATE),
+            "{err:?}"
+        );
+        assert_eq!(
+            t.calls.lock().unwrap().len(),
+            1,
+            "no request to the private host"
+        );
+    }
+
+    #[test]
+    fn bodies_over_the_cap_are_refused_with_or_without_a_length() {
+        let big = vec![0u8; 2048];
+        let (f, _) = fetcher(1024, move |_| ok("image/jpeg", big.clone(), None));
+        let err = download_with(&f, "http://a.example/big.jpg").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_TOO_LARGE),
+            "{err:?}"
+        );
+
+        let (f, _) = fetcher(1024, |_| ok("image/jpeg", Vec::new(), Some(4096)));
+        let err = download_with(&f, "http://a.example/big.jpg").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_TOO_LARGE),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn temp_file_is_named_for_its_bytes_not_the_content_type() {
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok("application/octet-stream", png_bytes(), None)
+        });
+        let got = download_with(&f, "http://a.example/download").expect("download");
+        assert_eq!(
+            got.path.extension().and_then(|e| e.to_str()),
+            Some("png"),
+            "{}",
+            got.path.display()
+        );
+        // A JPEG label on PNG bytes is named for the bytes too.
+        let (f, _) = fetcher(1 << 20, |_| ok("image/jpeg", png_bytes(), None));
+        let got = download_with(&f, "http://a.example/photo.jpg").expect("download");
+        assert_eq!(got.path.extension().and_then(|e| e.to_str()), Some("png"));
+    }
+
+    #[test]
+    fn formats_the_pipeline_does_not_analyse_are_refused_as_for_uploads() {
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok(
+                "application/octet-stream",
+                b"\x00\x01 not an image".to_vec(),
+                None,
+            )
+        });
+        let got = download_with(&f, "http://a.example/blob").expect("download");
+        assert!(unsupported_format_reason(&got.path).is_some());
+
+        let (f, _) = fetcher(1 << 20, |_| {
+            ok("text/html; charset=utf-8", b"<html>".to_vec(), None)
+        });
+        let err = download_with(&f, "http://a.example/article").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_WEB_PAGE),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn verify_url_inner_refuses_private_addresses() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = super::pdf_pipeline_tests::state(dir.path());
+        for url in [
+            "http://127.0.0.1/a.png",
+            "http://10.0.0.1/a.png",
+            "file:///etc/passwd",
+        ] {
+            assert!(
+                matches!(
+                    verify_url_inner(url, None, &state),
+                    Err(AppError::Validation(_))
+                ),
+                "{url}"
+            );
+        }
+    }
+}
+
+/// The analysis engine not answering (v1.3.0 A13). The test state points
+/// the engine at a port nothing listens on.
+#[cfg(test)]
+mod engine_down_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::verify::verdict::{Band, Ceiling};
+
+    fn verify_in(mode: &str, ext: &str) -> VerificationResult {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(format!("photo.{ext}"));
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 50]))
+            .save(&path)
+            .unwrap();
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some(mode),
+            &state(dir.path()),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn deep_check_with_the_engine_down_lists_what_did_not_run() {
+        let r = verify_in("deep", "jpg");
+        assert_eq!(
+            r.failed_detectors,
+            vec![
+                "ela",
+                "deepfake",
+                "clip",
+                "noise",
+                "copy_move",
+                "jpeg_ghost",
+                "segmented_ela",
+                "colour_temperature",
+                "dct",
+                "fourier"
+            ]
+        );
+        assert_eq!(r.analysis_engine_note.as_deref(), Some(ENGINE_DOWN_NOTE));
+        assert!(r.is_degraded());
+        assert!(r.deepfake_result.is_none() && r.clip_result.is_none());
+        // The band was already Inconclusive here: neither ELA nor the AI
+        // check ran. The note and the list make it plain why.
+        let v = r.verdict.as_ref().unwrap();
+        assert_eq!(
+            (v.band, v.ceiling_applied),
+            (Band::Inconclusive, Some(Ceiling::InsufficientSignal))
+        );
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["analysisEngineNote"].is_string(), "{json}");
+        assert_eq!(json["failedDetectors"].as_array().unwrap().len(), 10);
+    }
+
+    #[test]
+    fn standard_png_lists_only_the_checks_it_would_have_had() {
+        let r = verify_in("standard", "png");
+        assert_eq!(r.failed_detectors, vec!["deepfake", "clip"]);
+        assert!(r.analysis_engine_note.is_some());
+    }
+
+    #[test]
+    fn quick_mode_never_asks_the_engine_so_nothing_failed() {
+        let r = verify_in("quick", "jpg");
+        assert!(r.failed_detectors.is_empty());
+        assert_eq!(r.analysis_engine_note, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("analysisEngineNote").is_none());
+    }
+
+    #[test]
+    fn engine_checks_follow_the_codec_gates() {
+        assert_eq!(
+            engine_detectors_expected("image/webp", true),
+            vec![
+                "deepfake",
+                "clip",
+                "noise",
+                "copy_move",
+                "colour_temperature",
+                "dct",
+                "fourier"
+            ]
+        );
+        assert_eq!(
+            engine_detectors_expected("image/jpeg", false),
+            vec!["ela", "deepfake", "clip"]
+        );
+    }
+}
+
+/// B1 end to end: a file signed by this install is marked as its own; one
+/// signed by another Trace install is not. The test state keeps its
+/// database, and so its local CA, in the temp directory.
+#[cfg(test)]
+mod own_install_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    fn signed_by(data_dir: &std::path::Path, out_dir: &std::path::Path) -> std::path::PathBuf {
+        let (cert, key) = c2pa::ensure_certificate(data_dir).unwrap();
+        let src = out_dir.join("src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 30]))
+            .save(&src)
+            .unwrap();
+        let out = out_dir.join("signed.jpg");
+        c2pa::sign_file(
+            &src,
+            &out,
+            "Pipeline test",
+            None,
+            c2pa::SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .unwrap();
+        out
+    }
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn this_installs_credential_is_marked_and_another_installs_is_not() {
+        let install = tempfile::tempdir().unwrap();
+        let file = signed_by(install.path(), install.path());
+        let r = verify(&file, install.path());
+        assert_eq!(r.c2pa_valid, Some(true));
+        let m = r.c2pa_manifest.as_ref().unwrap();
+        assert!(m.signed_by_this_install);
+        assert!(r.c2pa_chain.as_ref().unwrap().active.signed_by_this_install);
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["c2paManifest"]["signedByThisInstall"], true);
+        assert!(json["c2paManifest"].get("signerChainPem").is_none());
+
+        let elsewhere = tempfile::tempdir().unwrap();
+        let foreign = signed_by(elsewhere.path(), elsewhere.path());
+        let r = verify(&foreign, install.path());
+        assert_eq!(r.c2pa_valid, Some(true));
+        assert!(!r.c2pa_manifest.as_ref().unwrap().signed_by_this_install);
     }
 }

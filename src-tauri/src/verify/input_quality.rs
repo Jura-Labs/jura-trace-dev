@@ -87,14 +87,14 @@ pub(crate) fn detect_screenshot(
 /// estimate, screenshot likelihood, modern-codec flag, and a list of detectors
 /// whose results should be treated with reduced confidence for this input.
 ///
-/// `raw_meta` is the raw EXIF/XMP extraction result — passed through so that
-/// the XMP packet can be inspected for the `metadata_completely_absent` check
-/// even when kamadak-exif found no EXIF fields.
+/// `xmp` is the file's XMP packet, read whether or not the file has EXIF
+/// (v1.3.0 A7), so the `metadata_completely_absent` check sees XMP in a file
+/// with no EXIF block.
 pub(crate) fn assess_input_quality(
     path: &std::path::Path,
     info: &format_router::FormatInfo,
     exif: &Option<exif_anomaly::ExifAnalysis>,
-    raw_meta: Option<&metadata::ImageMetadata>,
+    xmp: Option<&metadata::XmpMetadata>,
     width: Option<u32>,
     height: Option<u32>,
 ) -> InputQualityAssessment {
@@ -144,8 +144,7 @@ pub(crate) fn assess_input_quality(
     // Metadata-completely-absent: no EXIF AND no XMP data.
     // Delegates to exif_anomaly for XMP emptiness logic.
     let metadata_completely_absent =
-        exif_anomaly::check_metadata_completely_absent(has_exif, raw_meta.map(|m| &m.xmp))
-            .is_some();
+        exif_anomaly::check_metadata_completely_absent(has_exif, xmp).is_some();
 
     // Build degraded detectors list
     let mut degraded = Vec::new();
