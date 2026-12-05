@@ -125,10 +125,10 @@ describe('provenance card count (provenance review A9)', () => {
 
 describe('shared copies (provenance review A5)', () => {
   it('an image with no EXIF looks like a shared copy', () => {
-    expect(W.looksLikeSharedCopy('image', false)).toBe(true);
-    expect(W.looksLikeSharedCopy('image', true)).toBe(false);
-    expect(W.looksLikeSharedCopy('image', undefined)).toBe(false);
-    expect(W.looksLikeSharedCopy('document', false)).toBe(false);
+    expect(W.looksLikeSharedCopy({ probablyStripped: true })).toBe(true);
+    expect(W.looksLikeSharedCopy({ probablyStripped: false })).toBe(false);
+    expect(W.looksLikeSharedCopy(null)).toBe(false);
+    expect(W.looksLikeSharedCopy(undefined)).toBe(false);
   });
   it('says what a shared copy cannot show, and what to ask for', () => {
     expect(W.SHARED_COPY_NOTE).toMatch(/cannot show where it came from/);
@@ -141,7 +141,11 @@ describe('signer trust (provenance review A1)', () => {
   it('only a trust list makes the seal green', () => {
     expect(W.c2paSealState(true, 'c2pa-trust-list')).toBe('valid');
     expect(W.c2paSealState(true, 'interim-trust-list')).toBe('valid');
-    expect(W.c2paSealState(true, 'other')).toBe('valid');
+    // Paul, 5 Dec: a signer trusted by neither list is amber, not green.
+    expect(W.c2paSealState(true, 'other')).toBe('untrusted');
+    expect(W.signerTrusted('other')).toBe(false);
+    expect(W.untrustedSignerLine('other')).toBe(W.OTHER_ANCHOR_SIGNER_LINE);
+    expect(W.OTHER_ANCHOR_SIGNER_LINE).not.toMatch(/verif|prove|guarantee|—/i);
     expect(W.c2paSealState(true, 'none')).toBe('untrusted');
     expect(W.c2paSealState(true, undefined)).toBe('untrusted');
     expect(W.c2paSealState(false, 'c2pa-trust-list')).toBe('invalid');
@@ -202,7 +206,9 @@ describe('signer trust (provenance review A1)', () => {
 
   it('older results fall back to the validation codes', () => {
     expect(W.effectiveTrustSource({ trustSource: 'none', validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('none');
-    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('other');
+    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('trust-list-unknown');
+    expect(W.c2paSealState(true, 'trust-list-unknown')).toBe('valid');
+    expect(W.trustSourceLine('trust-list-unknown')).toMatch(/does not record which one/);
     expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.untrusted' }] })).toBe('none');
     expect(W.effectiveTrustSource({ validationChecks: [] })).toBeUndefined();
     expect(W.effectiveTrustSource(null)).toBeUndefined();
@@ -312,7 +318,7 @@ describe('watermark wording', () => {
     expect(W.watermarkManifestCaveat(true, 'none')).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
     expect(W.watermarkManifestCaveat(true, 'c2pa-trust-list')).toBeNull();
     expect(W.watermarkManifestCaveat(true, 'interim-trust-list')).toBeNull();
-    expect(W.watermarkManifestCaveat(true, 'other')).toBeNull();
+    expect(W.watermarkManifestCaveat(true, 'other')).not.toBeNull();
     // Only positive trust counts, as elsewhere on the page.
     expect(W.watermarkManifestCaveat(true, undefined)).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
   });

@@ -1144,7 +1144,7 @@ export interface CredentialsSummary {
   ingredients: { count: number; notValid: number } | null;
   /** The signer says AI made or helped make the content. */
   aiDeclared: boolean;
-  /** An image with no credentials and no EXIF block: likely a shared copy. */
+  /** A JPEG photo with no credentials and no EXIF block: likely a shared copy. Never set for other formats. */
   probablyStripped: boolean;
   /** Plain English, ready to show. */
   summary: string;

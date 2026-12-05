@@ -2341,6 +2341,14 @@ pub const REMOTE_NOT_FETCHED: &str = "This file points to Content Credentials st
 Jura Trace fetches them only in Enhanced mode, which is off, so this result cannot say whether \
 they are valid. To read them, turn on Enhanced mode in Settings and check the file again.";
 
+/// The same, when this copy of Jura Trace runs with no settings folder (the
+/// API or command line started with `--ephemeral`), so there is no Enhanced
+/// mode to turn on here.
+pub const REMOTE_NOT_FETCHED_NO_SETTINGS: &str = "This file points to Content Credentials stored \
+online. Jura Trace fetches them only in Enhanced mode, and this copy runs without saved \
+settings, so Enhanced mode is off and this result cannot say whether they are valid. To read \
+them, check the file in a copy of Jura Trace that keeps its settings, with Enhanced mode on.";
+
 /// Enhanced mode is on and the online Content Credentials could not be
 /// fetched: the address did not answer, refused, was private or local, or
 /// sent something too large.

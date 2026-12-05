@@ -273,15 +273,47 @@ test.describe('Provenance card — header', () => {
     );
   });
 
-  test('a high score with no EXIF says it looks like a shared copy (A5)', async ({ page }) => {
+  const strippedBlock = (probablyStripped: boolean) => ({
+    state: 'none' as const,
+    signer: null,
+    remoteUrl: null,
+    readError: null,
+    ingredients: null,
+    aiDeclared: false,
+    probablyStripped,
+    summary: 'This file carries no Content Credentials.',
+  });
+
+  test('a high score on a stripped JPEG says it looks like a shared copy (A5)', async ({ page }) => {
     const r = baseResult();
     r.overallTrust = 0.85;
     r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    r.credentials = strippedBlock(true);
     await injectAndOpenProvenanceCard(page, r);
     const note = page.getByTestId('shared-copy-note');
     await expect(note).toContainText('This looks like a shared copy.');
     await expect(note).toContainText('ask the sender for the original file');
+  });
+
+  test('a shared copy with no EXIF still shows its JPEG quality (A6)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    (r as any).imageMetadata = null;
+    r.inputQuality = { jpegTableQuality: 72 };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('jpeg-quality')).toHaveText('about 72 / 100');
+  });
+
+  test('no shared-copy note for a PNG or other format with no EXIF (Paul, 5 Dec)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    r.credentials = strippedBlock(false);
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
   });
 
   test('no shared-copy note when the file has EXIF (A5)', async ({ page }) => {
@@ -316,6 +348,29 @@ test.describe('Provenance card — header', () => {
     await expect(section).toContainText('Name in the certificate: Example Newsroom.');
     await expect(section).not.toContainText('Issued by');
     await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /verified/);
+  });
+
+  test('a signer trusted by neither list gets the amber state, not green (Paul, 5 Dec)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      signedBy: 'Example Newsroom',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'other',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveText(
+      'Content Credentials present; the signing certificate is accepted on this device but is not on the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.'
+    );
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /trust list$/);
   });
 
   test("a credential made by this install gets its own label (F1)", async ({ page }) => {

@@ -588,6 +588,17 @@
     !(V1_SHOW_WATERMARK && result.watermarkCheck?.state === 'matched')
   );
 
+  // JPEG quality for the metadata card (v1.3.0 A6): from the file's own
+  // table, read from the stored tables first, then the backend's figure,
+  // which is there even when the file has no EXIF block.
+  const jpegQualityShown = $derived(
+    result
+      ? (jpegQualityFromTable(result.imageMetadata?.jpegQuantTables?.luminance) ??
+          result.inputQuality?.jpegTableQuality ??
+          null)
+      : null
+  );
+
   // ── Content Credentials (C2PA) derived state ───────────────────────
   // sealState drives the ContentCredentialsSeal icon colour. Green only when
   // a trust list vouches for the signer (provenance review A1).
@@ -3049,7 +3060,7 @@
               Absence of suspicious findings alone is not enough to claim authenticity,
               particularly for re-encoded or format-converted files where compression-based
               forensics cannot run. Verdict capped at Uncertain / Review.
-              {#if looksLikeSharedCopy(result.contentType, result.exifAnalysis?.hasExif)}
+              {#if looksLikeSharedCopy(result.credentials)}
                 <!-- Provenance review A5: say why, and what to ask for. -->
                 <span class="block mt-1.5" data-testid="shared-copy-note">{SHARED_COPY_NOTE}</span>
               {/if}
@@ -3553,17 +3564,6 @@
                               <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
                             </div>
                           {/if}
-                          {#if jpegQualityFromTable(meta.jpegQuantTables?.luminance) != null}
-                            <!-- v1.3.0 A6: worked out from the stored table, so
-                                 older results (which carried about 100 minus the
-                                 quality) show the right figure too. The
-                                 "Q-table encoder" row was withdrawn: its labels
-                                 matched no real table. -->
-                            <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">JPEG Quality</p>
-                              <p class="text-obsidian dark:text-quartz tabular-nums" data-testid="jpeg-quality">about {jpegQualityFromTable(meta.jpegQuantTables?.luminance)} / 100</p>
-                            </div>
-                          {/if}
                           {#if meta.artist}
                             <div>
                               <p class="text-[10px] section-label uppercase tracking-wider">Artist</p>
@@ -3584,6 +3584,18 @@
                           {/if}
                         </div>
                       </details>
+                    {/if}
+                    {#if jpegQualityShown != null}
+                      <!-- v1.3.0 A6: outside the EXIF grid, so a shared copy with
+                           no EXIF block shows it too. Worked out from the stored
+                           table first, so older results (which carried about 100
+                           minus the quality) show the right figure. The
+                           "Q-table encoder" row was withdrawn: its labels
+                           matched no real table. -->
+                      <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
+                        <span class="section-label uppercase tracking-wider text-[10px]">JPEG Quality</span>
+                        <span class="text-obsidian dark:text-quartz tabular-nums ml-1" data-testid="jpeg-quality">about {jpegQualityShown} / 100</span>
+                      </p>
                     {/if}
                   </div>
                   {#if result.exifAnalysis}

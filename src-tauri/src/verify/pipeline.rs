@@ -1052,8 +1052,9 @@ pub fn verify_content_inner_with(
     //
     // What was fetched is reported, not scored: `c2pa_manifest`,
     // `c2pa_valid` and `c2pa_signer_trusted` describe only credentials the
-    // file carries, as before, so no score or band moves. Counting a
-    // fetched credential is Paul's call (open question, 5 Dec 2026).
+    // file carries, as before, so no score or band moves. Paul, 5 Dec 2026:
+    // a fetched credential is reported only and never raises a band or lifts
+    // an AI cap, so the same file scores the same with Enhanced on or off.
     let enhanced = network_mode_dir
         .as_deref()
         .is_some_and(crate::network_mode::is_enhanced);
@@ -1065,6 +1066,9 @@ pub fn verify_content_inner_with(
             enhanced,
             fetch_remote_manifest,
         );
+        if matches!(remote, RemoteCredentials::NotFetched) && network_mode_dir.is_none() {
+            remote = RemoteCredentials::NotFetchedNoSettings;
+        }
         if let RemoteCredentials::Read(chain) = &mut remote {
             chain.active.signed_by_this_install = chain
                 .active
@@ -1885,6 +1889,7 @@ pub fn verify_content_inner_with(
             remote_url: c2pa_remote_manifest_url.as_deref(),
             remote: remote_credentials.as_ref(),
             has_exif: exif_analysis.as_ref().is_some_and(|e| e.has_exif),
+            mime_type: info.mime_type.as_str(),
         },
     ));
 
@@ -2039,6 +2044,9 @@ pub(crate) fn apply_heatmaps_to_result(
 pub(crate) enum RemoteCredentials {
     /// Enhanced mode is off, or the mode could not be read: not fetched.
     NotFetched,
+    /// Not fetched because this copy runs with no settings folder
+    /// (`--ephemeral`), so Enhanced mode cannot be turned on here.
+    NotFetchedNoSettings,
     /// Enhanced mode is on and the fetch failed or was refused.
     Unavailable,
     /// Fetched, and the bytes are not Content Credentials for this file.
@@ -2052,6 +2060,7 @@ impl RemoteCredentials {
     pub(crate) fn user_message(&self) -> &'static str {
         match self {
             Self::NotFetched => c2pa::REMOTE_NOT_FETCHED,
+            Self::NotFetchedNoSettings => c2pa::REMOTE_NOT_FETCHED_NO_SETTINGS,
             Self::Unavailable => c2pa::REMOTE_UNAVAILABLE,
             Self::Damaged => c2pa::REMOTE_DAMAGED,
             Self::Read(_) => c2pa::REMOTE_READ,
@@ -3716,8 +3725,21 @@ mod remote_credentials_tests {
         let standard = verify_with_mode(&path, dir.path(), Some(NetworkMode::Standard));
         let unknown = verify_with_mode(&path, dir.path(), None);
         assert!(tests_remote::calls().is_empty());
+        assert_eq!(
+            standard.c2pa_read_error.as_deref(),
+            Some(c2pa::REMOTE_NOT_FETCHED)
+        );
+        // No settings folder (`--ephemeral`): no Enhanced mode to point to.
+        assert_eq!(
+            unknown.c2pa_read_error.as_deref(),
+            Some(c2pa::REMOTE_NOT_FETCHED_NO_SETTINGS)
+        );
+        assert!(!c2pa::REMOTE_NOT_FETCHED_NO_SETTINGS.contains("in Settings"));
+        assert_eq!(
+            unknown.credentials.as_ref().unwrap().state,
+            CredentialsState::RemoteNotFetched
+        );
         for r in [&standard, &unknown] {
-            assert_eq!(r.c2pa_read_error.as_deref(), Some(c2pa::REMOTE_NOT_FETCHED));
             assert_eq!(r.c2pa_remote_manifest_url.as_deref(), Some(URL));
         }
 
@@ -3750,7 +3772,7 @@ mod remote_credentials_tests {
             CredentialsState::RemoteUnavailable
         );
 
-        for r in [&enhanced, &down] {
+        for r in [&enhanced, &down, &unknown] {
             assert_eq!(r.overall_trust, standard.overall_trust);
             assert_eq!(
                 serde_json::to_value(&r.verdict).unwrap(),

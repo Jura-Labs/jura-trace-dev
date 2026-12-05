@@ -81,8 +81,10 @@ pub struct CredentialsSummary {
     /// The credential, or one of its ingredients, says AI made or helped
     /// make the content. The signer's claim, as read.
     pub ai_declared: bool,
-    /// An image with no credentials and no EXIF block: most likely a copy
-    /// whose metadata a messaging app or platform removed.
+    /// A JPEG photo with no credentials and no EXIF block: most likely a
+    /// copy whose metadata a messaging app or platform removed. Never set
+    /// for PNG, WebP or other formats, which often carry no camera details
+    /// in the first place (Paul, 5 Dec).
     pub probably_stripped: bool,
     /// One or two plain-English sentences, ready to show.
     pub summary: String,
@@ -106,6 +108,8 @@ pub(crate) struct CredentialInputs<'a> {
     pub remote: Option<&'a RemoteCredentials>,
     /// The file has an EXIF block.
     pub has_exif: bool,
+    /// The file's detected MIME type, e.g. `"image/jpeg"`.
+    pub mime_type: &'a str,
 }
 
 fn signer_status(m: &ManifestInfo) -> SignerStatus {
@@ -276,6 +280,10 @@ pub(crate) fn summarise(i: &CredentialInputs<'_>) -> CredentialsSummary {
                 CredentialsState::RemoteUnavailable,
                 c2pa::REMOTE_UNAVAILABLE.to_string(),
             ),
+            Some(RemoteCredentials::NotFetchedNoSettings) => unread(
+                CredentialsState::RemoteNotFetched,
+                c2pa::REMOTE_NOT_FETCHED_NO_SETTINGS.to_string(),
+            ),
             Some(RemoteCredentials::NotFetched) | None => unread(
                 CredentialsState::RemoteNotFetched,
                 c2pa::REMOTE_NOT_FETCHED.to_string(),
@@ -285,7 +293,9 @@ pub(crate) fn summarise(i: &CredentialInputs<'_>) -> CredentialsSummary {
     if let Some(e) = i.read_error {
         return unread(CredentialsState::Unreadable, e.to_string());
     }
-    let stripped = i.content_type == "image" && !i.has_exif;
+    // JPEG only (Paul, 5 Dec): screenshots, graphics and PNG or WebP files
+    // often never had camera details, so their absence says nothing there.
+    let stripped = i.content_type == "image" && i.mime_type == "image/jpeg" && !i.has_exif;
     let mut out = unread(
         CredentialsState::None,
         if stripped { STRIPPED_LINE } else { NONE_LINE }.to_string(),
@@ -331,6 +341,7 @@ mod tests {
             remote_url: None,
             remote: None,
             has_exif: true,
+            mime_type: "image/jpeg",
         }
     }
 
@@ -566,6 +577,15 @@ mod tests {
             })
             .probably_stripped
         );
+        for mime in ["image/png", "image/webp", "image/heic", "image/gif"] {
+            let got = summarise(&CredentialInputs {
+                has_exif: false,
+                mime_type: mime,
+                ..inputs()
+            });
+            assert!(!got.probably_stripped, "{mime}");
+            assert_eq!(got.summary, NONE_LINE, "{mime}");
+        }
         let c = chain(manifest(true, Some(TrustSource::None), false), vec![]);
         assert!(
             !summarise(&CredentialInputs {

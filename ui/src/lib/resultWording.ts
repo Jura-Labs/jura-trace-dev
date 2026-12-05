@@ -145,12 +145,17 @@ export function trustListLine(fetched: string | undefined | null): string | null
 export const SHARED_COPY_NOTE =
   'This looks like a shared copy. Messaging apps and social platforms shrink photos, re-compress them and remove the camera details, location and Content Credentials, so a shared copy cannot show where it came from. If the source matters, ask the sender for the original file, or for the photo sent as a document, which many apps send unchanged.';
 
-/** True for an image with no EXIF block, the mark of most shared copies. */
+/**
+ * True when the backend's `credentials.probablyStripped` is set: a JPEG photo
+ * with no Content Credentials and no EXIF block, the mark of most shared
+ * copies. PNG, WebP and other formats never qualify (Paul, 5 Dec): they often
+ * had no camera details to lose. Results saved before v1.3.0 have no
+ * `credentials` block and get no note.
+ */
 export function looksLikeSharedCopy(
-  contentType: string | undefined,
-  hasExif: boolean | undefined | null
+  credentials: { probablyStripped?: boolean } | null | undefined
 ): boolean {
-  return contentType === 'image' && hasExif === false;
+  return credentials?.probablyStripped === true;
 }
 
 // ── Signer trust (v1.3.0 provenance review A1) ───────────────────────
@@ -178,6 +183,8 @@ export const OWN_INSTALL_SHORT = 'Valid, signed on this computer';
  * The trust source, falling back to the validation codes for results saved
  * before `trustSource` existed: c2pa-rs's `signingCredential.trusted` means
  * a list vouched (which one is not known), `.untrusted` means none did.
+ * The first is 'trust-list-unknown', not 'other': 'other' means an anchor
+ * on neither list (amber), which those older results never recorded.
  */
 export function effectiveTrustSource(
   m: { trustSource?: string | null; validationChecks?: { code: string }[] } | null | undefined
@@ -185,14 +192,23 @@ export function effectiveTrustSource(
   if (!m) return undefined;
   if (m.trustSource) return m.trustSource;
   const has = (code: string) => (m.validationChecks ?? []).some((c) => c.code === code);
-  if (has('signingCredential.trusted')) return 'other';
+  if (has('signingCredential.trusted')) return 'trust-list-unknown';
   if (has('signingCredential.untrusted')) return 'none';
   return undefined;
 }
 
-/** True only when a trust list vouches for the signer. */
+/**
+ * True only when the C2PA or Interim trust list vouches for the signer. A
+ * certificate trusted by some other anchor ('other') does not count: only a
+ * trust-listed signer, or this install's own credential, is evidence (Paul,
+ * 5 Dec), so its seal is amber, not green.
+ */
 export function signerTrusted(source: string | undefined | null): boolean {
-  return source === 'c2pa-trust-list' || source === 'interim-trust-list' || source === 'other';
+  return (
+    source === 'c2pa-trust-list' ||
+    source === 'interim-trust-list' ||
+    source === 'trust-list-unknown'
+  );
 }
 
 /**
@@ -215,12 +231,17 @@ export function c2paSealState(
 export const UNTRUSTED_SIGNER_LINE =
   'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.';
 
+/** Trusted by an anchor on neither the C2PA nor the Interim trust list. */
+export const OTHER_ANCHOR_SIGNER_LINE =
+  'Content Credentials present; the signing certificate is accepted on this device but is not on the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.';
+
 /** Older results carry no trust source, so do not say "not on a trust list". */
 export const UNKNOWN_SIGNER_TRUST_LINE =
   'Content Credentials present; Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed.';
 
 /** The L1 line for a valid credential that no trust list vouches for. */
 export function untrustedSignerLine(source: string | undefined | null): string {
+  if (source === 'other') return OTHER_ANCHOR_SIGNER_LINE;
   return source === 'none' ? UNTRUSTED_SIGNER_LINE : UNKNOWN_SIGNER_TRUST_LINE;
 }
 
@@ -276,8 +297,10 @@ export function trustSourceLine(source: string | undefined | null): string | nul
       return 'Signed with a certificate on the C2PA trust list.';
     case 'interim-trust-list':
       return 'Signed with a certificate on the older Interim Trust List, which closed in January 2026.';
+    case 'trust-list-unknown':
+      return 'Signed with a certificate on a trust list. This older result does not record which one.';
     case 'other':
-      return 'Signed with a trusted certificate. Jura Trace could not tell which trust list it is on.';
+      return 'Signed with a certificate accepted on this device but not on the C2PA or Interim trust list. It does not count as evidence.';
     default:
       return null;
   }
@@ -365,9 +388,7 @@ export function watermarkManifestCaveat(
   trustSource: string | null | undefined
 ): string | null {
   if (c2paValid !== true) return WATERMARK_MANIFEST_NOT_VALID;
-  if (trustSource === 'c2pa-trust-list' || trustSource === 'interim-trust-list' || trustSource === 'other') {
-    return null;
-  }
+  if (signerTrusted(trustSource)) return null;
   return WATERMARK_MANIFEST_NOT_TRUSTED;
 }
 
