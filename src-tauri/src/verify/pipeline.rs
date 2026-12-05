@@ -44,6 +44,20 @@ pub(crate) fn compute_file_sha256(path: &std::path::Path) -> Option<String> {
     Some(format!("{hash:x}"))
 }
 
+/// The AI image probe the analysis engine uses from `models_dir`, and its
+/// SHA-256. When `univfd_probe_b2.joblib` is present the engine uses the B2
+/// probe, or reports the check unavailable if it cannot load; it never falls
+/// back to `univfd_probe.joblib`. So the B2 file, when present, is the one to
+/// record. Before this, results named the v10onnx file's hash even when B2
+/// produced the score.
+pub(crate) fn active_probe_sha256(models_dir: &std::path::Path) -> Option<String> {
+    let b2 = models_dir.join("univfd_probe_b2.joblib");
+    if b2.exists() {
+        return compute_file_sha256(&b2);
+    }
+    compute_file_sha256(&models_dir.join("univfd_probe.joblib"))
+}
+
 /// Run the standard sidecar parallel group: ELA + deepfake + watermark read + CLIP.
 ///
 /// All four detectors are independent and each takes 1–5 s. Running them via
@@ -2766,6 +2780,28 @@ mod tests {
         let ok: std::thread::Result<Result<u8, String>> = Ok(Ok(7));
         assert_eq!(detector_outcome("noise", ok, &mut failed), Some(7));
         assert_eq!(failed, vec!["dct", "segmented_ela"]);
+    }
+
+    /// The recorded probe hash is the B2 file's when it is present (the
+    /// engine then uses it), the v10onnx file's otherwise, and `None` with
+    /// neither.
+    #[test]
+    fn active_probe_hash_prefers_the_b2_file() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(active_probe_sha256(dir.path()), None);
+
+        let legacy = dir.path().join("univfd_probe.joblib");
+        std::fs::write(&legacy, b"v10onnx").unwrap();
+        assert_eq!(
+            active_probe_sha256(dir.path()),
+            compute_file_sha256(&legacy)
+        );
+
+        let b2 = dir.path().join("univfd_probe_b2.joblib");
+        std::fs::write(&b2, b"b2").unwrap();
+        let got = active_probe_sha256(dir.path());
+        assert_eq!(got, compute_file_sha256(&b2));
+        assert_ne!(got, compute_file_sha256(&legacy));
     }
 }
 

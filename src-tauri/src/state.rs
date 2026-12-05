@@ -109,7 +109,8 @@ pub struct AppState {
     /// SHA-256 hex digest of the GBM classifier model file, computed once at
     /// startup. `None` if the model file is not present.
     pub classifier_model_hash: Option<String>,
-    /// SHA-256 hex digest of the UnivFD CLIP probe (`models/univfd_probe.joblib`),
+    /// SHA-256 hex digest of the UnivFD CLIP probe (`models/univfd_probe_b2.joblib` when present, else
+    /// `models/univfd_probe.joblib`),
     /// computed once at startup. `None` if the optional CLIP probe file is
     /// not present. Surfaced on every VerificationResult via MethodologyRecord
     /// (JTV-181) so the v1.0.1 `jura` CLI and external reproducibility tooling

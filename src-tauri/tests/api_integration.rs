@@ -168,6 +168,37 @@ async fn test_health_no_auth() {
     );
 }
 
+/// A request addressed to a name other than a loopback one (as a DNS
+/// rebinding page would send) is refused, even on the routes that need no
+/// key; the same request addressed to localhost is answered.
+#[tokio::test]
+async fn test_foreign_host_header_refused() {
+    let state = build_test_state_async().await;
+    let (listener, _) = bind_random_port();
+    let base_url = start_test_server(state, listener).await;
+    let client = reqwest::Client::new();
+
+    for path in ["/api/v1/health", "/openapi.json"] {
+        let resp = client
+            .get(format!("{base_url}{path}"))
+            .header("Host", "attacker.example:8300")
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{path}");
+        let body: Value = resp.json().await.expect("json");
+        assert_eq!(body["code"], "HostNotAllowed", "{path}");
+    }
+
+    let resp = client
+        .get(format!("{base_url}/api/v1/health"))
+        .header("Host", "localhost:8300")
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::OK);
+}
+
 /// Test 2: Verify endpoint returns 401 without auth header.
 #[tokio::test]
 async fn test_verify_requires_auth() {

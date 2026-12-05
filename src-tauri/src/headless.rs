@@ -499,7 +499,9 @@ fn serve(args: ServeArgs) -> i32 {
         licence_tier: config.licence_tier,
         sidecar_process: None,
         classifier_model_hash: hash_of("deepfake_classifier.joblib"),
-        univfd_probe_model_hash: hash_of("univfd_probe.joblib"),
+        univfd_probe_model_hash: models_dir
+            .as_ref()
+            .and_then(|d| crate::verify::pipeline::active_probe_sha256(d)),
         scheduler_handle: None,
         last_heatmap_session: None,
         last_sidecar_request_ts: Arc::new(AtomicU64::new(now)),

@@ -15,6 +15,13 @@ Start-up fix:
   table, so the watermark register was never created and start-up
   stopped. The register is now created whenever it is missing.
 
+The probe's hash in results:
+
+- `provenance.modelHashes.univfdProbe` now gives the SHA-256 of the AI
+  image probe that produced the score: `univfd_probe_b2.joblib` when it is
+  installed, otherwise `univfd_probe.joblib`. It had kept naming the older
+  file's hash after the B2 probe was added.
+
 Current C2PA trust lists:
 
 - The C2PA trust lists are refreshed (fetched 1 December 2026, were
@@ -458,6 +465,15 @@ C2PA library (BL-C2PA-003, SR-34):
   `cawgIdentity` (`status`: `notChecked` or `failed`, `assertionCount`,
   `codes`), present only when the manifest carries a CAWG identity
   assertion. See `docs/API_WRAPPER.md`.
+
+The local API refuses requests for other host names:
+
+- The REST API answers only requests addressed to `localhost`,
+  `127.0.0.1` or `[::1]`. Anything else gets `403` with the code
+  `HostNotAllowed`, the routes that need no key included. This closes DNS
+  rebinding, where a web page makes its own name point at your computer and
+  then reads the API's open routes, such as health and the API description.
+  The API still listens on this computer only.
 
 Downloads:
 
