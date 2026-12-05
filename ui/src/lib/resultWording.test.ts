@@ -148,6 +148,36 @@ describe('signer trust (provenance review A1)', () => {
     expect(W.c2paSealState(null, undefined)).toBe('none');
   });
 
+  it("this install's own credential gets its own state, not green and not amber (F1)", () => {
+    expect(W.c2paSealState(true, 'none', true)).toBe('own');
+    expect(W.c2paSealState(true, undefined, true)).toBe('own');
+    // A trust list still wins, and an invalid credential is invalid.
+    expect(W.c2paSealState(true, 'c2pa-trust-list', true)).toBe('valid');
+    expect(W.c2paSealState(false, 'none', true)).toBe('invalid');
+    expect(W.OWN_INSTALL_LINE).toMatch(/^Signed on this computer by Jura Trace\./);
+    expect(W.c2paStatusText(true, 'none', true)).toMatch(/install that made this report/);
+    expect(W.provenanceCountLine(false, true, false, 'own')).toBe('2 of 2 passed');
+    for (const s of [W.OWN_INSTALL_LINE, W.OWN_INSTALL_SHORT, W.c2paStatusText(true, 'none', true)!]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|authentic|—/i);
+    }
+  });
+
+  it('credentials kept online: a warning without Enhanced mode, labels for each state (C3)', () => {
+    expect(W.REMOTE_NOT_FETCHED_SHORT).toMatch(/Enhanced mode is off/);
+    expect(W.REMOTE_NOT_FETCHED_SHORT).toMatch(/Switch Enhanced mode on/);
+    expect(W.remoteSealLabel('remoteNotFetched')).toMatch(/Enhanced mode is off/);
+    expect(W.remoteSealLabel('remoteUnavailable')).toMatch(/could not be fetched/);
+    expect(W.remoteSealLabel('valid')).toMatch(/not counted in the score/);
+    for (const s of [
+      W.REMOTE_NOT_FETCHED_SHORT,
+      W.remoteSealLabel('remoteNotFetched'),
+      W.remoteSealLabel('remoteUnavailable'),
+      W.remoteSealLabel('valid'),
+    ]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|—/i);
+    }
+  });
+
   it('an untrusted signer reads as unconfirmed, never verified', () => {
     expect(W.untrustedSignerLine('none')).toBe(
       'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.'

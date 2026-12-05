@@ -14,6 +14,9 @@
   States (v1.4 removed the "Incomplete" state):
     • valid   — malachite tint: valid, and a trust list vouches for the
                 signer.
+    • own     — lapis tint: valid, and this install made it with its own
+                certificate (decision F1). Not green: no trust list vouches
+                for it, and other computers will show it as untrusted.
     • untrusted — amber tint, no badge: valid, but no trust list vouches
                 for the signer, so who signed cannot be confirmed
                 (provenance review A1, 5 Dec 2026).
@@ -52,6 +55,7 @@
 
   const TOOLTIP = {
     valid:   'Content Credentials present and intact; the signer is on a trust list',
+    own:     'Content Credentials present and intact; signed on this computer by Jura Trace',
     untrusted: 'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed',
     invalid: 'Content Credential unavailable or invalid',
     none:    'No Content Credentials attached',
@@ -64,6 +68,7 @@
   // variants apply consistently with the rest of the palette.
   const TINT = {
     valid:   'text-malachite-dark dark:text-malachite-light',
+    own:     'text-lapis dark:text-lapis-light',
     untrusted: 'text-amber-dark dark:text-amber-light',
     invalid: 'text-cinnabar-dark dark:text-cinnabar-light',
     none:    'text-flint-dark dark:text-flint-light',

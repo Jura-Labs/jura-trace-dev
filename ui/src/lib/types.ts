@@ -1180,6 +1180,9 @@ export interface ManifestInfo {
   /** Which trust list vouches for the signer (v1.3.0 A3). Active manifest
    *  only; absent for ingredients and older results. */
   trustSource?: 'c2pa-trust-list' | 'interim-trust-list' | 'other' | 'none';
+  /** This install made the credential with its own local CA (v1.3.0 B1).
+   *  Active manifest only; absent on older results. */
+  signedByThisInstall?: boolean;
   /** Verification mode used for this manifest: "standard" or "enhanced". */
   verificationMode?: string;
   /** The app or device that produced this content (e.g. "Pixel Camera", "Google Photos"). */

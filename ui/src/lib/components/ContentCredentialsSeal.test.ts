@@ -19,6 +19,14 @@ describe('ContentCredentialsSeal', () => {
     expect(wrapper?.className).not.toMatch(/malachite/);
   });
 
+  it("own install is lapis, not green or amber, and names this computer (F1)", () => {
+    const { getByRole, container } = render(ContentCredentialsSeal, { props: { state: 'own' } });
+    expect(getByRole('img').getAttribute('aria-label')).toMatch(/signed on this computer by Jura Trace/);
+    const wrapper = container.querySelector('span');
+    expect(wrapper?.className).toMatch(/lapis/);
+    expect(wrapper?.className).not.toMatch(/malachite|amber/);
+  });
+
   it('valid no longer says "verified"', () => {
     const { getByRole } = render(ContentCredentialsSeal, { props: { state: 'valid' } });
     expect(getByRole('img').getAttribute('aria-label')).not.toMatch(/verified/i);

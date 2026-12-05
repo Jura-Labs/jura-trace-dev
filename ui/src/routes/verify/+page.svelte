@@ -49,6 +49,10 @@
     looksLikeSharedCopy,
     provenanceCountLine,
     untrustedSignerLine,
+    OWN_INSTALL_LINE,
+    OWN_INSTALL_SHORT,
+    REMOTE_NOT_FETCHED_SHORT,
+    remoteSealLabel,
     aiCheckLead,
     basisLine,
     scoreCapLines,
@@ -427,12 +431,15 @@
     if (cameraBonus > 0.5) return true;
     // A valid credential counts only from a signer on a C2PA trust list
     // (Paul, 1 December 2026): a self-signed credential does not say who
-    // signed, and the signer chooses what it states.
+    // signed, and the signer chooses what it states. The one exception is
+    // a credential this install made with its own CA (decision F1, 5 Dec
+    // 2026), as in verify/verdict.rs `signer_counts_as_evidence`.
     if (
       result.c2paValid === true &&
       !c2paDeclaresAi() &&
       (result.c2paManifest?.trustSource === 'c2pa-trust-list' ||
-        result.c2paManifest?.trustSource === 'interim-trust-list')
+        result.c2paManifest?.trustSource === 'interim-trust-list' ||
+        result.c2paManifest?.signedByThisInstall === true)
     ) return true;
 
     // Soft tier: recognised camera Make + non-empty Model + no high-severity
@@ -584,7 +591,13 @@
   // sealState drives the ContentCredentialsSeal icon colour. Green only when
   // a trust list vouches for the signer (provenance review A1).
   const c2paSealState = $derived(() =>
-    result ? sealStateFor(result.c2paValid, effectiveTrustSource(result.c2paManifest)) : 'none' as const
+    result
+      ? sealStateFor(
+          result.c2paValid,
+          effectiveTrustSource(result.c2paManifest),
+          result.c2paManifest?.signedByThisInstall === true
+        )
+      : 'none' as const
   );
 
   // Signer display name: prefer signedBy (human-readable org), fall back to
@@ -942,6 +955,8 @@
             ? `Valid manifest — discloses AI generation (${c2paAiType})`
             : c2paSealState() === 'untrusted'
               ? 'Valid, but the signer is not confirmed by a trust list'
+            : c2paSealState() === 'own'
+              ? OWN_INSTALL_SHORT
             : result.c2paValid === true
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
               : result.c2paValid === false ? C2PA_STATUS_INVALID : 'Not attached',
@@ -2972,7 +2987,12 @@
           {:else if isDegradedRun()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
               <strong class="text-text-light dark:text-quartz">Partial check only.</strong>
+              {#if result.analysisEngineNote}
+                <!-- A13: the backend's own sentence, ready to show. -->
+                <span data-testid="analysis-engine-note">{result.analysisEngineNote}</span>
+              {:else}
               Based on C2PA and EXIF checks only. The Analysis Engine was not running during this verification, so the forensic and AI detection checks did not run. Treat this as a partial check.
+              {/if}
               <a
                 href="/settings"
                 class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -3040,6 +3060,15 @@
             </div>
           {/if}
 
+          {#if result.credentials?.state === 'remoteNotFetched'}
+            <!-- C3, decision F3: the credentials kept online were not read
+                 because Enhanced mode is off. A warning, with the way out. -->
+            <p role="status" class="mb-2 text-xs text-amber-dark dark:text-amber-light leading-relaxed" data-testid="remote-credentials-warning">
+              {REMOTE_NOT_FETCHED_SHORT}
+              <a href="/settings" class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Open Network Access in Settings</a>
+            </p>
+          {/if}
+
           {#if failedDetectorsNote(result.failedDetectors)}
             <!-- A5: checks that were asked for but did not finish. Information,
                  not a warning colour (BL-UX-005). -->
@@ -3095,7 +3124,7 @@
                 nuance preserved from Table 4 Valid, not a new state.
               -->
               <span
-                class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
+                class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'own' ? 'text-lapis dark:text-lapis-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
                 title={result.c2paValid === false
                   ? C2PA_STATUS_INVALID
                   : isValidAtSigning() ? C2PA_MSG_VALID_AT_SIGNING_DETAIL : undefined}
@@ -3105,6 +3134,8 @@
               >
                 {c2paSealState() === 'untrusted'
                   ? 'Valid, signer not confirmed'
+                  : c2paSealState() === 'own'
+                  ? OWN_INSTALL_SHORT
                   : result.c2paValid === true
                   ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
                   : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
@@ -3681,7 +3712,9 @@
                     <ContentCredentialsSeal
                       state={c2paSealState()}
                       size="sm"
-                      label={result.c2paValid == null && result.c2paReadError
+                      label={result.c2paValid == null && result.credentials?.remoteUrl
+                        ? remoteSealLabel(result.credentials.state)
+                        : result.c2paValid == null && result.c2paReadError
                         ? 'Content Credentials could not be read'
                         : c2paSealState() === 'untrusted' && effectiveTrustSource(result.c2paManifest) === undefined
                           ? UNKNOWN_SIGNER_TRUST_LINE
@@ -3709,6 +3742,15 @@
                             {#if c2paSignedDate()}Signed on {c2paSignedDate()}.{:else}No trusted timestamp.{/if}
                           </p>
                         {/if}
+                      {:else if c2paSealState() === 'own'}
+                        <!-- Decision F1: this install's own credential. Its own
+                             label, not the trust-listed green and not amber. -->
+                        <p class="text-xs text-lapis dark:text-lapis-light font-medium leading-relaxed" data-testid="c2pa-own-install">
+                          {OWN_INSTALL_LINE}
+                        </p>
+                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">
+                          {#if c2paSignedDate()}Signed on {c2paSignedDate()}.{:else}No trusted timestamp.{/if}
+                        </p>
                       {:else}
                       <p class="text-xs text-malachite-dark dark:text-malachite-light leading-relaxed">
                         {#if c2paSignerName && c2paSignedDate()}
@@ -3737,6 +3779,23 @@
                       <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
                         Content Credential unavailable or invalid. The record may have been altered.
                       </p>
+                    {:else if result.credentials?.remoteUrl}
+                      <!-- C3: credentials kept online. Not fetched without
+                           Enhanced mode (a warning, with the way to switch it
+                           on), or fetched and shown but not scored. -->
+                      <div
+                        role="status"
+                        data-testid="c2pa-remote"
+                        class="text-xs leading-relaxed {result.credentials.state === 'remoteNotFetched' ? 'px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-amber-dark dark:text-amber-light' : 'text-flint-dark dark:text-flint-light'}"
+                      >
+                        <p>{result.credentials.summary}</p>
+                        {#if result.credentials.state === 'remoteNotFetched'}
+                          <a
+                            href="/settings"
+                            class="inline-block mt-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                          >Open Network Access in Settings</a>
+                        {/if}
+                      </div>
                     {:else if result.c2paReadError}
                       <!-- B5: unread is not the same as absent. -->
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
@@ -3760,7 +3819,7 @@
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-status">
                         {revocationLine(result.c2paManifest?.validationChecks)}
                       </p>
-                      {#if c2paSealState() !== 'untrusted' && trustSourceLine(effectiveTrustSource(result.c2paManifest))}
+                      {#if c2paSealState() !== 'untrusted' && c2paSealState() !== 'own' && trustSourceLine(effectiveTrustSource(result.c2paManifest))}
                         <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->
                         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-source">
                           {trustSourceLine(effectiveTrustSource(result.c2paManifest))}
@@ -3818,7 +3877,7 @@
 
                           <!-- Issued by — mandatory per C2PA UX Rec v1.4 §4.2 -->
                           <div>
-                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">{c2paSealState() === 'untrusted' ? 'Name in the certificate' : 'Issued by'}</p>
+                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">{c2paSealState() === 'valid' ? 'Issued by' : 'Name in the certificate'}</p>
                             <p class="text-xs text-obsidian dark:text-quartz">
                               {c2paSignerName ?? 'Unknown'}
                             </p>

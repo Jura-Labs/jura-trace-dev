@@ -159,13 +159,20 @@ export function looksLikeSharedCopy(
 // put any name in a self-signed certificate. As elsewhere on the page, only
 // positive trust counts.
 //
-// TODO(F1, Paul 5 Dec 2026): a credential made by this install's own
-// Sovereign CA should get its own label ("Signed on this computer"). The
-// verify result does not yet carry anything that tells this install's CA
-// apart from any other self-signed one (the claim generator name can be
-// written by anyone), so it is shown as untrusted until that field exists.
+// A credential made by this install's own Sovereign CA gets its own label
+// (Paul's decision F1, 5 Dec 2026): it counts as evidence on this computer,
+// unlike any other self-signed credential. The backend sets
+// `signedByThisInstall` from the signing certificate, not from the claim
+// generator name, which anyone can write.
 
-export type C2paSealState = 'valid' | 'untrusted' | 'invalid' | 'none';
+export type C2paSealState = 'valid' | 'own' | 'untrusted' | 'invalid' | 'none';
+
+/** The L1 line for a credential this install made. */
+export const OWN_INSTALL_LINE =
+  "Signed on this computer by Jura Trace. The certificate is this install's own, so on other computers the signer shows as not on a trust list.";
+
+/** The provenance card status for a credential this install made. */
+export const OWN_INSTALL_SHORT = 'Valid, signed on this computer';
 
 /**
  * The trust source, falling back to the validation codes for results saved
@@ -188,12 +195,19 @@ export function signerTrusted(source: string | undefined | null): boolean {
   return source === 'c2pa-trust-list' || source === 'interim-trust-list' || source === 'other';
 }
 
-/** The Content Credentials seal state: green only for a trusted signer. */
+/**
+ * The Content Credentials seal state: green only for a trusted signer, its
+ * own state for one this install made, amber for any other.
+ */
 export function c2paSealState(
   c2paValid: boolean | null | undefined,
-  source: string | undefined | null
+  source: string | undefined | null,
+  signedByThisInstall = false
 ): C2paSealState {
-  if (c2paValid === true) return signerTrusted(source) ? 'valid' : 'untrusted';
+  if (c2paValid === true) {
+    if (signerTrusted(source)) return 'valid';
+    return signedByThisInstall ? 'own' : 'untrusted';
+  }
   if (c2paValid === false) return 'invalid';
   return 'none';
 }
@@ -230,10 +244,16 @@ export function provenanceCountLine(
   return `${passed} of 2 passed${seal === 'untrusted' ? ', signer not confirmed' : ''}`;
 }
 
-/** PDF report Status for a credential (three values, not "Valid" alone). */
-export function c2paStatusText(isValid: boolean, source: string | undefined | null): string | null {
+/** PDF report Status for a credential (four values, not "Valid" alone). */
+export function c2paStatusText(
+  isValid: boolean,
+  source: string | undefined | null,
+  signedByThisInstall = false
+): string | null {
   if (!isValid) return null;
   if (signerTrusted(source)) return 'Valid, and the signer is on a trust list';
+  if (signedByThisInstall)
+    return 'Valid, signed by the Jura Trace install that made this report, with its own certificate, which is not on a trust list';
   return source === 'none'
     ? 'Valid, but the signer is not on a trust list, so who signed cannot be confirmed'
     : 'Valid, but Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed';
@@ -344,4 +364,24 @@ export function watermarkManifestCaveat(
     return null;
   }
   return WATERMARK_MANIFEST_NOT_TRUSTED;
+}
+
+// ── Content Credentials kept online (v1.3.0 C3, decision F3) ─────────
+// Fetched in Enhanced mode only. The full sentence comes from the backend
+// (`credentials.summary`); these are the short forms for the summary card
+// and the seal's accessible name.
+
+export const REMOTE_NOT_FETCHED_SHORT =
+  'This file keeps its Content Credentials online, and they were not read because Enhanced mode is off. Switch Enhanced mode on to read them, then check the file again.';
+
+/** The seal's accessible name for credentials kept online. */
+export function remoteSealLabel(state: string | undefined | null): string {
+  switch (state) {
+    case 'remoteNotFetched':
+      return 'Content Credentials kept online, not read because Enhanced mode is off';
+    case 'remoteUnavailable':
+      return 'Content Credentials kept online could not be fetched';
+    default:
+      return 'Content Credentials kept online, shown but not counted in the score';
+  }
 }

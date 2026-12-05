@@ -744,7 +744,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // no trust list never reads as a plain pass.
     const source = effectiveTrustSource(m);
     const trusted = signerTrusted(source);
-    wrappedRow('Status', c2paStatusText(m.isValid, source) ?? C2PA_STATUS_INVALID);
+    wrappedRow(
+      'Status',
+      c2paStatusText(m.isValid, source, m.signedByThisInstall === true) ?? C2PA_STATUS_INVALID
+    );
     // What was actually checked, stated separately from which network mode was
     // selected, because the two are independent and used to be conflated.
     //

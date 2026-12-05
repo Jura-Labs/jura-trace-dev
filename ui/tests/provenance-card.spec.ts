@@ -318,6 +318,75 @@ test.describe('Provenance card — header', () => {
     await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /verified/);
   });
 
+  test("a credential made by this install gets its own label (F1)", async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'Jura Trace',
+      signedBy: 'Jura Trace Local CA',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.untrusted', outcome: 'informational' }],
+      trustSource: 'none',
+      signedByThisInstall: true,
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-own-install')).toContainText(
+      'Signed on this computer by Jura Trace.'
+    );
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveCount(0);
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).toHaveAttribute(
+      'aria-label',
+      /signed on this computer by Jura Trace/
+    );
+  });
+
+  test('credentials kept online and not read without Enhanced mode show a warning (C3)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.9 });
+    r.c2paValid = null;
+    (r as any).c2paRemoteManifestUrl = 'https://example.org/m.c2pa';
+    (r as any).c2paReadError = 'This file points to Content Credentials stored online.';
+    (r as any).credentials = {
+      state: 'remoteNotFetched',
+      signer: null,
+      remoteUrl: 'https://example.org/m.c2pa',
+      readError: 'This file points to Content Credentials stored online.',
+      ingredients: null,
+      aiDeclared: false,
+      probablyStripped: false,
+      summary:
+        'This file points to Content Credentials stored online. Jura Trace fetches them only in Enhanced mode, which is off.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const remote = page.getByTestId('c2pa-remote');
+    await expect(remote).toContainText('fetches them only in Enhanced mode');
+    await expect(remote.getByRole('link', { name: 'Open Network Access in Settings' })).toHaveAttribute(
+      'href',
+      '/settings'
+    );
+    await expect(page.getByTestId('remote-credentials-warning')).toContainText('Enhanced mode is off');
+    await expect(page.locator('#section-c2pa')).not.toContainText('No Content Credentials attached');
+  });
+
+  test('the analysis engine note replaces the generic partial-check text (A13)', async ({ page }) => {
+    const r = baseResult();
+    r.mode = 'deep';
+    r.detectorsRun = ['exif_anomaly', 'c2pa'];
+    r.failedDetectors = ['ela', 'deepfake'];
+    (r as any).analysisEngineNote =
+      'The analysis engine did not answer, so none of its checks ran, the AI checks included.';
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('analysis-engine-note')).toHaveText(
+      'The analysis engine did not answer, so none of its checks ran, the AI checks included.'
+    );
+  });
+
   test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
