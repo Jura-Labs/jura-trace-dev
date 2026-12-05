@@ -511,13 +511,13 @@ fixed for 1.x.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `state` | string | `none`: none in the file and none online. `valid`: read, and they pass validation. `invalid`: read, or found damaged, and they do not pass. `unreadable`: Jura Trace could not check them. `remoteNotFetched`: the file points to credentials kept online and Enhanced mode is off. `remoteUnavailable`: Enhanced mode is on and they could not be fetched |
-| `signer` | string or null | `trustListed` (C2PA or interim trust list), `ownInstall` (this install's own local CA), `otherAnchor` (trusted by a certificate on neither list), `untrusted` (who signed cannot be confirmed). `null` when nothing was read |
+| `state` | string | `none`: none in the file and none online. `valid`: read, and they pass validation. `invalid`: read, or found damaged, and they do not pass. `unreadable`: Jura Trace could not check them. `remoteNotFetched`: the file points to credentials kept online and Enhanced mode is off (or the server runs with `--ephemeral`, which has no Enhanced mode; `readError` then says so). `remoteUnavailable`: Enhanced mode is on and they could not be fetched |
+| `signer` | string or null | `trustListed` (C2PA or interim trust list), `ownInstall` (this install's own local CA), `otherAnchor` (c2pa-rs accepted the signer but its chain matched neither list; does not count as evidence and gets the amber seal), `untrusted` (who signed cannot be confirmed). `null` when nothing was read |
 | `remoteUrl` | string or null | Same as `c2paRemoteManifestUrl`. With `state` `valid` or `invalid` it means the credentials were fetched online: in v1.3.0 they are shown, not scored |
 | `readError` | string or null | Same text as `c2paReadError` |
 | `ingredients` | object or null | `count` (ingredient manifests behind the active one) and `notValid` (how many of those fail validation). `null` when nothing was read |
 | `aiDeclared` | boolean | The credential or one of its ingredients says AI made or helped make the content. This is the signer's claim |
-| `probablyStripped` | boolean | An image with no credentials and no EXIF block, which is what a copy from a messaging app or platform looks like |
+| `probablyStripped` | boolean | A JPEG photo with no credentials and no EXIF block, which is what a copy from a messaging app or platform looks like. Always `false` for PNG, WebP and other formats, which often never carried camera details |
 | `summary` | string | One or two plain-English sentences, ready to show. Signers' claims are attributed; only a trust-listed signer is named |
 
 Only `signer` `trustListed` or `ownInstall` on credentials carried in the
@@ -553,7 +553,7 @@ reported nothing about the signer's trust.
 |---|---|
 | `c2pa-trust-list` | The chain reaches the official C2PA trust list (signing or time-stamping list) |
 | `interim-trust-list` | The chain reaches only the Interim Trust List, which closed in January 2026. Still trusted |
-| `other` | Trusted, but the chain matched neither list |
+| `other` | c2pa-rs accepted the signer, but the chain matched neither list. Does not count as evidence |
 | `none` | Not trusted (`signingCredential.untrusted`) |
 
 ### `watermarkCheck`

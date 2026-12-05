@@ -231,9 +231,12 @@ export function c2paSealState(
 export const UNTRUSTED_SIGNER_LINE =
   'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.';
 
-/** Trusted by an anchor on neither the C2PA nor the Interim trust list. */
+/**
+ * c2pa-rs accepted the signer, but Jura Trace could not match its chain to
+ * the C2PA or Interim list (another anchor, or no chain to compare).
+ */
 export const OTHER_ANCHOR_SIGNER_LINE =
-  'Content Credentials present; the signing certificate is accepted on this device but is not on the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.';
+  'Content Credentials present; Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.';
 
 /** Older results carry no trust source, so do not say "not on a trust list". */
 export const UNKNOWN_SIGNER_TRUST_LINE =
@@ -280,6 +283,7 @@ export function c2paStatusText(
   if (signerTrusted(source)) return 'Valid, and the signer is on a trust list';
   if (signedByThisInstall)
     return 'Valid, signed by the Jura Trace install that made this report, with its own certificate, which is not on a trust list';
+  if (source === 'other') return 'Valid, but Jura Trace could not match the signer to the C2PA or Interim trust list, so who signed cannot be confirmed';
   return source === 'none'
     ? 'Valid, but the signer is not on a trust list, so who signed cannot be confirmed'
     : 'Valid, but Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed';
@@ -300,7 +304,7 @@ export function trustSourceLine(source: string | undefined | null): string | nul
     case 'trust-list-unknown':
       return 'Signed with a certificate on a trust list. This older result does not record which one.';
     case 'other':
-      return 'Signed with a certificate accepted on this device but not on the C2PA or Interim trust list. It does not count as evidence.';
+      return 'Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so it does not count as evidence.';
     default:
       return null;
   }

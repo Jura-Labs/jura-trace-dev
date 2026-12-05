@@ -641,4 +641,64 @@ mod tests {
         assert!(got["signer"].is_null());
         assert!(got["ingredients"].is_null());
     }
+
+    /// The 1.x contract (Paul, 5 Dec: camelCase, fixed once merged). Any
+    /// change to a key or a value here is a breaking API change.
+    #[test]
+    fn field_names_and_values_are_pinned() {
+        let block = CredentialsSummary {
+            state: CredentialsState::Valid,
+            signer: Some(SignerStatus::TrustListed),
+            remote_url: None,
+            read_error: None,
+            ingredients: Some(IngredientSummary {
+                count: 2,
+                not_valid: 1,
+            }),
+            ai_declared: false,
+            probably_stripped: false,
+            summary: String::new(),
+        };
+        let got = serde_json::to_value(&block).unwrap();
+        let mut keys: Vec<&str> = got
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "aiDeclared",
+                "ingredients",
+                "probablyStripped",
+                "readError",
+                "remoteUrl",
+                "signer",
+                "state",
+                "summary"
+            ]
+        );
+        let ing: Vec<&str> = got["ingredients"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(ing, ["count", "notValid"]);
+
+        let s = |v: CredentialsState| serde_json::to_value(v).unwrap();
+        assert_eq!(s(CredentialsState::None), "none");
+        assert_eq!(s(CredentialsState::Valid), "valid");
+        assert_eq!(s(CredentialsState::Invalid), "invalid");
+        assert_eq!(s(CredentialsState::Unreadable), "unreadable");
+        assert_eq!(s(CredentialsState::RemoteNotFetched), "remoteNotFetched");
+        assert_eq!(s(CredentialsState::RemoteUnavailable), "remoteUnavailable");
+        let g = |v: SignerStatus| serde_json::to_value(v).unwrap();
+        assert_eq!(g(SignerStatus::TrustListed), "trustListed");
+        assert_eq!(g(SignerStatus::OwnInstall), "ownInstall");
+        assert_eq!(g(SignerStatus::OtherAnchor), "otherAnchor");
+        assert_eq!(g(SignerStatus::Untrusted), "untrusted");
+    }
 }

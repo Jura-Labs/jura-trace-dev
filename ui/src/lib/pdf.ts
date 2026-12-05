@@ -781,6 +781,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           ? 'Signing certificate chain checked against the trust lists held on this ' +
             'device: no trust list vouches for the signer, so the name in its ' +
             'certificate has not been checked by anyone.'
+          : source === 'other'
+            ? 'Signing certificate chain checked against the trust lists held on this ' +
+              'device: it could not be matched to the C2PA or Interim trust list, so ' +
+              'who signed cannot be confirmed.'
           : 'Signing certificate chain checked against the trust lists held on this ' +
             'device. This result does not record whether the signer is on one, so ' +
             'who signed cannot be confirmed.') +

@@ -367,7 +367,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
     const section = page.locator('#section-c2pa');
     await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveText(
-      'Content Credentials present; the signing certificate is accepted on this device but is not on the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.'
+      'Content Credentials present; Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.'
     );
     await expect(section).not.toContainText('Issued by');
     await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /trust list$/);

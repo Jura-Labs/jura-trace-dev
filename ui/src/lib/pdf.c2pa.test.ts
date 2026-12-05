@@ -106,6 +106,16 @@ describe('C2PA section of the trust report', () => {
     expect(all).not.toContain('Valid, but the signer is not on a trust list');
   });
 
+  it('a signer matched to neither trust list is not treated as trusted (Paul, 5 Dec)', async () => {
+    await generateTrustReport(imageResult({ trustSource: 'other' }), meta);
+    const all = written.join('\n');
+    expect(all).toContain('could not match the signer to the C2PA or Interim trust list');
+    expect(all).toContain('could not be matched to the C2PA or Interim trust list');
+    expect(all).not.toContain('the signer is on one of them');
+    expect(all).not.toContain('does not record whether the signer is on one');
+    expect(written).not.toContain('Issued by');
+  });
+
   it('an older result whose codes say trusted keeps "Issued by"', async () => {
     await generateTrustReport(
       imageResult({ validationChecks: [{ code: 'signingCredential.trusted', outcome: 'pass' }] }),
