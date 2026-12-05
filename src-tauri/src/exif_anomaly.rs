@@ -226,6 +226,32 @@ pub fn check_metadata_completely_absent(
     })
 }
 
+/// Add the AI declarations of an XMP packet to the analysis of a file that
+/// has no EXIF block (v1.3.0 A7).
+///
+/// [`analyse`] reads XMP only through the EXIF metadata, so a file that
+/// declares AI generation in XMP (`Iptc4xmpExt:DigitalSourceType` or
+/// `xmp:CreatorTool`) but carries no EXIF was never checked for it. This
+/// runs the same two checks on the packet alone and re-scores. The analysis
+/// still says the file has no EXIF.
+pub fn add_xmp_only_findings(analysis: &mut ExifAnalysis, xmp: &crate::metadata::XmpMetadata) {
+    let before = analysis.findings.len();
+    check_xmp_packet_ai_digital_source(xmp, &mut analysis.findings);
+    check_xmp_packet_ai_creator_tool(xmp, &mut analysis.findings);
+    if analysis.findings.len() == before {
+        return;
+    }
+    let deductions: f64 = analysis
+        .findings
+        .iter()
+        .map(|f| f.severity.deduction())
+        .sum();
+    analysis.trust_score = (1.0 - deductions).max(0.0);
+    analysis
+        .findings
+        .sort_by_key(|f| std::cmp::Reverse(f.severity));
+}
+
 /// Check whether the image carries an authentic camera MakerNote signature.
 ///
 /// MakerNotes are vendor-proprietary binary blobs embedded by camera firmware.
@@ -939,7 +965,16 @@ fn is_sony_phone(model: Option<&str>) -> bool {
 /// algorithmic composition) is a near-certain signal — the file itself
 /// declares AI origin. High severity.
 fn check_xmp_ai_digital_source(meta: &ImageMetadata, findings: &mut Vec<AnomalyFinding>) {
-    let Some(dst) = meta.xmp.digital_source_type.as_deref() else {
+    check_xmp_packet_ai_digital_source(&meta.xmp, findings);
+}
+
+/// [`check_xmp_ai_digital_source`] on an XMP packet alone, for a file with
+/// no EXIF block (v1.3.0 A7).
+fn check_xmp_packet_ai_digital_source(
+    xmp: &crate::metadata::XmpMetadata,
+    findings: &mut Vec<AnomalyFinding>,
+) {
+    let Some(dst) = xmp.digital_source_type.as_deref() else {
         return;
     };
     let dst_lower = dst.to_lowercase();
@@ -1006,7 +1041,15 @@ fn check_xmp_ai_digital_source(meta: &ImageMetadata, findings: &mut Vec<AnomalyF
 /// check on the EXIF Software field because many modern AI generators
 /// (Flux, Leonardo, Ideogram) write only to XMP.
 fn check_xmp_ai_creator_tool(meta: &ImageMetadata, findings: &mut Vec<AnomalyFinding>) {
-    let Some(tool) = meta.xmp.creator_tool.as_deref() else {
+    check_xmp_packet_ai_creator_tool(&meta.xmp, findings);
+}
+
+/// [`check_xmp_ai_creator_tool`] on an XMP packet alone (v1.3.0 A7).
+fn check_xmp_packet_ai_creator_tool(
+    xmp: &crate::metadata::XmpMetadata,
+    findings: &mut Vec<AnomalyFinding>,
+) {
+    let Some(tool) = xmp.creator_tool.as_deref() else {
         return;
     };
     let tool_lower = tool.to_lowercase();

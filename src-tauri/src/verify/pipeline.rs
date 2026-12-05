@@ -647,10 +647,23 @@ pub fn verify_content_inner_with(
         } else {
             None
         };
+    // XMP is a packet of its own: a file can carry one, an AI declaration
+    // included, and no EXIF block at all (v1.3.0 A7). `extract_exif` reads
+    // XMP only when EXIF is there, so read it here otherwise.
+    let raw_xmp: Option<metadata::XmpMetadata> = match &raw_exif_meta {
+        Some(m) => Some(m.xmp.clone()),
+        None if info.content_type == format_router::ContentType::Image => {
+            metadata::extract_xmp(&path)
+        }
+        None => None,
+    };
 
     // EXIF analysis (images only)
     let exif_analysis = if info.content_type == format_router::ContentType::Image {
         let mut analysis = exif_anomaly::analyse(raw_exif_meta.as_ref(), img_w, img_h);
+        if let (None, Some(xmp)) = (&raw_exif_meta, &raw_xmp) {
+            exif_anomaly::add_xmp_only_findings(&mut analysis, xmp);
+        }
 
         // Reduce missing-metadata penalties for formats where camera EXIF is
         // not routinely carried: modern web codecs (AVIF, WebP, HEIC) are
@@ -689,10 +702,9 @@ pub fn verify_content_inner_with(
         // Suppressed for metadata-optional formats (see comment above): for
         // those formats a bare file with no EXIF and no XMP is the norm.
         if !is_metadata_optional_format {
-            if let Some(absent_finding) = exif_anomaly::check_metadata_completely_absent(
-                analysis.has_exif,
-                raw_exif_meta.as_ref().map(|m| &m.xmp),
-            ) {
+            if let Some(absent_finding) =
+                exif_anomaly::check_metadata_completely_absent(analysis.has_exif, raw_xmp.as_ref())
+            {
                 analysis.trust_score =
                     (analysis.trust_score - absent_finding.severity.deduction()).max(0.0);
                 analysis.findings.push(absent_finding);
@@ -714,14 +726,7 @@ pub fn verify_content_inner_with(
     // can reference EXIF presence. The assessment itself is pure computation
     // on already-cached data and adds <5 ms to the pipeline.
     let input_quality: Option<InputQualityAssessment> = if is_image {
-        let q = assess_input_quality(
-            &path,
-            &info,
-            &exif_analysis,
-            raw_exif_meta.as_ref(),
-            img_w,
-            img_h,
-        );
+        let q = assess_input_quality(&path, &info, &exif_analysis, raw_xmp.as_ref(), img_w, img_h);
         log::info!(
             "Input quality: resolution={}, jpeg_q={:?}, screenshot={}, codec={}, meta_absent={}, degraded={:?}",
             q.resolution_category,
@@ -2809,5 +2814,168 @@ mod credential_read_pipeline_tests {
         assert_eq!(r.c2pa_remote_manifest_url, None);
         let json = serde_json::to_value(&r).unwrap();
         assert!(json.get("c2paRemoteManifestUrl").is_none(), "{json}");
+    }
+}
+
+/// Files that declare AI generation in XMP and carry no EXIF block
+/// (v1.3.0 A7). The analysis engine is absent in these tests.
+#[cfg(test)]
+mod xmp_only_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    fn xmp_packet(source_type: &str) -> String {
+        format!(
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
+             xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+             <rdf:Description rdf:about=\"\" \
+             xmlns:Iptc4xmpExt=\"http://iptc.org/std/Iptc4xmpExt/2008-02-29/\" \
+             Iptc4xmpExt:DigitalSourceType=\"{source_type}\"/></rdf:RDF></x:xmpmeta>"
+        )
+    }
+
+    fn image() -> image::RgbImage {
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 77]))
+    }
+
+    /// A JPEG with an XMP APP1 segment and no EXIF.
+    fn write_xmp_only_jpeg(path: &std::path::Path, xmp: &str) {
+        let mut jpeg = Vec::new();
+        image()
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        let mut payload = b"http://ns.adobe.com/xap/1.0/\0".to_vec();
+        payload.extend_from_slice(xmp.as_bytes());
+        let len = u16::try_from(payload.len() + 2).unwrap();
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&jpeg[2..]);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in bytes {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    /// A PNG with an XMP iTXt chunk after IHDR and no eXIf chunk.
+    fn write_xmp_only_png(path: &std::path::Path, xmp: &str) {
+        let mut png = Vec::new();
+        image()
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let mut data = b"XML:com.adobe.xmp\0\0\0\0\0".to_vec();
+        data.extend_from_slice(xmp.as_bytes());
+        let mut chunk = (data.len() as u32).to_be_bytes().to_vec();
+        let mut typed = b"iTXt".to_vec();
+        typed.extend_from_slice(&data);
+        chunk.extend_from_slice(&typed);
+        chunk.extend_from_slice(&crc32(&typed).to_be_bytes());
+        // Signature (8) + IHDR chunk (4 + 4 + 13 + 4).
+        let ihdr_end = 8 + 25;
+        let mut out = png[..ihdr_end].to_vec();
+        out.extend_from_slice(&chunk);
+        out.extend_from_slice(&png[ihdr_end..]);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    fn check_ids(r: &VerificationResult) -> Vec<String> {
+        r.exif_analysis
+            .as_ref()
+            .expect("exif analysis")
+            .findings
+            .iter()
+            .map(|f| f.check_id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn xmp_only_ai_declaration_is_seen_in_jpeg_and_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let xmp =
+            xmp_packet("http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
+        let jpg = dir.path().join("ai.jpg");
+        write_xmp_only_jpeg(&jpg, &xmp);
+        let png = dir.path().join("ai.png");
+        write_xmp_only_png(&png, &xmp);
+        for path in [&jpg, &png] {
+            assert!(
+                metadata::extract_exif(path).is_none(),
+                "fixture has no EXIF"
+            );
+            let r = verify(path, dir.path());
+            let exif = r.exif_analysis.as_ref().unwrap();
+            assert!(!exif.has_exif, "still reported as no EXIF");
+            let ids = check_ids(&r);
+            assert!(
+                ids.iter().any(|c| c == "xmp_ai_digital_source"),
+                "{}: {ids:?}",
+                path.display()
+            );
+            assert!(ids.iter().any(|c| c == "no_exif_data"), "{ids:?}");
+            assert!(
+                !ids.iter().any(|c| c == "metadata_completely_absent"),
+                "the file has XMP: {ids:?}"
+            );
+            // The declaration reaches the score as a self-declared AI cap.
+            assert!(
+                r.overall_trust <= crate::verify::trust::SELF_DECLARED_AI_CEILING + 1e-9,
+                "{}: {}",
+                path.display(),
+                r.overall_trust
+            );
+            assert!(
+                !r.input_quality.as_ref().unwrap().metadata_completely_absent,
+                "input quality sees the XMP too"
+            );
+        }
+    }
+
+    #[test]
+    fn xmp_only_composite_declaration_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = dir.path().join("composite.jpg");
+        write_xmp_only_jpeg(&jpg, &xmp_packet("compositeWithTrainedAlgorithmicMedia"));
+        let r = verify(&jpg, dir.path());
+        assert!(check_ids(&r).iter().any(|c| c == "xmp_ai_composite_source"));
+    }
+
+    #[test]
+    fn file_with_neither_exif_nor_xmp_is_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = dir.path().join("bare.jpg");
+        image().save(&jpg).unwrap();
+        let r = verify(&jpg, dir.path());
+        let ids = check_ids(&r);
+        assert!(
+            ids.iter().any(|c| c == "metadata_completely_absent"),
+            "{ids:?}"
+        );
+        assert!(!ids.iter().any(|c| c.starts_with("xmp_")), "{ids:?}");
     }
 }
