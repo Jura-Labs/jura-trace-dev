@@ -2198,17 +2198,102 @@ fn leaf_cert_expired(cert_chain_pem: &str) -> Option<bool> {
 /// validation walks the official C2PA trust lists rather than returning
 /// `signingCredential.untrusted` for every well-known signer.
 fn open_reader(path: &Path) -> Result<Option<c2pa::Reader>, String> {
-    let context = trust_context()?;
+    open_reader_checked(path).map_err(|e| format!("Failed to read C2PA manifest: {}", e.detail()))
+}
+
+/// [`open_reader`], keeping why Content Credentials could not be read
+/// (v1.3.0 A2). Only the typed "no manifest" errors mean the file has none:
+/// no message text is matched, so a damaged manifest store is never
+/// reported as an unsigned file.
+fn open_reader_checked(path: &Path) -> Result<Option<c2pa::Reader>, CredentialReadError> {
+    let context = trust_context().map_err(CredentialReadError::Failed)?;
     match c2pa::Reader::from_context(context).with_file(path) {
         Ok(r) => Ok(Some(r)),
-        Err(c2pa::Error::JumbfNotFound) => Ok(None),
-        Err(e) => {
-            let msg = e.to_string().to_lowercase();
-            if msg.contains("jumbf") || msg.contains("not found") || msg.contains("no c2pa") {
-                return Ok(None);
+        Err(e) => match classify_read_error(e) {
+            None => Ok(None),
+            Some(err) => Err(err),
+        },
+    }
+}
+
+/// Why the Content Credentials of a file other than a PDF could not be read
+/// (v1.3.0 A2). Distinct from "no Content Credentials".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CredentialReadError {
+    /// The file points to a manifest stored online (an XMP
+    /// `dcterms:provenance` URL) and carries none itself. Jura Trace does
+    /// not fetch it. Holds the URL.
+    Remote(String),
+    /// The file carries a manifest store that could not be read: damaged,
+    /// cut short or not well formed. Counts as credentials that are not
+    /// valid. The detail is for the log.
+    Damaged(String),
+    /// Jura Trace itself could not run the check (its trust lists did not
+    /// load, or the file could not be opened). Says nothing about the file.
+    Failed(String),
+}
+
+impl CredentialReadError {
+    /// What the result says, in plain English.
+    pub fn user_message(&self) -> &'static str {
+        match self {
+            Self::Remote(_) => {
+                "This file points to Content Credentials stored online. Jura Trace does not \
+                 fetch them, so this result cannot say whether they are valid."
             }
-            Err(format!("Failed to read C2PA manifest: {e}"))
+            Self::Damaged(_) => {
+                "This file carries Content Credentials that could not be read. They may have \
+                 been damaged or altered, so they are treated as not valid."
+            }
+            Self::Failed(_) => {
+                "Jura Trace could not check this file's Content Credentials, so this result \
+                 cannot say whether it has any."
+            }
         }
+    }
+
+    /// The address of the online manifest, for [`Self::Remote`].
+    pub fn remote_manifest_url(&self) -> Option<&str> {
+        match self {
+            Self::Remote(url) => Some(url),
+            _ => None,
+        }
+    }
+
+    /// True when the file's own credentials are there but broken, which
+    /// counts as credentials that are not valid.
+    pub fn is_damaged(&self) -> bool {
+        matches!(self, Self::Damaged(_))
+    }
+
+    fn detail(&self) -> &str {
+        match self {
+            Self::Remote(s) | Self::Damaged(s) | Self::Failed(s) => s,
+        }
+    }
+}
+
+/// Map a c2pa-rs error from reading a file other than a PDF, by error type.
+/// `None` means the file has no Content Credentials: c2pa-rs found no
+/// manifest store (`JumbfNotFound`), or it does not read this format at all
+/// (`UnsupportedType`), which is no evidence either way.
+fn classify_read_error(e: c2pa::Error) -> Option<CredentialReadError> {
+    match e {
+        c2pa::Error::JumbfNotFound | c2pa::Error::UnsupportedType => None,
+        c2pa::Error::RemoteManifestUrl(url) => Some(CredentialReadError::Remote(url)),
+        // The file could not be opened: nothing is known about it. Other
+        // I/O errors (an unexpected end of data, for one) come from reading
+        // a store that is cut short, and count as damage.
+        c2pa::Error::IoError(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+            ) =>
+        {
+            Some(CredentialReadError::Failed(e.to_string()))
+        }
+        c2pa::Error::FileNotFound(f) => Some(CredentialReadError::Failed(f)),
+        other => Some(CredentialReadError::Damaged(other.to_string())),
     }
 }
 
@@ -2395,6 +2480,23 @@ pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<Manifes
         None => return Ok(None),
     };
     manifest_chain_from_reader(&reader, path, &path_ext(path), enhanced)
+}
+
+/// [`read_manifest_chain`] for the verify pipeline (v1.3.0 A2): a file whose
+/// Content Credentials cannot be read says why, instead of reading as one
+/// with none. As B5 does for PDFs with [`read_pdf_manifest_chain`].
+pub fn read_manifest_chain_checked(
+    path: &Path,
+    enhanced: bool,
+) -> Result<Option<ManifestChain>, CredentialReadError> {
+    let reader = match open_reader_checked(path)? {
+        Some(r) => r,
+        None => return Ok(None),
+    };
+    // The reader opened but its report does not parse: the store is there
+    // and broken.
+    manifest_chain_from_reader(&reader, path, &path_ext(path), enhanced)
+        .map_err(CredentialReadError::Damaged)
 }
 
 /// The lower-case extension of `path`, or `""`.
@@ -6774,6 +6876,190 @@ mod tests {
         .unwrap();
         assert_eq!(failed.status, CawgIdentityStatus::Failed);
         assert_eq!(cawg_identity_status(&[], &[]), None);
+    }
+}
+
+/// Image fixtures whose Content Credentials cannot be read (v1.3.0 A2).
+#[cfg(test)]
+pub(crate) mod read_error_fixtures {
+    use super::*;
+
+    /// Write a JPEG that carries no manifest store and an XMP packet whose
+    /// `dcterms:provenance` points to a manifest at `url`, as a file signed
+    /// with a remote manifest does.
+    pub(crate) fn write_remote_manifest_jpeg(path: &Path, url: &str) {
+        let mut jpeg = Vec::new();
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 40]))
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .expect("encode jpeg");
+        let xmp = format!(
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
+             xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+             <rdf:Description rdf:about=\"\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
+             dcterms:provenance=\"{url}\"/></rdf:RDF></x:xmpmeta>"
+        );
+        let mut payload = b"http://ns.adobe.com/xap/1.0/\0".to_vec();
+        payload.extend_from_slice(xmp.as_bytes());
+        let len = u16::try_from(payload.len() + 2).expect("small packet");
+        let mut out = jpeg[..2].to_vec(); // SOI
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&jpeg[2..]);
+        std::fs::write(path, out).expect("write jpeg");
+    }
+
+    /// Sign a JPEG with a local certificate, then break the manifest store's
+    /// structure: the first JUMBF description box (`jumd`) is renamed, so
+    /// c2pa-rs finds the store but cannot parse it. Returns its path.
+    pub(crate) fn write_damaged_manifest_jpeg(dir: &Path) -> std::path::PathBuf {
+        let (cert, key) = ensure_certificate(dir).expect("cert");
+        let src = dir.join("damaged_src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 7]))
+            .save(&src)
+            .expect("save");
+        let signed = dir.join("damaged.jpg");
+        sign_file(
+            &src,
+            &signed,
+            "Damage test",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign");
+        let mut bytes = std::fs::read(&signed).expect("read");
+        let at = bytes
+            .windows(4)
+            .position(|w| w == b"jumd")
+            .expect("manifest store");
+        bytes[at..at + 4].copy_from_slice(b"xxxx");
+        std::fs::write(&signed, bytes).expect("write");
+        signed
+    }
+}
+
+#[cfg(test)]
+mod read_error_tests {
+    use super::read_error_fixtures::*;
+    use super::*;
+
+    #[test]
+    fn read_errors_are_classified_by_type_not_text() {
+        assert_eq!(classify_read_error(c2pa::Error::JumbfNotFound), None);
+        assert_eq!(classify_read_error(c2pa::Error::UnsupportedType), None);
+        assert_eq!(
+            classify_read_error(c2pa::Error::RemoteManifestUrl(
+                "https://example.org/m.c2pa".into()
+            )),
+            Some(CredentialReadError::Remote(
+                "https://example.org/m.c2pa".into()
+            ))
+        );
+        // "not found" in the text no longer means "no credentials": these
+        // describe a manifest that is there and broken.
+        for e in [
+            c2pa::Error::JumbfBoxNotFound,
+            c2pa::Error::ResourceNotFound("thumbnail".into()),
+            c2pa::Error::ClaimDecoding("bad cbor".into()),
+            c2pa::Error::ProvenanceMissing,
+            c2pa::Error::IoError(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
+        ] {
+            let got = classify_read_error(e);
+            assert!(
+                got.as_ref().is_some_and(CredentialReadError::is_damaged),
+                "{got:?}"
+            );
+        }
+        assert!(matches!(
+            classify_read_error(c2pa::Error::IoError(std::io::Error::from(
+                std::io::ErrorKind::NotFound
+            ))),
+            Some(CredentialReadError::Failed(_))
+        ));
+    }
+
+    #[test]
+    fn remote_manifest_reference_is_reported_with_its_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("remote.jpg");
+        let url = "https://example.org/manifests/abc.c2pa";
+        write_remote_manifest_jpeg(&path, url);
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert_eq!(err, CredentialReadError::Remote(url.to_string()));
+        assert_eq!(err.remote_manifest_url(), Some(url));
+        assert!(!err.is_damaged(), "an online manifest is not a broken one");
+    }
+
+    #[test]
+    fn damaged_manifest_store_is_a_read_error_not_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_damaged_manifest_jpeg(dir.path());
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert!(err.is_damaged(), "{err:?}");
+        assert_eq!(err.remote_manifest_url(), None);
+        // The legacy reader reports it as an error too, not as no manifest.
+        assert!(read_manifest_chain(&path, false).is_err());
+    }
+
+    /// Unsigned files of every format the verify pipeline takes read as
+    /// "no credentials", never as a read error: otherwise a format c2pa-rs
+    /// does not handle would count as a broken credential.
+    #[test]
+    fn unsigned_files_of_every_format_have_no_credentials_and_no_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image::RgbImage::from_fn(32, 24, |x, y| image::Rgb([x as u8, y as u8, 3]));
+        let mut paths = Vec::new();
+        for ext in ["jpg", "png", "tif", "webp", "gif", "bmp"] {
+            let p = dir.path().join(format!("plain.{ext}"));
+            img.save(&p).unwrap_or_else(|e| panic!("save {ext}: {e}"));
+            paths.push(p);
+        }
+        // A minimal WAV (44-byte header, no samples).
+        let mut wav = b"RIFF".to_vec();
+        wav.extend_from_slice(&36u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        // Content c2pa-rs does not read at all, under several names.
+        let other: [(&str, &[u8]); 4] = [
+            ("sound.wav", &wav),
+            ("notes.txt", b"plain text, no credentials"),
+            ("download.bin", b"\x00\x01\x02\x03 unknown bytes"),
+            ("empty.jpg", b""),
+        ];
+        for (name, bytes) in other {
+            let p = dir.path().join(name);
+            std::fs::write(&p, bytes).unwrap();
+            paths.push(p);
+        }
+        // The unsigned and stripped test vectors.
+        let vectors =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/c2pa-conformance/test-vectors");
+        for v in ["unsigned.jpg", "stripped.jpg"] {
+            let p = vectors.join(v);
+            if p.exists() {
+                paths.push(p);
+            }
+        }
+        for p in &paths {
+            match read_manifest_chain_checked(p, false) {
+                Ok(None) => {}
+                other => panic!("{}: {other:?}", p.display()),
+            }
+        }
     }
 }
 

@@ -885,22 +885,36 @@ pub fn verify_content_inner_with(
     // actual network mode and forward it correctly.
     let t_c2pa = std::time::Instant::now();
     //
-    // For a PDF a read error is kept, not swallowed (B5): without it a PDF
-    // whose credentials cannot be read would show as one with none. Images
-    // keep their behaviour.
-    let (c2pa_chain, c2pa_read_error) = if is_pdf {
+    // A read error is kept, not swallowed: without it a file whose
+    // credentials cannot be read would show as one with none. PDFs since B5,
+    // every other file since v1.3.0 A2.
+    let (c2pa_chain, c2pa_read_error, c2pa_remote_manifest_url, c2pa_store_damaged) = if is_pdf {
         match c2pa::read_pdf_manifest_chain(&path) {
-            Ok(chain) => (chain, None),
+            Ok(chain) => (chain, None, None, false),
             Err(e) => {
                 log::warn!(
                     "Content Credentials could not be read from {}: {e:?}",
                     path.display()
                 );
-                (None, Some(e))
+                (None, Some(e.user_message().to_string()), None, false)
             }
         }
     } else {
-        (c2pa::read_manifest_chain(&path, false).ok().flatten(), None)
+        match c2pa::read_manifest_chain_checked(&path, false) {
+            Ok(chain) => (chain, None, None, false),
+            Err(e) => {
+                log::warn!(
+                    "Content Credentials could not be read from {}: {e:?}",
+                    path.display()
+                );
+                (
+                    None,
+                    Some(e.user_message().to_string()),
+                    e.remote_manifest_url().map(str::to_string),
+                    e.is_damaged(),
+                )
+            }
+        }
     };
     let c2pa_manifest = c2pa_chain.as_ref().map(|ch| ch.active.clone());
     // A manifest whose data hash leaves part of the file unsigned
@@ -908,9 +922,16 @@ pub fn verify_content_inner_with(
     // c2pa-rs passes it: c2pa-rs reports extra exclusions only as
     // informational. `ManifestInfo.is_valid` and the validation codes stay
     // exactly as the library reports them; this is Trace's own reading.
-    let c2pa_valid = c2pa_manifest
-        .as_ref()
-        .map(|m| m.is_valid && m.unsigned_bytes.is_none());
+    //
+    // A manifest store that is there but cannot be parsed is not valid
+    // either (A2): it may have been damaged or tampered with. A manifest
+    // stored online is not read at all, so it stays `None`, as does a PDF
+    // whose credentials could not be read (B5).
+    let c2pa_valid = match &c2pa_manifest {
+        Some(m) => Some(m.is_valid && m.unsigned_bytes.is_none()),
+        None if c2pa_store_damaged => Some(false),
+        None => None,
+    };
     // Whether the signer is on a trust list: only then does a valid
     // credential raise the score (Paul, 1 December 2026).
     let c2pa_signer_trusted = c2pa_manifest.as_ref().is_some_and(|m| {
@@ -1830,7 +1851,8 @@ pub fn verify_content_inner_with(
         platform_fingerprint_result,
         filename_analysis: filename_analysis_result,
         pdf_provenance: pdf_provenance_result,
-        c2pa_read_error: c2pa_read_error.map(|e| e.user_message().to_string()),
+        c2pa_read_error,
+        c2pa_remote_manifest_url,
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
         score_caps,
@@ -2565,7 +2587,7 @@ mod pdf_pipeline_tests {
     use crate::c2pa::pdf_fixtures::{write_corrupt_pdf, write_signed_pdf, write_tiny_pdf};
     use crate::verify::verdict::{Band, Ceiling};
 
-    fn state(dir: &std::path::Path) -> Mutex<AppState> {
+    pub(super) fn state(dir: &std::path::Path) -> Mutex<AppState> {
         let db_path = dir.join("pdf_test.db");
         Mutex::new(AppState {
             db: crate::db::Database::open(&db_path).expect("open db"),
@@ -2719,5 +2741,73 @@ mod pdf_pipeline_tests {
             .as_deref(),
             Some("This PDF is larger than 200 MB, so Jura Trace did not open it.")
         );
+    }
+}
+
+/// Images whose Content Credentials cannot be read (v1.3.0 A2). The
+/// analysis engine is absent in these tests.
+#[cfg(test)]
+mod credential_read_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::c2pa::read_error_fixtures::{
+        write_damaged_manifest_jpeg, write_remote_manifest_jpeg,
+    };
+
+    fn verify(path: &std::path::Path, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn damaged_image_credentials_are_invalid_not_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_damaged_manifest_jpeg(dir.path());
+        let r = verify(&path, dir.path());
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(r.c2pa_valid, Some(false), "damaged counts as not valid");
+        assert_eq!(
+            r.c2pa_read_error.as_deref(),
+            Some(c2pa::CredentialReadError::Damaged(String::new()).user_message())
+        );
+        assert_eq!(r.c2pa_remote_manifest_url, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["c2paReadError"].is_string(), "{json}");
+        assert_eq!(json["c2paValid"], serde_json::json!(false));
+    }
+
+    #[test]
+    fn remote_manifest_reference_is_reported_not_treated_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("remote.jpg");
+        let url = "https://example.org/manifests/abc.c2pa";
+        write_remote_manifest_jpeg(&path, url);
+        let r = verify(&path, dir.path());
+        assert!(r.c2pa_manifest.is_none());
+        assert_eq!(r.c2pa_valid, None, "not read, so neither valid nor invalid");
+        assert_eq!(r.c2pa_remote_manifest_url.as_deref(), Some(url));
+        assert!(r.c2pa_read_error.is_some());
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["c2paRemoteManifestUrl"], serde_json::json!(url));
+    }
+
+    #[test]
+    fn unsigned_image_has_no_read_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("plain.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 9]))
+            .save(&path)
+            .unwrap();
+        let r = verify(&path, dir.path());
+        assert_eq!(r.c2pa_valid, None);
+        assert_eq!(r.c2pa_read_error, None);
+        assert_eq!(r.c2pa_remote_manifest_url, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("c2paRemoteManifestUrl").is_none(), "{json}");
     }
 }

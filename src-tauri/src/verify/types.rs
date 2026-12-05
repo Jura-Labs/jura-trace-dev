@@ -249,12 +249,22 @@ pub struct VerificationResult {
     /// digital signatures, redactions, PDF/A). Only populated for PDF documents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pdf_provenance: Option<pdf_provenance::PdfProvenance>,
-    /// Set for a PDF whose Content Credentials could not be read (B5): a
-    /// damaged file, or more than one manifest store. Plain English, ready
-    /// to show. `null` means they were read, or the PDF has none
-    /// (`c2paManifest` says which). Never set for other content.
+    /// Set when the file's Content Credentials could not be read. Plain
+    /// English, ready to show. `null` means they were read, or the file has
+    /// none (`c2paManifest` says which).
+    ///
+    /// For a PDF (B5): a damaged file, or more than one manifest store.
+    /// For any other file (v1.3.0 A2): a manifest store that is there but
+    /// damaged (then `c2paValid` is `false`), a manifest stored online that
+    /// Jura Trace does not fetch (then `c2paRemoteManifestUrl` is set and
+    /// `c2paValid` stays `null`), or a check that could not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_read_error: Option<String>,
+    /// The address of a manifest the file points to online (an XMP
+    /// `dcterms:provenance` URL) when it carries none itself (v1.3.0 A2).
+    /// Jura Trace does not fetch it. `null` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c2pa_remote_manifest_url: Option<String>,
     /// Stable string identifiers for every detector that produced a result
     /// for this verification. Consumers (PDF / ZIP renderers, Expert View
     /// badges) use this as an authoritative list of what ran, so that
@@ -443,6 +453,7 @@ mod tests {
             filename_analysis: None,
             pdf_provenance: None,
             c2pa_read_error: None,
+            c2pa_remote_manifest_url: None,
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
             score_caps: Vec::new(),
