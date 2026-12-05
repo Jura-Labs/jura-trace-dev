@@ -217,14 +217,24 @@ test.describe('Provenance card — header', () => {
     await expect(header).toContainText('Pass');
   });
 
+  test('with no credentials, counts one check, not two (A9)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = null;
+    await injectAndOpenProvenanceCard(page, r);
+    const header = page.locator('button[aria-controls="card-provenance-body"]');
+    await expect(header).toContainText('1 of 1 passed, no Content Credentials');
+    await expect(header).not.toContainText('2 of 2 passed');
+  });
+
   test('says revocation was not checked, without a warning colour', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
     r.c2paValid = true;
     await injectAndOpenProvenanceCard(page, r);
-    const line = page.getByTestId('revocation-not-checked');
+    const line = page.getByTestId('revocation-status');
     await expect(line).toHaveText(
-      'Revocation: not checked. Jura Trace does not contact certificate authorities.'
+      'Revocation: not checked. Jura Trace never contacts certificate authorities, in either network mode.'
     );
     await expect(line).not.toHaveClass(/cinnabar|amber/);
   });
@@ -260,6 +270,200 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
     await expect(page.getByTestId('trust-source')).toHaveText(
       'Signed with a certificate on the older Interim Trust List, which closed in January 2026.'
+    );
+  });
+
+  const strippedBlock = (probablyStripped: boolean) => ({
+    state: 'none' as const,
+    signer: null,
+    remoteUrl: null,
+    readError: null,
+    ingredients: null,
+    aiDeclared: false,
+    probablyStripped,
+    summary: 'This file carries no Content Credentials.',
+  });
+
+  test('a high score on a stripped JPEG says it looks like a shared copy (A5)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    r.credentials = strippedBlock(true);
+    await injectAndOpenProvenanceCard(page, r);
+    const note = page.getByTestId('shared-copy-note');
+    await expect(note).toContainText('This looks like a shared copy.');
+    await expect(note).toContainText('ask the sender for the original file');
+  });
+
+  test('a shared copy with no EXIF still shows its JPEG quality (A6)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    (r as any).imageMetadata = null;
+    r.inputQuality = { jpegTableQuality: 72 };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('jpeg-quality')).toHaveText('about 72 / 100');
+  });
+
+  test('no shared-copy note for a PNG or other format with no EXIF (Paul, 5 Dec)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
+    r.credentials = strippedBlock(false);
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
+  });
+
+  test('no shared-copy note when the file has EXIF (A5)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.85;
+    r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.95 }), hasExif: true };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
+  });
+
+  test('a signer on no trust list gets no green seal and no "Issued by" (A1)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      signedBy: 'Example Newsroom',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.untrusted', outcome: 'informational' }],
+      trustSource: 'none',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveText(
+      'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.'
+    );
+    await expect(section).toContainText('Name in the certificate: Example Newsroom.');
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /verified/);
+  });
+
+  test('a signer trusted by neither list gets the amber state, not green (Paul, 5 Dec)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      signedBy: 'Example Newsroom',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'other',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveText(
+      'Content Credentials present; Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.'
+    );
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).not.toHaveAttribute('aria-label', /trust list$/);
+  });
+
+  test("a credential made by this install gets its own label (F1)", async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'Jura Trace',
+      signedBy: 'Jura Trace Local CA',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.untrusted', outcome: 'informational' }],
+      trustSource: 'none',
+      signedByThisInstall: true,
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const section = page.locator('#section-c2pa');
+    await expect(page.getByTestId('c2pa-own-install')).toContainText(
+      'Signed on this computer by Jura Trace.'
+    );
+    await expect(page.getByTestId('c2pa-untrusted-signer')).toHaveCount(0);
+    await expect(section).not.toContainText('Issued by');
+    await expect(section.getByRole('img').first()).toHaveAttribute(
+      'aria-label',
+      /signed on this computer by Jura Trace/
+    );
+  });
+
+  test('credentials kept online and not read without Enhanced mode show a warning (C3)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.9 });
+    r.c2paValid = null;
+    (r as any).c2paRemoteManifestUrl = 'https://example.org/m.c2pa';
+    (r as any).c2paReadError = 'This file points to Content Credentials stored online.';
+    (r as any).credentials = {
+      state: 'remoteNotFetched',
+      signer: null,
+      remoteUrl: 'https://example.org/m.c2pa',
+      readError: 'This file points to Content Credentials stored online.',
+      ingredients: null,
+      aiDeclared: false,
+      probablyStripped: false,
+      summary:
+        'This file points to Content Credentials stored online. Jura Trace fetches them only in Enhanced mode, which is off.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const remote = page.getByTestId('c2pa-remote');
+    await expect(remote).toContainText('fetches them only in Enhanced mode');
+    await expect(remote.getByRole('link', { name: 'Open Network Access in Settings' })).toHaveAttribute(
+      'href',
+      '/settings'
+    );
+    await expect(page.getByTestId('remote-credentials-warning')).toContainText('Enhanced mode is off');
+    await expect(page.locator('#section-c2pa')).not.toContainText('No Content Credentials attached');
+  });
+
+  test('credentials fetched online in Enhanced mode are shown, not reported as unread (C3)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.9 });
+    r.c2paValid = null;
+    (r as any).c2paRemoteManifestUrl = 'https://example.org/m.c2pa';
+    (r as any).c2paReadError = "This file's Content Credentials are stored online.";
+    (r as any).credentials = {
+      state: 'valid',
+      signer: 'trustListed',
+      remoteUrl: 'https://example.org/m.c2pa',
+      readError: "This file's Content Credentials are stored online.",
+      ingredients: { count: 0, notValid: 0 },
+      aiDeclared: false,
+      probablyStripped: false,
+      summary:
+        'This file carries Content Credentials that pass validation, from a signer on the C2PA trust list. They are kept online and were fetched because Enhanced mode is on. In this version they are shown but do not count towards the score.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('c2pa-remote')).toContainText('shown but do not count towards the score');
+    await expect(page.getByTestId('remote-credentials-warning')).toHaveCount(0);
+    const card = page.locator('#card-provenance');
+    await expect(card).not.toContainText('could not be read');
+    await expect(card).not.toContainText('Could not be read');
+  });
+
+  test('the analysis engine note replaces the generic partial-check text (A13)', async ({ page }) => {
+    const r = baseResult();
+    r.mode = 'deep';
+    r.detectorsRun = ['exif_anomaly', 'c2pa'];
+    r.failedDetectors = ['ela', 'deepfake'];
+    (r as any).analysisEngineNote =
+      'The analysis engine did not answer, so none of its checks ran, the AI checks included.';
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('analysis-engine-note')).toHaveText(
+      'The analysis engine did not answer, so none of its checks ran, the AI checks included.'
     );
   });
 
@@ -331,10 +535,11 @@ test.describe('Provenance card — EXIF section', () => {
 
     const cardBody = page.locator('#card-provenance-body');
     await expect(
-      cardBody.getByText('Camera MakerNote signature verified'),
+      cardBody.getByText("Camera maker's note present and consistent with the camera make"),
     ).toBeVisible();
-    // The Authentic badge inside the call-out
-    await expect(cardBody.getByText('Authentic', { exact: true })).toBeVisible();
+    // Provenance review A3: no "Authentic" pill and no "verified".
+    await expect(cardBody.getByText('Authentic', { exact: true })).toHaveCount(0);
+    await expect(cardBody.getByText(/MakerNote signature verified/)).toHaveCount(0);
     // Confidence percentage rendered
     await expect(cardBody.getByText(/Confidence: 85%/)).toBeVisible();
   });
@@ -349,7 +554,7 @@ test.describe('Provenance card — EXIF section', () => {
 
     await expect(
       page.locator('#card-provenance-body').getByText(
-        'Camera MakerNote signature verified',
+        "Camera maker's note present and consistent with the camera make",
       ),
     ).toHaveCount(0);
   });
@@ -470,6 +675,20 @@ test.describe('Provenance card — Filename Analysis', () => {
     const badge = cardBody.getByText('ai generated');
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/text-amber/);
+  });
+
+  test('a UUID file name gets a grey "random name" badge, not amber (A9)', async ({ page }) => {
+    const r = baseResult();
+    r.filenameAnalysis = {
+      pattern: 'random_name',
+      confidence: 0.75,
+      matchedPattern: 'UUID or hash file name',
+      summary: 'The file name is a random or hash string.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const badge = page.locator('#card-provenance-body').getByText('random name', { exact: true });
+    await expect(badge).toBeVisible();
+    await expect(badge).not.toHaveClass(/amber/);
   });
 
   test('matchedPattern is rendered in monospace when present', async ({ page }) => {

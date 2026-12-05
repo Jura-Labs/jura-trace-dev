@@ -4,10 +4,13 @@
 //!
 //! `NetworkMode::Enhanced` (default) allows the optional outbound calls the
 //! app makes on its own: the daily update check at launch, the Open-Meteo
-//! weather lookup, and Watched Locations fetches. `NetworkMode::Standard`
-//! turns those off. (OCSP/CRL and remote manifest fetching are not
-//! implemented: c2pa is built without `fetch_remote_manifests`, and the
-//! `enhanced` flag in `c2pa::read_manifest` is a label.)
+//! weather lookup, Watched Locations fetches, and (from v1.3.0 C3) fetching
+//! the Content Credentials a checked file points to online.
+//! `NetworkMode::Standard` turns those off, and the verify result then says
+//! the online credentials were not read. OCSP/CRL fetching is not
+//! implemented, c2pa is still built without `fetch_remote_manifests` (Trace
+//! fetches the manifest itself, through `net_guard`), and the `enhanced`
+//! flag in `c2pa::read_manifest` is a label.
 //!
 //! Standard mode is NOT "no outbound requests of any kind", and this header
 //! said it was until 24 September 2026 (BL-CLAIM-004). Three calls happen
@@ -47,8 +50,8 @@ use std::path::Path;
 /// Controls whether the application may make outbound HTTP calls.
 ///
 /// `Enhanced` (default): outbound calls allowed (FP telemetry, Watched Locations
-/// HTTP checks). OCSP/CRL revocation and remote manifest fetch are not
-/// implemented, so this mode does not enable them.
+/// HTTP checks, remote Content Credentials from v1.3.0). OCSP/CRL revocation
+/// is not implemented, so this mode does not enable it.
 ///
 /// `Standard`: explicit user opt-in to turn off automatic outbound calls.
 /// Calls a person explicitly asks for still happen; see the module header.
@@ -242,8 +245,10 @@ pub fn signing_timestamp(data_dir: &Path) -> SigningTimestamp {
 /// Returns `true` when the application may make outbound network requests.
 ///
 /// This is the single choke point for all external HTTP calls.  Call this
-/// before any request to an external host (OCSP, CRL, remote manifest, FP
-/// telemetry, Watched Locations fetch).  Localhost calls are always exempt.
+/// before any request to an external host (for example a Watched Locations
+/// fetch, or a remote Content Credentials fetch; no OCSP or CRL fetch
+/// exists).  Localhost calls
+/// are always exempt.
 ///
 /// ```rust,ignore
 /// if !network_mode::is_enhanced(&data_dir) {

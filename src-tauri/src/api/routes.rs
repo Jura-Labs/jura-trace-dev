@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio::io::AsyncWriteExt;
 
-use crate::{fingerprint, format_router, AppState};
+use crate::{fingerprint, AppState};
 
 use super::{
     error::ApiError,
@@ -235,19 +235,12 @@ fn resolve_mode(
 /// Refuse content the pipeline has no analysis for, by the same detection
 /// the pipeline uses. Without this an unrecognised upload came back as a
 /// 200 with a trust score that no detector stood behind.
+/// The URL route runs the same check on what it downloads (v1.3.0 A10).
 fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
-    let info = format_router::detect(path);
-    if info.content_type == format_router::ContentType::Unknown {
-        return Err(ApiError::unsupported_format(format!(
-            "{} is not supported by the verification pipeline",
-            info.mime_type
-        )));
+    match crate::verify::pipeline::unsupported_format_reason(path) {
+        Some(reason) => Err(ApiError::unsupported_format(reason)),
+        None => Ok(()),
     }
-    // Among documents only PDF is analysed (B5).
-    if let Some(refusal) = format_router::document_refusal(&info) {
-        return Err(ApiError::unsupported_format(refusal));
-    }
-    Ok(())
 }
 
 /// `POST /api/v1/verify` — multipart file upload → full verification pipeline.
@@ -417,11 +410,21 @@ pub async fn verify_url(
     let mode = resolve_mode(&query, body.mode.clone(), None)?;
     let url = body.url.clone();
 
-    let result =
-        tokio::task::spawn_blocking(move || crate::verify_url_inner(&url, mode.as_deref(), &state))
-            .await
-            .map_err(|_| ApiError::internal("Verification task panicked"))?
-            .map_err(ApiError::from)?;
+    // Download, then the same format check as an upload (422 for a format
+    // the pipeline does not analyse), then verify (v1.3.0 A10).
+    let result = tokio::task::spawn_blocking(move || {
+        let download = crate::verify::pipeline::download_for_url_check(&url)?;
+        ensure_supported(&download.path)?;
+        crate::verify_content_inner(
+            &download.path.to_string_lossy(),
+            "url",
+            mode.as_deref(),
+            &state,
+        )
+        .map_err(ApiError::from)
+    })
+    .await
+    .map_err(|_| ApiError::internal("Verification task panicked"))??;
 
     // Same rule as the upload route.
     Ok(Json(if result.is_degraded() {

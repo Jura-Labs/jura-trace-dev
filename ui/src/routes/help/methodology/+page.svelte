@@ -101,7 +101,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">70% to 100%</td>
-            <td class="py-2.5 pr-6 text-malachite-dark dark:text-malachite-light font-medium">Authentic</td>
+            <td class="py-2.5 pr-6 text-malachite-dark dark:text-malachite-light font-medium">No concerns found</td>
             <td class="py-2.5 muted-help">No detectors flagged anomalies, and at least one positive sign of authenticity was found (see below).</td>
           </tr>
           <tr>
@@ -562,7 +562,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. Files stripped of all metadata produce no signal. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
+                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. A file with no EXIF metadata still lowers the metadata part of the trust score, although the finding says this is common for shared copies; PNG, WebP, AVIF and HEIC files lose less, because those formats rarely carry it. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
               </dd>
             </div>
           </dl>
@@ -617,7 +617,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Jura Trace uses a self-signed certificate. Manifests signed by Jura Trace are valid but not trusted by third-party C2PA verifiers such as Adobe's Content Authenticity web tool. Institutional trust requires a certificate from a C2PA Trust List authority. The trust lists ship with the app and are read on your computer; the credentials panel says when they were fetched, so a signer added after that date shows as not trusted. It also says whether a trusted signer is on the C2PA trust list or the older Interim Trust List, which closed in January 2026. Jura Trace does not contact certificate authorities to check whether a signing certificate has been revoked, and the result says so.
+                Jura Trace uses a self-signed certificate. Manifests signed by Jura Trace are valid but not trusted by third-party C2PA verifiers such as Adobe's Content Authenticity web tool. Institutional trust requires a certificate from a C2PA Trust List authority. The trust lists ship with the app and are read on your computer; the credentials panel says when they were fetched, so a signer added after that date shows as not trusted. It also says whether a trusted signer is on the C2PA trust list or the older Interim Trust List, which closed in January 2026. Jura Trace never contacts certificate authorities to check whether a signing certificate has been revoked, in either network mode. When a credential carries a certificate status response stored at signing, it is checked on your computer; otherwise the result says revocation was not checked.
               </dd>
             </div>
           </dl>
@@ -892,7 +892,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with the estimated JPEG quality factor (<code class="text-xs">effective_weight = 0.5 × max(jpeg_quality / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, making the signal indistinguishable from authentic content at those quality levels).
+                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with a rough quality band worked out from file size per pixel (<code class="text-xs">effective_weight = 0.5 × max(band / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, making the signal indistinguishable from authentic content at those quality levels).
               </dd>
             </div>
             <div id="jpeg-ghost-calibration">

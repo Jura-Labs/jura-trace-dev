@@ -41,7 +41,19 @@
   import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
-    REVOCATION_NOT_CHECKED,
+    revocationLine,
+    c2paSealState as sealStateFor,
+    effectiveTrustSource,
+    UNKNOWN_SIGNER_TRUST_LINE,
+    SHARED_COPY_NOTE,
+    looksLikeSharedCopy,
+    provenanceCountLine,
+    untrustedSignerLine,
+    OWN_INSTALL_LINE,
+    OWN_INSTALL_SHORT,
+    REMOTE_NOT_FETCHED_SHORT,
+    remoteSealLabel,
+    remoteStatusShort,
     aiCheckLead,
     basisLine,
     scoreCapLines,
@@ -71,6 +83,7 @@
     isTrainingMiningLabel,
   } from '$lib/c2pa-labels';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
+  import { jpegQualityFromTable } from '$lib/jpegQuality';
   // EnhancedModeBanner removed — see comment near its previous mount point.
   import ExperimentalPill from '$lib/components/ExperimentalPill.svelte';
   import ContentCredentialsSeal from '$lib/components/ContentCredentialsSeal.svelte';
@@ -419,12 +432,15 @@
     if (cameraBonus > 0.5) return true;
     // A valid credential counts only from a signer on a C2PA trust list
     // (Paul, 1 December 2026): a self-signed credential does not say who
-    // signed, and the signer chooses what it states.
+    // signed, and the signer chooses what it states. The one exception is
+    // a credential this install made with its own CA (decision F1, 5 Dec
+    // 2026), as in verify/verdict.rs `signer_counts_as_evidence`.
     if (
       result.c2paValid === true &&
       !c2paDeclaresAi() &&
       (result.c2paManifest?.trustSource === 'c2pa-trust-list' ||
-        result.c2paManifest?.trustSource === 'interim-trust-list')
+        result.c2paManifest?.trustSource === 'interim-trust-list' ||
+        result.c2paManifest?.signedByThisInstall === true)
     ) return true;
 
     // Soft tier: recognised camera Make + non-empty Model + no high-severity
@@ -572,14 +588,29 @@
     !(V1_SHOW_WATERMARK && result.watermarkCheck?.state === 'matched')
   );
 
+  // JPEG quality for the metadata card (v1.3.0 A6): from the file's own
+  // table, read from the stored tables first, then the backend's figure,
+  // which is there even when the file has no EXIF block.
+  const jpegQualityShown = $derived(
+    result
+      ? (jpegQualityFromTable(result.imageMetadata?.jpegQuantTables?.luminance) ??
+          result.inputQuality?.jpegTableQuality ??
+          null)
+      : null
+  );
+
   // ── Content Credentials (C2PA) derived state ───────────────────────
-  // sealState drives the ContentCredentialsSeal icon colour.
-  const c2paSealState = $derived(() => {
-    if (!result) return 'none' as const;
-    if (result.c2paValid === true)  return 'valid' as const;
-    if (result.c2paValid === false) return 'invalid' as const;
-    return 'none' as const;
-  });
+  // sealState drives the ContentCredentialsSeal icon colour. Green only when
+  // a trust list vouches for the signer (provenance review A1).
+  const c2paSealState = $derived(() =>
+    result
+      ? sealStateFor(
+          result.c2paValid,
+          effectiveTrustSource(result.c2paManifest),
+          result.c2paManifest?.signedByThisInstall === true
+        )
+      : 'none' as const
+  );
 
   // Signer display name: prefer signedBy (human-readable org), fall back to
   // claimGenerator (tool identifier). Both are permitted by the spec; signedBy
@@ -892,6 +923,8 @@
     if (result?.c2paValid !== true) return 'not-run';
     // Valid manifest.  Check whether it discloses AI.
     if (c2paDeclaresAi()) return 'concern';
+    // Provenance review A1: valid, but no trust list vouches for the signer.
+    if (c2paSealState() === 'untrusted') return 'concern';
     return 'pass';
   }
 
@@ -917,7 +950,7 @@
             : exifState === 'pass' ? 'Camera provenance present, no critical anomalies'
             : exifState === 'concern'
               ? (result.exifAnalysis?.hasExif === false
-                  ? 'No metadata, frequently seen on AI-generated images'
+                  ? 'No EXIF metadata, common for shared copies'
                   : 'No camera provenance in the metadata')
             : 'Not run',
         },
@@ -932,9 +965,15 @@
           // honest disclosure is not penalised but is also not a green-light signal.
           ariaDetail: c2paState === 'concern' && c2paAiType
             ? `Valid manifest — discloses AI generation (${c2paAiType})`
+            : c2paSealState() === 'untrusted'
+              ? 'Valid, but the signer is not confirmed by a trust list'
+            : c2paSealState() === 'own'
+              ? OWN_INSTALL_SHORT
             : result.c2paValid === true
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
-              : result.c2paValid === false ? C2PA_STATUS_INVALID : 'Not attached',
+              : result.c2paValid === false ? C2PA_STATUS_INVALID
+              : result.credentials?.remoteUrl ? remoteSealLabel(result.credentials.state)
+              : 'Not attached',
         },
         // Watermark dot (B1 phase 5). Provenance, like its row in the
         // provenance card; images only, like the row. Always neutral when
@@ -2887,7 +2926,7 @@
             <h2 class="font-serif text-xl text-obsidian dark:text-quartz">{trustLabelText()}</h2>
             {#if trustLevel()}
               <span class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-full border {verdictBadgeClass()}" aria-hidden="true">
-                {trustLevel() === 'high' ? 'Authentic'
+                {trustLevel() === 'high' ? 'No concerns found'
                   : trustLevel() === 'medium' ? 'Review'
                   : trustLevel() === 'inconclusive' ? 'Insufficient signal'
                   : 'Suspicious'}
@@ -2962,7 +3001,12 @@
           {:else if isDegradedRun()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
               <strong class="text-text-light dark:text-quartz">Partial check only.</strong>
+              {#if result.analysisEngineNote}
+                <!-- A13: the backend's own sentence, ready to show. -->
+                <span data-testid="analysis-engine-note">{result.analysisEngineNote}</span>
+              {:else}
               Based on C2PA and EXIF checks only. The Analysis Engine was not running during this verification, so the forensic and AI detection checks did not run. Treat this as a partial check.
+              {/if}
               <a
                 href="/settings"
                 class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -3016,6 +3060,10 @@
               Absence of suspicious findings alone is not enough to claim authenticity,
               particularly for re-encoded or format-converted files where compression-based
               forensics cannot run. Verdict capped at Uncertain / Review.
+              {#if looksLikeSharedCopy(result.credentials)}
+                <!-- Provenance review A5: say why, and what to ask for. -->
+                <span class="block mt-1.5" data-testid="shared-copy-note">{SHARED_COPY_NOTE}</span>
+              {/if}
             </div>
           {:else if isBenignUncertain}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-flint/30 bg-flint/5 text-xs text-flint-dark dark:text-flint-light leading-relaxed">
@@ -3024,6 +3072,15 @@
               through a messaging app re-compresses the image and strips its metadata, which weakens or
               removes the signals these checks rely on. Where you can, verify the original file.
             </div>
+          {/if}
+
+          {#if result.credentials?.state === 'remoteNotFetched'}
+            <!-- C3, decision F3: the credentials kept online were not read
+                 because Enhanced mode is off. A warning, with the way out. -->
+            <p role="status" class="mb-2 text-xs text-amber-dark dark:text-amber-light leading-relaxed" data-testid="remote-credentials-warning">
+              {REMOTE_NOT_FETCHED_SHORT}
+              <a href="/settings" class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Open Network Access in Settings</a>
+            </p>
           {/if}
 
           {#if failedDetectorsNote(result.failedDetectors)}
@@ -3081,7 +3138,7 @@
                 nuance preserved from Table 4 Valid, not a new state.
               -->
               <span
-                class="text-sm font-medium {result.c2paValid === true ? 'text-malachite-dark dark:text-malachite-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
+                class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'own' ? 'text-lapis dark:text-lapis-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
                 title={result.c2paValid === false
                   ? C2PA_STATUS_INVALID
                   : isValidAtSigning() ? C2PA_MSG_VALID_AT_SIGNING_DETAIL : undefined}
@@ -3089,9 +3146,14 @@
                   ? C2PA_STATUS_INVALID
                   : isValidAtSigning() ? `${C2PA_STATUS_VALID_AT_SIGNING}: ${C2PA_MSG_VALID_AT_SIGNING_DETAIL}` : undefined}
               >
-                {result.c2paValid === true
+                {c2paSealState() === 'untrusted'
+                  ? 'Valid, signer not confirmed'
+                  : c2paSealState() === 'own'
+                  ? OWN_INSTALL_SHORT
+                  : result.c2paValid === true
                   ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
                   : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
+                  : result.credentials?.remoteUrl ? remoteStatusShort(result.credentials.state)
                   : result.c2paReadError ? 'Could not be read' : 'Not attached'}
               </span>
             </div>
@@ -3119,7 +3181,7 @@
       >
         {#if trustLevel() === 'high'}
           <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mb-2">
-            No significant concerns were identified. The provenance and integrity signals are consistent with an authentic image.
+            No significant concerns were identified. The provenance and integrity signals are consistent with a camera image, but they do not show that it is real.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
             <button
@@ -3282,7 +3344,13 @@
             </span>
           {:else}
           <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
-            {provenanceFindings === 0 ? '2 of 2 passed' : `${2 - provenanceFindings} of 2 passed`}
+            {provenanceCountLine(
+              (result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'),
+              result.c2paValid,
+              !!result.c2paReadError,
+              c2paSealState(),
+              result.credentials?.remoteUrl ? result.credentials.state : null,
+            )}
           </span>
 
           <span class="text-xs font-semibold {cardPassClass(provenancePass())}">
@@ -3308,8 +3376,7 @@
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Filename Analysis</span>
                         <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border
                           {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
-                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'
-                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
+                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
                            : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
                           {fa.pattern.replace('_', ' ')}
                         </span>
@@ -3351,17 +3418,17 @@
                         <div
                           class="mb-2 flex items-start gap-2 rounded px-2.5 py-2 bg-malachite/10 border border-malachite/30"
                           role="note"
-                          aria-label="Camera MakerNote authenticity signal"
+                          aria-label="Camera maker's note"
                         >
                           <span class="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
-                            Authentic
+                            Camera
                           </span>
                           <div class="flex-1 min-w-0">
                             <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light leading-snug">
-                              Camera MakerNote signature verified
+                              Camera maker's note present and consistent with the camera make
                             </p>
                             <p class="text-[11px] text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
-                              Vendor-proprietary MakerNote blob detected. AI generators virtually never synthesise these.
+                              Camera firmware writes this block in its own format, and AI generators do not usually write one. It can be copied from another photo, and its content is not checked.
                               Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
                             </p>
                           </div>
@@ -3497,18 +3564,6 @@
                               <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
                             </div>
                           {/if}
-                          {#if meta.jpegQuantTables?.estimatedQuality != null}
-                            <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">JPEG Quality</p>
-                              <p class="text-obsidian dark:text-quartz tabular-nums">{meta.jpegQuantTables.estimatedQuality} / 100</p>
-                            </div>
-                          {/if}
-                          {#if meta.jpegQuantTables?.knownSource}
-                            <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Q-table encoder</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.jpegQuantTables.knownSource}</p>
-                            </div>
-                          {/if}
                           {#if meta.artist}
                             <div>
                               <p class="text-[10px] section-label uppercase tracking-wider">Artist</p>
@@ -3529,6 +3584,18 @@
                           {/if}
                         </div>
                       </details>
+                    {/if}
+                    {#if jpegQualityShown != null}
+                      <!-- v1.3.0 A6: outside the EXIF grid, so a shared copy with
+                           no EXIF block shows it too. Worked out from the stored
+                           table first, so older results (which carried about 100
+                           minus the quality) show the right figure. The
+                           "Q-table encoder" row was withdrawn: its labels
+                           matched no real table. -->
+                      <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
+                        <span class="section-label uppercase tracking-wider text-[10px]">JPEG Quality</span>
+                        <span class="text-obsidian dark:text-quartz tabular-nums ml-1" data-testid="jpeg-quality">about {jpegQualityShown} / 100</span>
+                      </p>
                     {/if}
                   </div>
                   {#if result.exifAnalysis}
@@ -3633,65 +3700,12 @@
                 </li>
               {/if}
 
-              <!-- Platform Fingerprint — informational-only provenance disclosure.
-                   Renders in neutral flint regardless of detection state to avoid
-                   amber-as-caution misread (persona-testing 30 April 2026: 6/10
-                   B2B personas read amber as a tampering flag).  Amber is reserved
-                   in this product for elevated concern; platform identification is
-                   provenance context, not a tampering signal. -->
-              {#if result.platformFingerprintResult}
-                {@const pf = result.platformFingerprintResult}
-                <li class="px-5 py-4">
-                  <div class="flex items-start gap-3">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-flint-dark dark:text-flint-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Platform Fingerprint</span>
-                        {#if pf.detected && pf.platform}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-graphite-light text-obsidian dark:text-quartz border border-border-light dark:border-border-dark">
-                            {pf.platform}
-                          </span>
-                          {#if pf.confidence != null}
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
-                              {Math.round(pf.confidence * 100)}% confidence
-                            </span>
-                          {/if}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20">
-                            Informational
-                          </span>
-                        {/if}
-                      </div>
-                      {#if pf.detected}
-                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{pf.summary}</p>
-                      {:else}
-                        <p class="text-xs text-flint-dark dark:text-flint-light">No social media processing detected.</p>
-                        {#if pf.summary && pf.summary !== 'No social media processing detected.'}
-                          <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">{pf.summary}</p>
-                        {/if}
-                      {/if}
-                      {#if pf.detected && pf.allCandidates && pf.allCandidates.length > 1}
-                        <details class="mt-2 group">
-                          <summary class="list-none text-[11px] text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
-                            <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-                            Other candidates
-                          </summary>
-                          <ul class="mt-1.5 space-y-1" aria-label="Platform fingerprint candidates">
-                            {#each pf.allCandidates as candidate}
-                              <li class="flex items-center justify-between gap-3 text-[11px]">
-                                <span class="text-flint-dark dark:text-flint-light">{candidate.platform}</span>
-                                <span class="tabular-nums text-obsidian dark:text-quartz">{Math.round(candidate.confidence * 100)}%</span>
-                              </li>
-                            {/each}
-                          </ul>
-                        </details>
-                      {/if}
-                    </div>
-                  </div>
-                </li>
-              {/if}
+              <!-- Platform Fingerprint withdrawn in v1.3.0 (provenance review A6):
+                   its profiles were guesses and its quality estimate was wrong,
+                   so it told nearly every messaging-app copy "No social media
+                   processing detected". To be rebuilt from real app output
+                   (plan C7), as context only. Older stored results still carry
+                   the field; it is not shown. -->
 
               <!-- Content Credentials (C2PA) — 3-tier progressive disclosure
                    per C2PA UX Recommendations v1.4. Internal identifiers
@@ -3715,7 +3729,13 @@
                     <ContentCredentialsSeal
                       state={c2paSealState()}
                       size="sm"
-                      label={result.c2paValid == null && result.c2paReadError ? 'Content Credentials could not be read' : null}
+                      label={result.c2paValid == null && result.credentials?.remoteUrl
+                        ? remoteSealLabel(result.credentials.state)
+                        : result.c2paValid == null && result.c2paReadError
+                        ? 'Content Credentials could not be read'
+                        : c2paSealState() === 'untrusted' && effectiveTrustSource(result.c2paManifest) === undefined
+                          ? UNKNOWN_SIGNER_TRUST_LINE
+                          : null}
                     />
                   </span>
 
@@ -3727,6 +3747,28 @@
                     <!-- L1 one-line summary -->
                     {#if result.c2paValid === true && result.c2paManifest}
                       {@const manifest = result.c2paManifest}
+                      {#if c2paSealState() === 'untrusted'}
+                        <!-- Provenance review A1: anyone can put any name in a
+                             self-signed certificate, so no green and no "Issued by". -->
+                        <p class="text-xs text-obsidian/80 dark:text-quartz/80 leading-relaxed" data-testid="c2pa-untrusted-signer">
+                          {untrustedSignerLine(effectiveTrustSource(manifest))}
+                        </p>
+                        {#if c2paSignerName || c2paSignedDate()}
+                          <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">
+                            {#if c2paSignerName}Name in the certificate: {c2paSignerName}.{/if}
+                            {#if c2paSignedDate()}Signed on {c2paSignedDate()}.{:else}No trusted timestamp.{/if}
+                          </p>
+                        {/if}
+                      {:else if c2paSealState() === 'own'}
+                        <!-- Decision F1: this install's own credential. Its own
+                             label, not the trust-listed green and not amber. -->
+                        <p class="text-xs text-lapis dark:text-lapis-light font-medium leading-relaxed" data-testid="c2pa-own-install">
+                          {OWN_INSTALL_LINE}
+                        </p>
+                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">
+                          {#if c2paSignedDate()}Signed on {c2paSignedDate()}.{:else}No trusted timestamp.{/if}
+                        </p>
+                      {:else}
                       <p class="text-xs text-malachite-dark dark:text-malachite-light leading-relaxed">
                         {#if c2paSignerName && c2paSignedDate()}
                           Issued by {c2paSignerName} on {c2paSignedDate()}
@@ -3735,9 +3777,10 @@
                         {:else if c2paSignedDate()}
                           Signed on {c2paSignedDate()}
                         {:else}
-                          Provenance record attached and verified.
+                          Content Credentials attached and intact.
                         {/if}
                       </p>
+                      {/if}
 
                       <!-- Content summary — plain-language description like Adobe's tool -->
                       {#if manifest.contentSummary}
@@ -3753,6 +3796,23 @@
                       <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light leading-relaxed">
                         Content Credential unavailable or invalid. The record may have been altered.
                       </p>
+                    {:else if result.credentials?.remoteUrl}
+                      <!-- C3: credentials kept online. Not fetched without
+                           Enhanced mode (a warning, with the way to switch it
+                           on), or fetched and shown but not scored. -->
+                      <div
+                        role="status"
+                        data-testid="c2pa-remote"
+                        class="text-xs leading-relaxed {result.credentials.state === 'remoteNotFetched' ? 'px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-amber-dark dark:text-amber-light' : 'text-flint-dark dark:text-flint-light'}"
+                      >
+                        <p>{result.credentials.summary}</p>
+                        {#if result.credentials.state === 'remoteNotFetched'}
+                          <a
+                            href="/settings"
+                            class="inline-block mt-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                          >Open Network Access in Settings</a>
+                        {/if}
+                      </div>
                     {:else if result.c2paReadError}
                       <!-- B5: unread is not the same as absent. -->
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
@@ -3773,13 +3833,13 @@
 
                     {#if result.c2paValid === true || result.c2paValid === false}
                       <!-- v1.3.0 A5 (BL-UX-005): information, not a warning. -->
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
-                        {REVOCATION_NOT_CHECKED}
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-status">
+                        {revocationLine(result.c2paManifest?.validationChecks)}
                       </p>
-                      {#if trustSourceLine(result.c2paManifest?.trustSource)}
+                      {#if c2paSealState() !== 'untrusted' && c2paSealState() !== 'own' && trustSourceLine(effectiveTrustSource(result.c2paManifest))}
                         <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->
                         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-source">
-                          {trustSourceLine(result.c2paManifest?.trustSource)}
+                          {trustSourceLine(effectiveTrustSource(result.c2paManifest))}
                         </p>
                       {/if}
                       {#if trustListLine(result.provenance?.trustListFetched)}
@@ -3834,7 +3894,7 @@
 
                           <!-- Issued by — mandatory per C2PA UX Rec v1.4 §4.2 -->
                           <div>
-                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">Issued by</p>
+                            <p class="text-[10px] text-flint-dark dark:text-flint-light uppercase tracking-wider mb-0.5">{c2paSealState() === 'valid' ? 'Issued by' : 'Name in the certificate'}</p>
                             <p class="text-xs text-obsidian dark:text-quartz">
                               {c2paSignerName ?? 'Unknown'}
                             </p>
@@ -4401,7 +4461,7 @@
 
             </ul>
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}
@@ -4990,7 +5050,7 @@
             {/if}
 
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}
@@ -5296,7 +5356,7 @@
 
 
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}

@@ -37,6 +37,7 @@ fn build_test_state() -> (Arc<Mutex<AppState>>, tempfile::TempDir) {
         db,
         sidecar,
         db_path: db_path.to_string_lossy().to_string(),
+        network_mode_dir: None,
         licence_tier: LicenceTier::Community,
         sidecar_process: None,
         classifier_model_hash: None,
@@ -949,6 +950,11 @@ async fn test_verify_file_streaming_returns_200() {
         body["data"]["overallTrust"].is_number(),
         "overallTrust must be present — streaming fix must not break pipeline routing"
     );
+    // v1.3.0 C1: every new result carries the credentials block.
+    let block = &body["data"]["credentials"];
+    assert_eq!(block["state"], "none", "{block}");
+    assert!(block["summary"].is_string(), "{block}");
+    assert!(block["signer"].is_null(), "{block}");
 }
 
 /// Test 17: A non-image file (PDF stub) verified in standard mode must NOT
@@ -1052,6 +1058,7 @@ fn build_sync_state_at(
         db,
         sidecar,
         db_path: db_path.to_string_lossy().to_string(),
+        network_mode_dir: None,
         licence_tier: LicenceTier::Community,
         sidecar_process: None,
         classifier_model_hash: Some("testhash_gbm".to_string()),

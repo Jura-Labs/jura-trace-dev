@@ -504,8 +504,19 @@ export interface JpegGridResult {
 
 /** Input quality assessment — identifies conditions that degrade detector reliability. */
 export interface InputQualityAssessment {
-  /** Estimated JPEG quality factor (1–100). null for non-JPEG. */
+  /**
+   * A bytes-per-pixel band (20 to 95), not a JPEG quality: it calls a
+   * normal quality 70 to 80 shared copy 35. Still used for the JPEG ghost
+   * weight, so it stays until the blend replay; not shown since v1.3.0 (A6).
+   * The file's real quality comes from `imageMetadata.jpegQuantTables`.
+   * null for non-JPEG.
+   */
   jpegQualityEstimate?: number | null;
+  /**
+   * The JPEG's quality from its own quantisation table (v1.3.0 A6), read
+   * whether or not the file has EXIF. Display only. Absent on older results.
+   */
+  jpegTableQuality?: number | null;
   /** Resolution category: "high", "medium", "low", "thumbnail", "n/a". */
   resolutionCategory: string;
   /** Image width in pixels. */
@@ -700,16 +711,27 @@ export interface VerificationResult {
    */
   pdfProvenance?: PdfProvenance | null;
   /**
-   * Set for a PDF whose Content Credentials could not be read (B5), in
-   * plain English, ready to show. Absent when they were read or the PDF has
-   * none (`c2paManifest` says which).
+   * Why the Content Credentials could not be read, in plain English, ready
+   * to show: a damaged PDF or store (B5, A2), a check that could not run,
+   * or what happened to credentials kept online (C3). Absent when they
+   * were read or the file has none (`c2paManifest` says which).
    */
   c2paReadError?: string | null;
   /**
-   * Social media / platform processing fingerprint.
-   * Identifies whether the image has been processed through a known platform
-   * (WhatsApp, Facebook, Twitter/X, etc.) which strips or transforms metadata.
-   * Present for image content when the sidecar is available.
+   * The address a file points to for Content Credentials kept online
+   * (v1.3.0 A2). Fetched in Enhanced mode only (C3); reported in
+   * `credentials`, not scored.
+   */
+  c2paRemoteManifestUrl?: string | null;
+  /**
+   * Set when the analysis engine did not answer, so none of its checks,
+   * the AI checks included, ran (v1.3.0 A13). Plain English, ready to show.
+   */
+  analysisEngineNote?: string | null;
+  /** One summary of the Content Credentials (v1.3.0 C1). Absent on older results. */
+  credentials?: CredentialsSummary | null;
+  /**
+   * Withdrawn in v1.3.0 (A6): always null in new results and not shown.
    */
   platformFingerprintResult?: PlatformFingerprintResult | null;
   // ENF analysis + audio deepfake fields removed from VerificationResult on
@@ -801,8 +823,9 @@ export interface ProvenanceModelHashes {
 export interface FilenameAnalysis {
   /**
    * Provenance category:
-   * `"camera"` | `"screenshot"` | `"ai_generated"` | `"web_download"` |
-   * `"edited"` | `"unknown"`
+   * `"camera"` | `"screenshot"` | `"ai_generated"` (an AI tool named in the
+   * file name) | `"random_name"` (UUID or hash, since v1.3.0) |
+   * `"web_download"` | `"edited"` | `"unknown"`
    */
   pattern: string;
   /** Confidence in the classification (0.0-1.0). */
@@ -819,20 +842,25 @@ export interface FilenameAnalysis {
  * Only present for JPEG files.
  */
 export interface JpegQuantTables {
-  /** 64-value luminance Q-table (row-major 8x8). */
+  /** 64-value luminance Q-table, in the zigzag order the file stores it. */
   luminance?: number[] | null;
-  /** 64-value chrominance Q-table (row-major 8x8). */
+  /** 64-value chrominance Q-table, zigzag order. */
   chrominance?: number[] | null;
-  /** Estimated IJG-equivalent quality factor (1-100). */
+  /**
+   * Estimated libjpeg-equivalent quality (1-100). Correct from v1.3.0;
+   * older results carry about 100 minus the quality, so the UI works it
+   * out from `luminance` instead (`jpegQualityFromTable`).
+   */
   estimatedQuality?: number | null;
-  /** Name of the matched known encoder/software, if any. */
+  /** Always null since v1.3.0 (A6): the encoder labels were withdrawn. */
   knownSource?: string | null;
 }
 
 /**
  * Social media / platform processing fingerprint result.
  * Mirrors `platform_fingerprint::PlatformFingerprintResult` in the Rust backend.
- * Present for all image content when the sidecar is available.
+ * Withdrawn in v1.3.0 (provenance review A6): always null in new results and
+ * not shown for older ones, until it is rebuilt from real app output.
  */
 export interface PlatformFingerprintResult {
   /** Whether a known platform processing signature was detected. */
@@ -1084,6 +1112,44 @@ export interface ManifestChain {
 export type NetworkMode = 'standard' | 'enhanced';
 
 /** C2PA manifest information read from a file */
+/** `credentials.state` (v1.3.0 C1). */
+export type CredentialsState =
+  | 'none'
+  | 'valid'
+  | 'invalid'
+  | 'unreadable'
+  | 'remoteNotFetched'
+  | 'remoteUnavailable';
+
+/** `credentials.signer` (v1.3.0 C1). */
+export type SignerStatus = 'trustListed' | 'ownInstall' | 'otherAnchor' | 'untrusted';
+
+/**
+ * The `credentials` block of a result (v1.3.0 C1). Mirrors
+ * `CredentialsSummary` in `src-tauri/src/verify/credentials.rs`. Reporting
+ * only: nothing in it feeds the score.
+ */
+export interface CredentialsSummary {
+  state: CredentialsState;
+  /** null when nothing was read. */
+  signer: SignerStatus | null;
+  /**
+   * The online address, fetched or not. With `state` valid or invalid it
+   * means the credentials were fetched in Enhanced mode: shown, not scored.
+   */
+  remoteUrl: string | null;
+  /** Same text as `c2paReadError`. */
+  readError: string | null;
+  /** null when nothing was read. */
+  ingredients: { count: number; notValid: number } | null;
+  /** The signer says AI made or helped make the content. */
+  aiDeclared: boolean;
+  /** A JPEG photo with no credentials and no EXIF block: likely a shared copy. Never set for other formats. */
+  probablyStripped: boolean;
+  /** Plain English, ready to show. */
+  summary: string;
+}
+
 export interface ManifestInfo {
   title?: string;
   format?: string;
@@ -1119,6 +1185,9 @@ export interface ManifestInfo {
   /** Which trust list vouches for the signer (v1.3.0 A3). Active manifest
    *  only; absent for ingredients and older results. */
   trustSource?: 'c2pa-trust-list' | 'interim-trust-list' | 'other' | 'none';
+  /** This install made the credential with its own local CA (v1.3.0 B1).
+   *  Active manifest only; absent on older results. */
+  signedByThisInstall?: boolean;
   /** Verification mode used for this manifest: "standard" or "enhanced". */
   verificationMode?: string;
   /** The app or device that produced this content (e.g. "Pixel Camera", "Google Photos"). */

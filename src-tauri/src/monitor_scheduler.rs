@@ -279,25 +279,43 @@ pub(crate) trait Transport: Send + Sync {
 }
 
 /// The real transport: reqwest, blocking.
-struct HttpTransport;
+struct HttpTransport {
+    user_agent: &'static str,
+    /// The Accept header sent.
+    accept: &'static str,
+    /// Timeout for the request and for each read of its body.
+    timeout_secs: u64,
+}
+
+/// The formats Jura Trace checks, so an origin that negotiates content
+/// sends the image rather than a page around it.
+const ACCEPT: &str = "image/jpeg,image/png,image/webp,image/avif,image/tiff,image/gif,\
+application/pdf;q=0.9,*/*;q=0.5";
 
 impl Transport for HttpTransport {
     fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String> {
         let mut builder = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
+            .timeout(Duration::from_secs(self.timeout_secs))
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(USER_AGENT);
+            .user_agent(self.user_agent);
         if let (false, Some(host)) = (pin.is_empty(), url.host_str()) {
             builder = builder.resolve_to_addrs(host, pin);
         }
         let client = builder.build().map_err(|e| {
-            log::error!("Watched Locations: could not build HTTP client: {e}");
+            log::error!("Fetch: could not build HTTP client: {e}");
             "Jura Trace could not start the download.".to_string()
         })?;
-        let resp = client.get(url.clone()).send().map_err(|e| {
-            log::warn!("Watched Locations: request to {url} failed: {e}");
-            "Could not reach this address.".to_string()
-        })?;
+        let mut log_url = url.clone();
+        log_url.set_query(None);
+        log_url.set_fragment(None);
+        let resp = client
+            .get(url.clone())
+            .header(reqwest::header::ACCEPT, self.accept)
+            .send()
+            .map_err(|e| {
+                log::warn!("Fetch: request to {log_url} failed: {e}");
+                "Could not reach this address.".to_string()
+            })?;
         let header = |name: reqwest::header::HeaderName| {
             resp.headers()
                 .get(name)
@@ -315,33 +333,189 @@ impl Transport for HttpTransport {
 }
 
 /// A downloaded file, deleted when this is dropped.
+#[derive(Debug)]
 pub(crate) struct Fetched {
     _dir: tempfile::TempDir,
     pub path: PathBuf,
     pub http_status: u16,
 }
 
-/// Fetches a watched address: host checks on every hop, redirects, the web
-/// page refusal and the size cap.
+/// What a download is for, which sets its limits and wording.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FetchPurpose {
+    /// A Watched Locations check.
+    WatchedLocation,
+    /// A URL the person pastes into Verify, or sends to `/api/v1/verify/url`
+    /// (v1.3.0 A10).
+    UrlCheck,
+    /// The Content Credentials a checked file points to online, fetched in
+    /// Enhanced mode only (v1.3.0 C3).
+    RemoteManifest,
+}
+
+/// The URL check's size cap: the upload route's limit (200 MB).
+pub(crate) const URL_CHECK_MAX_BYTES: u64 = crate::MAX_IMPORT_FILE_SIZE_BYTES;
+
+/// The URL check's answer to a web page.
+pub(crate) const URL_CHECK_WEB_PAGE: &str = "That link is a web page, not an image. Open the \
+image itself (right-click it and copy the image address) and paste that address instead.";
+
+/// The URL check's answer to a file over [`URL_CHECK_MAX_BYTES`].
+pub(crate) const URL_CHECK_TOO_LARGE: &str =
+    "The file at this address is larger than 200 MB, so Jura Trace did not check it.";
+
+/// The URL check's answer to a local or private address.
+pub(crate) const URL_CHECK_PRIVATE: &str =
+    "URL targets a local or private address. Jura Trace checks public addresses only.";
+
+/// Cap on a remote manifest (v1.3.0 C3). Manifests are usually a few
+/// kilobytes; a large thumbnail and a long ingredient chain stay well
+/// under this.
+pub(crate) const REMOTE_MANIFEST_MAX_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Timeout for the remote manifest request and each read of its body.
+const REMOTE_MANIFEST_TIMEOUT_SECS: u64 = 10;
+
+/// Redirects followed for a remote manifest.
+const REMOTE_MANIFEST_MAX_REDIRECTS: usize = 2;
+
+/// Wall-clock limit for reading a whole remote manifest.
+const REMOTE_MANIFEST_DEADLINE_SECS: u64 = 20;
+
+/// Remote manifest answers. They go to the log; the result says only that
+/// the online credentials could not be fetched.
+const REMOTE_MANIFEST_WEB_PAGE: &str = "The online Content Credentials address sent a web page.";
+const REMOTE_MANIFEST_TOO_LARGE: &str =
+    "The online Content Credentials are larger than Jura Trace reads.";
+const REMOTE_MANIFEST_PRIVATE: &str =
+    "The online Content Credentials address is a local or private address.";
+
+impl FetchPurpose {
+    fn web_page(self) -> &'static str {
+        match self {
+            Self::WatchedLocation => WEB_PAGE_REFUSAL,
+            Self::UrlCheck => URL_CHECK_WEB_PAGE,
+            Self::RemoteManifest => REMOTE_MANIFEST_WEB_PAGE,
+        }
+    }
+
+    fn too_large(self) -> &'static str {
+        match self {
+            Self::WatchedLocation => TOO_LARGE,
+            Self::UrlCheck => URL_CHECK_TOO_LARGE,
+            Self::RemoteManifest => REMOTE_MANIFEST_TOO_LARGE,
+        }
+    }
+
+    fn private_address(self) -> &'static str {
+        match self {
+            Self::WatchedLocation => PRIVATE_ADDRESS,
+            Self::UrlCheck => URL_CHECK_PRIVATE,
+            Self::RemoteManifest => REMOTE_MANIFEST_PRIVATE,
+        }
+    }
+
+    /// Redirects followed before the fetch is refused. Fewer for a remote
+    /// manifest, because the verify gate is held while it is fetched.
+    fn max_redirects(self) -> usize {
+        match self {
+            Self::WatchedLocation | Self::UrlCheck => MAX_REDIRECTS,
+            Self::RemoteManifest => REMOTE_MANIFEST_MAX_REDIRECTS,
+        }
+    }
+
+    /// Wall-clock limit for reading a whole body.
+    fn deadline_secs(self) -> u64 {
+        match self {
+            Self::WatchedLocation | Self::UrlCheck => DOWNLOAD_DEADLINE_SECS,
+            Self::RemoteManifest => REMOTE_MANIFEST_DEADLINE_SECS,
+        }
+    }
+}
+
+/// Fetches an address: host checks on every hop, each hop pinned to the
+/// addresses that passed, redirects followed by hand, the web page refusal
+/// and the size cap. Used by Watched Locations and by the URL check.
 #[derive(Clone)]
 pub(crate) struct Fetcher {
     transport: Arc<dyn Transport>,
     host_check: fn(&str) -> HostCheck,
     max_bytes: u64,
+    purpose: FetchPurpose,
 }
 
 impl Fetcher {
     fn http() -> Self {
         Self {
-            transport: Arc::new(HttpTransport),
+            transport: Arc::new(HttpTransport {
+                user_agent: USER_AGENT,
+                accept: ACCEPT,
+                timeout_secs: FETCH_TIMEOUT_SECS,
+            }),
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
+            purpose: FetchPurpose::WatchedLocation,
+        }
+    }
+
+    /// The fetcher for the URL check (v1.3.0 A10).
+    pub(crate) fn url_check() -> Self {
+        Self {
+            transport: Arc::new(HttpTransport {
+                user_agent: concat!(
+                    "JuraTrace/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (+https://juralabs.org)"
+                ),
+                accept: ACCEPT,
+                timeout_secs: FETCH_TIMEOUT_SECS,
+            }),
+            host_check: crate::net_guard::check_host,
+            max_bytes: URL_CHECK_MAX_BYTES,
+            purpose: FetchPurpose::UrlCheck,
+        }
+    }
+
+    /// The fetcher for a remote manifest (v1.3.0 C3): the same host checks,
+    /// pinning and hand-followed redirects as the URL check, a small cap
+    /// and short time limits. The caller fetches only in Enhanced mode.
+    pub(crate) fn remote_manifest() -> Self {
+        Self {
+            transport: Arc::new(HttpTransport {
+                user_agent: concat!(
+                    "JuraTrace/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (+https://juralabs.org)"
+                ),
+                accept: "application/c2pa,application/octet-stream;q=0.9,*/*;q=0.5",
+                timeout_secs: REMOTE_MANIFEST_TIMEOUT_SECS,
+            }),
+            host_check: crate::net_guard::check_host,
+            max_bytes: REMOTE_MANIFEST_MAX_BYTES,
+            purpose: FetchPurpose::RemoteManifest,
+        }
+    }
+
+    /// A fetcher over a given transport and host check, for tests.
+    #[cfg(test)]
+    pub(crate) fn with_transport(
+        transport: Arc<dyn Transport>,
+        host_check: fn(&str) -> HostCheck,
+        max_bytes: u64,
+        purpose: FetchPurpose,
+    ) -> Self {
+        Self {
+            transport,
+            host_check,
+            max_bytes,
+            purpose,
         }
     }
 
     pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
         let mut current = url::Url::parse(url).map_err(|_| NOT_A_WEB_ADDRESS.to_string())?;
-        for hop in 0..=MAX_REDIRECTS {
+        let max_redirects = self.purpose.max_redirects();
+        for hop in 0..=max_redirects {
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(NOT_A_WEB_ADDRESS.to_string());
             }
@@ -349,13 +523,13 @@ impl Fetcher {
                 .host_str()
                 .ok_or_else(|| NOT_A_WEB_ADDRESS.to_string())?;
             let pin = match (self.host_check)(host) {
-                HostCheck::Blocked => return Err(PRIVATE_ADDRESS.to_string()),
+                HostCheck::Blocked => return Err(self.purpose.private_address().to_string()),
                 HostCheck::Public(addrs) => addrs,
                 HostCheck::Unresolved => Vec::new(),
             };
             let resp = self.transport.get(&current, &pin)?;
             if (300..400).contains(&resp.status) {
-                if hop == MAX_REDIRECTS {
+                if hop == max_redirects {
                     break;
                 }
                 let location = resp
@@ -376,10 +550,10 @@ impl Fetcher {
             return Err(format!("The server answered with status {}.", resp.status));
         }
         if is_web_page(resp.content_type.as_deref()) {
-            return Err(WEB_PAGE_REFUSAL.to_string());
+            return Err(self.purpose.web_page().to_string());
         }
         if resp.content_length.is_some_and(|n| n > self.max_bytes) {
-            return Err(TOO_LARGE.to_string());
+            return Err(self.purpose.too_large().to_string());
         }
 
         let dir = tempfile::tempdir().map_err(|e| {
@@ -397,7 +571,8 @@ impl Fetcher {
         let mut out = std::io::BufWriter::new(file);
         // Read one byte past the cap, so a body without a Content-Length
         // that runs over is caught without reading the rest of it.
-        let deadline = std::time::Instant::now() + Duration::from_secs(DOWNLOAD_DEADLINE_SECS);
+        let deadline =
+            std::time::Instant::now() + Duration::from_secs(self.purpose.deadline_secs());
         let mut body = DeadlineReader {
             inner: resp.body,
             deadline,
@@ -412,7 +587,7 @@ impl Fetcher {
             }
         })?;
         if written > self.max_bytes {
-            return Err(TOO_LARGE.to_string());
+            return Err(self.purpose.too_large().to_string());
         }
         out.flush()
             .map_err(|_| "Jura Trace could not save the download.".to_string())?;
@@ -1585,6 +1760,24 @@ mod tests {
         );
     }
 
+    /// v1.3.0 C3: the remote manifest fetcher has its own small cap and
+    /// short limits, and the same host check as the URL check.
+    #[test]
+    fn remote_manifest_fetcher_is_small_and_quick() {
+        let f = Fetcher::remote_manifest();
+        assert_eq!(f.purpose, FetchPurpose::RemoteManifest);
+        assert_eq!(f.max_bytes, REMOTE_MANIFEST_MAX_BYTES);
+        const { assert!(REMOTE_MANIFEST_MAX_BYTES <= 8 * 1024 * 1024) };
+        const { assert!(REMOTE_MANIFEST_TIMEOUT_SECS <= FETCH_TIMEOUT_SECS) };
+        assert!(FetchPurpose::RemoteManifest.deadline_secs() < DOWNLOAD_DEADLINE_SECS);
+        assert!(FetchPurpose::RemoteManifest.max_redirects() < MAX_REDIRECTS);
+        assert_eq!(
+            (f.host_check)("localhost"),
+            HostCheck::Blocked,
+            "local addresses are refused"
+        );
+    }
+
     // ── Fetch and cycle, against a fake transport ────────────────────────────
 
     struct FnTransport<F>(F);
@@ -1606,6 +1799,7 @@ mod tests {
             transport: Arc::new(FnTransport(f)),
             host_check: public,
             max_bytes,
+            purpose: FetchPurpose::WatchedLocation,
         }
     }
 
@@ -1640,6 +1834,7 @@ mod tests {
             db: crate::db::Database::open(&db_path).unwrap(),
             sidecar: crate::sidecar::SidecarClient::new("http://127.0.0.1:9", ""),
             db_path: db_path.to_string_lossy().to_string(),
+            network_mode_dir: None,
             licence_tier: crate::LicenceTier::Community,
             sidecar_process: None,
             classifier_model_hash: None,
@@ -1983,6 +2178,7 @@ mod tests {
             })),
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
+            purpose: FetchPurpose::WatchedLocation,
         };
         // The first host is a literal public address, so no lookup is made.
         assert_eq!(

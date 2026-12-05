@@ -115,8 +115,20 @@ pub struct MethodologyRecord {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InputQualityAssessment {
-    /// Estimated JPEG quality factor (1–100). None for non-JPEG.
+    /// A bytes-per-pixel band (20 to 95), not a JPEG quality: a normal
+    /// quality 70 to 80 shared copy reads as 35 (provenance review A6). It
+    /// sets the JPEG ghost weight in `compute_trust` and the `< 40` degraded
+    /// list, so it is unchanged until the blend replay; the UI stopped
+    /// showing it in v1.3.0. The file's real quality is
+    /// `imageMetadata.jpegQuantTables.estimatedQuality`. None for non-JPEG.
     pub jpeg_quality_estimate: Option<u8>,
+    /// The JPEG's quality from its own luminance quantisation table: the
+    /// libjpeg quality whose table is closest (v1.3.0 A6). Read whether or
+    /// not the file has EXIF, so shared copies have it too. Display only;
+    /// nothing scores it. `None` for non-JPEG, or when the file has no
+    /// table, and on results from before v1.3.0.
+    #[serde(default)]
+    pub jpeg_table_quality: Option<u8>,
     /// Resolution category: "high" (>2MP), "medium" (0.5–2MP), "low" (<0.5MP), "thumbnail" (<128px).
     pub resolution_category: String,
     /// Image dimensions (width, height). None for non-image.
@@ -239,9 +251,9 @@ pub struct VerificationResult {
     /// neutralised to 0.5 in trust scoring.  `None` when the sidecar is
     /// offline or the content type is not an image.
     pub content_type_result: Option<sidecar::ContentTypeResult>,
-    /// Social-media platform fingerprint — informational-only (no contribution
-    /// to `compute_trust`).  Populated for image content when the sidecar is
-    /// reachable.  See JTV-134 (Sprint 30, promoted from backlog #26 v1.2 → v1.0).
+    /// Social-media platform fingerprint. Withdrawn in v1.3.0 (provenance
+    /// review A6): always `null` in new results, until it is rebuilt from
+    /// real app output. Results stored before then may still carry it.
     pub platform_fingerprint_result: Option<sidecar::PlatformFingerprintResult>,
     /// Filename provenance heuristics (camera naming, screenshot, AI generator, etc.).
     /// Populated for all content types.
@@ -251,12 +263,25 @@ pub struct VerificationResult {
     /// digital signatures, redactions, PDF/A). Only populated for PDF documents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pdf_provenance: Option<pdf_provenance::PdfProvenance>,
-    /// Set for a PDF whose Content Credentials could not be read (B5): a
-    /// damaged file, or more than one manifest store. Plain English, ready
-    /// to show. `null` means they were read, or the PDF has none
-    /// (`c2paManifest` says which). Never set for other content.
+    /// Set when the file's Content Credentials could not be read. Plain
+    /// English, ready to show. `null` means they were read, or the file has
+    /// none (`c2paManifest` says which).
+    ///
+    /// For a PDF (B5): a damaged file, or more than one manifest store.
+    /// For any other file (v1.3.0 A2): a manifest store that is there but
+    /// damaged (then `c2paValid` is `false`), a manifest stored online
+    /// (then `c2paRemoteManifestUrl` is set and `c2paValid` stays `null`),
+    /// or a check that could not run. For a manifest stored online it says
+    /// what happened (v1.3.0 C3): not fetched because Enhanced mode is off,
+    /// fetched and read, or not fetched or not readable in Enhanced mode.
+    /// A fetched manifest is reported in `credentials`, not scored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_read_error: Option<String>,
+    /// The address of a manifest the file points to online (an XMP
+    /// `dcterms:provenance` URL) when it carries none itself (v1.3.0 A2).
+    /// Fetched in Enhanced mode only (v1.3.0 C3). `null` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c2pa_remote_manifest_url: Option<String>,
     /// Stable string identifiers for every detector that produced a result
     /// for this verification. Consumers (PDF / ZIP renderers, Expert View
     /// badges) use this as an authoritative list of what ran, so that
@@ -280,8 +305,26 @@ pub struct VerificationResult {
     /// `fourier`, which run in deep mode but have no `detectors_run` id.
     /// Empty when everything that was asked for came back. `default` so
     /// results stored before v1.3.0 still load.
+    ///
+    /// When the analysis engine did not answer at all, every check it
+    /// would have run for this image and mode is listed (v1.3.0 A13), and
+    /// `analysisEngineNote` says so.
     #[serde(default)]
     pub failed_detectors: Vec<String>,
+    /// Set on an image result when the analysis engine did not answer, so
+    /// none of its checks, the AI checks included, ran (v1.3.0 A13). Plain
+    /// English, ready to show. `null` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_engine_note: Option<String>,
+    /// One summary of the file's Content Credentials (v1.3.0 C1): state,
+    /// who signed (trust-listed, this install, or unconfirmed), the online
+    /// address and what became of it, the read error, the ingredients,
+    /// whether AI is declared, whether the file looks stripped by a
+    /// platform, and a sentence ready to show. Additive: the `c2pa*` fields
+    /// are unchanged. Reports only; it never feeds the score. `null` only
+    /// on results stored before v1.3.0.
+    #[serde(default)]
+    pub credentials: Option<crate::verify::credentials::CredentialsSummary>,
     /// Caps that set the trust score (v1.3.0 A5, BL-UX-007). Each names
     /// why the score is not higher and the value it was held to. Empty when
     /// no cap changed the score. `default` so older results still load.
@@ -445,8 +488,11 @@ mod tests {
             filename_analysis: None,
             pdf_provenance: None,
             c2pa_read_error: None,
+            c2pa_remote_manifest_url: None,
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
+            analysis_engine_note: None,
+            credentials: None,
             score_caps: Vec::new(),
         };
         let json = serde_json::to_string(&result).unwrap();

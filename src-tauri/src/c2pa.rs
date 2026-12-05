@@ -2,7 +2,8 @@
 
 //! C2PA provenance — signing, reading, and verification.
 //!
-//! All operations are local. No network calls to external services.
+//! Reading and verification are local and make no network calls. Signing
+//! with a trusted timestamp sends a hash to the time-stamp authority.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -44,6 +45,20 @@ pub struct ManifestInfo {
     /// ingredients and when c2pa-rs said nothing about the signer's trust.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trust_source: Option<TrustSource>,
+    /// The active manifest's signing certificate chain as PEM, kept so the
+    /// verify pipeline can tell whether this install signed it. Never
+    /// serialised. `None` for ingredients.
+    #[serde(skip)]
+    pub signer_chain_pem: Option<String>,
+    /// True when this install made the credential: its signing certificate
+    /// was issued by this install's own local (Sovereign) CA, checked by the
+    /// CA's signature on the certificate, not by name (Paul, 5 December
+    /// 2026, decision F1). Set by the verify pipeline; `false` for
+    /// ingredients, for every other signer, and when the check could not be
+    /// made. Independent of `trustSource`, which says whether a trust list
+    /// vouches for the signer.
+    #[serde(default)]
+    pub signed_by_this_install: bool,
     /// True when the leaf signing certificate's `notAfter` is in the past at
     /// the time of this verification.  Independent of `is_valid`: a manifest
     /// can be fully valid (trusted chain + trusted timestamp) AND have a
@@ -82,17 +97,17 @@ pub struct ManifestInfo {
     ///
     /// - `"standard"` — local-only verification, no OCSP/CRL or remote manifest fetch.
     ///   This is the default air-gapped mode.
-    /// - `"enhanced"` — the user allowed online checks. No OCSP/CRL revocation
-    ///   check or remote manifest fetch runs in this mode yet (see the note below).
+    /// - `"enhanced"` — the user allowed online checks. No OCSP/CRL fetch or
+    ///   remote manifest fetch runs in this mode either (see the note below).
     ///
     /// `None` for ingredient manifests (they inherit the mode from the active manifest).
     ///
     /// **Infrastructure note**: trust-list loading is unconditional, and happens via
-    /// the `c2pa::Context` built by `trust_context`.  The `enhanced = true` path remains
-    /// reserved for future OCSP/CRL revocation checks, which c2pa-rs 0.90 does not yet
-    /// expose at the `Reader` level.  For now this field documents which mode the user
-    /// requested so the UI and PDF export can accurately report whether online checks
-    /// were attempted.
+    /// the `c2pa::Context` built by `trust_context`.  In both modes c2pa-rs runs with
+    /// `ocsp_fetch` off (its default), so nothing is fetched; it does check an OCSP
+    /// response stapled in the credential, offline, and reports
+    /// `signingCredential.ocsp.notRevoked` or `.revoked` (else `.ocsp.skipped`).
+    /// This field only records which mode the user had selected.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_mode: Option<String>,
     /// Base64-encoded thumbnail image extracted from the manifest's thumbnail assertion
@@ -1530,67 +1545,55 @@ fn build_content_summary(manifest: &serde_json::Value) -> Option<String> {
         .unwrap_or(0);
     let is_composite = ingredient_count > 1;
 
-    let signed_by_jura_trace = tool_name
-        .as_deref()
-        .is_some_and(|n| n.to_lowercase().contains("jura trace"));
-
-    // Build the summary sentence(s).
-    let mut parts: Vec<String> = Vec::new();
+    // Every sentence is the signer's own statement, attributed as such
+    // (provenance review A3, 5 Dec 2026): a credential says what its signer
+    // wrote, and for a signer on no trust list nobody has checked who that
+    // is. Trace signs; it does not capture, so capture never names a tool.
+    let using = |verb: &str| match tool_name.as_deref() {
+        Some(name) => format!("{verb} {name}"),
+        None => String::new(),
+    };
+    let mut claims: Vec<String> = Vec::new();
 
     if is_composite {
-        parts.push("This content combines multiple pieces of content.".to_string());
+        claims.push("this combines several pieces of content".to_string());
     }
 
     if has_ai {
-        parts.push("At least one component was generated or enhanced with an AI tool.".to_string());
+        claims.push("at least one part was made or changed with an AI tool".to_string());
     } else if has_computational_capture {
-        if let Some(ref name) = tool_name {
-            parts.push(format!(
-                "Captured using computational photography by {name}."
-            ));
-        } else {
-            parts.push("Captured using computational photography.".to_string());
-        }
-    } else if has_digital_capture && signed_by_jura_trace {
-        // Jura Trace signs; it does not capture. The source type is the
-        // signer's own statement (v1.3.0).
-        parts.push(
-            "The signer says this was made with a camera or scanner, without AI.".to_string(),
-        );
-    } else if has_digital_creation {
-        parts.push(
-            "The signer says this was made by people using software, without AI.".to_string(),
-        );
+        claims.push(format!(
+            "this was captured using computational photography{}",
+            prefixed(&using("with"))
+        ));
     } else if has_digital_capture {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Captured with a digital camera by {name}."));
-        } else {
-            parts.push("Captured with a digital camera.".to_string());
-        }
+        claims.push("this was made with a camera or scanner, without AI".to_string());
+    } else if has_digital_creation {
+        claims.push("this was made by people using software, without AI".to_string());
     } else if has_edited && !has_created {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Opened and edited using {name}."));
-        } else {
-            parts.push("Opened and edited in a photo application.".to_string());
-        }
+        claims.push(format!(
+            "this was opened and edited{}",
+            prefixed(&using("in"))
+        ));
     } else if has_created && !has_edited {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Created and signed by {name}."));
-        } else {
-            parts.push("Created and signed.".to_string());
-        }
+        claims.push(format!("this was created{}", prefixed(&using("with"))));
     } else if actions_found {
-        if let Some(ref name) = tool_name {
-            parts.push(format!("Processed using {name}."));
-        } else {
-            parts.push("Processed with a content tool.".to_string());
-        }
+        claims.push(format!("this was processed{}", prefixed(&using("with"))));
     }
 
-    if parts.is_empty() {
+    if claims.is_empty() {
         None
     } else {
-        Some(parts.join(" "))
+        Some(format!("The signer says {}.", claims.join(", and ")))
+    }
+}
+
+/// `" " + s` for a non-empty clause, else nothing.
+fn prefixed(s: &str) -> String {
+    if s.is_empty() {
+        String::new()
+    } else {
+        format!(" {s}")
     }
 }
 
@@ -1767,6 +1770,8 @@ fn extract_manifest_info(
         valid_at_signing,
         unsigned_bytes: None,
         trust_source: None,
+        signer_chain_pem: None,
+        signed_by_this_install: false,
         // Populated in `read_manifest` / `read_manifest_chain` from the
         // typed Reader API — the reader JSON omits `cert_chain`, so the
         // info constructed here leaves this as `None` and the caller
@@ -2035,6 +2040,65 @@ fn trust_source(chain_pem: &str, checks: &[ValidationCheck]) -> Option<TrustSour
     })
 }
 
+/// The local (Sovereign) CA certificates this install has signed under, as
+/// DER: the CA in `<data_dir>/certs/jura_cert.pem` and the CAs of chains
+/// retired by an organisation change (`certs/retired/*/jura_cert.pem`), so
+/// files this install signed before the change still count as its own.
+fn own_ca_ders(data_dir: &Path) -> Vec<Vec<u8>> {
+    use x509_parser::certificate::X509Certificate;
+    use x509_parser::prelude::FromDer;
+    let certs = data_dir.join("certs");
+    let mut files = vec![certs.join("jura_cert.pem")];
+    if let Ok(retired) = std::fs::read_dir(certs.join("retired")) {
+        files.extend(retired.flatten().map(|e| e.path().join("jura_cert.pem")));
+    }
+    files
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .flat_map(|pem| pem_ders(&pem))
+        .filter(|der| X509Certificate::from_der(der).is_ok_and(|(_, c)| c.is_ca()))
+        .collect()
+}
+
+/// True when the leaf of `chain_pem` (the certificate c2pa-rs checked the
+/// claim signature with) was issued by this install's own local CA (B1,
+/// Paul's decision F1, 5 December 2026).
+///
+/// The test is cryptographic: the CA's public key must verify the leaf's
+/// own signature. Every install's CA has the same name, and this install's
+/// CA certificate is public (it is in every file it signs), so a matching
+/// issuer name, key identifier, or a copy of the CA certificate appended
+/// to another chain proves nothing. The CA's private key is never stored
+/// after the leaf is issued, so only this install's leaf passes.
+pub fn signed_by_own_ca(chain_pem: &str, data_dir: &Path) -> bool {
+    use x509_parser::certificate::X509Certificate;
+    use x509_parser::prelude::FromDer;
+    let Some(leaf_der) = pem_ders(chain_pem).into_iter().next() else {
+        return false;
+    };
+    let Ok((_, leaf)) = X509Certificate::from_der(&leaf_der) else {
+        return false;
+    };
+    own_ca_ders(data_dir).iter().any(|ca_der| {
+        let Ok((_, ca)) = X509Certificate::from_der(ca_der) else {
+            return false;
+        };
+        if ca.subject().as_raw() != leaf.issuer().as_raw() {
+            return false;
+        }
+        // Local CAs are ECDSA P-256 with SHA-256 (`ensure_certificate`).
+        ring::signature::UnparsedPublicKey::new(
+            &ring::signature::ECDSA_P256_SHA256_ASN1,
+            ca.public_key().subject_public_key.data.as_ref(),
+        )
+        .verify(
+            leaf.tbs_certificate.as_ref(),
+            leaf.signature_value.data.as_ref(),
+        )
+        .is_ok()
+    })
+}
+
 /// Concatenate all four trust list PEM bundles into one blob for the single
 /// trust anchor that [`trust_settings`] registers.  Newline-separated so
 /// individual certificates retain their `-----BEGIN/-----END` framing.
@@ -2198,17 +2262,159 @@ fn leaf_cert_expired(cert_chain_pem: &str) -> Option<bool> {
 /// validation walks the official C2PA trust lists rather than returning
 /// `signingCredential.untrusted` for every well-known signer.
 fn open_reader(path: &Path) -> Result<Option<c2pa::Reader>, String> {
-    let context = trust_context()?;
+    open_reader_checked(path).map_err(|e| format!("Failed to read C2PA manifest: {}", e.detail()))
+}
+
+/// [`open_reader`], keeping why Content Credentials could not be read
+/// (v1.3.0 A2). Only the typed "no manifest" errors mean the file has none:
+/// no message text is matched, so a damaged manifest store is never
+/// reported as an unsigned file.
+fn open_reader_checked(path: &Path) -> Result<Option<c2pa::Reader>, CredentialReadError> {
+    let context = trust_context().map_err(CredentialReadError::Failed)?;
     match c2pa::Reader::from_context(context).with_file(path) {
         Ok(r) => Ok(Some(r)),
-        Err(c2pa::Error::JumbfNotFound) => Ok(None),
-        Err(e) => {
-            let msg = e.to_string().to_lowercase();
-            if msg.contains("jumbf") || msg.contains("not found") || msg.contains("no c2pa") {
-                return Ok(None);
+        Err(e) => match classify_read_error(e) {
+            None => Ok(None),
+            Some(err) => Err(err),
+        },
+    }
+}
+
+/// Why the Content Credentials of a file other than a PDF could not be read
+/// (v1.3.0 A2). Distinct from "no Content Credentials".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CredentialReadError {
+    /// The file points to a manifest stored online (an XMP
+    /// `dcterms:provenance` URL) and carries none itself. Holds the URL.
+    /// The verify pipeline fetches it in Enhanced mode only (v1.3.0 C3);
+    /// see [`read_remote_manifest_chain`].
+    Remote(String),
+    /// The file carries a manifest store that could not be read: damaged,
+    /// cut short or not well formed. Counts as credentials that are not
+    /// valid. The detail is for the log.
+    Damaged(String),
+    /// Jura Trace itself could not run the check (its trust lists did not
+    /// load, or the file could not be opened). Says nothing about the file.
+    Failed(String),
+}
+
+impl CredentialReadError {
+    /// What the result says, in plain English.
+    pub fn user_message(&self) -> &'static str {
+        match self {
+            Self::Remote(_) => REMOTE_NOT_FETCHED,
+            Self::Damaged(_) => {
+                "This file carries Content Credentials that could not be read. They may have \
+                 been damaged or altered, so they are treated as not valid."
             }
-            Err(format!("Failed to read C2PA manifest: {e}"))
+            Self::Failed(_) => {
+                "Jura Trace could not check this file's Content Credentials, so this result \
+                 cannot say whether it has any."
+            }
         }
+    }
+
+    /// The address of the online manifest, for [`Self::Remote`].
+    pub fn remote_manifest_url(&self) -> Option<&str> {
+        match self {
+            Self::Remote(url) => Some(url),
+            _ => None,
+        }
+    }
+
+    /// True when the file's own credentials are there but broken, which
+    /// counts as credentials that are not valid.
+    pub fn is_damaged(&self) -> bool {
+        matches!(self, Self::Damaged(_))
+    }
+
+    fn detail(&self) -> &str {
+        match self {
+            Self::Remote(s) | Self::Damaged(s) | Self::Failed(s) => s,
+        }
+    }
+}
+
+/// A file points to Content Credentials stored online and Enhanced mode is
+/// off, so they were not fetched (v1.3.0 C3, Paul's decision F3).
+pub const REMOTE_NOT_FETCHED: &str = "This file points to Content Credentials stored online. \
+Jura Trace fetches them only in Enhanced mode, which is off, so this result cannot say whether \
+they are valid. To read them, turn on Enhanced mode in Settings and check the file again.";
+
+/// The same, when this copy of Jura Trace runs with no settings folder (the
+/// API or command line started with `--ephemeral`), so there is no Enhanced
+/// mode to turn on here.
+pub const REMOTE_NOT_FETCHED_NO_SETTINGS: &str = "This file points to Content Credentials stored \
+online. Jura Trace fetches them only in Enhanced mode, and this copy runs without saved \
+settings, so Enhanced mode is off and this result cannot say whether they are valid. To read \
+them, check the file in a copy of Jura Trace that keeps its settings, with Enhanced mode on.";
+
+/// Enhanced mode is on and the online Content Credentials could not be
+/// fetched: the address did not answer, refused, was private or local, or
+/// sent something too large.
+pub const REMOTE_UNAVAILABLE: &str = "This file points to Content Credentials stored online, \
+and Jura Trace could not fetch them, so this result cannot say whether they are valid. The \
+address may be down or may have refused the request.";
+
+/// The online Content Credentials were fetched and read. Until Paul
+/// decides otherwise they are reported, not scored (v1.3.0 C3).
+pub const REMOTE_READ: &str = "This file's Content Credentials are stored online. Jura Trace \
+fetched them because Enhanced mode is on. In this version they are shown but do not count \
+towards the score.";
+
+/// The online Content Credentials were fetched and could not be read.
+pub const REMOTE_DAMAGED: &str = "This file points to Content Credentials stored online. \
+Jura Trace fetched them but could not read them. They may have been damaged or altered.";
+
+/// Read Content Credentials fetched from the address a file points to
+/// (v1.3.0 C3), validated against the file's own bytes and the same trust
+/// lists as an embedded manifest. `format` is the file's MIME type.
+///
+/// `Ok(None)` when the fetched data holds no manifest for this file. A
+/// manifest that does not parse, or does not belong to the file, comes
+/// back as [`CredentialReadError::Damaged`] or as a manifest that is not
+/// valid, as c2pa-rs reports it.
+pub fn read_remote_manifest_chain(
+    path: &Path,
+    format: &str,
+    manifest_bytes: &[u8],
+) -> Result<Option<ManifestChain>, CredentialReadError> {
+    let context = trust_context().map_err(CredentialReadError::Failed)?;
+    let file = std::fs::File::open(path).map_err(|e| CredentialReadError::Failed(e.to_string()))?;
+    let reader = match c2pa::Reader::from_context(context).with_manifest_data_and_stream(
+        manifest_bytes,
+        format,
+        std::io::BufReader::new(file),
+    ) {
+        Ok(r) => r,
+        Err(c2pa::Error::JumbfNotFound) => return Ok(None),
+        Err(e) => return Err(CredentialReadError::Damaged(e.to_string())),
+    };
+    manifest_chain_from_reader(&reader, path, &path_ext(path), true)
+        .map_err(CredentialReadError::Damaged)
+}
+
+/// Map a c2pa-rs error from reading a file other than a PDF, by error type.
+/// `None` means the file has no Content Credentials: c2pa-rs found no
+/// manifest store (`JumbfNotFound`), or it does not read this format at all
+/// (`UnsupportedType`), which is no evidence either way.
+fn classify_read_error(e: c2pa::Error) -> Option<CredentialReadError> {
+    match e {
+        c2pa::Error::JumbfNotFound | c2pa::Error::UnsupportedType => None,
+        c2pa::Error::RemoteManifestUrl(url) => Some(CredentialReadError::Remote(url)),
+        // The file could not be opened: nothing is known about it. Other
+        // I/O errors (an unexpected end of data, for one) come from reading
+        // a store that is cut short, and count as damage.
+        c2pa::Error::IoError(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+            ) =>
+        {
+            Some(CredentialReadError::Failed(e.to_string()))
+        }
+        c2pa::Error::FileNotFound(f) => Some(CredentialReadError::Failed(f)),
+        other => Some(CredentialReadError::Damaged(other.to_string())),
     }
 }
 
@@ -2290,14 +2496,12 @@ fn data_hash_exclusion_sizes(reader: &c2pa::Reader, path: &Path, ext: &str) -> O
 ///
 /// `enhanced` controls which network mode label is recorded in the returned
 /// `ManifestInfo.verification_mode` field.  When `true` the field is set to
-/// `"enhanced"` (online OCSP/CRL checks requested); when `false` it is
-/// `"standard"` (local-only, air-gapped).
+/// `"enhanced"`; when `false` it is `"standard"`. It is a label only.
 ///
 /// Trust-list loading is unconditional — both modes chain against the
 /// official C2PA CA and TSA trust lists via the `c2pa::Context` built by
-/// [`trust_context`].  `enhanced` remains a hook for future OCSP/CRL
-/// revocation checks, which c2pa-rs 0.90 does not yet expose at the
-/// `Reader` level.
+/// [`trust_context`].  No OCSP/CRL fetch runs in either mode (c2pa-rs
+/// `ocsp_fetch` is off); a stapled OCSP response is checked offline.
 pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>, String> {
     let reader = match open_reader(path)? {
         Some(r) => r,
@@ -2344,6 +2548,7 @@ pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>
     info.unsigned_bytes = measure_unsigned_bytes(&reader, path);
     if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
         info.trust_source = trust_source(si.cert_chain(), &info.validation_checks);
+        info.signer_chain_pem = Some(si.cert_chain().to_string());
     }
 
     Ok(Some(info))
@@ -2387,14 +2592,31 @@ pub struct ManifestChain {
 /// manifest; the field is `None` for ingredients).
 ///
 /// Trust-list loading is unconditional and shared with [`read_manifest`] via
-/// [`trust_context`].  The `enhanced` flag remains reserved for future
-/// OCSP/CRL revocation checks.
+/// [`trust_context`].  The `enhanced` flag is a label; no OCSP/CRL fetch
+/// runs in either mode, and a stapled OCSP response is checked offline.
 pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<ManifestChain>, String> {
     let reader = match open_reader(path)? {
         Some(r) => r,
         None => return Ok(None),
     };
     manifest_chain_from_reader(&reader, path, &path_ext(path), enhanced)
+}
+
+/// [`read_manifest_chain`] for the verify pipeline (v1.3.0 A2): a file whose
+/// Content Credentials cannot be read says why, instead of reading as one
+/// with none. As B5 does for PDFs with [`read_pdf_manifest_chain`].
+pub fn read_manifest_chain_checked(
+    path: &Path,
+    enhanced: bool,
+) -> Result<Option<ManifestChain>, CredentialReadError> {
+    let reader = match open_reader_checked(path)? {
+        Some(r) => r,
+        None => return Ok(None),
+    };
+    // The reader opened but its report does not parse: the store is there
+    // and broken.
+    manifest_chain_from_reader(&reader, path, &path_ext(path), enhanced)
+        .map_err(CredentialReadError::Damaged)
 }
 
 /// The lower-case extension of `path`, or `""`.
@@ -2519,6 +2741,7 @@ fn manifest_chain_from_reader(
     active.unsigned_bytes = measure_unsigned_bytes_as(reader, path, ext);
     if let Some(si) = reader.active_manifest().and_then(|m| m.signature_info()) {
         active.trust_source = trust_source(si.cert_chain(), &active.validation_checks);
+        active.signer_chain_pem = Some(si.cert_chain().to_string());
     }
 
     // Build a lookup map from ingredient assertion URI → validationDeltas so
@@ -3671,6 +3894,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4388,6 +4613,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4619,6 +4846,7 @@ mod tests {
             "summary should mention computational photography"
         );
         assert!(s.contains("Pixel Camera"), "summary should name the tool");
+        assert!(s.starts_with("The signer says"), "{s}");
     }
 
     #[test]
@@ -4672,9 +4900,60 @@ mod tests {
             }]
         });
         let summary = build_content_summary(&manifest);
-        assert!(summary.is_some());
-        let s = summary.unwrap();
-        assert!(s.contains("Jura Trace"), "summary should name Jura Trace");
+        assert_eq!(
+            summary.as_deref(),
+            Some("The signer says this was created with Jura Trace.")
+        );
+    }
+
+    /// Provenance review A3: other signers' claims are attributed, never
+    /// stated as fact, and a camera claim never names the signing tool.
+    #[test]
+    fn content_summary_attributes_every_claim_to_the_signer() {
+        let capture = serde_json::json!({
+            "claim_generator_info": [{ "name": "Example Newsroom" }],
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture"
+                }] }
+            }]
+        });
+        assert_eq!(
+            build_content_summary(&capture).as_deref(),
+            Some("The signer says this was made with a camera or scanner, without AI.")
+        );
+
+        let composite_ai = serde_json::json!({
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.edited",
+                    "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+                }] }
+            }],
+            "ingredients": [{ "title": "A.jpg" }, { "title": "B.jpg" }]
+        });
+        assert_eq!(
+            build_content_summary(&composite_ai).as_deref(),
+            Some(
+                "The signer says this combines several pieces of content, and at least one \
+                 part was made or changed with an AI tool."
+            )
+        );
+
+        let edited = serde_json::json!({
+            "claim_generator_info": [{ "name": "Photo Editor" }],
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{ "action": "c2pa.edited" }] }
+            }]
+        });
+        assert_eq!(
+            build_content_summary(&edited).as_deref(),
+            Some("The signer says this was opened and edited in Photo Editor.")
+        );
     }
 
     #[test]
@@ -5900,6 +6179,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -5939,6 +6220,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -5975,6 +6258,8 @@ mod tests {
                 valid_at_signing: false,
                 unsigned_bytes: None,
                 trust_source: None,
+                signer_chain_pem: None,
+                signed_by_this_install: false,
                 certificate_expired: None,
                 cert_not_before: None,
                 cert_not_after: None,
@@ -6130,6 +6415,8 @@ mod tests {
             valid_at_signing: false,
             unsigned_bytes: None,
             trust_source: None,
+            signer_chain_pem: None,
+            signed_by_this_install: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6774,6 +7061,416 @@ mod tests {
         .unwrap();
         assert_eq!(failed.status, CawgIdentityStatus::Failed);
         assert_eq!(cawg_identity_status(&[], &[]), None);
+    }
+}
+
+/// Image fixtures whose Content Credentials cannot be read (v1.3.0 A2).
+#[cfg(test)]
+pub(crate) mod read_error_fixtures {
+    use super::*;
+
+    /// Write a JPEG that carries no manifest store and an XMP packet whose
+    /// `dcterms:provenance` points to a manifest at `url`, as a file signed
+    /// with a remote manifest does.
+    pub(crate) fn write_remote_manifest_jpeg(path: &Path, url: &str) {
+        let mut jpeg = Vec::new();
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 40]))
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .expect("encode jpeg");
+        let xmp = format!(
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
+             xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+             <rdf:Description rdf:about=\"\" xmlns:dcterms=\"http://purl.org/dc/terms/\" \
+             dcterms:provenance=\"{url}\"/></rdf:RDF></x:xmpmeta>"
+        );
+        let mut payload = b"http://ns.adobe.com/xap/1.0/\0".to_vec();
+        payload.extend_from_slice(xmp.as_bytes());
+        let len = u16::try_from(payload.len() + 2).expect("small packet");
+        let mut out = jpeg[..2].to_vec(); // SOI
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&jpeg[2..]);
+        std::fs::write(path, out).expect("write jpeg");
+    }
+
+    /// Sign a JPEG with a local certificate made in `data_dir`, with its
+    /// manifest stored "online" at `url` rather than in the file (v1.3.0
+    /// C3). Returns the file's path and the manifest bytes a server at
+    /// `url` would send. Nothing is fetched: tests hand the bytes over.
+    pub(crate) fn write_remote_signed_jpeg(
+        data_dir: &Path,
+        out_dir: &Path,
+        url: &str,
+    ) -> (std::path::PathBuf, Vec<u8>) {
+        let (cert, key) = ensure_certificate(data_dir).expect("cert");
+        let src = out_dir.join("remote_src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 99]))
+            .save(&src)
+            .expect("save");
+        let out = out_dir.join("remote_signed.jpg");
+        let definition = serde_json::json!({
+            "claim_generator_info": [{ "name": "Remote test", "version": "1.0" }],
+            "title": "remote_signed.jpg",
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": format!("{IPTC_DST}digitalCapture")
+                }] }
+            }]
+        });
+        let signer = c2pa::create_signer::from_keys(&cert, &key, c2pa::SigningAlg::Es256, None)
+            .expect("signer");
+        let mut builder = c2pa::Builder::from_context(trust_context().expect("context"))
+            .with_definition(definition.to_string())
+            .expect("definition");
+        builder.set_remote_url(url);
+        builder.set_no_embed(true);
+        let manifest = builder.sign_file(&*signer, &src, &out).expect("sign");
+        (out, manifest)
+    }
+
+    /// Sign a JPEG with a local certificate, then break the manifest store's
+    /// structure: the first JUMBF description box (`jumd`) is renamed, so
+    /// c2pa-rs finds the store but cannot parse it. Returns its path.
+    pub(crate) fn write_damaged_manifest_jpeg(dir: &Path) -> std::path::PathBuf {
+        let (cert, key) = ensure_certificate(dir).expect("cert");
+        let src = dir.join("damaged_src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 7]))
+            .save(&src)
+            .expect("save");
+        let signed = dir.join("damaged.jpg");
+        sign_file(
+            &src,
+            &signed,
+            "Damage test",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign");
+        let mut bytes = std::fs::read(&signed).expect("read");
+        let at = bytes
+            .windows(4)
+            .position(|w| w == b"jumd")
+            .expect("manifest store");
+        bytes[at..at + 4].copy_from_slice(b"xxxx");
+        std::fs::write(&signed, bytes).expect("write");
+        signed
+    }
+}
+
+/// B1, Paul's decision F1: telling this install's own credentials apart.
+#[cfg(test)]
+mod own_ca_tests {
+    use super::*;
+
+    /// Sign a small JPEG with the local certificate of `data_dir` and
+    /// return the active manifest as read back.
+    fn sign_with(data_dir: &Path, name: &str) -> ManifestInfo {
+        let (cert, key) = ensure_certificate(data_dir).expect("cert");
+        let src = data_dir.join(format!("{name}_src.jpg"));
+        image::RgbImage::from_fn(48, 32, |x, y| image::Rgb([x as u8, y as u8, 60]))
+            .save(&src)
+            .unwrap();
+        let out = data_dir.join(format!("{name}.jpg"));
+        sign_file(
+            &src,
+            &out,
+            "Own CA test",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign");
+        read_manifest(&out, false).unwrap().expect("manifest")
+    }
+
+    fn chain(m: &ManifestInfo) -> &str {
+        m.signer_chain_pem.as_deref().expect("chain kept")
+    }
+
+    #[test]
+    fn own_install_signature_is_recognised_and_another_install_is_not() {
+        let mine = tempfile::tempdir().unwrap();
+        let theirs = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        assert!(m.is_valid);
+        assert_eq!(m.trust_source, Some(TrustSource::None), "self-signed");
+        assert!(signed_by_own_ca(chain(&m), mine.path()));
+
+        // Another Trace install: same CA name, different key.
+        let other = sign_with(theirs.path(), "theirs");
+        assert!(!signed_by_own_ca(chain(&other), mine.path()));
+        assert!(signed_by_own_ca(chain(&other), theirs.path()));
+        // No local CA at all.
+        let empty = tempfile::tempdir().unwrap();
+        assert!(!signed_by_own_ca(chain(&m), empty.path()));
+    }
+
+    #[test]
+    fn a_trust_listed_signer_is_not_this_install() {
+        let mine = tempfile::tempdir().unwrap();
+        ensure_certificate(mine.path()).unwrap();
+        let v = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/c2pa-conformance/test-vectors/openai_generated.png");
+        if !v.exists() {
+            return;
+        }
+        let m = read_manifest(&v, false).unwrap().expect("manifest");
+        assert_eq!(m.trust_source, Some(TrustSource::C2paTrustList));
+        assert!(!signed_by_own_ca(chain(&m), mine.path()));
+    }
+
+    #[test]
+    fn files_signed_before_an_organisation_change_still_count() {
+        let mine = tempfile::tempdir().unwrap();
+        let before = sign_with(mine.path(), "before");
+        set_signing_organisation(mine.path(), Some("Example Archive")).unwrap();
+        let after = sign_with(mine.path(), "after");
+        assert!(signed_by_own_ca(chain(&before), mine.path()));
+        assert!(signed_by_own_ca(chain(&after), mine.path()));
+    }
+
+    /// This install's CA certificate is public: it is in every file it
+    /// signs. Appending it to another chain proves nothing.
+    #[test]
+    fn our_ca_appended_to_a_foreign_chain_does_not_count() {
+        let mine = tempfile::tempdir().unwrap();
+        let theirs = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        let other = sign_with(theirs.path(), "theirs");
+        let ours: Vec<Vec<u8>> = pem_ders(chain(&m));
+        let our_ca_pem = x509_parser::pem::Pem::iter_from_buffer(chain(&m).as_bytes())
+            .nth(1)
+            .expect("CA in chain")
+            .unwrap();
+        assert_eq!(our_ca_pem.contents, ours[1]);
+        let their_leaf = chain(&other)
+            .split_inclusive("-----END CERTIFICATE-----")
+            .next()
+            .unwrap()
+            .to_string();
+        let our_ca = chain(&m)
+            .split_inclusive("-----END CERTIFICATE-----")
+            .nth(1)
+            .unwrap()
+            .to_string();
+        let spliced = format!("{their_leaf}{our_ca}");
+        assert!(!signed_by_own_ca(&spliced, mine.path()));
+    }
+
+    /// A CA made elsewhere with the same name and a copied key identifier,
+    /// issuing a leaf whose issuer name and authority key identifier match
+    /// ours, still fails: its signature is not our CA's.
+    #[test]
+    fn a_forged_ca_with_our_name_and_key_id_does_not_count() {
+        use x509_parser::certificate::X509Certificate;
+        use x509_parser::prelude::FromDer;
+        let mine = tempfile::tempdir().unwrap();
+        let m = sign_with(mine.path(), "mine");
+        let ders = pem_ders(chain(&m));
+        let (_, our_ca) = X509Certificate::from_der(&ders[1]).unwrap();
+        let (our_ski, _) = key_ids(&our_ca);
+        let our_ski = our_ski.expect("CA has a subject key id");
+
+        let forged_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
+        ca.distinguished_name.push(
+            rcgen::DnType::CommonName,
+            rcgen::DnValue::Utf8String("Jura Trace Local CA".to_string()),
+        );
+        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        ca.key_usages = vec![
+            rcgen::KeyUsagePurpose::KeyCertSign,
+            rcgen::KeyUsagePurpose::DigitalSignature,
+        ];
+        ca.key_identifier_method = rcgen::KeyIdMethod::PreSpecified(our_ski.clone());
+        let forged_ca = ca.self_signed(&forged_key).unwrap();
+        let leaf_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut leaf = rcgen::CertificateParams::new(vec!["x.local".to_string()]).unwrap();
+        leaf.use_authority_key_identifier_extension = true;
+        leaf.is_ca = rcgen::IsCa::ExplicitNoCa;
+        let forged_leaf = leaf.signed_by(&leaf_key, &forged_ca, &forged_key).unwrap();
+
+        let (_, parsed) = X509Certificate::from_der(forged_leaf.der()).unwrap();
+        assert_eq!(parsed.issuer().as_raw(), our_ca.subject().as_raw());
+        assert_eq!(key_ids(&parsed).1, Some(our_ski), "AKI copied");
+        let forged_chain = format!("{}{}", forged_leaf.pem(), forged_ca.pem());
+        assert!(!signed_by_own_ca(&forged_chain, mine.path()));
+    }
+}
+
+#[cfg(test)]
+mod read_error_tests {
+    use super::read_error_fixtures::*;
+    use super::*;
+
+    #[test]
+    fn read_errors_are_classified_by_type_not_text() {
+        assert_eq!(classify_read_error(c2pa::Error::JumbfNotFound), None);
+        assert_eq!(classify_read_error(c2pa::Error::UnsupportedType), None);
+        assert_eq!(
+            classify_read_error(c2pa::Error::RemoteManifestUrl(
+                "https://example.org/m.c2pa".into()
+            )),
+            Some(CredentialReadError::Remote(
+                "https://example.org/m.c2pa".into()
+            ))
+        );
+        // "not found" in the text no longer means "no credentials": these
+        // describe a manifest that is there and broken.
+        for e in [
+            c2pa::Error::JumbfBoxNotFound,
+            c2pa::Error::ResourceNotFound("thumbnail".into()),
+            c2pa::Error::ClaimDecoding("bad cbor".into()),
+            c2pa::Error::ProvenanceMissing,
+            c2pa::Error::IoError(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
+        ] {
+            let got = classify_read_error(e);
+            assert!(
+                got.as_ref().is_some_and(CredentialReadError::is_damaged),
+                "{got:?}"
+            );
+        }
+        assert!(matches!(
+            classify_read_error(c2pa::Error::IoError(std::io::Error::from(
+                std::io::ErrorKind::NotFound
+            ))),
+            Some(CredentialReadError::Failed(_))
+        ));
+    }
+
+    #[test]
+    fn remote_manifest_reference_is_reported_with_its_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("remote.jpg");
+        let url = "https://example.org/manifests/abc.c2pa";
+        write_remote_manifest_jpeg(&path, url);
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert_eq!(err, CredentialReadError::Remote(url.to_string()));
+        assert_eq!(err.remote_manifest_url(), Some(url));
+        assert!(!err.is_damaged(), "an online manifest is not a broken one");
+    }
+
+    /// v1.3.0 C3: a file signed with its manifest online reads as a remote
+    /// reference on its own, and as a valid manifest once the bytes the
+    /// address would send are handed over. Nothing is fetched here.
+    #[test]
+    fn remote_manifest_bytes_read_against_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = "https://manifests.example/abc.c2pa";
+        let (path, bytes) = write_remote_signed_jpeg(dir.path(), dir.path(), url);
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert_eq!(err.remote_manifest_url(), Some(url));
+
+        let chain = read_remote_manifest_chain(&path, "image/jpeg", &bytes)
+            .expect("read")
+            .expect("a manifest");
+        assert!(
+            chain.active.is_valid,
+            "{:?}",
+            chain.active.validation_checks
+        );
+        assert_eq!(chain.active.unsigned_bytes, None, "nothing is excluded");
+        assert_eq!(chain.active.trust_source, Some(TrustSource::None));
+    }
+
+    /// The bytes must belong to the file: a manifest for another file, or
+    /// for this file changed after signing, does not pass.
+    #[test]
+    fn remote_manifest_for_other_bytes_does_not_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, bytes) =
+            write_remote_signed_jpeg(dir.path(), dir.path(), "https://manifests.example/a.c2pa");
+        let mut changed = std::fs::read(&path).unwrap();
+        let n = changed.len();
+        changed[n - 10] ^= 0x55;
+        std::fs::write(&path, changed).unwrap();
+        match read_remote_manifest_chain(&path, "image/jpeg", &bytes) {
+            Ok(Some(chain)) => assert!(!chain.active.is_valid),
+            Ok(None) => panic!("the manifest should still be found"),
+            Err(e) => assert!(e.is_damaged(), "{e:?}"),
+        }
+        let garbage = read_remote_manifest_chain(&path, "image/jpeg", b"not a manifest");
+        assert!(
+            matches!(&garbage, Err(e) if e.is_damaged()) || matches!(garbage, Ok(None)),
+            "{garbage:?}"
+        );
+    }
+
+    #[test]
+    fn damaged_manifest_store_is_a_read_error_not_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_damaged_manifest_jpeg(dir.path());
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert!(err.is_damaged(), "{err:?}");
+        assert_eq!(err.remote_manifest_url(), None);
+        // The legacy reader reports it as an error too, not as no manifest.
+        assert!(read_manifest_chain(&path, false).is_err());
+    }
+
+    /// Unsigned files of every format the verify pipeline takes read as
+    /// "no credentials", never as a read error: otherwise a format c2pa-rs
+    /// does not handle would count as a broken credential.
+    #[test]
+    fn unsigned_files_of_every_format_have_no_credentials_and_no_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image::RgbImage::from_fn(32, 24, |x, y| image::Rgb([x as u8, y as u8, 3]));
+        let mut paths = Vec::new();
+        for ext in ["jpg", "png", "tif", "webp", "gif", "bmp"] {
+            let p = dir.path().join(format!("plain.{ext}"));
+            img.save(&p).unwrap_or_else(|e| panic!("save {ext}: {e}"));
+            paths.push(p);
+        }
+        // A minimal WAV (44-byte header, no samples).
+        let mut wav = b"RIFF".to_vec();
+        wav.extend_from_slice(&36u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&0u32.to_le_bytes());
+        // Content c2pa-rs does not read at all, under several names.
+        let other: [(&str, &[u8]); 4] = [
+            ("sound.wav", &wav),
+            ("notes.txt", b"plain text, no credentials"),
+            ("download.bin", b"\x00\x01\x02\x03 unknown bytes"),
+            ("empty.jpg", b""),
+        ];
+        for (name, bytes) in other {
+            let p = dir.path().join(name);
+            std::fs::write(&p, bytes).unwrap();
+            paths.push(p);
+        }
+        // The unsigned and stripped test vectors.
+        let vectors =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/c2pa-conformance/test-vectors");
+        for v in ["unsigned.jpg", "stripped.jpg"] {
+            let p = vectors.join(v);
+            if p.exists() {
+                paths.push(p);
+            }
+        }
+        for p in &paths {
+            match read_manifest_chain_checked(p, false) {
+                Ok(None) => {}
+                other => panic!("{}: {other:?}", p.display()),
+            }
+        }
     }
 }
 

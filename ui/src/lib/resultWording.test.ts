@@ -89,9 +89,136 @@ describe('trustSourceLine', () => {
     expect(trustSourceLine('c2pa-trust-list')).toBe('Signed with a certificate on the C2PA trust list.');
     expect(trustSourceLine('interim-trust-list')).toMatch(/older Interim Trust List, which closed in January 2026/);
   });
-  it('says nothing when untrusted or unknown', () => {
-    expect(trustSourceLine('none')).toBeNull();
+  it('says when the signer is on no list (A1), and nothing when unknown', () => {
+    expect(trustSourceLine('none')).toMatch(/not on any trust list/);
     expect(trustSourceLine(undefined)).toBeNull();
+  });
+});
+
+describe('revocation (provenance review A8)', () => {
+  it('is chosen from the codes c2pa-rs gave', () => {
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.notRevoked' }])).toBe(W.REVOCATION_NOT_REVOKED);
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.revoked' }])).toBe(W.REVOCATION_REVOKED);
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.skipped' }])).toBe(W.REVOCATION_NOT_CHECKED);
+    expect(W.revocationLine(undefined)).toBe(W.REVOCATION_NOT_CHECKED);
+  });
+  it('never says Enhanced mode checks revocation, and says nothing is fetched', () => {
+    expect(W.REVOCATION_NOT_CHECKED).toMatch(/never contacts certificate authorities, in either network mode/);
+    expect(W.REVOCATION_NOT_REVOKED).toMatch(/did not contact the certificate authority/);
+    // A stored response speaks only for when it was issued.
+    expect(W.REVOCATION_NOT_REVOKED).toMatch(/a later revocation would not show here/);
+  });
+});
+
+describe('provenance card count (provenance review A9)', () => {
+  it('does not count missing credentials as a pass', () => {
+    expect(W.provenanceCountLine(false, null, false, 'none')).toBe('1 of 1 passed, no Content Credentials');
+    expect(W.provenanceCountLine(true, undefined, false, 'none')).toBe('0 of 1 passed, no Content Credentials');
+    expect(W.provenanceCountLine(false, null, true, 'none')).toBe('1 of 1 passed, Content Credentials could not be read');
+  });
+  it('counts credentials when present, and flags an unconfirmed signer', () => {
+    expect(W.provenanceCountLine(false, true, false, 'valid')).toBe('2 of 2 passed');
+    expect(W.provenanceCountLine(false, true, false, 'untrusted')).toBe('2 of 2 passed, signer not confirmed');
+    expect(W.provenanceCountLine(true, false, false, 'invalid')).toBe('0 of 2 passed');
+  });
+});
+
+describe('shared copies (provenance review A5)', () => {
+  it('an image with no EXIF looks like a shared copy', () => {
+    expect(W.looksLikeSharedCopy({ probablyStripped: true })).toBe(true);
+    expect(W.looksLikeSharedCopy({ probablyStripped: false })).toBe(false);
+    expect(W.looksLikeSharedCopy(null)).toBe(false);
+    expect(W.looksLikeSharedCopy(undefined)).toBe(false);
+  });
+  it('says what a shared copy cannot show, and what to ask for', () => {
+    expect(W.SHARED_COPY_NOTE).toMatch(/cannot show where it came from/);
+    expect(W.SHARED_COPY_NOTE).toMatch(/ask the sender for the original file, or for the photo sent as a document/);
+    expect(W.SHARED_COPY_NOTE).not.toMatch(/verif|prove|guarantee|—/i);
+  });
+});
+
+describe('signer trust (provenance review A1)', () => {
+  it('only a trust list makes the seal green', () => {
+    expect(W.c2paSealState(true, 'c2pa-trust-list')).toBe('valid');
+    expect(W.c2paSealState(true, 'interim-trust-list')).toBe('valid');
+    // Paul, 5 Dec: a signer trusted by neither list is amber, not green.
+    expect(W.c2paSealState(true, 'other')).toBe('untrusted');
+    expect(W.signerTrusted('other')).toBe(false);
+    expect(W.untrustedSignerLine('other')).toBe(W.OTHER_ANCHOR_SIGNER_LINE);
+    expect(W.OTHER_ANCHOR_SIGNER_LINE).not.toMatch(/verif|prove|guarantee|—/i);
+    expect(W.c2paSealState(true, 'none')).toBe('untrusted');
+    expect(W.c2paSealState(true, undefined)).toBe('untrusted');
+    expect(W.c2paSealState(false, 'c2pa-trust-list')).toBe('invalid');
+    expect(W.c2paSealState(null, undefined)).toBe('none');
+  });
+
+  it("this install's own credential gets its own state, not green and not amber (F1)", () => {
+    expect(W.c2paSealState(true, 'none', true)).toBe('own');
+    expect(W.c2paSealState(true, undefined, true)).toBe('own');
+    // A trust list still wins, and an invalid credential is invalid.
+    expect(W.c2paSealState(true, 'c2pa-trust-list', true)).toBe('valid');
+    expect(W.c2paSealState(false, 'none', true)).toBe('invalid');
+    expect(W.OWN_INSTALL_LINE).toMatch(/^Signed on this computer by Jura Trace\./);
+    expect(W.c2paStatusText(true, 'none', true)).toMatch(/install that made this report/);
+    expect(W.provenanceCountLine(false, true, false, 'own')).toBe('2 of 2 passed');
+    for (const s of [W.OWN_INSTALL_LINE, W.OWN_INSTALL_SHORT, W.c2paStatusText(true, 'none', true)!]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|authentic|—/i);
+    }
+  });
+
+  it('credentials kept online: a warning without Enhanced mode, labels for each state (C3)', () => {
+    expect(W.REMOTE_NOT_FETCHED_SHORT).toMatch(/Enhanced mode is off/);
+    expect(W.REMOTE_NOT_FETCHED_SHORT).toMatch(/Switch Enhanced mode on/);
+    expect(W.remoteSealLabel('remoteNotFetched')).toMatch(/Enhanced mode is off/);
+    expect(W.remoteSealLabel('remoteUnavailable')).toMatch(/could not be fetched/);
+    expect(W.remoteSealLabel('valid')).toMatch(/not counted in the score/);
+    expect(W.provenanceCountLine(false, null, true, 'none', 'valid')).toBe(
+      '1 of 1 passed, kept online, shown but not scored'
+    );
+    expect(W.provenanceCountLine(false, null, true, 'none', 'remoteNotFetched')).toBe(
+      '1 of 1 passed, kept online, not read'
+    );
+    expect(W.provenanceCountLine(false, null, true, 'none')).toBe(
+      '1 of 1 passed, Content Credentials could not be read'
+    );
+    for (const s of [
+      W.remoteStatusShort('valid'),
+      W.remoteStatusShort('invalid'),
+      W.REMOTE_NOT_FETCHED_SHORT,
+      W.remoteSealLabel('remoteNotFetched'),
+      W.remoteSealLabel('remoteUnavailable'),
+      W.remoteSealLabel('valid'),
+    ]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|—/i);
+    }
+  });
+
+  it('an untrusted signer reads as unconfirmed, never verified', () => {
+    expect(W.untrustedSignerLine('none')).toBe(
+      'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.'
+    );
+    // An older result with no trust source does not claim "not on a list".
+    expect(W.untrustedSignerLine(undefined)).not.toMatch(/is not on a trust list/);
+    for (const s of [W.UNTRUSTED_SIGNER_LINE, W.UNKNOWN_SIGNER_TRUST_LINE]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|Issued by/i);
+    }
+  });
+
+  it('older results fall back to the validation codes', () => {
+    expect(W.effectiveTrustSource({ trustSource: 'none', validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('none');
+    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('trust-list-unknown');
+    expect(W.c2paSealState(true, 'trust-list-unknown')).toBe('valid');
+    expect(W.trustSourceLine('trust-list-unknown')).toMatch(/does not record which one/);
+    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.untrusted' }] })).toBe('none');
+    expect(W.effectiveTrustSource({ validationChecks: [] })).toBeUndefined();
+    expect(W.effectiveTrustSource(null)).toBeUndefined();
+  });
+
+  it('the PDF status has three values', () => {
+    expect(W.c2paStatusText(true, 'c2pa-trust-list')).toBe('Valid, and the signer is on a trust list');
+    expect(W.c2paStatusText(true, 'none')).toMatch(/^Valid, but the signer is not on a trust list/);
+    expect(W.c2paStatusText(true, undefined)).toMatch(/could not tell/);
+    expect(W.c2paStatusText(false, 'c2pa-trust-list')).toBeNull();
   });
 });
 
@@ -191,7 +318,7 @@ describe('watermark wording', () => {
     expect(W.watermarkManifestCaveat(true, 'none')).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
     expect(W.watermarkManifestCaveat(true, 'c2pa-trust-list')).toBeNull();
     expect(W.watermarkManifestCaveat(true, 'interim-trust-list')).toBeNull();
-    expect(W.watermarkManifestCaveat(true, 'other')).toBeNull();
+    expect(W.watermarkManifestCaveat(true, 'other')).not.toBeNull();
     // Only positive trust counts, as elsewhere on the page.
     expect(W.watermarkManifestCaveat(true, undefined)).toBe(W.WATERMARK_MANIFEST_NOT_TRUSTED);
   });

@@ -24,7 +24,15 @@ import {
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
-import { NO_CREDENTIALS_NOTE, scoreCapLines, trustSourceLine } from './resultWording';
+import {
+  NO_CREDENTIALS_NOTE,
+  c2paStatusText,
+  effectiveTrustSource,
+  revocationLine,
+  scoreCapLines,
+  signerTrusted,
+  trustSourceLine,
+} from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 import {
   DOCUMENT_BAND_RULE,
@@ -111,7 +119,7 @@ const DETECTOR_CITATIONS: Record<string, Citation> = {
   colourTemperature: { paper: 'Exposing Digital Image Forgeries by Illuminant Color Classification', authors: 'de Carvalho, T.J. et al.', year: 2013, prefix: 'Informed by' },
   spliceBoundary:    { paper: 'Multi-signal splice boundary heuristic ensemble (no external citation)', authors: 'Jura Trace', year: 2026 },
   npr:               { paper: 'Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection', authors: 'Tan, C. et al.', year: 2024, prefix: 'Adapted from' },
-  c2pa:              { paper: 'C2PA Technical Specification, version 2.2', authors: 'Coalition for Content Provenance and Authenticity', year: 2024, prefix: 'Conforms to' },
+  c2pa:              { paper: 'C2PA Technical Specification, version 2.2', authors: 'Coalition for Content Provenance and Authenticity', year: 2025, prefix: 'Conforms to' },
   watermark:         { paper: 'TrustMark: Universal Watermarking for Arbitrary Resolution Images', authors: 'Bui, T., Agarwal, S. & Collomosse, J.', year: 2023 },
   exifAnomaly:       { paper: 'Exchangeable image file format for digital still cameras: Exif Version 3.0 (CIPA DC-008-2023) and IPTC Photo Metadata Standard', authors: 'Camera & Imaging Products Association, JEITA & IPTC', year: 2023, prefix: 'Conforms to' },
 };
@@ -732,11 +740,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   heading('C2PA Provenance');
   if (result.c2paManifest) {
     const m = result.c2paManifest;
+    // Provenance review A1: three values, so a credential from a signer on
+    // no trust list never reads as a plain pass.
+    const source = effectiveTrustSource(m);
+    const trusted = signerTrusted(source);
     wrappedRow(
       'Status',
-      m.isValid
-          ? 'Valid'
-          : C2PA_STATUS_INVALID
+      c2paStatusText(m.isValid, source, m.signedByThisInstall === true) ?? C2PA_STATUS_INVALID
     );
     // What was actually checked, stated separately from which network mode was
     // selected, because the two are independent and used to be conflated.
@@ -744,9 +754,14 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // This row previously read "Enhanced (OCSP/CRL + remote manifest fetch)".
     // No such check happens. c2pa.rs reduces the enhanced flag to a label
     // string, its own comment records that c2pa-rs 0.79 does not expose
-    // revocation checking at the Reader level, and the crate is compiled with
+    // revocation checking at the Reader level (since c2pa-rs 0.92 it checks a
+    // stapled OCSP response offline, with fetching off; see revocationLine),
+    // and the crate is compiled with
     // features = ["file_io"] so remote manifest fetching is not built in
-    // either. C2PA verification is byte-identical in both modes.
+    // either. C2PA verification is byte-identical in both modes. (From
+    // v1.3.0, C3, Trace itself fetches credentials a file keeps online in
+    // Enhanced mode; they are reported separately, never in
+    // `c2paManifest`, so this section is unchanged.)
     //
     // That mattered more here than anywhere else in the product. A PDF is
     // saved, emailed, attached to case notes and handed to third parties, so
@@ -759,15 +774,29 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // not checked, and removing the line would leave the reader to assume.
     wrappedRow(
       'Provenance checks performed',
-      'Signing certificate chain validated against the C2PA trust list held on ' +
-        'this device. Certificate revocation status was not checked.'
+      (trusted
+        ? 'Signing certificate chain checked against the trust lists held on this ' +
+          'device: the signer is on one of them.'
+        : source === 'none'
+          ? 'Signing certificate chain checked against the trust lists held on this ' +
+            'device: no trust list vouches for the signer, so the name in its ' +
+            'certificate has not been checked by anyone.'
+          : source === 'other'
+            ? 'Signing certificate chain checked against the trust lists held on this ' +
+              'device: it could not be matched to the C2PA or Interim trust list, so ' +
+              'who signed cannot be confirmed.'
+          : 'Signing certificate chain checked against the trust lists held on this ' +
+            'device. This result does not record whether the signer is on one, so ' +
+            'who signed cannot be confirmed.') +
+        ' ' +
+        revocationLine(m.validationChecks)
     );
     // v1.3.0 A2 (BL-C2PA-001): how current that trust list is.
     if (result.provenance?.trustListFetched) {
       wrappedRow('C2PA trust list fetched', result.provenance.trustListFetched);
     }
     // v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer.
-    const sourceLine = trustSourceLine(m.trustSource);
+    const sourceLine = trustSourceLine(source);
     if (sourceLine) {
       wrappedRow('Trust list', sourceLine);
     }
@@ -776,14 +805,15 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         'Network mode at time of verification',
         (m.verificationMode === 'enhanced' ? 'Enhanced. ' : 'Standard (offline). ') +
           'This setting controls optional online features such as historical ' +
-          'weather lookup. It does not change how content credentials are verified.'
+          'weather lookup and fetching credentials a file keeps online. It does not ' +
+          'change how credentials carried in the file are checked.'
       );
     }
     // C2PA UX Rec v1.4 Table 5 consumer-friendly labels.
     if (m.appOrDevice) wrappedRow('App or device used', m.appOrDevice);
     if (m.signedBy) {
       const via = m.signedByIssuer ? ` (via ${m.signedByIssuer})` : '';
-      wrappedRow('Issued by', m.signedBy + via);
+      wrappedRow(trusted ? 'Issued by' : 'Name in certificate', m.signedBy + via);
     } else if (m.claimGenerator && !m.appOrDevice) {
       // Fall back to claim generator only when no richer label is available.
       wrappedRow('App or device used', m.claimGenerator);
@@ -972,8 +1002,12 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           ? new Date(node.signedAt).toLocaleString('en-GB')
           : '\u2014';
         const actionSummary = parseActionSummary(node.assertions);
+        // Provenance review A1: per node, "Issued by" and a plain "Valid"
+        // only when a trust list vouches for that node's signer.
+        const nodeTrusted = signerTrusted(effectiveTrustSource(node));
         const validStatus = node.isValid
-          ? (node.validAtSigning ? 'Valid at signing' : 'Valid')
+          ? (node.validAtSigning ? 'Valid at signing' : 'Valid') +
+            (nodeTrusted ? '' : ', signer not confirmed by a trust list')
           : C2PA_STATUS_INVALID;
 
         // Reserve enough space so a node never splits across a page break.
@@ -1006,13 +1040,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           doc.setTextColor(40);
         }
 
-        nodeRow('Issued by:', signer);
+        nodeRow(nodeTrusted ? 'Issued by:' : 'Name in certificate:', signer);
         nodeRow('Date:', dateStr);
         if (actionSummary) nodeRow('Action:', actionSummary);
         nodeRow(
           'Status:',
           validStatus,
-          node.isValid ? [91, 138, 95] : [205, 92, 92],
+          !node.isValid ? [205, 92, 92] : nodeTrusted ? [91, 138, 95] : [160, 110, 30],
         );
 
         // Hairline separator between nodes (not after last)
@@ -1025,6 +1059,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       }
     }
 
+  } else if (result.credentials?.remoteUrl) {
+    // C3: credentials kept online. The backend's sentence says whether they
+    // were fetched and what they showed; they are never scored.
+    paragraph(result.credentials.summary);
   } else if (result.c2paReadError) {
     // B5: the credentials could not be read, so this report cannot say
     // whether the file has any.

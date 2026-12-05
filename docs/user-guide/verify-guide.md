@@ -79,7 +79,7 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 ### Common metadata flags
 
-**Missing camera data** — the file has no record of a camera model or lens. Authentic photographs almost always contain this information. AI-generated images often do not.
+**Missing camera data**: the file has no record of a camera model or lens. Camera originals usually carry it. Shared copies usually do not, because messaging apps and social platforms remove it, so its absence is not by itself a sign of AI.
 
 **Timestamp inconsistency** — the date embedded in the EXIF data does not match the file's modification date, or internal timestamps are mutually inconsistent.
 
@@ -87,7 +87,7 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 **Software field present** — the EXIF data records that the image was processed by specific software (e.g. Adobe Photoshop, GIMP, Stable Diffusion). This is a flag, not a finding — many legitimate photographs pass through editing software.
 
-**Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera.
+**Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera, or that a messaging app or platform removed it.
 
 Metadata flags contribute to the trust score but are not individually determinative. A photograph that has been professionally edited will often have several flags that are entirely legitimate.
 
@@ -143,6 +143,8 @@ When Jura Trace analyses a file, it automatically checks for an embedded C2PA pr
 
 **Valid** — the credential is present and the file's content matches the signed hash. The file has not been altered since signing.
 
+**Valid, signer not on a trust list** (amber seal): the file has not been altered since signing, but no trust list vouches for the signer. Anyone can put any name in a self-signed certificate, so the panel shows "Name in the certificate" rather than "Issued by", and who signed cannot be confirmed.
+
 **Invalid** — the credential is present but the content has been altered since signing. This could indicate deliberate manipulation, but it could also mean the file was re-saved, compressed, or had its metadata stripped by a platform.
 
 **Not present** — no C2PA credential was found. This is the most common result — the majority of files in circulation have never been signed.
@@ -155,9 +157,9 @@ This is correct and deliberate behaviour. A valid C2PA credential on an AI-gener
 
 This is one case where a valid credential produces a 'Synthetic' verdict. A valid credential is evidence of what was signed; it is not a guarantee that what was signed was real.
 
-### What a valid credential does and does not prove
+### What a valid credential does and does not show
 
-A valid credential proves the file you are looking at is an unmodified copy of what was signed with Jura Trace (or another C2PA-compatible tool). It does not prove:
+A valid credential shows that the file you are looking at has not changed since it was signed with Jura Trace (or another C2PA-compatible tool). Who signed it is confirmed only when the signer is on a trust list. It does not show:
 - That the content depicts what it claims to depict
 - That the events shown occurred
 - That the file was not manipulated before it was signed
@@ -318,7 +320,7 @@ If you need to detect composite images — where different regions of an image c
 EXIF data can be written or rewritten by any image editing application. The presence of realistic-looking EXIF data does not confirm a photograph is genuine — it confirms that EXIF data is present.
 
 **C2PA does not solve everything.**
-As described above, a valid C2PA credential proves the file has not been altered since signing. It does not prove the content is authentic, and signing an AI-generated image creates a valid credential for that AI-generated image.
+As described above, a valid C2PA credential shows that the file has not changed since it was signed. It does not show that the content is authentic, and signing an AI-generated image creates a valid credential for that AI-generated image.
 
 **The system is not deterministic across formats.**
 Different file formats, codecs, and quality settings produce different baseline characteristics. A finding that is unusual for a camera JPEG might be normal for a WebP exported from a browser. Jura Trace accounts for this where possible, but results should always be interpreted in the context of the file's origin.

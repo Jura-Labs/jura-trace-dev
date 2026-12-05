@@ -42,7 +42,7 @@
       label: 'C2PA Verification',
       description: 'Reads and validates C2PA provenance manifests embedded in the file to establish provenance.',
       ran: true, // Always runs
-      citation: { authors: 'Coalition for Content Provenance and Authenticity', year: 2024, paper: 'C2PA Content Credentials Technical Specification v2.3' } as StageCitation,
+      citation: { authors: 'Coalition for Content Provenance and Authenticity', year: 2025, paper: 'C2PA Content Credentials Technical Specification v2.2' } as StageCitation,
     },
     {
       id: 'ela',

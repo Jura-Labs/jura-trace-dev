@@ -6,11 +6,15 @@ use crate::exif_anomaly;
 use crate::format_router;
 use crate::metadata;
 
-/// Estimate JPEG quality from file size ratio (bytes per pixel).
+/// A bytes-per-pixel band from file size, on a 20 to 95 scale.
 ///
-/// This is a rough heuristic — not a precise Q-factor extraction. Empirical
-/// mapping: files with very few bytes per pixel are heavily compressed and
-/// will degrade ELA, noise, and JPEG ghost detector reliability.
+/// Not a JPEG quality, whatever the name: bytes per pixel depends on the
+/// picture as much as on the encoder, and a normal quality 70 to 80 shared
+/// copy lands at 35 (provenance review A6, note O2). It still sets the JPEG
+/// ghost weight in `compute_trust` and the degraded-detector list, so it is
+/// left as it is until the v1.3.0 blend replay can move it; nothing shows
+/// it to the user any more. The file's real quality comes from its
+/// quantisation table (`metadata::extract_jpeg_quant_tables`).
 pub(crate) fn estimate_jpeg_quality(
     path: &std::path::Path,
     width: Option<u32>,
@@ -87,14 +91,14 @@ pub(crate) fn detect_screenshot(
 /// estimate, screenshot likelihood, modern-codec flag, and a list of detectors
 /// whose results should be treated with reduced confidence for this input.
 ///
-/// `raw_meta` is the raw EXIF/XMP extraction result — passed through so that
-/// the XMP packet can be inspected for the `metadata_completely_absent` check
-/// even when kamadak-exif found no EXIF fields.
+/// `xmp` is the file's XMP packet, read whether or not the file has EXIF
+/// (v1.3.0 A7), so the `metadata_completely_absent` check sees XMP in a file
+/// with no EXIF block.
 pub(crate) fn assess_input_quality(
     path: &std::path::Path,
     info: &format_router::FormatInfo,
     exif: &Option<exif_anomaly::ExifAnalysis>,
-    raw_meta: Option<&metadata::ImageMetadata>,
+    xmp: Option<&metadata::XmpMetadata>,
     width: Option<u32>,
     height: Option<u32>,
 ) -> InputQualityAssessment {
@@ -109,6 +113,15 @@ pub(crate) fn assess_input_quality(
     // JPEG quality estimation from file size heuristic
     let jpeg_quality_estimate = if is_jpeg {
         estimate_jpeg_quality(path, width, height)
+    } else {
+        None
+    };
+
+    // v1.3.0 A6: the real quality, from the file's own table. Display only.
+    let jpeg_table_quality = if is_jpeg {
+        metadata::extract_jpeg_quant_tables(path)
+            .and_then(|t| t.estimated_quality)
+            .and_then(|q| u8::try_from(q).ok())
     } else {
         None
     };
@@ -144,8 +157,7 @@ pub(crate) fn assess_input_quality(
     // Metadata-completely-absent: no EXIF AND no XMP data.
     // Delegates to exif_anomaly for XMP emptiness logic.
     let metadata_completely_absent =
-        exif_anomaly::check_metadata_completely_absent(has_exif, raw_meta.map(|m| &m.xmp))
-            .is_some();
+        exif_anomaly::check_metadata_completely_absent(has_exif, xmp).is_some();
 
     // Build degraded detectors list
     let mut degraded = Vec::new();
@@ -191,6 +203,7 @@ pub(crate) fn assess_input_quality(
 
     InputQualityAssessment {
         jpeg_quality_estimate,
+        jpeg_table_quality,
         resolution_category,
         width,
         height,

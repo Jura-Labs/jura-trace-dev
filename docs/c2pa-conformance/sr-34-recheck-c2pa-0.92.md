@@ -240,3 +240,51 @@ times out rather than refusing the connection the wait could be longer.
   c2pa-rs reports the manifest as Invalid because of a failure in an
   ingredient, while Trace's `isValid`, which looks at the active manifest
   only, is true. This was the same on 0.91.3.
+
+## Addendum, 5 December 2026: c2pa-rs 0.92.3 to 0.92.5
+
+**Change under test**: c2pa-rs 0.92.3 to 0.92.5 (feature set unchanged:
+`file_io` and `pdf`). Patch releases on the 0.92 line; nothing in them is
+marked breaking.
+
+**What changed in c2pa-rs** (release notes for 0.92.4 and 0.92.5):
+
+- ed25519-dalek moved to 3.0 to clear RUSTSEC-2026-0620 (#3161). This also
+  moves `ed25519`, `signature`, `pem-rfc7468` and adds `pkcs8` 0.11 and
+  `spki` 0.8 in Cargo.lock.
+- ZIP and Office (OPC) signing: the manifest is replaced in place, ZIP
+  headers are normalised before hashing, and `[Content_Types].xml` is
+  written (#3155, #3163, #3164). Jura Trace does not sign ZIP or Office
+  files.
+- Asynchronous remote CAWG X.509 signers (#3168), emscripten log noise
+  (#3156) and the removal of direct `nom` use (#3165, which only changes
+  error constructors in `certificate_profile.rs` and the trust code).
+- `src/error.rs`, `src/reader.rs` and the remote-manifest path in
+  `store_io.rs` are unchanged. The EKU list c2pa-rs ships
+  (`valid_eku_oids.cfg`) is identical to the copy vendored in
+  `src-tauri/trust-list/`.
+
+**What was tested**
+
+| Test | 0.92.3 | 0.92.5 |
+|---|---|---|
+| Rust library tests | not re-run | 767 passed, 2 ignored |
+| of which C2PA module tests | | 125 passed |
+| Integration tests (API, headless API) | | 37 passed, 1 ignored; 5 passed |
+| Clippy, `-D warnings`, default features, all targets | | clean |
+| `cargo audit` | | no vulnerabilities reported (warnings only) |
+
+Validation output was compared on both versions for the 8 test vectors in
+`docs/c2pa-conformance/test-vectors/` and for a JPEG, PNG, TIFF and WebP
+freshly signed by Trace with a local certificate. For each file the
+c2pa-rs validation state, the whole `validation_results` block (codes and
+explanations, active manifest and ingredients), and Trace's own
+`isValid`, `unsignedBytes` and `trustSource` were dumped and diffed. The
+only differences are the manifest labels of the freshly signed files,
+which are new on every signing. Every state, code, explanation and Trace
+field is identical.
+
+Not re-run here: the 217-image golden set (it needs the analysis engine and
+the corpus drive) and the evidence-bundle signed files, which are not in
+the repository. Neither touches anything 0.92.4 or 0.92.5 changed for the
+formats Trace reads, but both should be run before the v1.3.0 tag.

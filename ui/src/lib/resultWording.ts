@@ -29,8 +29,27 @@ export interface ScoreCap {
 export const NO_CREDENTIALS_NOTE =
   'Most images have none, real or AI-made. Credentials are often removed when an image is shared, so their absence tells you nothing either way.';
 
+// Revocation (provenance review A8). Nothing is fetched in any network
+// mode: c2pa-rs is configured with `ocsp_fetch` off (its default). It does
+// check a certificate status (OCSP) response stored in the credential at
+// signing, on this computer, and reports `signingCredential.ocsp.notRevoked`
+// or `signingCredential.ocsp.revoked`; otherwise `signingCredential.ocsp.skipped`.
 export const REVOCATION_NOT_CHECKED =
-  'Revocation: not checked. Jura Trace does not contact certificate authorities.';
+  'Revocation: not checked. Jura Trace never contacts certificate authorities, in either network mode.';
+
+export const REVOCATION_NOT_REVOKED =
+  'Revocation: the credential carries a certificate status response from when it was signed, which said the signing certificate had not been revoked then. Jura Trace read it on this computer and did not contact the certificate authority, so a later revocation would not show here.';
+
+export const REVOCATION_REVOKED =
+  'Revocation: the credential carries a certificate status response, which says the signing certificate was revoked.';
+
+/** The revocation line, chosen from the validation codes c2pa-rs gave. */
+export function revocationLine(checks: { code: string }[] | undefined | null): string {
+  const has = (code: string) => (checks ?? []).some((c) => c.code === code);
+  if (has('signingCredential.ocsp.revoked')) return REVOCATION_REVOKED;
+  if (has('signingCredential.ocsp.notRevoked')) return REVOCATION_NOT_REVOKED;
+  return REVOCATION_NOT_CHECKED;
+}
 
 export interface BasisInput {
   contentType: string | undefined;
@@ -118,19 +137,174 @@ export function trustListLine(fetched: string | undefined | null): string | null
   return `Trust list: the C2PA trust list held on this device, fetched ${date}. A signer added after that date shows as not trusted.`;
 }
 
+// ── Shared copies (v1.3.0 provenance review A5) ──────────────────────
+// A messaging-app or social copy has lost the camera details, location and
+// credentials that could show where it came from. Said where a clean copy
+// lands: the "No positive provenance signal" note.
+
+export const SHARED_COPY_NOTE =
+  'This looks like a shared copy. Messaging apps and social platforms shrink photos, re-compress them and remove the camera details, location and Content Credentials, so a shared copy cannot show where it came from. If the source matters, ask the sender for the original file, or for the photo sent as a document, which many apps send unchanged.';
+
+/**
+ * True when the backend's `credentials.probablyStripped` is set: a JPEG photo
+ * with no Content Credentials and no EXIF block, the mark of most shared
+ * copies. PNG, WebP and other formats never qualify (Paul, 5 Dec): they often
+ * had no camera details to lose. Results saved before v1.3.0 have no
+ * `credentials` block and get no note.
+ */
+export function looksLikeSharedCopy(
+  credentials: { probablyStripped?: boolean } | null | undefined
+): boolean {
+  return credentials?.probablyStripped === true;
+}
+
+// ── Signer trust (v1.3.0 provenance review A1) ───────────────────────
+// A valid credential says the file has not changed since it was signed. It
+// says who signed only when a trust list vouches for the signer: anyone can
+// put any name in a self-signed certificate. As elsewhere on the page, only
+// positive trust counts.
+//
+// A credential made by this install's own Sovereign CA gets its own label
+// (Paul's decision F1, 5 Dec 2026): it counts as evidence on this computer,
+// unlike any other self-signed credential. The backend sets
+// `signedByThisInstall` from the signing certificate, not from the claim
+// generator name, which anyone can write.
+
+export type C2paSealState = 'valid' | 'own' | 'untrusted' | 'invalid' | 'none';
+
+/** The L1 line for a credential this install made. */
+export const OWN_INSTALL_LINE =
+  "Signed on this computer by Jura Trace. The certificate is this install's own, so on other computers the signer shows as not on a trust list.";
+
+/** The provenance card status for a credential this install made. */
+export const OWN_INSTALL_SHORT = 'Valid, signed on this computer';
+
+/**
+ * The trust source, falling back to the validation codes for results saved
+ * before `trustSource` existed: c2pa-rs's `signingCredential.trusted` means
+ * a list vouched (which one is not known), `.untrusted` means none did.
+ * The first is 'trust-list-unknown', not 'other': 'other' means an anchor
+ * on neither list (amber), which those older results never recorded.
+ */
+export function effectiveTrustSource(
+  m: { trustSource?: string | null; validationChecks?: { code: string }[] } | null | undefined
+): string | undefined {
+  if (!m) return undefined;
+  if (m.trustSource) return m.trustSource;
+  const has = (code: string) => (m.validationChecks ?? []).some((c) => c.code === code);
+  if (has('signingCredential.trusted')) return 'trust-list-unknown';
+  if (has('signingCredential.untrusted')) return 'none';
+  return undefined;
+}
+
+/**
+ * True only when the C2PA or Interim trust list vouches for the signer. A
+ * certificate trusted by some other anchor ('other') does not count: only a
+ * trust-listed signer, or this install's own credential, is evidence (Paul,
+ * 5 Dec), so its seal is amber, not green.
+ */
+export function signerTrusted(source: string | undefined | null): boolean {
+  return (
+    source === 'c2pa-trust-list' ||
+    source === 'interim-trust-list' ||
+    source === 'trust-list-unknown'
+  );
+}
+
+/**
+ * The Content Credentials seal state: green only for a trusted signer, its
+ * own state for one this install made, amber for any other.
+ */
+export function c2paSealState(
+  c2paValid: boolean | null | undefined,
+  source: string | undefined | null,
+  signedByThisInstall = false
+): C2paSealState {
+  if (c2paValid === true) {
+    if (signerTrusted(source)) return 'valid';
+    return signedByThisInstall ? 'own' : 'untrusted';
+  }
+  if (c2paValid === false) return 'invalid';
+  return 'none';
+}
+
+export const UNTRUSTED_SIGNER_LINE =
+  'Content Credentials present; the signer is not on a trust list, so who signed cannot be confirmed.';
+
+/**
+ * c2pa-rs accepted the signer, but Jura Trace could not match its chain to
+ * the C2PA or Interim list (another anchor, or no chain to compare).
+ */
+export const OTHER_ANCHOR_SIGNER_LINE =
+  'Content Credentials present; Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so who signed cannot be confirmed and it does not count as evidence.';
+
+/** Older results carry no trust source, so do not say "not on a trust list". */
+export const UNKNOWN_SIGNER_TRUST_LINE =
+  'Content Credentials present; Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed.';
+
+/** The L1 line for a valid credential that no trust list vouches for. */
+export function untrustedSignerLine(source: string | undefined | null): string {
+  if (source === 'other') return OTHER_ANCHOR_SIGNER_LINE;
+  return source === 'none' ? UNTRUSTED_SIGNER_LINE : UNKNOWN_SIGNER_TRUST_LINE;
+}
+
+/**
+ * The provenance card's count (provenance review A9). With no credentials
+ * only the EXIF check counted, so "2 of 2 passed" overstated it; a valid
+ * credential from an unconfirmed signer passes validation but says so.
+ */
+export function provenanceCountLine(
+  exifConcern: boolean,
+  c2paValid: boolean | null | undefined,
+  readError: boolean,
+  seal: C2paSealState,
+  remoteState?: string | null
+): string {
+  const exifPassed = exifConcern ? 0 : 1;
+  if (c2paValid == null && remoteState) {
+    // C3: credentials kept online are never counted here, read or not.
+    return `${exifPassed} of 1 passed, ${remoteStatusShort(remoteState).toLowerCase()}`;
+  }
+  if (c2paValid == null) {
+    const why = readError ? 'Content Credentials could not be read' : 'no Content Credentials';
+    return `${exifPassed} of 1 passed, ${why}`;
+  }
+  const passed = exifPassed + (c2paValid ? 1 : 0);
+  return `${passed} of 2 passed${seal === 'untrusted' ? ', signer not confirmed' : ''}`;
+}
+
+/** PDF report Status for a credential (four values, not "Valid" alone). */
+export function c2paStatusText(
+  isValid: boolean,
+  source: string | undefined | null,
+  signedByThisInstall = false
+): string | null {
+  if (!isValid) return null;
+  if (signerTrusted(source)) return 'Valid, and the signer is on a trust list';
+  if (signedByThisInstall)
+    return 'Valid, signed by the Jura Trace install that made this report, with its own certificate, which is not on a trust list';
+  if (source === 'other') return 'Valid, but Jura Trace could not match the signer to the C2PA or Interim trust list, so who signed cannot be confirmed';
+  return source === 'none'
+    ? 'Valid, but the signer is not on a trust list, so who signed cannot be confirmed'
+    : 'Valid, but Jura Trace could not tell whether the signer is on a trust list, so who signed cannot be confirmed';
+}
+
 /**
  * Which trust list vouches for the signer, in plain words (v1.3.0 A3,
- * BL-C2PA-002). Null when it is not trusted or not known; the untrusted
- * case is already shown elsewhere.
+ * BL-C2PA-002). For a signer on no list it says so; null when not known.
  */
 export function trustSourceLine(source: string | undefined | null): string | null {
   switch (source) {
+    case 'none':
+      return 'The signer is not on any trust list held on this device. The name in its certificate has not been checked by anyone.';
     case 'c2pa-trust-list':
       return 'Signed with a certificate on the C2PA trust list.';
     case 'interim-trust-list':
       return 'Signed with a certificate on the older Interim Trust List, which closed in January 2026.';
+    case 'trust-list-unknown':
+      return 'Signed with a certificate on a trust list. This older result does not record which one.';
     case 'other':
-      return 'Signed with a trusted certificate. Jura Trace could not tell which trust list it is on.';
+      return 'Jura Trace could not match the signing certificate to the C2PA or Interim trust list, so it does not count as evidence.';
     default:
       return null;
   }
@@ -218,8 +392,40 @@ export function watermarkManifestCaveat(
   trustSource: string | null | undefined
 ): string | null {
   if (c2paValid !== true) return WATERMARK_MANIFEST_NOT_VALID;
-  if (trustSource === 'c2pa-trust-list' || trustSource === 'interim-trust-list' || trustSource === 'other') {
-    return null;
-  }
+  if (signerTrusted(trustSource)) return null;
   return WATERMARK_MANIFEST_NOT_TRUSTED;
+}
+
+// ── Content Credentials kept online (v1.3.0 C3, decision F3) ─────────
+// Fetched in Enhanced mode only. The full sentence comes from the backend
+// (`credentials.summary`); these are the short forms for the summary card
+// and the seal's accessible name.
+
+export const REMOTE_NOT_FETCHED_SHORT =
+  'This file keeps its Content Credentials online, and they were not read because Enhanced mode is off. Switch Enhanced mode on to read them, then check the file again.';
+
+/** Short status for credentials kept online, by `credentials.state`. */
+export function remoteStatusShort(state: string | undefined | null): string {
+  switch (state) {
+    case 'remoteNotFetched':
+      return 'Kept online, not read';
+    case 'remoteUnavailable':
+      return 'Kept online, could not be fetched';
+    case 'invalid':
+      return 'Kept online, not valid';
+    default:
+      return 'Kept online, shown but not scored';
+  }
+}
+
+/** The seal's accessible name for credentials kept online. */
+export function remoteSealLabel(state: string | undefined | null): string {
+  switch (state) {
+    case 'remoteNotFetched':
+      return 'Content Credentials kept online, not read because Enhanced mode is off';
+    case 'remoteUnavailable':
+      return 'Content Credentials kept online could not be fetched';
+    default:
+      return 'Content Credentials kept online, shown but not counted in the score';
+  }
 }

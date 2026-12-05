@@ -89,6 +89,9 @@ pub use verify::pipeline::{verify_content_inner, verify_url_inner};
 // Re-export shared result types so existing call sites in api/, monitor_scheduler.rs,
 // and tests/api_integration.rs continue to resolve from the crate root.
 pub use state::{AppState, LicenceTier, SidecarStartupSnapshot, SidecarStartupStatus};
+pub use verify::credentials::{
+    CredentialsState, CredentialsSummary, IngredientSummary, SignerStatus,
+};
 pub use verify::types::{
     InputQualityAssessment, MethodologyRecord, ModelHashes, Provenance, ThumbnailCheck,
     VerificationResult,
@@ -1879,153 +1882,27 @@ fn verify_url_blocking(
         }
     }
 
-    // Block requests to loopback, private, and link-local addresses
-    // The host as written, then what a hostname resolves to (net_guard).
-    let mut pin: Option<(String, Vec<std::net::SocketAddr>)> = None;
-    if let Some(host) = parsed.host_str() {
-        match net_guard::check_host(host) {
-            net_guard::HostCheck::Blocked => {
-                return Err(AppError::Validation(
-                    "Cannot verify URLs pointing to local or private network addresses."
-                        .to_string(),
-                ));
-            }
-            net_guard::HostCheck::Public(addrs) if !addrs.is_empty() => {
-                pin = Some((host.to_string(), addrs));
-            }
-            net_guard::HostCheck::Public(_) | net_guard::HostCheck::Unresolved => {}
-        }
-    } else {
+    if parsed.host_str().is_none() {
         return Err(AppError::Validation(
             "URL must contain a valid host.".to_string(),
         ));
     }
 
-    // SECURITY: custom redirect policy re-validates each hop against the SSRF blocklist
-    let mut builder = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        // An honest, identifiable User-Agent. Many image CDNs / WAFs (e.g.
-        // Fastly, Cloudflare, Akamai fronting newsrooms like the Guardian)
-        // reject a request with no UA header with `406 Not Acceptable` or
-        // `403`, so a UA-less client silently fails on a large slice of the
-        // public web. We do not spoof a browser: a verification tool should
-        // say who it is (regression found 2026-06-13 during pre-launch URL
-        // verify testing).
-        .user_agent(concat!(
-            "JuraTrace/",
-            env!("CARGO_PKG_VERSION"),
-            " (+https://juralabs.org)"
-        ))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.error("too many redirects");
-            }
-            if let Some(host) = attempt.url().host_str() {
-                if net_guard::check_host(host) == net_guard::HostCheck::Blocked {
-                    return attempt.error("redirect to private address blocked");
-                }
-            }
-            attempt.follow()
-        }));
-    // Connect to the addresses that were checked, not to a second lookup.
-    if let Some((host, addrs)) = &pin {
-        builder = builder.resolve_to_addrs(host, addrs);
-    }
-    let response = builder
-        .build()
-        .map_err(|e| AppError::Internal(format!("Failed to build HTTP client: {e}")))?
-        .get(&url)
-        // Advertise the formats we can actually verify so a content-negotiating
-        // origin serves us the image rather than an HTML wrapper.
-        .header(
-            reqwest::header::ACCEPT,
-            "image/jpeg,image/png,image/webp,image/avif,image/tiff,image/gif,application/pdf;q=0.9,*/*;q=0.5",
-        )
-        .send()
-        .map_err(|e| {
-            log::error!("HTTP request failed for URL {log_url}: {e}");
-            AppError::Sidecar("Failed to download the URL content".to_string())
-        })?;
-
-    if !response.status().is_success() {
-        let status = response.status();
-        log::warn!("URL {log_url} returned HTTP {status}");
-        return Err(AppError::Validation(format!(
-            "URL returned status {status}"
-        )));
-    }
-
-    let content_type = response
-        .headers()
-        .get("content-type")
-        .and_then(|ct| ct.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-
-    // A web page is not a verifiable asset. Catch it here with an explanation
-    // the user can act on, rather than letting it fall through to the generic
-    // "Unsupported format" error after a wasted download. URL verify takes a
-    // *direct* image or PDF URL; pasting an article page (which returns
-    // text/html, and whose `#fragment` anchors never reach the server) is the
-    // most common mistake.
-    if content_type.starts_with("text/") {
-        log::warn!("URL {log_url} returned {content_type}, not a verifiable asset");
-        return Err(AppError::Validation(
-            "That link is a web page, not an image. Open the image itself \
-             (right-click → Copy Image Address) and paste that direct image \
-             URL instead."
-                .to_string(),
-        ));
-    }
-
-    // Determine extension from Content-Type header only.
-    // The URL path is attacker-controlled and must not be used to derive the
-    // extension — an extension of `../../home/user/.bashrc` would escape the
-    // temp directory via path traversal.
-    let raw_ext: &str = match content_type.as_str() {
-        t if t.starts_with("image/jpeg") => "jpg",
-        t if t.starts_with("image/png") => "png",
-        t if t.starts_with("image/webp") => "webp",
-        t if t.starts_with("image/avif") => "avif",
-        t if t.starts_with("image/gif") => "gif",
-        t if t.starts_with("image/tiff") => "tiff",
-        t if t.starts_with("application/pdf") => "pdf",
-        // Unknown or generic types (e.g. application/octet-stream) fall back to
-        // byte-sniffing in the verify pipeline rather than being rejected here.
-        _ => "bin",
-    };
-
-    // SECURITY: Sanitise the extension to alphanumeric characters only (max 6).
-    // This prevents an attacker-controlled Content-Type header from injecting
-    // path separators, null bytes, or `..` sequences into the temp file name.
-    let safe_ext: String = raw_ext
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .take(6)
-        .collect();
-    let safe_ext = if safe_ext.is_empty() {
-        "bin".to_string()
-    } else {
-        safe_ext
-    };
-
-    let bytes = response.bytes().map_err(|e| {
-        log::error!("Failed to read body from URL {log_url}: {e}");
-        AppError::Sidecar("Failed to read the URL content".to_string())
+    // SECURITY (v1.3.0 A10): the shared URL-check download. Every hop,
+    // redirects included, is checked against local and private addresses
+    // and the connection is pinned to the addresses that passed; the body
+    // is streamed and refused past 200 MB; the temp file is named for its
+    // bytes. A web page is refused with an explanation the person can act
+    // on: URL verify takes a direct image or PDF address.
+    let download = verify::pipeline::download_for_url_check(&url).map_err(|e| {
+        log::warn!("URL {log_url} could not be downloaded: {e:?}");
+        e
     })?;
-
-    // Write to temp file using a randomised name to prevent TOCTOU races.
-    let temp_dir = tempfile::tempdir().map_err(|e| {
-        log::error!("Failed to create temp dir: {e}");
-        AppError::FileSystem("Failed to create temporary directory".to_string())
-    })?;
-    let temp_path = temp_dir.path().join(format!("url_content.{safe_ext}"));
-    std::fs::write(&temp_path, &bytes).map_err(|e| {
-        log::error!("Failed to write temp file: {e}");
-        AppError::FileSystem("Failed to write temporary file".to_string())
-    })?;
-
-    let temp_str = temp_path.to_string_lossy().to_string();
+    if let Some(reason) = verify::pipeline::unsupported_format_reason(&download.path) {
+        log::warn!("URL {log_url} is not a format the pipeline analyses: {reason}");
+        return Err(AppError::Validation(reason));
+    }
+    let temp_str = download.path.to_string_lossy().to_string();
 
     // Run through verify pipeline
     let mut result = verify_content_inner(&temp_str, "url", mode.as_deref(), state.as_ref())?;
@@ -4659,6 +4536,7 @@ pub fn run() {
                 db: database,
                 sidecar: sidecar_client,
                 db_path: db_path.to_string_lossy().into_owned(),
+                network_mode_dir: Some(data_dir.clone()),
                 licence_tier,
                 sidecar_process: sidecar_child,
                 classifier_model_hash: classifier_hash,

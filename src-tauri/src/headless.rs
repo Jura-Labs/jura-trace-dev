@@ -495,6 +495,7 @@ fn serve(args: ServeArgs) -> i32 {
             &sidecar_key,
         ),
         db_path: db_path.to_string_lossy().into_owned(),
+        network_mode_dir: data_dir.clone(),
         licence_tier: config.licence_tier,
         sidecar_process: None,
         classifier_model_hash: hash_of("deepfake_classifier.joblib"),

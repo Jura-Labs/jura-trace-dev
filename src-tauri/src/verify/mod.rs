@@ -10,8 +10,11 @@
 //! - [`pipeline`] — end-to-end verify orchestration (`verify_content_inner`, `verify_url_inner`).
 //! - [`verdict`] — the trust band and its caps (`compute_verdict`), the one place the
 //!   score becomes trusted / uncertain / untrusted / inconclusive.
+//! - [`credentials`] — the `credentials` block of a result (v1.3.0 C1): one
+//!   summary of the Content Credentials with a sentence ready to show.
 //! - [`types`] — shared result types (`VerificationResult`, `ThumbnailCheck`, `Provenance`, etc.).
 
+pub(crate) mod credentials;
 pub(crate) mod input_quality;
 pub(crate) mod pipeline;
 pub(crate) mod trust;

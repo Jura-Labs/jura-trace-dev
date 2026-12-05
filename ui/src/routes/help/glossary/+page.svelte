@@ -536,7 +536,8 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The setting in Settings, Network Access that controls the connections Jura
           Trace makes on its own. Enhanced, the default, allows the automatic update
-          check and the weather lookup. Standard turns both off. In either mode,
+          check, the weather lookup and fetching Content Credentials that a file keeps
+          online. Standard turns these off. In either mode,
           checking for updates by hand and verifying a web address still connect out,
           and in Standard mode signing adds a trusted timestamp only if you choose it.
           Analysis itself always runs on your computer.
@@ -652,9 +653,10 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A certificate authority can withdraw (revoke) a signing certificate, and
           publishes that through OCSP (a live status check) or a CRL (a published list).
-          Jura Trace does not contact certificate authorities, so it does not check
-          whether a signing certificate has been revoked, in either network mode. The
-          result says so, as information, not as a warning.
+          Jura Trace never contacts certificate authorities, in either network mode. When a
+          credential carries an OCSP response stored at signing, Jura Trace checks it on your
+          computer and the result says what it found. Otherwise revocation is not checked, and
+          the result says so, as information, not as a warning.
         </dd>
       </div>
 

@@ -794,8 +794,8 @@
       networkModeFeedback = {
         ok: true,
         message: mode === 'standard'
-          ? 'Network mode set to Standard. Automatic update checks and weather lookups are off. Signing asks once whether to add a trusted timestamp.'
-          : 'Network mode set to Enhanced. Optional online features are now available. Content Credential verification is unchanged.',
+          ? 'Network mode set to Standard. Automatic update checks, weather lookups and fetching Content Credentials kept online are off. Signing asks once whether to add a trusted timestamp.'
+          : 'Network mode set to Enhanced. Optional online features are now available, including reading Content Credentials that a file keeps online.',
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -2296,7 +2296,7 @@
   >
     <h2 id="network-access-heading" class="text-lg font-heading text-text-light dark:text-quartz mb-1">Network Access</h2>
     <p class="text-xs muted-help mb-5">
-      Controls the optional outbound connections Jura Trace makes on its own. Standard mode turns off the automatic update check, the weather lookup, the scheduled checks of Watched Locations and reverse image search. Enhanced mode allows them. In either mode, checking for updates by hand, verifying a URL and Check now in Watched Locations still connect out, and in Standard mode signing requests a trusted timestamp only if you choose it below; see Help, Compliance for the full list.
+      Controls the optional outbound connections Jura Trace makes on its own. Standard mode turns off the automatic update check, the weather lookup, the scheduled checks of Watched Locations, fetching Content Credentials kept online, and reverse image search. Enhanced mode allows them. In either mode, checking for updates by hand, verifying a URL and Check now in Watched Locations still connect out, and in Standard mode signing requests a trusted timestamp only if you choose it below; see Help, Compliance for the full list.
     </p>
 
     <!-- Mode cards -->
@@ -2321,7 +2321,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          No automatic outbound connections. Signing asks once whether to request a trusted timestamp, and verifying a URL downloads it. Content Credentials are verified identically in both modes.
+          No automatic outbound connections. Signing asks once whether to request a trusted timestamp, and verifying a URL downloads it. Content Credentials in the file are checked the same way in both modes; credentials a file keeps online are not fetched, and the result says so.
         </p>
 
         {#if networkMode !== 'standard'}
@@ -2367,7 +2367,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, and reverse image search with your own Google key (only after you confirm each search). It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and certificate revocation status is not checked in either.
+          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, reverse image search with your own Google key (only after you confirm each search), and fetching Content Credentials that a file keeps online rather than inside itself. Credentials are checked the same way in both modes: the signing certificate chain is checked against the trust list held on this device, and no certificate authority is contacted in either. A certificate status response stored in a credential is checked on this computer in both modes.
         </p>
 
         {#if networkMode !== 'enhanced'}
