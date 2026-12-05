@@ -352,6 +352,37 @@ pub(crate) fn run_deep_sidecar_group(
     )
 }
 
+/// What an image result says when the analysis engine did not answer
+/// (v1.3.0 A13), in `analysisEngineNote`.
+pub(crate) const ENGINE_DOWN_NOTE: &str = "The analysis engine was not running, so the AI \
+checks and the other image checks did not run. This result comes from the file's metadata and \
+Content Credentials only, and cannot say whether the image was made or changed with AI.";
+
+/// The analysis engine's checks an image would have had in this mode, by
+/// the ids `failedDetectors` uses (v1.3.0 A13): the standard group (ELA for
+/// JPEG only, the AI check, CLIP), and in deep mode the deep group, with
+/// JPEG Ghost and segmented ELA for JPEG only, as their codec gates leave
+/// them. The watermark reader is left out: it never counts towards the
+/// score.
+pub(crate) fn engine_detectors_expected(mime: &str, deep: bool) -> Vec<&'static str> {
+    let mut ids = Vec::new();
+    if format_router::should_run_ela(mime) {
+        ids.push("ela");
+    }
+    ids.extend(["deepfake", "clip"]);
+    if deep {
+        ids.extend(["noise", "copy_move"]);
+        if format_router::should_run_jpeg_ghost(mime) {
+            ids.push("jpeg_ghost");
+        }
+        if format_router::should_run_ela(mime) {
+            ids.push("segmented_ela");
+        }
+        ids.extend(["colour_temperature", "dct", "fourier"]);
+    }
+    ids
+}
+
 /// Unwrap one sidecar detector's thread result (A5).
 ///
 /// A detector that errored (a timeout included) or whose thread panicked is
@@ -1215,11 +1246,24 @@ pub fn verify_content_inner_with(
             Vec::new(),
         )
     };
-    let failed_detectors: Vec<String> = failed_standard
-        .into_iter()
-        .chain(failed_deep)
-        .map(String::from)
-        .collect();
+    // A13: with the analysis engine not answering, none of its checks ran.
+    // Name them as failed and say so in the result, so it cannot read as a
+    // normal one that simply found nothing.
+    let engine_unreachable = is_image && !is_quick && !sidecar_available;
+    let failed_detectors: Vec<String> = if engine_unreachable {
+        log::warn!("Analysis engine not answering: its checks did not run");
+        engine_detectors_expected(&info.mime_type, is_deep)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    } else {
+        failed_standard
+            .into_iter()
+            .chain(failed_deep)
+            .map(String::from)
+            .collect()
+    };
+    let analysis_engine_note = engine_unreachable.then(|| ENGINE_DOWN_NOTE.to_string());
 
     // PERF: release the cached file bytes — image sidecar calls are done.
     sidecar.clear_file_cache();
@@ -1859,6 +1903,7 @@ pub fn verify_content_inner_with(
         c2pa_remote_manifest_url,
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
+        analysis_engine_note,
         score_caps,
     })
 }
@@ -3178,5 +3223,98 @@ mod url_check_tests {
                 "{url}"
             );
         }
+    }
+}
+
+/// The analysis engine not answering (v1.3.0 A13). The test state points
+/// the engine at a port nothing listens on.
+#[cfg(test)]
+mod engine_down_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::verify::verdict::{Band, Ceiling};
+
+    fn verify_in(mode: &str, ext: &str) -> VerificationResult {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(format!("photo.{ext}"));
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 50]))
+            .save(&path)
+            .unwrap();
+        verify_content_inner(
+            &path.to_string_lossy(),
+            "file",
+            Some(mode),
+            &state(dir.path()),
+        )
+        .expect("verify")
+    }
+
+    #[test]
+    fn deep_check_with_the_engine_down_lists_what_did_not_run() {
+        let r = verify_in("deep", "jpg");
+        assert_eq!(
+            r.failed_detectors,
+            vec![
+                "ela",
+                "deepfake",
+                "clip",
+                "noise",
+                "copy_move",
+                "jpeg_ghost",
+                "segmented_ela",
+                "colour_temperature",
+                "dct",
+                "fourier"
+            ]
+        );
+        assert_eq!(r.analysis_engine_note.as_deref(), Some(ENGINE_DOWN_NOTE));
+        assert!(r.is_degraded());
+        assert!(r.deepfake_result.is_none() && r.clip_result.is_none());
+        // The band was already Inconclusive here: neither ELA nor the AI
+        // check ran. The note and the list make it plain why.
+        let v = r.verdict.as_ref().unwrap();
+        assert_eq!(
+            (v.band, v.ceiling_applied),
+            (Band::Inconclusive, Some(Ceiling::InsufficientSignal))
+        );
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["analysisEngineNote"].is_string(), "{json}");
+        assert_eq!(json["failedDetectors"].as_array().unwrap().len(), 10);
+    }
+
+    #[test]
+    fn standard_png_lists_only_the_checks_it_would_have_had() {
+        let r = verify_in("standard", "png");
+        assert_eq!(r.failed_detectors, vec!["deepfake", "clip"]);
+        assert!(r.analysis_engine_note.is_some());
+    }
+
+    #[test]
+    fn quick_mode_never_asks_the_engine_so_nothing_failed() {
+        let r = verify_in("quick", "jpg");
+        assert!(r.failed_detectors.is_empty());
+        assert_eq!(r.analysis_engine_note, None);
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("analysisEngineNote").is_none());
+    }
+
+    #[test]
+    fn engine_checks_follow_the_codec_gates() {
+        assert_eq!(
+            engine_detectors_expected("image/webp", true),
+            vec![
+                "deepfake",
+                "clip",
+                "noise",
+                "copy_move",
+                "colour_temperature",
+                "dct",
+                "fourier"
+            ]
+        );
+        assert_eq!(
+            engine_detectors_expected("image/jpeg", false),
+            vec!["ela", "deepfake", "clip"]
+        );
     }
 }
