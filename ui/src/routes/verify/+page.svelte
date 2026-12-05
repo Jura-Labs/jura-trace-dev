@@ -53,6 +53,7 @@
     OWN_INSTALL_SHORT,
     REMOTE_NOT_FETCHED_SHORT,
     remoteSealLabel,
+    remoteStatusShort,
     aiCheckLead,
     basisLine,
     scoreCapLines,
@@ -959,7 +960,9 @@
               ? OWN_INSTALL_SHORT
             : result.c2paValid === true
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
-              : result.c2paValid === false ? C2PA_STATUS_INVALID : 'Not attached',
+              : result.c2paValid === false ? C2PA_STATUS_INVALID
+              : result.credentials?.remoteUrl ? remoteSealLabel(result.credentials.state)
+              : 'Not attached',
         },
         // Watermark dot (B1 phase 5). Provenance, like its row in the
         // provenance card; images only, like the row. Always neutral when
@@ -3139,6 +3142,7 @@
                   : result.c2paValid === true
                   ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
                   : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
+                  : result.credentials?.remoteUrl ? remoteStatusShort(result.credentials.state)
                   : result.c2paReadError ? 'Could not be read' : 'Not attached'}
               </span>
             </div>
@@ -3334,6 +3338,7 @@
               result.c2paValid,
               !!result.c2paReadError,
               c2paSealState(),
+              result.credentials?.remoteUrl ? result.credentials.state : null,
             )}
           </span>
 

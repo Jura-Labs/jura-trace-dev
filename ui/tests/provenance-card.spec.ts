@@ -374,6 +374,31 @@ test.describe('Provenance card — header', () => {
     await expect(page.locator('#section-c2pa')).not.toContainText('No Content Credentials attached');
   });
 
+  test('credentials fetched online in Enhanced mode are shown, not reported as unread (C3)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.9 });
+    r.c2paValid = null;
+    (r as any).c2paRemoteManifestUrl = 'https://example.org/m.c2pa';
+    (r as any).c2paReadError = "This file's Content Credentials are stored online.";
+    (r as any).credentials = {
+      state: 'valid',
+      signer: 'trustListed',
+      remoteUrl: 'https://example.org/m.c2pa',
+      readError: "This file's Content Credentials are stored online.",
+      ingredients: { count: 0, notValid: 0 },
+      aiDeclared: false,
+      probablyStripped: false,
+      summary:
+        'This file carries Content Credentials that pass validation, from a signer on the C2PA trust list. They are kept online and were fetched because Enhanced mode is on. In this version they are shown but do not count towards the score.',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('c2pa-remote')).toContainText('shown but do not count towards the score');
+    await expect(page.getByTestId('remote-credentials-warning')).toHaveCount(0);
+    const card = page.locator('#card-provenance');
+    await expect(card).not.toContainText('could not be read');
+    await expect(card).not.toContainText('Could not be read');
+  });
+
   test('the analysis engine note replaces the generic partial-check text (A13)', async ({ page }) => {
     const r = baseResult();
     r.mode = 'deep';

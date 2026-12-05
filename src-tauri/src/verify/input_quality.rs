@@ -117,6 +117,15 @@ pub(crate) fn assess_input_quality(
         None
     };
 
+    // v1.3.0 A6: the real quality, from the file's own table. Display only.
+    let jpeg_table_quality = if is_jpeg {
+        metadata::extract_jpeg_quant_tables(path)
+            .and_then(|t| t.estimated_quality)
+            .and_then(|q| u8::try_from(q).ok())
+    } else {
+        None
+    };
+
     // Resolution category
     let pixels = width.unwrap_or(0) as u64 * height.unwrap_or(0) as u64;
     let resolution_category = if !is_image {
@@ -194,6 +203,7 @@ pub(crate) fn assess_input_quality(
 
     InputQualityAssessment {
         jpeg_quality_estimate,
+        jpeg_table_quality,
         resolution_category,
         width,
         height,

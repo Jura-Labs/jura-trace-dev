@@ -665,7 +665,8 @@ was withdrawn until it is rebuilt from real app output.
 quality from the file's own table from v1.3.0 (before, it was about 100
 minus the quality), and `knownSource` is always `null`.
 `inputQuality.jpegQualityEstimate` is a bytes-per-pixel band used for the
-JPEG ghost weight, not the file's quality.
+JPEG ghost weight, not the file's quality; `inputQuality.jpegTableQuality`
+(v1.3.0) is the quality from the file's own table, read with or without EXIF.
 Several also have a flat score: `elaScore`, `noiseScore`, `copyMoveScore`,
 `deepfakeScore`. Image-producing detectors return their heat maps as base64
 inside their objects, which makes responses large.

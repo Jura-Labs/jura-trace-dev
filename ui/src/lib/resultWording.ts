@@ -233,9 +233,14 @@ export function provenanceCountLine(
   exifConcern: boolean,
   c2paValid: boolean | null | undefined,
   readError: boolean,
-  seal: C2paSealState
+  seal: C2paSealState,
+  remoteState?: string | null
 ): string {
   const exifPassed = exifConcern ? 0 : 1;
+  if (c2paValid == null && remoteState) {
+    // C3: credentials kept online are never counted here, read or not.
+    return `${exifPassed} of 1 passed, ${remoteStatusShort(remoteState).toLowerCase()}`;
+  }
   if (c2paValid == null) {
     const why = readError ? 'Content Credentials could not be read' : 'no Content Credentials';
     return `${exifPassed} of 1 passed, ${why}`;
@@ -373,6 +378,20 @@ export function watermarkManifestCaveat(
 
 export const REMOTE_NOT_FETCHED_SHORT =
   'This file keeps its Content Credentials online, and they were not read because Enhanced mode is off. Switch Enhanced mode on to read them, then check the file again.';
+
+/** Short status for credentials kept online, by `credentials.state`. */
+export function remoteStatusShort(state: string | undefined | null): string {
+  switch (state) {
+    case 'remoteNotFetched':
+      return 'Kept online, not read';
+    case 'remoteUnavailable':
+      return 'Kept online, could not be fetched';
+    case 'invalid':
+      return 'Kept online, not valid';
+    default:
+      return 'Kept online, shown but not scored';
+  }
+}
 
 /** The seal's accessible name for credentials kept online. */
 export function remoteSealLabel(state: string | undefined | null): string {

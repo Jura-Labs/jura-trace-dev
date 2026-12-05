@@ -168,7 +168,18 @@ describe('signer trust (provenance review A1)', () => {
     expect(W.remoteSealLabel('remoteNotFetched')).toMatch(/Enhanced mode is off/);
     expect(W.remoteSealLabel('remoteUnavailable')).toMatch(/could not be fetched/);
     expect(W.remoteSealLabel('valid')).toMatch(/not counted in the score/);
+    expect(W.provenanceCountLine(false, null, true, 'none', 'valid')).toBe(
+      '1 of 1 passed, kept online, shown but not scored'
+    );
+    expect(W.provenanceCountLine(false, null, true, 'none', 'remoteNotFetched')).toBe(
+      '1 of 1 passed, kept online, not read'
+    );
+    expect(W.provenanceCountLine(false, null, true, 'none')).toBe(
+      '1 of 1 passed, Content Credentials could not be read'
+    );
     for (const s of [
+      W.remoteStatusShort('valid'),
+      W.remoteStatusShort('invalid'),
       W.REMOTE_NOT_FETCHED_SHORT,
       W.remoteSealLabel('remoteNotFetched'),
       W.remoteSealLabel('remoteUnavailable'),

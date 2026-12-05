@@ -14,8 +14,10 @@
     // v1.3.0 A6: from the file's own quantisation table. The old line used
     // `jpegQualityEstimate`, a bytes-per-pixel band that called a normal
     // quality 70 to 80 shared copy "heavily compressed (35%)".
+    // `jpegTableQuality` is there for every JPEG from v1.3.0, shared copies
+    // with no EXIF included; older results fall back to the stored table.
     const lowQuality = quality.isJpeg
-      ? lowJpegQualityLine(jpegQualityFromTable(quantTables?.luminance))
+      ? lowJpegQualityLine(quality.jpegTableQuality ?? jpegQualityFromTable(quantTables?.luminance))
       : null;
     if (lowQuality) {
       w.push({ id: 'low-quality', text: lowQuality });

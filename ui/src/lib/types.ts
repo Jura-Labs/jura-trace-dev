@@ -512,6 +512,11 @@ export interface InputQualityAssessment {
    * null for non-JPEG.
    */
   jpegQualityEstimate?: number | null;
+  /**
+   * The JPEG's quality from its own quantisation table (v1.3.0 A6), read
+   * whether or not the file has EXIF. Display only. Absent on older results.
+   */
+  jpegTableQuality?: number | null;
   /** Resolution category: "high", "medium", "low", "thumbnail", "n/a". */
   resolutionCategory: string;
   /** Image width in pixels. */

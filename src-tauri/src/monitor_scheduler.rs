@@ -376,6 +376,9 @@ pub(crate) const REMOTE_MANIFEST_MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// Timeout for the remote manifest request and each read of its body.
 const REMOTE_MANIFEST_TIMEOUT_SECS: u64 = 10;
 
+/// Redirects followed for a remote manifest.
+const REMOTE_MANIFEST_MAX_REDIRECTS: usize = 2;
+
 /// Wall-clock limit for reading a whole remote manifest.
 const REMOTE_MANIFEST_DEADLINE_SECS: u64 = 20;
 
@@ -409,6 +412,15 @@ impl FetchPurpose {
             Self::WatchedLocation => PRIVATE_ADDRESS,
             Self::UrlCheck => URL_CHECK_PRIVATE,
             Self::RemoteManifest => REMOTE_MANIFEST_PRIVATE,
+        }
+    }
+
+    /// Redirects followed before the fetch is refused. Fewer for a remote
+    /// manifest, because the verify gate is held while it is fetched.
+    fn max_redirects(self) -> usize {
+        match self {
+            Self::WatchedLocation | Self::UrlCheck => MAX_REDIRECTS,
+            Self::RemoteManifest => REMOTE_MANIFEST_MAX_REDIRECTS,
         }
     }
 
@@ -502,7 +514,8 @@ impl Fetcher {
 
     pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
         let mut current = url::Url::parse(url).map_err(|_| NOT_A_WEB_ADDRESS.to_string())?;
-        for hop in 0..=MAX_REDIRECTS {
+        let max_redirects = self.purpose.max_redirects();
+        for hop in 0..=max_redirects {
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(NOT_A_WEB_ADDRESS.to_string());
             }
@@ -516,7 +529,7 @@ impl Fetcher {
             };
             let resp = self.transport.get(&current, &pin)?;
             if (300..400).contains(&resp.status) {
-                if hop == MAX_REDIRECTS {
+                if hop == max_redirects {
                     break;
                 }
                 let location = resp
@@ -1757,6 +1770,7 @@ mod tests {
         const { assert!(REMOTE_MANIFEST_MAX_BYTES <= 8 * 1024 * 1024) };
         const { assert!(REMOTE_MANIFEST_TIMEOUT_SECS <= FETCH_TIMEOUT_SECS) };
         assert!(FetchPurpose::RemoteManifest.deadline_secs() < DOWNLOAD_DEADLINE_SECS);
+        assert!(FetchPurpose::RemoteManifest.max_redirects() < MAX_REDIRECTS);
         assert_eq!(
             (f.host_check)("localhost"),
             HostCheck::Blocked,

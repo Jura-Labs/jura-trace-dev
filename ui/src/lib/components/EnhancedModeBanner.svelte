@@ -80,8 +80,9 @@
       </p>
       <p class="text-xs muted-help leading-relaxed mt-1 max-w-prose">
         Jura Trace runs fully offline by default. Enhanced mode adds optional online
-        features such as historical weather lookup for GPS-tagged images. It does not
-        change how Content Credentials are verified, which is identical in both modes.
+        features such as historical weather lookup for GPS-tagged images, and reads
+        Content Credentials that a file keeps online. Credentials carried in the file
+        are checked the same way in both modes.
       </p>
 
       <div class="flex flex-wrap items-center gap-2 mt-3">

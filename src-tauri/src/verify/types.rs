@@ -120,6 +120,13 @@ pub struct InputQualityAssessment {
     /// showing it in v1.3.0. The file's real quality is
     /// `imageMetadata.jpegQuantTables.estimatedQuality`. None for non-JPEG.
     pub jpeg_quality_estimate: Option<u8>,
+    /// The JPEG's quality from its own luminance quantisation table: the
+    /// libjpeg quality whose table is closest (v1.3.0 A6). Read whether or
+    /// not the file has EXIF, so shared copies have it too. Display only;
+    /// nothing scores it. `None` for non-JPEG, or when the file has no
+    /// table, and on results from before v1.3.0.
+    #[serde(default)]
+    pub jpeg_table_quality: Option<u8>,
     /// Resolution category: "high" (>2MP), "medium" (0.5–2MP), "low" (<0.5MP), "thumbnail" (<128px).
     pub resolution_category: String,
     /// Image dimensions (width, height). None for non-image.

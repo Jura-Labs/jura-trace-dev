@@ -3725,3 +3725,39 @@ mod remote_credentials_tests {
         }
     }
 }
+
+/// v1.3.0 A6 end to end: a shared copy (JPEG, no EXIF) has its real
+/// quality read from its table, though it has no image metadata block.
+#[cfg(test)]
+mod jpeg_quality_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    #[test]
+    fn a_jpeg_with_no_exif_reports_its_table_quality() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image::RgbImage::from_fn(320, 240, |x, y| {
+            image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x * y) % 239) as u8])
+        });
+        for q in [70u8, 75] {
+            let path = dir.path().join(format!("copy{q}.jpg"));
+            let mut out = std::fs::File::create(&path).unwrap();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, q)
+                .encode_image(&img)
+                .unwrap();
+            drop(out);
+            let r = verify_content_inner(
+                &path.to_string_lossy(),
+                "file",
+                Some("quick"),
+                &state(dir.path()),
+            )
+            .expect("verify");
+            let iq = r.input_quality.as_ref().expect("input quality");
+            assert_eq!(iq.jpeg_table_quality, Some(q));
+            assert!(r.platform_fingerprint_result.is_none());
+            let json = serde_json::to_value(&r).unwrap();
+            assert_eq!(json["inputQuality"]["jpegTableQuality"], u64::from(q));
+        }
+    }
+}

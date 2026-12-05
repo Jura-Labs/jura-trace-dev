@@ -163,7 +163,8 @@ The signer is trusted by a certificate on neither the C2PA nor the interim trust
 does not count as evidence here.";
 
 const OWN_INSTALL_LINE: &str = "This file carries Content Credentials that pass validation. \
-They were signed on this computer by Jura Trace.";
+They were signed by the Jura Trace install that checked this file, with its own certificate, \
+which is not on a trust list.";
 
 const AI_LINE: &str = "The signer says AI was used to make all or part of this content.";
 
@@ -471,7 +472,10 @@ mod tests {
             ..inputs()
         })
         .summary;
-        assert!(s.contains("signed on this computer by Jura Trace"), "{s}");
+        assert!(
+            s.contains("signed by the Jura Trace install that checked"),
+            "{s}"
+        );
 
         let untrusted = chain(manifest(true, Some(TrustSource::None), false), vec![]);
         let s = summarise(&CredentialInputs {

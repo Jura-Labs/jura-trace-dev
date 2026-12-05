@@ -536,7 +536,8 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The setting in Settings, Network Access that controls the connections Jura
           Trace makes on its own. Enhanced, the default, allows the automatic update
-          check and the weather lookup. Standard turns both off. In either mode,
+          check, the weather lookup and fetching Content Credentials that a file keeps
+          online. Standard turns these off. In either mode,
           checking for updates by hand and verifying a web address still connect out,
           and in Standard mode signing adds a trusted timestamp only if you choose it.
           Analysis itself always runs on your computer.

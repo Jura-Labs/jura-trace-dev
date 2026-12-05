@@ -801,7 +801,8 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         'Network mode at time of verification',
         (m.verificationMode === 'enhanced' ? 'Enhanced. ' : 'Standard (offline). ') +
           'This setting controls optional online features such as historical ' +
-          'weather lookup. It does not change how content credentials are verified.'
+          'weather lookup and fetching credentials a file keeps online. It does not ' +
+          'change how credentials carried in the file are checked.'
       );
     }
     // C2PA UX Rec v1.4 Table 5 consumer-friendly labels.
@@ -1054,6 +1055,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       }
     }
 
+  } else if (result.credentials?.remoteUrl) {
+    // C3: credentials kept online. The backend's sentence says whether they
+    // were fetched and what they showed; they are never scored.
+    paragraph(result.credentials.summary);
   } else if (result.c2paReadError) {
     // B5: the credentials could not be read, so this report cannot say
     // whether the file has any.
