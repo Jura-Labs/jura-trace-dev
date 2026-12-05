@@ -260,14 +260,17 @@ pub struct VerificationResult {
     ///
     /// For a PDF (B5): a damaged file, or more than one manifest store.
     /// For any other file (v1.3.0 A2): a manifest store that is there but
-    /// damaged (then `c2paValid` is `false`), a manifest stored online that
-    /// Jura Trace does not fetch (then `c2paRemoteManifestUrl` is set and
-    /// `c2paValid` stays `null`), or a check that could not run.
+    /// damaged (then `c2paValid` is `false`), a manifest stored online
+    /// (then `c2paRemoteManifestUrl` is set and `c2paValid` stays `null`),
+    /// or a check that could not run. For a manifest stored online it says
+    /// what happened (v1.3.0 C3): not fetched because Enhanced mode is off,
+    /// fetched and read, or not fetched or not readable in Enhanced mode.
+    /// A fetched manifest is reported, not scored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_read_error: Option<String>,
     /// The address of a manifest the file points to online (an XMP
     /// `dcterms:provenance` URL) when it carries none itself (v1.3.0 A2).
-    /// Jura Trace does not fetch it. `null` otherwise.
+    /// Fetched in Enhanced mode only (v1.3.0 C3). `null` otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_remote_manifest_url: Option<String>,
     /// Stable string identifiers for every detector that produced a result

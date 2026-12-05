@@ -4531,6 +4531,7 @@ pub fn run() {
                 db: database,
                 sidecar: sidecar_client,
                 db_path: db_path.to_string_lossy().into_owned(),
+                network_mode_dir: Some(data_dir.clone()),
                 licence_tier,
                 sidecar_process: sidecar_child,
                 classifier_model_hash: classifier_hash,

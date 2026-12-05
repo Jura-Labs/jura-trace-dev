@@ -90,6 +90,14 @@ pub struct AppState {
     /// The current database file path (may differ from app_data_dir default
     /// if the user has configured a custom location).
     pub db_path: String,
+    /// The directory holding `network_mode.json`, the app data directory.
+    /// The verify pipeline reads Enhanced or Standard mode from it to decide
+    /// whether to fetch Content Credentials a file points to online
+    /// (v1.3.0 C3). `None` means the mode is unknown, and then nothing is
+    /// fetched: it is not derived from `db_path`, because a missing
+    /// `network_mode.json` reads as Enhanced and a database kept elsewhere
+    /// would then fetch against the user's choice.
+    pub network_mode_dir: Option<std::path::PathBuf>,
     /// Active licence tier for this installation (pilot phase: manually settable).
     pub licence_tier: LicenceTier,
     /// The spawned PyInstaller sidecar, owned through the shared supervisor

@@ -2285,8 +2285,9 @@ fn open_reader_checked(path: &Path) -> Result<Option<c2pa::Reader>, CredentialRe
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CredentialReadError {
     /// The file points to a manifest stored online (an XMP
-    /// `dcterms:provenance` URL) and carries none itself. Jura Trace does
-    /// not fetch it. Holds the URL.
+    /// `dcterms:provenance` URL) and carries none itself. Holds the URL.
+    /// The verify pipeline fetches it in Enhanced mode only (v1.3.0 C3);
+    /// see [`read_remote_manifest_chain`].
     Remote(String),
     /// The file carries a manifest store that could not be read: damaged,
     /// cut short or not well formed. Counts as credentials that are not
@@ -2301,10 +2302,7 @@ impl CredentialReadError {
     /// What the result says, in plain English.
     pub fn user_message(&self) -> &'static str {
         match self {
-            Self::Remote(_) => {
-                "This file points to Content Credentials stored online. Jura Trace does not \
-                 fetch them, so this result cannot say whether they are valid."
-            }
+            Self::Remote(_) => REMOTE_NOT_FETCHED,
             Self::Damaged(_) => {
                 "This file carries Content Credentials that could not be read. They may have \
                  been damaged or altered, so they are treated as not valid."
@@ -2335,6 +2333,57 @@ impl CredentialReadError {
             Self::Remote(s) | Self::Damaged(s) | Self::Failed(s) => s,
         }
     }
+}
+
+/// A file points to Content Credentials stored online and Enhanced mode is
+/// off, so they were not fetched (v1.3.0 C3, Paul's decision F3).
+pub const REMOTE_NOT_FETCHED: &str = "This file points to Content Credentials stored online. \
+Jura Trace fetches them only in Enhanced mode, which is off, so this result cannot say whether \
+they are valid. To read them, turn on Enhanced mode in Settings and check the file again.";
+
+/// Enhanced mode is on and the online Content Credentials could not be
+/// fetched: the address did not answer, refused, was private or local, or
+/// sent something too large.
+pub const REMOTE_UNAVAILABLE: &str = "This file points to Content Credentials stored online, \
+and Jura Trace could not fetch them, so this result cannot say whether they are valid. The \
+address may be down or may have refused the request.";
+
+/// The online Content Credentials were fetched and read. Until Paul
+/// decides otherwise they are reported, not scored (v1.3.0 C3).
+pub const REMOTE_READ: &str = "This file's Content Credentials are stored online. Jura Trace \
+fetched them because Enhanced mode is on. In this version they are shown but do not count \
+towards the score.";
+
+/// The online Content Credentials were fetched and could not be read.
+pub const REMOTE_DAMAGED: &str = "This file points to Content Credentials stored online. \
+Jura Trace fetched them but could not read them. They may have been damaged or altered.";
+
+/// Read Content Credentials fetched from the address a file points to
+/// (v1.3.0 C3), validated against the file's own bytes and the same trust
+/// lists as an embedded manifest. `format` is the file's MIME type.
+///
+/// `Ok(None)` when the fetched data holds no manifest for this file. A
+/// manifest that does not parse, or does not belong to the file, comes
+/// back as [`CredentialReadError::Damaged`] or as a manifest that is not
+/// valid, as c2pa-rs reports it.
+pub fn read_remote_manifest_chain(
+    path: &Path,
+    format: &str,
+    manifest_bytes: &[u8],
+) -> Result<Option<ManifestChain>, CredentialReadError> {
+    let context = trust_context().map_err(CredentialReadError::Failed)?;
+    let file = std::fs::File::open(path).map_err(|e| CredentialReadError::Failed(e.to_string()))?;
+    let reader = match c2pa::Reader::from_context(context).with_manifest_data_and_stream(
+        manifest_bytes,
+        format,
+        std::io::BufReader::new(file),
+    ) {
+        Ok(r) => r,
+        Err(c2pa::Error::JumbfNotFound) => return Ok(None),
+        Err(e) => return Err(CredentialReadError::Damaged(e.to_string())),
+    };
+    manifest_chain_from_reader(&reader, path, &path_ext(path), true)
+        .map_err(CredentialReadError::Damaged)
 }
 
 /// Map a c2pa-rs error from reading a file other than a PDF, by error type.
@@ -7040,6 +7089,43 @@ pub(crate) mod read_error_fixtures {
         std::fs::write(path, out).expect("write jpeg");
     }
 
+    /// Sign a JPEG with a local certificate made in `data_dir`, with its
+    /// manifest stored "online" at `url` rather than in the file (v1.3.0
+    /// C3). Returns the file's path and the manifest bytes a server at
+    /// `url` would send. Nothing is fetched: tests hand the bytes over.
+    pub(crate) fn write_remote_signed_jpeg(
+        data_dir: &Path,
+        out_dir: &Path,
+        url: &str,
+    ) -> (std::path::PathBuf, Vec<u8>) {
+        let (cert, key) = ensure_certificate(data_dir).expect("cert");
+        let src = out_dir.join("remote_src.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 99]))
+            .save(&src)
+            .expect("save");
+        let out = out_dir.join("remote_signed.jpg");
+        let definition = serde_json::json!({
+            "claim_generator_info": [{ "name": "Remote test", "version": "1.0" }],
+            "title": "remote_signed.jpg",
+            "assertions": [{
+                "label": "c2pa.actions",
+                "data": { "actions": [{
+                    "action": "c2pa.created",
+                    "digitalSourceType": format!("{IPTC_DST}digitalCapture")
+                }] }
+            }]
+        });
+        let signer = c2pa::create_signer::from_keys(&cert, &key, c2pa::SigningAlg::Es256, None)
+            .expect("signer");
+        let mut builder = c2pa::Builder::from_context(trust_context().expect("context"))
+            .with_definition(definition.to_string())
+            .expect("definition");
+        builder.set_remote_url(url);
+        builder.set_no_embed(true);
+        let manifest = builder.sign_file(&*signer, &src, &out).expect("sign");
+        (out, manifest)
+    }
+
     /// Sign a JPEG with a local certificate, then break the manifest store's
     /// structure: the first JUMBF description box (`jumd`) is renamed, so
     /// c2pa-rs finds the store but cannot parse it. Returns its path.
@@ -7265,6 +7351,52 @@ mod read_error_tests {
         assert_eq!(err, CredentialReadError::Remote(url.to_string()));
         assert_eq!(err.remote_manifest_url(), Some(url));
         assert!(!err.is_damaged(), "an online manifest is not a broken one");
+    }
+
+    /// v1.3.0 C3: a file signed with its manifest online reads as a remote
+    /// reference on its own, and as a valid manifest once the bytes the
+    /// address would send are handed over. Nothing is fetched here.
+    #[test]
+    fn remote_manifest_bytes_read_against_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = "https://manifests.example/abc.c2pa";
+        let (path, bytes) = write_remote_signed_jpeg(dir.path(), dir.path(), url);
+        let err = read_manifest_chain_checked(&path, false).unwrap_err();
+        assert_eq!(err.remote_manifest_url(), Some(url));
+
+        let chain = read_remote_manifest_chain(&path, "image/jpeg", &bytes)
+            .expect("read")
+            .expect("a manifest");
+        assert!(
+            chain.active.is_valid,
+            "{:?}",
+            chain.active.validation_checks
+        );
+        assert_eq!(chain.active.unsigned_bytes, None, "nothing is excluded");
+        assert_eq!(chain.active.trust_source, Some(TrustSource::None));
+    }
+
+    /// The bytes must belong to the file: a manifest for another file, or
+    /// for this file changed after signing, does not pass.
+    #[test]
+    fn remote_manifest_for_other_bytes_does_not_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, bytes) =
+            write_remote_signed_jpeg(dir.path(), dir.path(), "https://manifests.example/a.c2pa");
+        let mut changed = std::fs::read(&path).unwrap();
+        let n = changed.len();
+        changed[n - 10] ^= 0x55;
+        std::fs::write(&path, changed).unwrap();
+        match read_remote_manifest_chain(&path, "image/jpeg", &bytes) {
+            Ok(Some(chain)) => assert!(!chain.active.is_valid),
+            Ok(None) => panic!("the manifest should still be found"),
+            Err(e) => assert!(e.is_damaged(), "{e:?}"),
+        }
+        let garbage = read_remote_manifest_chain(&path, "image/jpeg", b"not a manifest");
+        assert!(
+            matches!(&garbage, Err(e) if e.is_damaged()) || matches!(garbage, Ok(None)),
+            "{garbage:?}"
+        );
     }
 
     #[test]

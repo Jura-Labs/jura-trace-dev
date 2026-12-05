@@ -176,7 +176,8 @@
       the loopback interface and never leaves the device. There is no telemetry, no usage
       analytics, and no crash reporting. The external connections Jura Trace can make are
       listed below. Standard network mode (Settings) turns off the automatic update check,
-      the weather lookup and the scheduled checks of Watched Locations, and asks before
+      the weather lookup, the scheduled checks of Watched Locations and fetching Content
+      Credentials kept online, and asks before
       signing timestamps are requested. Checking for updates by hand, verifying a URL and
       Check now in Watched Locations make their connections in either mode. Enhanced mode
       is the default.
@@ -207,6 +208,16 @@
         is downloaded hourly, daily or weekly, as you choose, up to 50 MB, and read on this
         computer. Check now downloads one address in either mode. Nothing is sent anywhere
         else.
+      </li>
+      <li>
+        <strong class="font-semibold text-text-light dark:text-text-dark">Content Credentials kept online:</strong>
+        in Enhanced mode only, when a file you check carries no Content Credentials itself
+        but points to an address where they are kept, Jura Trace downloads them from that
+        address, up to 8 MB, from public addresses only, and checks them on this computer.
+        The request carries no file content. Whoever runs that address can see that someone
+        opened the file. In Standard mode nothing is fetched and the result says the
+        credentials could not be read. In this version credentials fetched this way are
+        shown but do not count towards the score.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Signing timestamps:</strong>

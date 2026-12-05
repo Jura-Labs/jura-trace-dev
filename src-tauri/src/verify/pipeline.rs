@@ -879,7 +879,8 @@ pub fn verify_content_inner_with(
     // A read error is kept, not swallowed: without it a file whose
     // credentials cannot be read would show as one with none. PDFs since B5,
     // every other file since v1.3.0 A2.
-    let (c2pa_chain, c2pa_read_error, c2pa_remote_manifest_url, c2pa_store_damaged) = if is_pdf {
+    let (c2pa_chain, mut c2pa_read_error, c2pa_remote_manifest_url, c2pa_store_damaged) = if is_pdf
+    {
         match c2pa::read_pdf_manifest_chain(&path) {
             Ok(chain) => (chain, None, None, false),
             Err(e) => {
@@ -993,7 +994,7 @@ pub fn verify_content_inner_with(
     //
     // The AppState mutex is re-acquired exactly once at the end for the DB
     // write (insert_verification + log_action).
-    let (sidecar, classifier_hash_snap, univfd_hash_snap, db_path_snap) = {
+    let (sidecar, classifier_hash_snap, univfd_hash_snap, db_path_snap, network_mode_dir) = {
         let app = state.lock().map_err(|e| {
             log::error!("AppState mutex poisoned in verify pipeline: {e}");
             AppError::Internal("Failed to acquire application state".to_string())
@@ -1003,6 +1004,7 @@ pub fn verify_content_inner_with(
             app.classifier_model_hash.clone(),
             app.univfd_probe_model_hash.clone(),
             app.db_path.clone(),
+            app.network_mode_dir.clone(),
         )
         // `app` (MutexGuard) is dropped here — lock released.
     };
@@ -1028,6 +1030,45 @@ pub fn verify_content_inner_with(
         ch.active.signed_by_this_install = signed_by_this_install;
         ch
     });
+
+    // ── Content Credentials stored online (v1.3.0 C3, decision F3) ──────
+    // Fetched only in Enhanced mode, through the URL check's protections
+    // (public addresses only, each hop pinned, a small cap, short time
+    // limits). No soft-binding (TrustMark) lookup: that is v1.4.0.
+    //
+    // What was fetched is reported, not scored: `c2pa_manifest`,
+    // `c2pa_valid` and `c2pa_signer_trusted` describe only credentials the
+    // file carries, as before, so no score or band moves. Counting a
+    // fetched credential is Paul's call (open question, 5 Dec 2026).
+    let enhanced = network_mode_dir
+        .as_deref()
+        .is_some_and(crate::network_mode::is_enhanced);
+    let remote_credentials = c2pa_remote_manifest_url.as_deref().map(|url| {
+        let mut remote = resolve_remote_credentials(
+            &path,
+            &info.mime_type,
+            url,
+            enhanced,
+            fetch_remote_manifest,
+        );
+        if let RemoteCredentials::Read(chain) = &mut remote {
+            chain.active.signed_by_this_install = chain
+                .active
+                .signer_chain_pem
+                .as_deref()
+                .zip(own_certs_dir.as_deref())
+                .is_some_and(|(pem, dir)| c2pa::signed_by_own_ca(pem, dir));
+        }
+        c2pa_read_error = Some(remote.user_message().to_string());
+        remote
+    });
+    if let Some(RemoteCredentials::Read(chain)) = &remote_credentials {
+        log::info!(
+            "Online Content Credentials read: valid={}, trust source {:?}",
+            chain.active.is_valid,
+            chain.active.trust_source
+        );
+    }
 
     // 'archival' was retired 2026-04-22 because it shared the Deep code path
     // end-to-end with no detector or threshold differences.  The value is
@@ -1969,6 +2010,124 @@ pub(crate) fn apply_heatmaps_to_result(
     Some(session_id)
 }
 
+/// What became of Content Credentials a file points to online (v1.3.0 C3).
+#[derive(Debug, Clone)]
+pub(crate) enum RemoteCredentials {
+    /// Enhanced mode is off, or the mode could not be read: not fetched.
+    NotFetched,
+    /// Enhanced mode is on and the fetch failed or was refused.
+    Unavailable,
+    /// Fetched, and the bytes are not Content Credentials for this file.
+    Damaged,
+    /// Fetched and read, valid or not. Reported, not scored.
+    Read(Box<c2pa::ManifestChain>),
+}
+
+impl RemoteCredentials {
+    /// The plain-English line for `c2paReadError`.
+    pub(crate) fn user_message(&self) -> &'static str {
+        match self {
+            Self::NotFetched => c2pa::REMOTE_NOT_FETCHED,
+            Self::Unavailable => c2pa::REMOTE_UNAVAILABLE,
+            Self::Damaged => c2pa::REMOTE_DAMAGED,
+            Self::Read(_) => c2pa::REMOTE_READ,
+        }
+    }
+}
+
+/// Fetch and read the Content Credentials at `url` for the file at `path`,
+/// in Enhanced mode only. `fetch` returns the bytes at an address; it is
+/// never called when `enhanced` is false.
+pub(crate) fn resolve_remote_credentials(
+    path: &std::path::Path,
+    mime: &str,
+    url: &str,
+    enhanced: bool,
+    fetch: impl FnOnce(&str) -> Result<Vec<u8>, String>,
+) -> RemoteCredentials {
+    if !enhanced {
+        return RemoteCredentials::NotFetched;
+    }
+    let bytes = match fetch(url) {
+        Ok(b) => b,
+        Err(e) => {
+            log::warn!("Online Content Credentials could not be fetched: {e}");
+            return RemoteCredentials::Unavailable;
+        }
+    };
+    match c2pa::read_remote_manifest_chain(path, mime, &bytes) {
+        Ok(Some(chain)) => RemoteCredentials::Read(Box::new(chain)),
+        Ok(None) => {
+            log::warn!("Online Content Credentials held no manifest for this file");
+            RemoteCredentials::Damaged
+        }
+        Err(e) => {
+            log::warn!("Online Content Credentials could not be read: {e:?}");
+            if e.is_damaged() {
+                RemoteCredentials::Damaged
+            } else {
+                RemoteCredentials::Unavailable
+            }
+        }
+    }
+}
+
+/// The bytes at a remote manifest address, through
+/// [`crate::monitor_scheduler::Fetcher::remote_manifest`]. In tests it
+/// never touches the network: a test sets [`tests_remote::set`] or the
+/// fetch fails.
+fn fetch_remote_manifest(url: &str) -> Result<Vec<u8>, String> {
+    #[cfg(test)]
+    {
+        tests_remote::fetch(url)
+    }
+    #[cfg(not(test))]
+    {
+        fetch_remote_manifest_with(&crate::monitor_scheduler::Fetcher::remote_manifest(), url)
+    }
+}
+
+/// The body of [`fetch_remote_manifest`] over a given fetcher.
+pub(crate) fn fetch_remote_manifest_with(
+    fetcher: &crate::monitor_scheduler::Fetcher,
+    url: &str,
+) -> Result<Vec<u8>, String> {
+    let fetched = fetcher.fetch(url)?;
+    std::fs::read(&fetched.path).map_err(|e| format!("could not read the download: {e}"))
+}
+
+/// The remote manifest seam for tests: one answer per thread.
+#[cfg(test)]
+pub(crate) mod tests_remote {
+    use std::cell::RefCell;
+
+    type Answer = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
+
+    thread_local! {
+        static ANSWER: RefCell<Option<Answer>> = const { RefCell::new(None) };
+        static CALLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Answer every remote manifest fetch on this thread with `f`.
+    pub(crate) fn set(f: impl Fn(&str) -> Result<Vec<u8>, String> + 'static) {
+        ANSWER.with(|a| *a.borrow_mut() = Some(Box::new(f)));
+        CALLS.with(|c| c.borrow_mut().clear());
+    }
+
+    /// The addresses fetched on this thread since the last [`set`].
+    pub(crate) fn calls() -> Vec<String> {
+        CALLS.with(|c| c.borrow().clone())
+    }
+
+    pub(super) fn fetch(url: &str) -> Result<Vec<u8>, String> {
+        CALLS.with(|c| c.borrow_mut().push(url.to_string()));
+        ANSWER.with(|a| match a.borrow().as_ref() {
+            Some(f) => f(url),
+            None => Err("no network in tests".to_string()),
+        })
+    }
+}
+
 /// Verify a URL — shared inner body used by both the Tauri command and the API.
 #[allow(dead_code)] // used by API module
 pub fn verify_url_inner(
@@ -2614,6 +2773,7 @@ mod pdf_pipeline_tests {
             db: crate::db::Database::open(&db_path).expect("open db"),
             sidecar: sidecar::SidecarClient::new("http://127.0.0.1:19998", ""),
             db_path: db_path.to_string_lossy().to_string(),
+            network_mode_dir: None,
             licence_tier: crate::LicenceTier::Community,
             sidecar_process: None,
             classifier_model_hash: None,
@@ -3358,5 +3518,173 @@ mod own_install_pipeline_tests {
         let r = verify(&foreign, install.path());
         assert_eq!(r.c2pa_valid, Some(true));
         assert!(!r.c2pa_manifest.as_ref().unwrap().signed_by_this_install);
+    }
+}
+
+/// v1.3.0 C3: Content Credentials stored online are fetched in Enhanced
+/// mode only, through the URL check's protections, and reported without
+/// moving the score. Nothing here touches the network.
+#[cfg(test)]
+mod remote_credentials_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::c2pa::read_error_fixtures::write_remote_signed_jpeg;
+    use crate::monitor_scheduler::{FetchPurpose, Fetcher, RawResponse, Transport};
+    use crate::net_guard::HostCheck;
+    use std::net::SocketAddr;
+
+    const URL: &str = "https://manifests.example/abc.c2pa";
+
+    struct Fake {
+        calls: Mutex<Vec<(String, Vec<SocketAddr>)>>,
+        answer: Box<dyn Fn(&url::Url) -> RawResponse + Send + Sync>,
+    }
+
+    impl Transport for Fake {
+        fn get(&self, url: &url::Url, pin: &[SocketAddr]) -> Result<RawResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push((url.to_string(), pin.to_vec()));
+            Ok((self.answer)(url))
+        }
+    }
+
+    fn hosts(host: &str) -> HostCheck {
+        match host {
+            "manifests.example" => HostCheck::Public(vec!["93.184.216.34:0".parse().unwrap()]),
+            "intranet.example" => HostCheck::Blocked,
+            _ => HostCheck::Unresolved,
+        }
+    }
+
+    fn response(status: u16, location: Option<&str>, body: Vec<u8>) -> RawResponse {
+        RawResponse {
+            status,
+            content_type: Some("application/c2pa".to_string()),
+            content_length: None,
+            location: location.map(str::to_string),
+            body: Box::new(std::io::Cursor::new(body)),
+        }
+    }
+
+    fn fetcher(
+        max_bytes: u64,
+        answer: impl Fn(&url::Url) -> RawResponse + Send + Sync + 'static,
+    ) -> (Fetcher, Arc<Fake>) {
+        let t = Arc::new(Fake {
+            calls: Mutex::new(Vec::new()),
+            answer: Box::new(answer),
+        });
+        let f = Fetcher::with_transport(t.clone(), hosts, max_bytes, FetchPurpose::RemoteManifest);
+        (f, t)
+    }
+
+    #[test]
+    fn fetch_is_pinned_capped_and_refuses_private_addresses() {
+        let (f, t) = fetcher(1024, |_| response(200, None, b"manifest".to_vec()));
+        assert_eq!(fetch_remote_manifest_with(&f, URL).unwrap(), b"manifest");
+        let calls = t.calls.lock().unwrap().clone();
+        assert_eq!(calls[0].1, vec!["93.184.216.34:0".parse().unwrap()]);
+
+        let (f, t) = fetcher(1024, |_| {
+            response(302, Some("https://intranet.example/m.c2pa"), Vec::new())
+        });
+        assert!(fetch_remote_manifest_with(&f, URL).is_err());
+        assert_eq!(
+            t.calls.lock().unwrap().len(),
+            1,
+            "no request to the private host"
+        );
+
+        let (f, _) = fetcher(1024, |_| response(200, None, vec![0u8; 2048]));
+        assert!(fetch_remote_manifest_with(&f, URL).is_err(), "over the cap");
+    }
+
+    #[test]
+    fn nothing_is_fetched_unless_enhanced() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, _) = write_remote_signed_jpeg(dir.path(), dir.path(), URL);
+        let got = resolve_remote_credentials(&path, "image/jpeg", URL, false, |_| {
+            panic!("fetched in Standard mode")
+        });
+        assert!(matches!(got, RemoteCredentials::NotFetched));
+    }
+
+    #[test]
+    fn enhanced_mode_reads_what_it_fetches() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, bytes) = write_remote_signed_jpeg(dir.path(), dir.path(), URL);
+        let got = resolve_remote_credentials(&path, "image/jpeg", URL, true, |u| {
+            assert_eq!(u, URL);
+            Ok(bytes.clone())
+        });
+        match got {
+            RemoteCredentials::Read(chain) => assert!(chain.active.is_valid),
+            other => panic!("{other:?}"),
+        }
+        let got =
+            resolve_remote_credentials(&path, "image/jpeg", URL, true, |_| Err("refused".into()));
+        assert!(matches!(got, RemoteCredentials::Unavailable));
+        let got = resolve_remote_credentials(&path, "image/jpeg", URL, true, |_| {
+            Ok(b"<html>not a manifest</html>".to_vec())
+        });
+        assert!(matches!(got, RemoteCredentials::Damaged), "{got:?}");
+    }
+
+    fn verify_with_mode(
+        path: &std::path::Path,
+        dir: &std::path::Path,
+        mode: Option<crate::network_mode::NetworkMode>,
+    ) -> VerificationResult {
+        let st = state(dir);
+        if let Some(mode) = mode {
+            let mode_dir = dir.join("mode");
+            std::fs::create_dir_all(&mode_dir).unwrap();
+            crate::network_mode::set_network_mode(&mode_dir, mode).unwrap();
+            st.lock().unwrap().network_mode_dir = Some(mode_dir);
+        }
+        verify_content_inner(&path.to_string_lossy(), "file", Some("standard"), &st)
+            .expect("verify")
+    }
+
+    /// The warning when Enhanced mode is off, and the same score, band and
+    /// credential fields whether or not the credentials were fetched.
+    #[test]
+    fn pipeline_fetches_in_enhanced_only_and_the_score_does_not_move() {
+        use crate::network_mode::NetworkMode;
+        let dir = tempfile::tempdir().unwrap();
+        let (path, bytes) = write_remote_signed_jpeg(dir.path(), dir.path(), URL);
+
+        tests_remote::set(|_| panic!("fetched outside Enhanced mode"));
+        let standard = verify_with_mode(&path, dir.path(), Some(NetworkMode::Standard));
+        let unknown = verify_with_mode(&path, dir.path(), None);
+        assert!(tests_remote::calls().is_empty());
+        for r in [&standard, &unknown] {
+            assert_eq!(r.c2pa_read_error.as_deref(), Some(c2pa::REMOTE_NOT_FETCHED));
+            assert_eq!(r.c2pa_remote_manifest_url.as_deref(), Some(URL));
+        }
+
+        tests_remote::set(move |_| Ok(bytes.clone()));
+        let enhanced = verify_with_mode(&path, dir.path(), Some(NetworkMode::Enhanced));
+        assert_eq!(tests_remote::calls(), vec![URL.to_string()]);
+        assert_eq!(enhanced.c2pa_read_error.as_deref(), Some(c2pa::REMOTE_READ));
+
+        tests_remote::set(|_| Err("down".into()));
+        let down = verify_with_mode(&path, dir.path(), Some(NetworkMode::Enhanced));
+        assert_eq!(
+            down.c2pa_read_error.as_deref(),
+            Some(c2pa::REMOTE_UNAVAILABLE)
+        );
+
+        for r in [&enhanced, &down] {
+            assert_eq!(r.overall_trust, standard.overall_trust);
+            assert_eq!(
+                serde_json::to_value(&r.verdict).unwrap(),
+                serde_json::to_value(&standard.verdict).unwrap()
+            );
+            assert_eq!(r.c2pa_valid, None, "the file carries no credentials itself");
+            assert!(r.c2pa_manifest.is_none());
+        }
     }
 }

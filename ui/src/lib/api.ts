@@ -1404,14 +1404,15 @@ export async function clearConformantCert(): Promise<void> {
  *
  * - `standard`: fully local, no outbound network connections.
  * - `enhanced` (the shipped default since 2026-04-25): enables optional online
- *   features, currently the historical weather lookup and the Watched
- *   Locations scheduler.
+ *   features: the historical weather lookup, the Watched Locations
+ *   scheduler and, from v1.3.0 (C3), fetching Content Credentials a file
+ *   keeps online (Trace fetches them itself through its public-address
+ *   checks; the c2pa crate is still built without `fetch_remote_manifests`).
  *
- * The mode does NOT change C2PA verification, which is byte-identical either
- * way: `c2pa.rs` reduces the flag to a recorded label, c2pa-rs never fetches
- * OCSP or CRL (it checks a stapled OCSP response offline in both modes), and
- * the crate is built with
- * `features = ["file_io"]` so remote manifest fetching is not compiled in.
+ * The mode does NOT change how credentials carried in the file are checked,
+ * which is byte-identical either way: `c2pa.rs` reduces the flag to a
+ * recorded label, and c2pa-rs never fetches OCSP or CRL (it checks a
+ * stapled OCSP response offline in both modes).
  * This comment previously claimed OCSP/CRL revocation checks and remote
  * Content Credentials retrieval; neither has ever happened. See BL-CLAIM-003.
  *

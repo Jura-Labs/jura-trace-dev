@@ -755,7 +755,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // stapled OCSP response offline, with fetching off; see revocationLine),
     // and the crate is compiled with
     // features = ["file_io"] so remote manifest fetching is not built in
-    // either. C2PA verification is byte-identical in both modes.
+    // either. C2PA verification is byte-identical in both modes. (From
+    // v1.3.0, C3, Trace itself fetches credentials a file keeps online in
+    // Enhanced mode; they are reported separately, never in
+    // `c2paManifest`, so this section is unchanged.)
     //
     // That mattered more here than anywhere else in the product. A PDF is
     // saved, emailed, attached to case notes and handed to third parties, so
