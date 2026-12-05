@@ -89,6 +89,9 @@ pub use verify::pipeline::{verify_content_inner, verify_url_inner};
 // Re-export shared result types so existing call sites in api/, monitor_scheduler.rs,
 // and tests/api_integration.rs continue to resolve from the crate root.
 pub use state::{AppState, LicenceTier, SidecarStartupSnapshot, SidecarStartupStatus};
+pub use verify::credentials::{
+    CredentialsState, CredentialsSummary, IngredientSummary, SignerStatus,
+};
 pub use verify::types::{
     InputQualityAssessment, MethodologyRecord, ModelHashes, Provenance, ThumbnailCheck,
     VerificationResult,

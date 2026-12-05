@@ -919,6 +919,11 @@ async fn test_verify_file_streaming_returns_200() {
         body["data"]["overallTrust"].is_number(),
         "overallTrust must be present — streaming fix must not break pipeline routing"
     );
+    // v1.3.0 C1: every new result carries the credentials block.
+    let block = &body["data"]["credentials"];
+    assert_eq!(block["state"], "none", "{block}");
+    assert!(block["summary"].is_string(), "{block}");
+    assert!(block["signer"].is_null(), "{block}");
 }
 
 /// Test 17: A non-image file (PDF stub) verified in standard mode must NOT

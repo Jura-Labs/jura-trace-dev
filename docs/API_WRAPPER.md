@@ -494,11 +494,35 @@ are omitted when absent.
 | `detectorsRun` | string[] | The detectors that produced a result for this file |
 | `c2paValid` | boolean or null | `null` when the file carries no Content Credentials |
 | `c2paManifest`, `c2paChain` | object or null | The active manifest, and the full chain including ingredients |
-| `c2paReadError` | string, absent when unset | **(v1.3.0)** PDFs only: why the Content Credentials could not be read (a damaged file, or more than one set of Content Credentials), in plain English. Absent when they were read or the PDF has none |
+| `c2paReadError` | string, absent when unset | **(v1.3.0)** Why the Content Credentials could not be read, in plain English: for a PDF, a damaged file or more than one set of Content Credentials; for other files, a damaged manifest store, a check that could not run, or what happened to credentials kept online (see `c2paRemoteManifestUrl`). Absent when they were read or the file has none |
+| `c2paRemoteManifestUrl` | string, absent when unset | **(v1.3.0)** The address a file points to for Content Credentials kept online, when it carries none itself. They are fetched in Enhanced mode only, and reported in `credentials`, not scored |
+| `credentials` | object | **(v1.3.0)** One summary of the Content Credentials with a sentence ready to show; see below. `null` only on results stored before v1.3.0 |
 | `exifAnalysis` | object or null | EXIF findings, each with a severity |
 | `metadataFlags` | string[] | Short metadata warnings |
 | `inputSha256` | string or null | SHA-256 of the bytes analysed |
 | `provenance` | object | What produced this result; see below |
+
+### `credentials`
+
+**(v1.3.0)** A summary of the file's Content Credentials, so a caller does
+not have to rebuild it from the `c2pa*` fields, which are unchanged. It
+reports only: nothing in it feeds the score. Field names and values are
+fixed for 1.x.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `state` | string | `none`: none in the file and none online. `valid`: read, and they pass validation. `invalid`: read, or found damaged, and they do not pass. `unreadable`: Jura Trace could not check them. `remoteNotFetched`: the file points to credentials kept online and Enhanced mode is off. `remoteUnavailable`: Enhanced mode is on and they could not be fetched |
+| `signer` | string or null | `trustListed` (C2PA or interim trust list), `ownInstall` (this install's own local CA), `otherAnchor` (trusted by a certificate on neither list), `untrusted` (who signed cannot be confirmed). `null` when nothing was read |
+| `remoteUrl` | string or null | Same as `c2paRemoteManifestUrl`. With `state` `valid` or `invalid` it means the credentials were fetched online: in v1.3.0 they are shown, not scored |
+| `readError` | string or null | Same text as `c2paReadError` |
+| `ingredients` | object or null | `count` (ingredient manifests behind the active one) and `notValid` (how many of those fail validation). `null` when nothing was read |
+| `aiDeclared` | boolean | The credential or one of its ingredients says AI made or helped make the content. This is the signer's claim |
+| `probablyStripped` | boolean | An image with no credentials and no EXIF block, which is what a copy from a messaging app or platform looks like |
+| `summary` | string | One or two plain-English sentences, ready to show. Signers' claims are attributed; only a trust-listed signer is named |
+
+Only `signer` `trustListed` or `ownInstall` on credentials carried in the
+file can count as positive evidence in the score, and the AI checks and
+caps still apply.
 
 ### `c2paManifest.cawgIdentity`
 

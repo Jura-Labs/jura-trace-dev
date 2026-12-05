@@ -1062,13 +1062,6 @@ pub fn verify_content_inner_with(
         c2pa_read_error = Some(remote.user_message().to_string());
         remote
     });
-    if let Some(RemoteCredentials::Read(chain)) = &remote_credentials {
-        log::info!(
-            "Online Content Credentials read: valid={}, trust source {:?}",
-            chain.active.is_valid,
-            chain.active.trust_source
-        );
-    }
 
     // 'archival' was retired 2026-04-22 because it shared the Deep code path
     // end-to-end with no detector or threshold differences.  The value is
@@ -1865,6 +1858,22 @@ pub fn verify_content_inner_with(
         }),
     });
 
+    // The `credentials` block (v1.3.0 C1): reporting only, built after the
+    // score and verdict from what they already used, plus anything fetched
+    // online (C3), which they did not.
+    let credentials = Some(super::credentials::summarise(
+        &super::credentials::CredentialInputs {
+            content_type: info.content_type.as_str(),
+            chain: c2pa_chain.as_ref(),
+            c2pa_valid,
+            read_error: c2pa_read_error.as_deref(),
+            store_damaged: c2pa_store_damaged,
+            remote_url: c2pa_remote_manifest_url.as_deref(),
+            remote: remote_credentials.as_ref(),
+            has_exif: exif_analysis.as_ref().is_some_and(|e| e.has_exif),
+        },
+    ));
+
     Ok(VerificationResult {
         source_type: source_type.to_string(),
         content_type: info.content_type.as_str().to_string(),
@@ -1915,6 +1924,7 @@ pub fn verify_content_inner_with(
         detectors_run: detectors_run_list.iter().map(|s| s.to_string()).collect(),
         failed_detectors,
         analysis_engine_note,
+        credentials,
         score_caps,
     })
 }
@@ -2960,6 +2970,8 @@ mod credential_read_pipeline_tests {
         let json = serde_json::to_value(&r).unwrap();
         assert!(json["c2paReadError"].is_string(), "{json}");
         assert_eq!(json["c2paValid"], serde_json::json!(false));
+        assert_eq!(json["credentials"]["state"], "invalid");
+        assert!(json["credentials"]["signer"].is_null());
     }
 
     #[test]
@@ -2990,6 +3002,8 @@ mod credential_read_pipeline_tests {
         assert_eq!(r.c2pa_remote_manifest_url, None);
         let json = serde_json::to_value(&r).unwrap();
         assert!(json.get("c2paRemoteManifestUrl").is_none(), "{json}");
+        assert_eq!(json["credentials"]["state"], "none");
+        assert!(json["credentials"]["summary"].is_string());
     }
 }
 
@@ -3513,11 +3527,16 @@ mod own_install_pipeline_tests {
         assert_eq!(json["c2paManifest"]["signedByThisInstall"], true);
         assert!(json["c2paManifest"].get("signerChainPem").is_none());
 
+        assert_eq!(json["credentials"]["signer"], "ownInstall");
+        assert_eq!(json["credentials"]["state"], "valid");
+
         let elsewhere = tempfile::tempdir().unwrap();
         let foreign = signed_by(elsewhere.path(), elsewhere.path());
         let r = verify(&foreign, install.path());
         assert_eq!(r.c2pa_valid, Some(true));
         assert!(!r.c2pa_manifest.as_ref().unwrap().signed_by_this_install);
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["credentials"]["signer"], "untrusted");
     }
 }
 
@@ -3531,6 +3550,7 @@ mod remote_credentials_tests {
     use crate::c2pa::read_error_fixtures::write_remote_signed_jpeg;
     use crate::monitor_scheduler::{FetchPurpose, Fetcher, RawResponse, Transport};
     use crate::net_guard::HostCheck;
+    use crate::verify::credentials::{CredentialsState, SignerStatus};
     use std::net::SocketAddr;
 
     const URL: &str = "https://manifests.example/abc.c2pa";
@@ -3665,16 +3685,33 @@ mod remote_credentials_tests {
             assert_eq!(r.c2pa_remote_manifest_url.as_deref(), Some(URL));
         }
 
+        let block = standard.credentials.as_ref().unwrap();
+        assert_eq!(block.state, CredentialsState::RemoteNotFetched);
+        assert_eq!(block.remote_url.as_deref(), Some(URL));
+        let json = serde_json::to_value(&standard).unwrap();
+        assert_eq!(json["credentials"]["state"], "remoteNotFetched");
+
         tests_remote::set(move |_| Ok(bytes.clone()));
         let enhanced = verify_with_mode(&path, dir.path(), Some(NetworkMode::Enhanced));
         assert_eq!(tests_remote::calls(), vec![URL.to_string()]);
         assert_eq!(enhanced.c2pa_read_error.as_deref(), Some(c2pa::REMOTE_READ));
+        let block = enhanced.credentials.as_ref().unwrap();
+        assert_eq!(block.state, CredentialsState::Valid);
+        assert_eq!(
+            block.signer,
+            Some(SignerStatus::OwnInstall),
+            "signed with this test install's own CA"
+        );
 
         tests_remote::set(|_| Err("down".into()));
         let down = verify_with_mode(&path, dir.path(), Some(NetworkMode::Enhanced));
         assert_eq!(
             down.c2pa_read_error.as_deref(),
             Some(c2pa::REMOTE_UNAVAILABLE)
+        );
+        assert_eq!(
+            down.credentials.as_ref().unwrap().state,
+            CredentialsState::RemoteUnavailable
         );
 
         for r in [&enhanced, &down] {

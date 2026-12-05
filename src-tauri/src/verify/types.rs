@@ -265,7 +265,7 @@ pub struct VerificationResult {
     /// or a check that could not run. For a manifest stored online it says
     /// what happened (v1.3.0 C3): not fetched because Enhanced mode is off,
     /// fetched and read, or not fetched or not readable in Enhanced mode.
-    /// A fetched manifest is reported, not scored.
+    /// A fetched manifest is reported in `credentials`, not scored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub c2pa_read_error: Option<String>,
     /// The address of a manifest the file points to online (an XMP
@@ -307,6 +307,15 @@ pub struct VerificationResult {
     /// English, ready to show. `null` otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis_engine_note: Option<String>,
+    /// One summary of the file's Content Credentials (v1.3.0 C1): state,
+    /// who signed (trust-listed, this install, or unconfirmed), the online
+    /// address and what became of it, the read error, the ingredients,
+    /// whether AI is declared, whether the file looks stripped by a
+    /// platform, and a sentence ready to show. Additive: the `c2pa*` fields
+    /// are unchanged. Reports only; it never feeds the score. `null` only
+    /// on results stored before v1.3.0.
+    #[serde(default)]
+    pub credentials: Option<crate::verify::credentials::CredentialsSummary>,
     /// Caps that set the trust score (v1.3.0 A5, BL-UX-007). Each names
     /// why the score is not higher and the value it was held to. Empty when
     /// no cap changed the score. `default` so older results still load.
@@ -474,6 +483,7 @@ mod tests {
             detectors_run: Vec::new(),
             failed_detectors: Vec::new(),
             analysis_engine_note: None,
+            credentials: None,
             score_caps: Vec::new(),
         };
         let json = serde_json::to_string(&result).unwrap();

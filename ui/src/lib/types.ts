@@ -706,16 +706,27 @@ export interface VerificationResult {
    */
   pdfProvenance?: PdfProvenance | null;
   /**
-   * Set for a PDF whose Content Credentials could not be read (B5), in
-   * plain English, ready to show. Absent when they were read or the PDF has
-   * none (`c2paManifest` says which).
+   * Why the Content Credentials could not be read, in plain English, ready
+   * to show: a damaged PDF or store (B5, A2), a check that could not run,
+   * or what happened to credentials kept online (C3). Absent when they
+   * were read or the file has none (`c2paManifest` says which).
    */
   c2paReadError?: string | null;
   /**
-   * Social media / platform processing fingerprint.
-   * Identifies whether the image has been processed through a known platform
-   * (WhatsApp, Facebook, Twitter/X, etc.) which strips or transforms metadata.
-   * Present for image content when the sidecar is available.
+   * The address a file points to for Content Credentials kept online
+   * (v1.3.0 A2). Fetched in Enhanced mode only (C3); reported in
+   * `credentials`, not scored.
+   */
+  c2paRemoteManifestUrl?: string | null;
+  /**
+   * Set when the analysis engine did not answer, so none of its checks,
+   * the AI checks included, ran (v1.3.0 A13). Plain English, ready to show.
+   */
+  analysisEngineNote?: string | null;
+  /** One summary of the Content Credentials (v1.3.0 C1). Absent on older results. */
+  credentials?: CredentialsSummary | null;
+  /**
+   * Withdrawn in v1.3.0 (A6): always null in new results and not shown.
    */
   platformFingerprintResult?: PlatformFingerprintResult | null;
   // ENF analysis + audio deepfake fields removed from VerificationResult on
@@ -1096,6 +1107,44 @@ export interface ManifestChain {
 export type NetworkMode = 'standard' | 'enhanced';
 
 /** C2PA manifest information read from a file */
+/** `credentials.state` (v1.3.0 C1). */
+export type CredentialsState =
+  | 'none'
+  | 'valid'
+  | 'invalid'
+  | 'unreadable'
+  | 'remoteNotFetched'
+  | 'remoteUnavailable';
+
+/** `credentials.signer` (v1.3.0 C1). */
+export type SignerStatus = 'trustListed' | 'ownInstall' | 'otherAnchor' | 'untrusted';
+
+/**
+ * The `credentials` block of a result (v1.3.0 C1). Mirrors
+ * `CredentialsSummary` in `src-tauri/src/verify/credentials.rs`. Reporting
+ * only: nothing in it feeds the score.
+ */
+export interface CredentialsSummary {
+  state: CredentialsState;
+  /** null when nothing was read. */
+  signer: SignerStatus | null;
+  /**
+   * The online address, fetched or not. With `state` valid or invalid it
+   * means the credentials were fetched in Enhanced mode: shown, not scored.
+   */
+  remoteUrl: string | null;
+  /** Same text as `c2paReadError`. */
+  readError: string | null;
+  /** null when nothing was read. */
+  ingredients: { count: number; notValid: number } | null;
+  /** The signer says AI made or helped make the content. */
+  aiDeclared: boolean;
+  /** An image with no credentials and no EXIF block: likely a shared copy. */
+  probablyStripped: boolean;
+  /** Plain English, ready to show. */
+  summary: string;
+}
+
 export interface ManifestInfo {
   title?: string;
   format?: string;
