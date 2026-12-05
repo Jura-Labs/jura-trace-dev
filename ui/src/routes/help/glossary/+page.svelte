@@ -652,9 +652,10 @@
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A certificate authority can withdraw (revoke) a signing certificate, and
           publishes that through OCSP (a live status check) or a CRL (a published list).
-          Jura Trace does not contact certificate authorities, so it does not check
-          whether a signing certificate has been revoked, in either network mode. The
-          result says so, as information, not as a warning.
+          Jura Trace never contacts certificate authorities, in either network mode. When a
+          credential carries an OCSP response stored at signing, Jura Trace checks it on your
+          computer and the result says what it found. Otherwise revocation is not checked, and
+          the result says so, as information, not as a warning.
         </dd>
       </div>
 

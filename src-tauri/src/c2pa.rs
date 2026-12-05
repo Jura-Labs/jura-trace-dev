@@ -2,7 +2,8 @@
 
 //! C2PA provenance — signing, reading, and verification.
 //!
-//! All operations are local. No network calls to external services.
+//! Reading and verification are local and make no network calls. Signing
+//! with a trusted timestamp sends a hash to the time-stamp authority.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -82,17 +83,17 @@ pub struct ManifestInfo {
     ///
     /// - `"standard"` — local-only verification, no OCSP/CRL or remote manifest fetch.
     ///   This is the default air-gapped mode.
-    /// - `"enhanced"` — the user allowed online checks. No OCSP/CRL revocation
-    ///   check or remote manifest fetch runs in this mode yet (see the note below).
+    /// - `"enhanced"` — the user allowed online checks. No OCSP/CRL fetch or
+    ///   remote manifest fetch runs in this mode either (see the note below).
     ///
     /// `None` for ingredient manifests (they inherit the mode from the active manifest).
     ///
     /// **Infrastructure note**: trust-list loading is unconditional, and happens via
-    /// the `c2pa::Context` built by `trust_context`.  The `enhanced = true` path remains
-    /// reserved for future OCSP/CRL revocation checks, which c2pa-rs 0.90 does not yet
-    /// expose at the `Reader` level.  For now this field documents which mode the user
-    /// requested so the UI and PDF export can accurately report whether online checks
-    /// were attempted.
+    /// the `c2pa::Context` built by `trust_context`.  In both modes c2pa-rs runs with
+    /// `ocsp_fetch` off (its default), so nothing is fetched; it does check an OCSP
+    /// response stapled in the credential, offline, and reports
+    /// `signingCredential.ocsp.notRevoked` or `.revoked` (else `.ocsp.skipped`).
+    /// This field only records which mode the user had selected.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_mode: Option<String>,
     /// Base64-encoded thumbnail image extracted from the manifest's thumbnail assertion
@@ -2278,14 +2279,12 @@ fn data_hash_exclusion_sizes(reader: &c2pa::Reader, path: &Path, ext: &str) -> O
 ///
 /// `enhanced` controls which network mode label is recorded in the returned
 /// `ManifestInfo.verification_mode` field.  When `true` the field is set to
-/// `"enhanced"` (online OCSP/CRL checks requested); when `false` it is
-/// `"standard"` (local-only, air-gapped).
+/// `"enhanced"`; when `false` it is `"standard"`. It is a label only.
 ///
 /// Trust-list loading is unconditional — both modes chain against the
 /// official C2PA CA and TSA trust lists via the `c2pa::Context` built by
-/// [`trust_context`].  `enhanced` remains a hook for future OCSP/CRL
-/// revocation checks, which c2pa-rs 0.90 does not yet expose at the
-/// `Reader` level.
+/// [`trust_context`].  No OCSP/CRL fetch runs in either mode (c2pa-rs
+/// `ocsp_fetch` is off); a stapled OCSP response is checked offline.
 pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>, String> {
     let reader = match open_reader(path)? {
         Some(r) => r,
@@ -2375,8 +2374,8 @@ pub struct ManifestChain {
 /// manifest; the field is `None` for ingredients).
 ///
 /// Trust-list loading is unconditional and shared with [`read_manifest`] via
-/// [`trust_context`].  The `enhanced` flag remains reserved for future
-/// OCSP/CRL revocation checks.
+/// [`trust_context`].  The `enhanced` flag is a label; no OCSP/CRL fetch
+/// runs in either mode, and a stapled OCSP response is checked offline.
 pub fn read_manifest_chain(path: &Path, enhanced: bool) -> Result<Option<ManifestChain>, String> {
     let reader = match open_reader(path)? {
         Some(r) => r,

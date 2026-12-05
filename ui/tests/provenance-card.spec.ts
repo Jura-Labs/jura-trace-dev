@@ -222,9 +222,9 @@ test.describe('Provenance card — header', () => {
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
     r.c2paValid = true;
     await injectAndOpenProvenanceCard(page, r);
-    const line = page.getByTestId('revocation-not-checked');
+    const line = page.getByTestId('revocation-status');
     await expect(line).toHaveText(
-      'Revocation: not checked. Jura Trace does not contact certificate authorities.'
+      'Revocation: not checked. Jura Trace reads a certificate status response only when the credential carries one, and never contacts certificate authorities, in either network mode.'
     );
     await expect(line).not.toHaveClass(/cinnabar|amber/);
   });

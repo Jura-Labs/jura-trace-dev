@@ -95,6 +95,19 @@ describe('trustSourceLine', () => {
   });
 });
 
+describe('revocation (provenance review A8)', () => {
+  it('is chosen from the codes c2pa-rs gave', () => {
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.notRevoked' }])).toBe(W.REVOCATION_NOT_REVOKED);
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.revoked' }])).toBe(W.REVOCATION_REVOKED);
+    expect(W.revocationLine([{ code: 'signingCredential.ocsp.skipped' }])).toBe(W.REVOCATION_NOT_CHECKED);
+    expect(W.revocationLine(undefined)).toBe(W.REVOCATION_NOT_CHECKED);
+  });
+  it('never says Enhanced mode checks revocation, and says nothing is fetched', () => {
+    expect(W.REVOCATION_NOT_CHECKED).toMatch(/never contacts certificate authorities, in either network mode/);
+    expect(W.REVOCATION_NOT_REVOKED).toMatch(/did not contact the certificate authority/);
+  });
+});
+
 describe('shared copies (provenance review A5)', () => {
   it('an image with no EXIF looks like a shared copy', () => {
     expect(W.looksLikeSharedCopy('image', false)).toBe(true);

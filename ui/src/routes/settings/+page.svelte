@@ -2367,7 +2367,7 @@
 
         <h3 class="text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Enhanced</h3>
         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, and reverse image search with your own Google key (only after you confirm each search). It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and certificate revocation status is not checked in either.
+          Enables optional online features such as historical weather lookup for GPS-tagged images, the scheduled checks of Watched Locations, and reverse image search with your own Google key (only after you confirm each search). It does not change how Content Credentials are verified: the signing certificate chain is checked against the trust list held on this device in both modes, and no certificate authority is contacted in either. A certificate status response stored in a credential is checked on this computer in both modes.
         </p>
 
         {#if networkMode !== 'enhanced'}

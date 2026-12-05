@@ -41,7 +41,7 @@
   import type { SampleImage } from '$lib/api';
   import {
     NO_CREDENTIALS_NOTE,
-    REVOCATION_NOT_CHECKED,
+    revocationLine,
     c2paSealState as sealStateFor,
     SHARED_COPY_NOTE,
     looksLikeSharedCopy,
@@ -3799,8 +3799,8 @@
 
                     {#if result.c2paValid === true || result.c2paValid === false}
                       <!-- v1.3.0 A5 (BL-UX-005): information, not a warning. -->
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-not-checked">
-                        {REVOCATION_NOT_CHECKED}
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-status">
+                        {revocationLine(result.c2paManifest?.validationChecks)}
                       </p>
                       {#if c2paSealState() !== 'untrusted' && trustSourceLine(result.c2paManifest?.trustSource)}
                         <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->

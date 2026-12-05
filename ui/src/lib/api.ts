@@ -1408,8 +1408,9 @@ export async function clearConformantCert(): Promise<void> {
  *   Locations scheduler.
  *
  * The mode does NOT change C2PA verification, which is byte-identical either
- * way: `c2pa.rs` reduces the flag to a recorded label, c2pa-rs 0.79 does not
- * expose revocation checking, and the crate is built with
+ * way: `c2pa.rs` reduces the flag to a recorded label, c2pa-rs never fetches
+ * OCSP or CRL (it checks a stapled OCSP response offline in both modes), and
+ * the crate is built with
  * `features = ["file_io"]` so remote manifest fetching is not compiled in.
  * This comment previously claimed OCSP/CRL revocation checks and remote
  * Content Credentials retrieval; neither has ever happened. See BL-CLAIM-003.

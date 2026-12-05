@@ -84,6 +84,20 @@ describe('C2PA section of the trust report', () => {
     expect(written).not.toContain('Valid');
   });
 
+  it('reports a stapled "not revoked" status, and "not checked" otherwise (A8)', async () => {
+    await generateTrustReport(
+      imageResult({
+        trustSource: 'c2pa-trust-list',
+        validationChecks: [{ code: 'signingCredential.ocsp.notRevoked', outcome: 'pass' }],
+      }),
+      meta,
+    );
+    expect(written.join('\n')).toContain('which says the signing certificate was not revoked');
+    written.length = 0;
+    await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
+    expect(written.join('\n')).toContain('Revocation: not checked.');
+  });
+
   it('a trusted signer keeps "Issued by"', async () => {
     await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
     const all = written.join('\n');

@@ -27,6 +27,7 @@ import { failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
   c2paStatusText,
+  revocationLine,
   scoreCapLines,
   signerTrusted,
   trustSourceLine,
@@ -748,7 +749,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // This row previously read "Enhanced (OCSP/CRL + remote manifest fetch)".
     // No such check happens. c2pa.rs reduces the enhanced flag to a label
     // string, its own comment records that c2pa-rs 0.79 does not expose
-    // revocation checking at the Reader level, and the crate is compiled with
+    // revocation checking at the Reader level (since c2pa-rs 0.92 it checks a
+    // stapled OCSP response offline, with fetching off; see revocationLine),
+    // and the crate is compiled with
     // features = ["file_io"] so remote manifest fetching is not built in
     // either. C2PA verification is byte-identical in both modes.
     //
@@ -769,7 +772,8 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         : 'Signing certificate chain checked against the trust lists held on this ' +
           'device: no trust list vouches for the signer, so the name in its ' +
           'certificate has not been checked by anyone.') +
-        ' Certificate revocation status was not checked.'
+        ' ' +
+        revocationLine(m.validationChecks)
     );
     // v1.3.0 A2 (BL-C2PA-001): how current that trust list is.
     if (result.provenance?.trustListFetched) {

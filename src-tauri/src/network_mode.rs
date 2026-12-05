@@ -242,8 +242,9 @@ pub fn signing_timestamp(data_dir: &Path) -> SigningTimestamp {
 /// Returns `true` when the application may make outbound network requests.
 ///
 /// This is the single choke point for all external HTTP calls.  Call this
-/// before any request to an external host (OCSP, CRL, remote manifest, FP
-/// telemetry, Watched Locations fetch).  Localhost calls are always exempt.
+/// before any request to an external host (for example a Watched Locations
+/// fetch; no OCSP, CRL or remote manifest fetch exists).  Localhost calls
+/// are always exempt.
 ///
 /// ```rust,ignore
 /// if !network_mode::is_enhanced(&data_dir) {

@@ -29,8 +29,27 @@ export interface ScoreCap {
 export const NO_CREDENTIALS_NOTE =
   'Most images have none, real or AI-made. Credentials are often removed when an image is shared, so their absence tells you nothing either way.';
 
+// Revocation (provenance review A8). Nothing is fetched in any network
+// mode: c2pa-rs is configured with `ocsp_fetch` off (its default). It does
+// check a certificate status (OCSP) response stored in the credential at
+// signing, on this computer, and reports `signingCredential.ocsp.notRevoked`
+// or `signingCredential.ocsp.revoked`; otherwise `signingCredential.ocsp.skipped`.
 export const REVOCATION_NOT_CHECKED =
-  'Revocation: not checked. Jura Trace does not contact certificate authorities.';
+  'Revocation: not checked. Jura Trace reads a certificate status response only when the credential carries one, and never contacts certificate authorities, in either network mode.';
+
+export const REVOCATION_NOT_REVOKED =
+  'Revocation: the credential carries a certificate status response, which says the signing certificate was not revoked. Jura Trace read it on this computer and did not contact the certificate authority.';
+
+export const REVOCATION_REVOKED =
+  'Revocation: the credential carries a certificate status response, which says the signing certificate was revoked.';
+
+/** The revocation line, chosen from the validation codes c2pa-rs gave. */
+export function revocationLine(checks: { code: string }[] | undefined | null): string {
+  const has = (code: string) => (checks ?? []).some((c) => c.code === code);
+  if (has('signingCredential.ocsp.revoked')) return REVOCATION_REVOKED;
+  if (has('signingCredential.ocsp.notRevoked')) return REVOCATION_NOT_REVOKED;
+  return REVOCATION_NOT_CHECKED;
+}
 
 export interface BasisInput {
   contentType: string | undefined;

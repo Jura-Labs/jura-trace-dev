@@ -527,8 +527,11 @@
         so their absence tells you nothing either way.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
-        Revocation is not checked. Jura Trace does not contact certificate authorities, so it
-        cannot tell whether a signing certificate was withdrawn after it was issued.
+        Jura Trace never contacts certificate authorities, in either network mode. Some
+        credentials carry a certificate status response stored when they were signed; Jura
+        Trace checks that on your computer and the panel says what it found. Otherwise the
+        panel says revocation was not checked, because Jura Trace cannot tell whether the
+        signing certificate was withdrawn after it was issued.
       </p>
     </div>
 
