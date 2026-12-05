@@ -8,6 +8,89 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Better AI image detection (B2):
+
+- A new AI image check replaces the v10onnx probe. It reads each image
+  with three image models instead of one (CLIP, as before, plus Meta's
+  PE-Core and the Community Forensics model) and was trained on the
+  earlier set plus AI images from generators released in 2026. Results
+  name it `b2-probe-clip-pecore-commfor-2026-12`.
+- A small learned check spots scans and screenshots that the existing
+  rules called photographs. It runs only on an image with no camera
+  metadata, and only when the rules said photograph. When it fires, the AI
+  checks are set aside for that image, as they already were for
+  screenshots, and the result says why.
+- **Open before the tag:** how well it works. v1.3.0 is held for fixes to
+  the blend and to the screen-size rule (copies from messaging apps land
+  on screen sizes), then one new sealed run on generator families held
+  out of training. The figures for this entry, against v1.2.0, come from
+  that run: AI images rated Low Trust, after compression as on social
+  media, real photographs flagged, and how many AI images the scan and
+  screenshot check sets aside. Figures from the 4 December build are
+  superseded and are not quoted here.
+- **Cost, accepted for this release:** the two new image models add about
+  210 MB to every installer (v1.3.0 installers are about 270 to 280 MB
+  larger than v1.2.0 in all, with the watermark models and practice
+  images), and about 0.1 s per image on an Apple M4, 0.25 s on a 4-core
+  x86 Linux machine and 0.33 s on a 4-core Windows machine. Older
+  computers will be slower.
+- The models ship with the app and run on your computer; no image is sent
+  anywhere. If either new model file is missing or fails its checksum, the
+  AI check reports itself unavailable rather than falling back to the old
+  probe.
+- Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
+  Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
+  `THIRD-PARTY-LICENSES.txt`.
+
+What the AI image check cannot do:
+
+- AI-edited photographs may not be detected.
+- Images altered on purpose to fool it can defeat it.
+- Generators it has not seen are caught less often. The measured figure
+  comes with the new sealed run.
+- A screenshot or scan of an AI image has its AI check set aside, so it
+  ends Uncertain, not Low Trust.
+- Stock photographs are the real images most likely to be flagged as AI.
+- AI images made on a local computer with 4-bit models may differ from
+  hosted output.
+- Some AI images are caught by their Content Credentials, not by the
+  detector; the figures will say which.
+- No AI image reaching High Trust is partly the work of a rule, not the
+  detector: an image with no camera details and no Content Credentials
+  from a trust-listed signer is held at Uncertain however it scores. The
+  count of AI images held that way comes with the new figures.
+
+Content Credentials and shared copies (provenance review):
+
+- A signer on no trust list gets its own seal, never the green one, and
+  no "Issued by"; the PDF report follows. A signer Jura Trace cannot match
+  to the C2PA or Interim trust list is treated the same way.
+- Only a signer on the C2PA or Interim trust list, or a credential made by
+  this install with its own certificate, counts as positive evidence for
+  High Trust. Any other signer counts for nothing, and signing never lifts
+  an AI cap. **This moves bands.**
+- Every verify result has a new `credentials` block: state, signer,
+  online address, read error, ingredients, AI declared, probably stripped
+  and a sentence ready to show `[schema]`, additive. Field names and
+  values are fixed for 1.x.
+- Credentials a file keeps online are fetched only in Enhanced mode, and
+  are reported, never scored. With Enhanced mode off the result says they
+  were not read and how to read them.
+- A JPEG photo with no credentials and no camera details is called a
+  likely shared copy, with what to ask the sender for. JPEG quality is
+  read from the file's own table (the old figure was about 100 minus the
+  real quality) and shown for shared copies too. Platform labels such as
+  "No social media processing detected" are withdrawn until rebuilt.
+- Credentials that could not be read show as invalid or unreadable, not
+  as none. Other signers' claims are attributed ("The signer says"), and
+  the "Authentic" pill and "MakerNote signature verified" are gone.
+- XMP is read when a file has no EXIF block, so AI declarations there are
+  no longer missed. A missing EXIF block is one informational finding,
+  not two.
+- The URL check caps its download, checks the format and pins every
+  redirect. A deep check with the analysis engine down says the AI checks
+  did not run. c2pa-rs 0.92.3 to 0.92.5.
+
 Start-up fix:
 
 - Jura Trace no longer crashes at start on a database touched by an
@@ -112,8 +195,9 @@ Results say what they rest on:
 - "No Content Credentials attached" now explains that most images have
   none, real or AI-made, so their absence tells you nothing either way. In
   the app, the help page and the PDF.
-- The credentials panel says revocation is not checked, as information,
-  not a warning.
+- The credentials panel says what revocation check was made: c2pa-rs reads
+  an OCSP response stored in the file, offline, and nothing is fetched in
+  any mode. Shown as information, not a warning.
 - The middle band is called "Uncertain" everywhere: the headline, the PDF
   report and the help. It was "Moderate Trust" in some places and
   "Uncertain" in others. The headline now always agrees with the badge; a
