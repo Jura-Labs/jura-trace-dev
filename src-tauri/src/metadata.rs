@@ -81,25 +81,28 @@ pub struct XmpMetadata {
 
 /// Quantisation tables extracted from a JPEG file's DQT markers.
 ///
-/// Exposes the raw 8×8 luminance and chrominance tables, an estimated IJG
-/// quality factor, and an optional match against a small built-in database
-/// of known software signatures.
+/// Exposes the raw 8×8 luminance and chrominance tables and an estimated
+/// IJG quality factor.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JpegQuantTables {
-    /// Luminance Q-table (64 values, row-major 8×8). Present when a table
-    /// with destination ID 0 was found in the DQT markers.
+    /// Luminance Q-table (64 values, in the zigzag order the file stores
+    /// them in). Present when a table with destination ID 0 was found in
+    /// the DQT markers.
     pub luminance: Option<Vec<u16>>,
-    /// Chrominance Q-table (64 values, row-major 8×8). Present when a table
+    /// Chrominance Q-table (64 values, zigzag order). Present when a table
     /// with destination ID 1 was found in the DQT markers.
     pub chrominance: Option<Vec<u16>>,
-    /// Estimated IJG-equivalent quality factor (1–100) derived by comparing
-    /// the luminance table against the standard IJG baseline table.
-    /// `None` when the luminance table is absent.
+    /// Estimated IJG-equivalent quality factor (1 to 100): the libjpeg
+    /// quality whose luminance table is closest to this file's. Exact for
+    /// files saved by libjpeg and its relatives; an approximation for
+    /// encoders with their own tables. `None` when the luminance table is
+    /// absent. (Until v1.3.0 this returned about 100 minus the quality.)
     pub estimated_quality: Option<u32>,
-    /// Name of the known encoder/software matched in the built-in database
-    /// (e.g. "Photoshop Save for Web Q80", "Google Photos"). `None` when no
-    /// match was found.
+    /// Always `None` since v1.3.0. It named an encoder from a four-value
+    /// signature list that matched no real table (provenance review A6);
+    /// kept so the field's shape does not change, until a list built from
+    /// captured files replaces it.
     pub known_source: Option<String>,
 }
 
@@ -917,39 +920,12 @@ const IJG_LUMA_Q50: [u16; 64] = [
     92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
 ];
 
-/// Small built-in Q-table fingerprint database.
-///
-/// Entries: (luminance_q50_match_description, luma_table_sample_signature).
-/// The signature is the first four DC/low-frequency coefficients of the
-/// luminance table at that quality level — enough to distinguish common
-/// encoders without storing 64 coefficients per entry.
-///
-/// Keyed on (luma[0], luma[1], luma[2], luma[5]) — a 4-coefficient fingerprint
-/// that is stable across most encoder variants.
-const QTABLE_SIGNATURES: &[([u16; 4], &str)] = &[
-    // IJG standard at common quality levels
-    ([2, 1, 1, 2], "IJG standard Q95"),
-    ([2, 2, 2, 3], "IJG standard Q90"),
-    ([3, 2, 2, 3], "IJG standard Q85"),
-    ([4, 3, 3, 4], "IJG standard Q80"),
-    ([5, 3, 3, 5], "IJG standard Q75"),
-    ([8, 6, 6, 8], "IJG standard Q60"),
-    ([16, 11, 10, 40], "IJG standard Q50 (baseline)"),
-    // Photoshop Save for Web / Export As
-    ([2, 1, 1, 2], "Photoshop Save for Web Q92"),
-    ([4, 3, 2, 3], "Photoshop Save for Web Q80"),
-    ([6, 4, 4, 5], "Photoshop Save for Web Q70"),
-    ([8, 6, 5, 8], "Photoshop Save for Web Q60"),
-    // Google Photos / Pixel Camera (aggressive chroma subsampling + custom table)
-    (
-        [1, 1, 1, 1],
-        "Google Photos / Pixel Camera (very high quality)",
-    ),
-    ([2, 1, 1, 2], "Google Photos Q85-95 range"),
-    // Apple HEIC-to-JPEG transcoding
-    ([2, 1, 1, 2], "Apple HEIC-to-JPEG export (high quality)"),
-    // ImageMagick default (uses IJG tables but often at Q92)
-    ([2, 1, 1, 2], "ImageMagick default Q92"),
+/// Natural (row-major) index of each coefficient in the zigzag order a
+/// JPEG DQT segment stores them in (ITU T.81 figure 5).
+const ZIGZAG_TO_NATURAL: [usize; 64] = [
+    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20,
+    13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59,
+    52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 ];
 
 /// Extract JPEG quantisation tables from DQT markers in a file.
@@ -1040,66 +1016,112 @@ pub fn extract_jpeg_quant_tables(path: &Path) -> Option<JpegQuantTables> {
         return None;
     }
 
-    let estimated_quality = luminance.as_ref().map(|luma| estimate_jpeg_quality(luma));
-    let known_source = luminance
+    let estimated_quality = luminance
         .as_ref()
-        .and_then(|luma| match_qtable_signature(luma));
+        .and_then(|luma| estimate_jpeg_quality(luma));
 
     Some(JpegQuantTables {
         luminance,
         chrominance,
         estimated_quality,
-        known_source,
+        // Withdrawn in v1.3.0 (provenance review A6, note 1.3c): the
+        // signature list matched no real table and named encoders without
+        // evidence. To be rebuilt from captured files (plan C7).
+        known_source: None,
     })
 }
 
-/// Estimate the IJG-equivalent quality factor (1–100) from a luminance
-/// Q-table by comparing it against the standard Q50 base table.
-///
-/// The IJG formula: `scale = 50 / Q` for Q < 50, else `scale = 2 - 2*Q/100`.
-/// We invert: for each coefficient, `Q_i = base_i / table_i * 50`, then
-/// take the median to reduce outlier influence.
-fn estimate_jpeg_quality(luma: &[u16]) -> u32 {
-    if luma.len() < 64 {
-        return 0;
+/// The IJG luminance table libjpeg writes at `quality` (1 to 100), in
+/// natural order: `jpeg_quality_scaling` then `jpeg_add_quant_table` with
+/// baseline clamping.
+fn ijg_luma_table(quality: u32) -> [u16; 64] {
+    let q = quality.clamp(1, 100);
+    let scale = if q < 50 { 5000 / q } else { 200 - 2 * q };
+    let mut out = [0u16; 64];
+    for (o, &base) in out.iter_mut().zip(IJG_LUMA_Q50.iter()) {
+        *o = ((u32::from(base) * scale + 50) / 100).clamp(1, 255) as u16;
     }
-    let mut estimates: Vec<f64> = luma
-        .iter()
-        .zip(IJG_LUMA_Q50.iter())
-        .filter(|(&t, _)| t > 0)
-        .map(|(&t, &base)| {
-            // scale = base / t  →  Q = 50 / scale  (for scale >= 1, i.e. Q <= 50)
-            // scale = base / t  →  Q = 100 - 50 * scale  (for scale < 1, i.e. Q > 50)
-            let scale = base as f64 / t as f64;
-            if scale >= 1.0 {
-                (50.0 / scale).round().clamp(1.0, 100.0)
-            } else {
-                (100.0 - 50.0 * scale).round().clamp(1.0, 100.0)
-            }
-        })
-        .collect();
-
-    if estimates.is_empty() {
-        return 0;
-    }
-    estimates.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let median = estimates[estimates.len() / 2];
-    median as u32
+    out
 }
 
-/// Try to match a luminance Q-table against the built-in signature database.
-/// Uses the first four low-frequency coefficients as a fingerprint.
-fn match_qtable_signature(luma: &[u16]) -> Option<String> {
-    if luma.len() < 64 {
+/// Estimate the IJG-equivalent quality factor (1 to 100) of a luminance
+/// table as stored in the file (zigzag order).
+///
+/// Fixed in v1.3.0 (provenance review A6, note 1.3b). The old estimator
+/// compared the zigzag table with the natural-order base table and
+/// inverted the IJG scale, so it returned about 100 minus the quality: a
+/// camera original at Q95 showed as 5. This one puts the table back in
+/// natural order and picks the IJG quality whose table is closest to it.
+/// Standard libjpeg tables (WhatsApp and Telegram copies at Q75, Signal at
+/// Q70) come back exact; other encoders' tables get the nearest IJG
+/// equivalent. `None` for a table that is not 64 values long.
+fn estimate_jpeg_quality(luma: &[u16]) -> Option<u32> {
+    if luma.len() != 64 {
         return None;
     }
-    // 4-coefficient fingerprint: DC + first three AC low-frequency components.
-    let sig = [luma[0], luma[1], luma[2], luma[5]];
-    // Linear scan — the table is tiny.
-    for (pattern, label) in QTABLE_SIGNATURES {
-        if sig == *pattern {
-            return Some(label.to_string());
+    let mut natural = [0u16; 64];
+    for (zz, &value) in luma.iter().enumerate() {
+        natural[ZIGZAG_TO_NATURAL[zz]] = value;
+    }
+    // Highest quality first, so a tie (several qualities clamp to the same
+    // table near 100) reports the highest.
+    (1..=100u32).rev().min_by_key(|&q| {
+        ijg_luma_table(q)
+            .iter()
+            .zip(natural.iter())
+            .map(|(&a, &b)| u32::from(a.abs_diff(b)))
+            .sum::<u32>()
+    })
+}
+
+#[cfg(test)]
+mod quant_table_tests {
+    use super::*;
+
+    /// A natural-order table as a DQT segment stores it (zigzag).
+    fn to_zigzag(natural: &[u16; 64]) -> Vec<u16> {
+        ZIGZAG_TO_NATURAL.iter().map(|&n| natural[n]).collect()
+    }
+
+    /// The tables measured on real shared copies (5 Dec 2026): WhatsApp and
+    /// Telegram desktop start 8, 6, 5, 8 (Q75); Signal starts 10, 7, 6, 10
+    /// (Q70). Both are standard libjpeg tables.
+    #[test]
+    fn libjpeg_tables_match_the_measured_copies() {
+        assert_eq!(ijg_luma_table(75)[..4], [8, 6, 5, 8]);
+        assert_eq!(ijg_luma_table(70)[..4], [10, 7, 6, 10]);
+        assert_eq!(ijg_luma_table(50), IJG_LUMA_Q50);
+        assert!(ijg_luma_table(100).iter().all(|&v| v == 1));
+    }
+
+    /// The old estimator returned about 100 minus the quality.
+    #[test]
+    fn estimate_reads_each_standard_table_back() {
+        for q in [10, 30, 50, 70, 75, 80, 87, 90, 95] {
+            let stored = to_zigzag(&ijg_luma_table(q));
+            assert_eq!(estimate_jpeg_quality(&stored), Some(q), "Q{q}");
+        }
+        assert_eq!(estimate_jpeg_quality(&[1; 10]), None);
+    }
+
+    /// End to end through a real encoder: a JPEG saved at a known quality
+    /// reads back as that quality from its DQT marker.
+    #[test]
+    fn jpeg_saved_at_a_known_quality_reads_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = image::RgbImage::from_fn(96, 64, |x, y| {
+            image::Rgb([(x * 2) as u8, (y * 3) as u8, ((x + y) % 251) as u8])
+        });
+        for q in [50u8, 70, 75, 80, 95] {
+            let path = dir.path().join(format!("q{q}.jpg"));
+            let mut out = std::fs::File::create(&path).unwrap();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, q)
+                .encode_image(&img)
+                .unwrap();
+            drop(out);
+            let tables = extract_jpeg_quant_tables(&path).expect("tables");
+            assert_eq!(tables.estimated_quality, Some(u32::from(q)), "Q{q}");
+            assert_eq!(tables.known_source, None);
         }
     }
-    None
 }

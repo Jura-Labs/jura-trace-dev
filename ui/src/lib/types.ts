@@ -504,7 +504,13 @@ export interface JpegGridResult {
 
 /** Input quality assessment — identifies conditions that degrade detector reliability. */
 export interface InputQualityAssessment {
-  /** Estimated JPEG quality factor (1–100). null for non-JPEG. */
+  /**
+   * A bytes-per-pixel band (20 to 95), not a JPEG quality: it calls a
+   * normal quality 70 to 80 shared copy 35. Still used for the JPEG ghost
+   * weight, so it stays until the blend replay; not shown since v1.3.0 (A6).
+   * The file's real quality comes from `imageMetadata.jpegQuantTables`.
+   * null for non-JPEG.
+   */
   jpegQualityEstimate?: number | null;
   /** Resolution category: "high", "medium", "low", "thumbnail", "n/a". */
   resolutionCategory: string;
@@ -820,20 +826,25 @@ export interface FilenameAnalysis {
  * Only present for JPEG files.
  */
 export interface JpegQuantTables {
-  /** 64-value luminance Q-table (row-major 8x8). */
+  /** 64-value luminance Q-table, in the zigzag order the file stores it. */
   luminance?: number[] | null;
-  /** 64-value chrominance Q-table (row-major 8x8). */
+  /** 64-value chrominance Q-table, zigzag order. */
   chrominance?: number[] | null;
-  /** Estimated IJG-equivalent quality factor (1-100). */
+  /**
+   * Estimated libjpeg-equivalent quality (1-100). Correct from v1.3.0;
+   * older results carry about 100 minus the quality, so the UI works it
+   * out from `luminance` instead (`jpegQualityFromTable`).
+   */
   estimatedQuality?: number | null;
-  /** Name of the matched known encoder/software, if any. */
+  /** Always null since v1.3.0 (A6): the encoder labels were withdrawn. */
   knownSource?: string | null;
 }
 
 /**
  * Social media / platform processing fingerprint result.
  * Mirrors `platform_fingerprint::PlatformFingerprintResult` in the Rust backend.
- * Present for all image content when the sidecar is available.
+ * Withdrawn in v1.3.0 (provenance review A6): always null in new results and
+ * not shown for older ones, until it is rebuilt from real app output.
  */
 export interface PlatformFingerprintResult {
   /** Whether a known platform processing signature was detected. */

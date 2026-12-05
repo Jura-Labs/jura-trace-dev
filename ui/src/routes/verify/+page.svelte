@@ -78,6 +78,7 @@
     isTrainingMiningLabel,
   } from '$lib/c2pa-labels';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
+  import { jpegQualityFromTable } from '$lib/jpegQuality';
   // EnhancedModeBanner removed — see comment near its previous mount point.
   import ExperimentalPill from '$lib/components/ExperimentalPill.svelte';
   import ContentCredentialsSeal from '$lib/components/ContentCredentialsSeal.svelte';
@@ -3516,16 +3517,15 @@
                               <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
                             </div>
                           {/if}
-                          {#if meta.jpegQuantTables?.estimatedQuality != null}
+                          {#if jpegQualityFromTable(meta.jpegQuantTables?.luminance) != null}
+                            <!-- v1.3.0 A6: worked out from the stored table, so
+                                 older results (which carried about 100 minus the
+                                 quality) show the right figure too. The
+                                 "Q-table encoder" row was withdrawn: its labels
+                                 matched no real table. -->
                             <div>
                               <p class="text-[10px] section-label uppercase tracking-wider">JPEG Quality</p>
-                              <p class="text-obsidian dark:text-quartz tabular-nums">{meta.jpegQuantTables.estimatedQuality} / 100</p>
-                            </div>
-                          {/if}
-                          {#if meta.jpegQuantTables?.knownSource}
-                            <div>
-                              <p class="text-[10px] section-label uppercase tracking-wider">Q-table encoder</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.jpegQuantTables.knownSource}</p>
+                              <p class="text-obsidian dark:text-quartz tabular-nums" data-testid="jpeg-quality">about {jpegQualityFromTable(meta.jpegQuantTables?.luminance)} / 100</p>
                             </div>
                           {/if}
                           {#if meta.artist}
@@ -3652,65 +3652,12 @@
                 </li>
               {/if}
 
-              <!-- Platform Fingerprint — informational-only provenance disclosure.
-                   Renders in neutral flint regardless of detection state to avoid
-                   amber-as-caution misread (persona-testing 30 April 2026: 6/10
-                   B2B personas read amber as a tampering flag).  Amber is reserved
-                   in this product for elevated concern; platform identification is
-                   provenance context, not a tampering signal. -->
-              {#if result.platformFingerprintResult}
-                {@const pf = result.platformFingerprintResult}
-                <li class="px-5 py-4">
-                  <div class="flex items-start gap-3">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-flint-dark dark:text-flint-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Platform Fingerprint</span>
-                        {#if pf.detected && pf.platform}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-graphite-light text-obsidian dark:text-quartz border border-border-light dark:border-border-dark">
-                            {pf.platform}
-                          </span>
-                          {#if pf.confidence != null}
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
-                              {Math.round(pf.confidence * 100)}% confidence
-                            </span>
-                          {/if}
-                          <span class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20">
-                            Informational
-                          </span>
-                        {/if}
-                      </div>
-                      {#if pf.detected}
-                        <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{pf.summary}</p>
-                      {:else}
-                        <p class="text-xs text-flint-dark dark:text-flint-light">No social media processing detected.</p>
-                        {#if pf.summary && pf.summary !== 'No social media processing detected.'}
-                          <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">{pf.summary}</p>
-                        {/if}
-                      {/if}
-                      {#if pf.detected && pf.allCandidates && pf.allCandidates.length > 1}
-                        <details class="mt-2 group">
-                          <summary class="list-none text-[11px] text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
-                            <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-                            Other candidates
-                          </summary>
-                          <ul class="mt-1.5 space-y-1" aria-label="Platform fingerprint candidates">
-                            {#each pf.allCandidates as candidate}
-                              <li class="flex items-center justify-between gap-3 text-[11px]">
-                                <span class="text-flint-dark dark:text-flint-light">{candidate.platform}</span>
-                                <span class="tabular-nums text-obsidian dark:text-quartz">{Math.round(candidate.confidence * 100)}%</span>
-                              </li>
-                            {/each}
-                          </ul>
-                        </details>
-                      {/if}
-                    </div>
-                  </div>
-                </li>
-              {/if}
+              <!-- Platform Fingerprint withdrawn in v1.3.0 (provenance review A6):
+                   its profiles were guesses and its quality estimate was wrong,
+                   so it told nearly every messaging-app copy "No social media
+                   processing detected". To be rebuilt from real app output
+                   (plan C7), as context only. Older stored results still carry
+                   the field; it is not shown. -->
 
               <!-- Content Credentials (C2PA) — 3-tier progressive disclosure
                    per C2PA UX Recommendations v1.4. Internal identifiers
@@ -4438,7 +4385,7 @@
 
             </ul>
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}
@@ -5027,7 +4974,7 @@
             {/if}
 
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}
@@ -5333,7 +5280,7 @@
 
 
             {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} />
+              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
             {/if}
           </div>
         {/if}

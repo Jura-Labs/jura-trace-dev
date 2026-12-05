@@ -113,7 +113,12 @@ pub struct MethodologyRecord {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InputQualityAssessment {
-    /// Estimated JPEG quality factor (1–100). None for non-JPEG.
+    /// A bytes-per-pixel band (20 to 95), not a JPEG quality: a normal
+    /// quality 70 to 80 shared copy reads as 35 (provenance review A6). It
+    /// sets the JPEG ghost weight in `compute_trust` and the `< 40` degraded
+    /// list, so it is unchanged until the blend replay; the UI stopped
+    /// showing it in v1.3.0. The file's real quality is
+    /// `imageMetadata.jpegQuantTables.estimatedQuality`. None for non-JPEG.
     pub jpeg_quality_estimate: Option<u8>,
     /// Resolution category: "high" (>2MP), "medium" (0.5–2MP), "low" (<0.5MP), "thumbnail" (<128px).
     pub resolution_category: String,
@@ -237,9 +242,9 @@ pub struct VerificationResult {
     /// neutralised to 0.5 in trust scoring.  `None` when the sidecar is
     /// offline or the content type is not an image.
     pub content_type_result: Option<sidecar::ContentTypeResult>,
-    /// Social-media platform fingerprint — informational-only (no contribution
-    /// to `compute_trust`).  Populated for image content when the sidecar is
-    /// reachable.  See JTV-134 (Sprint 30, promoted from backlog #26 v1.2 → v1.0).
+    /// Social-media platform fingerprint. Withdrawn in v1.3.0 (provenance
+    /// review A6): always `null` in new results, until it is rebuilt from
+    /// real app output. Results stored before then may still carry it.
     pub platform_fingerprint_result: Option<sidecar::PlatformFingerprintResult>,
     /// Filename provenance heuristics (camera naming, screenshot, AI generator, etc.).
     /// Populated for all content types.

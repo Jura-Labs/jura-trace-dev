@@ -1096,23 +1096,14 @@ pub fn verify_content_inner_with(
         None
     };
 
-    // Platform fingerprint — informational-only.  Cheap (~100–300 ms) image
-    // analysis identifying which social-media platform processed the file
-    // (WhatsApp / Instagram / Twitter etc.).  Result populates the verify
-    // result for user awareness; does NOT feed into `compute_trust`.
-    // (JTV-134, Sprint 30 — promoted from backlog #26 v1.2 to v1.0.)
-    let platform_fingerprint_result: Option<sidecar::PlatformFingerprintResult> =
-        if is_image && sidecar_up {
-            match sidecar.analyse_platform_fingerprint(&path) {
-                Ok(pf) => Some(pf),
-                Err(e) => {
-                    log::warn!("Sidecar platform-fingerprint failed: {e}");
-                    None
-                }
-            }
-        } else {
-            None
-        };
+    // Platform fingerprint: withdrawn in v1.3.0 (provenance review A6). Its
+    // profiles were guesses and its quality estimate read most standard
+    // JPEGs as 100, so it told nearly every messaging-app copy "No social
+    // media processing detected" and matched few it should. It never fed
+    // `compute_trust`, so withdrawing it moves no score. The field stays
+    // (always `null`) until it is rebuilt from real app output (plan C7);
+    // `SidecarClient::analyse_platform_fingerprint` is kept for that.
+    let platform_fingerprint_result: Option<sidecar::PlatformFingerprintResult> = None;
 
     // Derive suppression flags from the content-type result.
     // Default: ai_detection_suitable=true (no suppression) so that pipelines

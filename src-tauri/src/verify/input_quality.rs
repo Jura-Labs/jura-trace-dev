@@ -6,11 +6,15 @@ use crate::exif_anomaly;
 use crate::format_router;
 use crate::metadata;
 
-/// Estimate JPEG quality from file size ratio (bytes per pixel).
+/// A bytes-per-pixel band from file size, on a 20 to 95 scale.
 ///
-/// This is a rough heuristic — not a precise Q-factor extraction. Empirical
-/// mapping: files with very few bytes per pixel are heavily compressed and
-/// will degrade ELA, noise, and JPEG ghost detector reliability.
+/// Not a JPEG quality, whatever the name: bytes per pixel depends on the
+/// picture as much as on the encoder, and a normal quality 70 to 80 shared
+/// copy lands at 35 (provenance review A6, note O2). It still sets the JPEG
+/// ghost weight in `compute_trust` and the degraded-detector list, so it is
+/// left as it is until the v1.3.0 blend replay can move it; nothing shows
+/// it to the user any more. The file's real quality comes from its
+/// quantisation table (`metadata::extract_jpeg_quant_tables`).
 pub(crate) fn estimate_jpeg_quality(
     path: &std::path::Path,
     width: Option<u32>,

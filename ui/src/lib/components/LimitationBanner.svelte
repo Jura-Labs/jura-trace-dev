@@ -1,17 +1,24 @@
 <script lang="ts">
-  import type { InputQualityAssessment } from '$lib/types';
+  import type { InputQualityAssessment, JpegQuantTables } from '$lib/types';
+  import { jpegQualityFromTable, lowJpegQualityLine } from '$lib/jpegQuality';
 
-  let { quality }: { quality: InputQualityAssessment } = $props();
+  let {
+    quality,
+    quantTables = null,
+  }: { quality: InputQualityAssessment; quantTables?: JpegQuantTables | null } = $props();
 
   // Build list of applicable warnings based on quality assessment conditions
   let warnings = $derived.by(() => {
     const w: { id: string; text: string }[] = [];
 
-    if (quality.isJpeg && quality.jpegQualityEstimate != null && quality.jpegQualityEstimate < 40) {
-      w.push({
-        id: 'low-quality',
-        text: `This image has been heavily compressed (estimated quality: ${quality.jpegQualityEstimate}%). Compression reduces the reliability of ELA, noise analysis, and JPEG ghost detection.`,
-      });
+    // v1.3.0 A6: from the file's own quantisation table. The old line used
+    // `jpegQualityEstimate`, a bytes-per-pixel band that called a normal
+    // quality 70 to 80 shared copy "heavily compressed (35%)".
+    const lowQuality = quality.isJpeg
+      ? lowJpegQualityLine(jpegQualityFromTable(quantTables?.luminance))
+      : null;
+    if (lowQuality) {
+      w.push({ id: 'low-quality', text: lowQuality });
     }
 
     if (quality.resolutionCategory === 'low') {
