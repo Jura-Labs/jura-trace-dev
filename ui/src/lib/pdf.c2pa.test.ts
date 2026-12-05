@@ -92,10 +92,40 @@ describe('C2PA section of the trust report', () => {
       }),
       meta,
     );
-    expect(written.join('\n')).toContain('which says the signing certificate was not revoked');
+    expect(written.join('\n')).toContain('which said the signing certificate had not been revoked then');
     written.length = 0;
     await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
     expect(written.join('\n')).toContain('Revocation: not checked.');
+  });
+
+  it('an older result with no trust source does not claim "not on a list"', async () => {
+    await generateTrustReport(imageResult({}), meta);
+    const all = written.join('\n');
+    expect(all).toContain('does not record whether the signer is on one');
+    expect(all).not.toContain('no trust list vouches for the signer');
+    expect(all).not.toContain('Valid, but the signer is not on a trust list');
+  });
+
+  it('an older result whose codes say trusted keeps "Issued by"', async () => {
+    await generateTrustReport(
+      imageResult({ validationChecks: [{ code: 'signingCredential.trusted', outcome: 'pass' }] }),
+      meta,
+    );
+    expect(written).toContain('Issued by');
+  });
+
+  it('the provenance chain does not say "Issued by" or a plain "Valid" for an untrusted signer', async () => {
+    const r = imageResult({ trustSource: 'none' });
+    r.c2paChain = {
+      active: r.c2paManifest!,
+      ingredients: [{ assertions: [], isValid: true, signedBy: 'Parent Signer' }],
+      manifestCount: 2,
+    };
+    await generateTrustReport(r, meta);
+    expect(written).not.toContain('Issued by:');
+    expect(written).toContain('Name in certificate:');
+    expect(written).not.toContain('Valid');
+    expect(written).toContain('Valid, signer not confirmed by a trust list');
   });
 
   it('a trusted signer keeps "Issued by"', async () => {

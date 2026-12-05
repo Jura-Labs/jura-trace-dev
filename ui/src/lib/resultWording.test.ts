@@ -105,6 +105,8 @@ describe('revocation (provenance review A8)', () => {
   it('never says Enhanced mode checks revocation, and says nothing is fetched', () => {
     expect(W.REVOCATION_NOT_CHECKED).toMatch(/never contacts certificate authorities, in either network mode/);
     expect(W.REVOCATION_NOT_REVOKED).toMatch(/did not contact the certificate authority/);
+    // A stored response speaks only for when it was issued.
+    expect(W.REVOCATION_NOT_REVOKED).toMatch(/a later revocation would not show here/);
   });
 });
 
@@ -155,6 +157,14 @@ describe('signer trust (provenance review A1)', () => {
     for (const s of [W.UNTRUSTED_SIGNER_LINE, W.UNKNOWN_SIGNER_TRUST_LINE]) {
       expect(s).not.toMatch(/verif|prove|guarantee|Issued by/i);
     }
+  });
+
+  it('older results fall back to the validation codes', () => {
+    expect(W.effectiveTrustSource({ trustSource: 'none', validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('none');
+    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.trusted' }] })).toBe('other');
+    expect(W.effectiveTrustSource({ validationChecks: [{ code: 'signingCredential.untrusted' }] })).toBe('none');
+    expect(W.effectiveTrustSource({ validationChecks: [] })).toBeUndefined();
+    expect(W.effectiveTrustSource(null)).toBeUndefined();
   });
 
   it('the PDF status has three values', () => {

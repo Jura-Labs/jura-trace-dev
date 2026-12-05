@@ -27,6 +27,7 @@ import { failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
   c2paStatusText,
+  effectiveTrustSource,
   revocationLine,
   scoreCapLines,
   signerTrusted,
@@ -741,8 +742,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     const m = result.c2paManifest;
     // Provenance review A1: three values, so a credential from a signer on
     // no trust list never reads as a plain pass.
-    const trusted = signerTrusted(m.trustSource);
-    wrappedRow('Status', c2paStatusText(m.isValid, m.trustSource) ?? C2PA_STATUS_INVALID);
+    const source = effectiveTrustSource(m);
+    const trusted = signerTrusted(source);
+    wrappedRow('Status', c2paStatusText(m.isValid, source) ?? C2PA_STATUS_INVALID);
     // What was actually checked, stated separately from which network mode was
     // selected, because the two are independent and used to be conflated.
     //
@@ -769,9 +771,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       (trusted
         ? 'Signing certificate chain checked against the trust lists held on this ' +
           'device: the signer is on one of them.'
-        : 'Signing certificate chain checked against the trust lists held on this ' +
-          'device: no trust list vouches for the signer, so the name in its ' +
-          'certificate has not been checked by anyone.') +
+        : source === 'none'
+          ? 'Signing certificate chain checked against the trust lists held on this ' +
+            'device: no trust list vouches for the signer, so the name in its ' +
+            'certificate has not been checked by anyone.'
+          : 'Signing certificate chain checked against the trust lists held on this ' +
+            'device. This result does not record whether the signer is on one, so ' +
+            'who signed cannot be confirmed.') +
         ' ' +
         revocationLine(m.validationChecks)
     );
@@ -780,7 +786,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       wrappedRow('C2PA trust list fetched', result.provenance.trustListFetched);
     }
     // v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer.
-    const sourceLine = trustSourceLine(m.trustSource);
+    const sourceLine = trustSourceLine(source);
     if (sourceLine) {
       wrappedRow('Trust list', sourceLine);
     }
@@ -985,8 +991,12 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           ? new Date(node.signedAt).toLocaleString('en-GB')
           : '\u2014';
         const actionSummary = parseActionSummary(node.assertions);
+        // Provenance review A1: per node, "Issued by" and a plain "Valid"
+        // only when a trust list vouches for that node's signer.
+        const nodeTrusted = signerTrusted(effectiveTrustSource(node));
         const validStatus = node.isValid
-          ? (node.validAtSigning ? 'Valid at signing' : 'Valid')
+          ? (node.validAtSigning ? 'Valid at signing' : 'Valid') +
+            (nodeTrusted ? '' : ', signer not confirmed by a trust list')
           : C2PA_STATUS_INVALID;
 
         // Reserve enough space so a node never splits across a page break.
@@ -1019,13 +1029,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           doc.setTextColor(40);
         }
 
-        nodeRow('Issued by:', signer);
+        nodeRow(nodeTrusted ? 'Issued by:' : 'Name in certificate:', signer);
         nodeRow('Date:', dateStr);
         if (actionSummary) nodeRow('Action:', actionSummary);
         nodeRow(
           'Status:',
           validStatus,
-          node.isValid ? [91, 138, 95] : [205, 92, 92],
+          !node.isValid ? [205, 92, 92] : nodeTrusted ? [91, 138, 95] : [160, 110, 30],
         );
 
         // Hairline separator between nodes (not after last)

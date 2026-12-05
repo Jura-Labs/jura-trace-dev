@@ -35,10 +35,10 @@ export const NO_CREDENTIALS_NOTE =
 // signing, on this computer, and reports `signingCredential.ocsp.notRevoked`
 // or `signingCredential.ocsp.revoked`; otherwise `signingCredential.ocsp.skipped`.
 export const REVOCATION_NOT_CHECKED =
-  'Revocation: not checked. Jura Trace reads a certificate status response only when the credential carries one, and never contacts certificate authorities, in either network mode.';
+  'Revocation: not checked. Jura Trace never contacts certificate authorities, in either network mode.';
 
 export const REVOCATION_NOT_REVOKED =
-  'Revocation: the credential carries a certificate status response, which says the signing certificate was not revoked. Jura Trace read it on this computer and did not contact the certificate authority.';
+  'Revocation: the credential carries a certificate status response from when it was signed, which said the signing certificate had not been revoked then. Jura Trace read it on this computer and did not contact the certificate authority, so a later revocation would not show here.';
 
 export const REVOCATION_REVOKED =
   'Revocation: the credential carries a certificate status response, which says the signing certificate was revoked.';
@@ -166,6 +166,22 @@ export function looksLikeSharedCopy(
 // written by anyone), so it is shown as untrusted until that field exists.
 
 export type C2paSealState = 'valid' | 'untrusted' | 'invalid' | 'none';
+
+/**
+ * The trust source, falling back to the validation codes for results saved
+ * before `trustSource` existed: c2pa-rs's `signingCredential.trusted` means
+ * a list vouched (which one is not known), `.untrusted` means none did.
+ */
+export function effectiveTrustSource(
+  m: { trustSource?: string | null; validationChecks?: { code: string }[] } | null | undefined
+): string | undefined {
+  if (!m) return undefined;
+  if (m.trustSource) return m.trustSource;
+  const has = (code: string) => (m.validationChecks ?? []).some((c) => c.code === code);
+  if (has('signingCredential.trusted')) return 'other';
+  if (has('signingCredential.untrusted')) return 'none';
+  return undefined;
+}
 
 /** True only when a trust list vouches for the signer. */
 export function signerTrusted(source: string | undefined | null): boolean {

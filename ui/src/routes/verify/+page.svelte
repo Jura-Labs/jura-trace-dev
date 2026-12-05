@@ -43,6 +43,8 @@
     NO_CREDENTIALS_NOTE,
     revocationLine,
     c2paSealState as sealStateFor,
+    effectiveTrustSource,
+    UNKNOWN_SIGNER_TRUST_LINE,
     SHARED_COPY_NOTE,
     looksLikeSharedCopy,
     provenanceCountLine,
@@ -581,7 +583,7 @@
   // sealState drives the ContentCredentialsSeal icon colour. Green only when
   // a trust list vouches for the signer (provenance review A1).
   const c2paSealState = $derived(() =>
-    result ? sealStateFor(result.c2paValid, result.c2paManifest?.trustSource) : 'none' as const
+    result ? sealStateFor(result.c2paValid, effectiveTrustSource(result.c2paManifest)) : 'none' as const
   );
 
   // Signer display name: prefer signedBy (human-readable org), fall back to
@@ -3732,7 +3734,11 @@
                     <ContentCredentialsSeal
                       state={c2paSealState()}
                       size="sm"
-                      label={result.c2paValid == null && result.c2paReadError ? 'Content Credentials could not be read' : null}
+                      label={result.c2paValid == null && result.c2paReadError
+                        ? 'Content Credentials could not be read'
+                        : c2paSealState() === 'untrusted' && effectiveTrustSource(result.c2paManifest) === undefined
+                          ? UNKNOWN_SIGNER_TRUST_LINE
+                          : null}
                     />
                   </span>
 
@@ -3748,7 +3754,7 @@
                         <!-- Provenance review A1: anyone can put any name in a
                              self-signed certificate, so no green and no "Issued by". -->
                         <p class="text-xs text-obsidian/80 dark:text-quartz/80 leading-relaxed" data-testid="c2pa-untrusted-signer">
-                          {untrustedSignerLine(manifest.trustSource)}
+                          {untrustedSignerLine(effectiveTrustSource(manifest))}
                         </p>
                         {#if c2paSignerName || c2paSignedDate()}
                           <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1">
@@ -3807,10 +3813,10 @@
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="revocation-status">
                         {revocationLine(result.c2paManifest?.validationChecks)}
                       </p>
-                      {#if c2paSealState() !== 'untrusted' && trustSourceLine(result.c2paManifest?.trustSource)}
+                      {#if c2paSealState() !== 'untrusted' && trustSourceLine(effectiveTrustSource(result.c2paManifest))}
                         <!-- v1.3.0 A3 (BL-C2PA-002): which list vouches for the signer. -->
                         <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="trust-source">
-                          {trustSourceLine(result.c2paManifest?.trustSource)}
+                          {trustSourceLine(effectiveTrustSource(result.c2paManifest))}
                         </p>
                       {/if}
                       {#if trustListLine(result.provenance?.trustListFetched)}

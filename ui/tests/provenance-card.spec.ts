@@ -234,7 +234,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
     const line = page.getByTestId('revocation-status');
     await expect(line).toHaveText(
-      'Revocation: not checked. Jura Trace reads a certificate status response only when the credential carries one, and never contacts certificate authorities, in either network mode.'
+      'Revocation: not checked. Jura Trace never contacts certificate authorities, in either network mode.'
     );
     await expect(line).not.toHaveClass(/cinnabar|amber/);
   });
