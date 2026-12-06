@@ -222,7 +222,7 @@
       </table>
       <p class="text-xs muted-help leading-relaxed mt-3 italic">
         Development-time iterations between March and June 2026 are not documented here.
-        The next scheduled retrain is described in the Update Schedule section below.
+        How retraining is decided is described in the Update Schedule section below.
       </p>
     </div>
   </section>
@@ -450,7 +450,7 @@
       </table>
       <p class="text-xs muted-help leading-relaxed mt-3 italic">
         Development-time iterations between March and June 2026 are not documented here.
-        The next scheduled retrain is described in the Update Schedule section below.
+        How retraining is decided is described in the Update Schedule section below.
       </p>
     </div>
   </section>
@@ -636,11 +636,6 @@
       <li><strong>Model distribution:</strong> Updated model weights are distributed via the application's auto-update mechanism. Users are notified when newer models are available.</li>
       <li><strong>Transparency:</strong> This page is updated with each retraining cycle to reflect the current training data composition, performance metrics, and known limitations.</li>
     </ul>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      Next scheduled retraining: <strong>September&ndash;October 2026</strong>
-      (approximately four months after the 22 June 2026 launch).
-    </p>
   </section>
 
 </article>
