@@ -70,9 +70,10 @@ export interface CheckContext {
    * Whose signature the valid credentials carry, from `c2paSealState()` in
    * resultWording.ts: 'valid' (a trust list vouches for the signer), 'own'
    * (this install signed it) or 'untrusted' (no trust list vouches for it).
-   * Optional so callers without a manifest can leave it out.
+   * Required, so a caller cannot drop the #305 rule by leaving it out;
+   * pass null when there are no valid credentials.
    */
-  c2paSeal?: string | null;
+  c2paSeal: string | null;
 }
 
 export function aiCheckState(r: AiLike): CheckState {

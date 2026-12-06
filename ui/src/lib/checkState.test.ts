@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cardState, checkState, dotFor } from './scoring';
 import { nextStepFor, gbmSignalLabel } from './resultWording';
 
-const ctx = { aiSuppressed: false, c2paDeclaresAi: false };
+const ctx = { aiSuppressed: false, c2paDeclaresAi: false, c2paSeal: null };
 
 describe('checkState', () => {
   it('is not-run without a result', () => {
