@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static compliance reference page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -19,25 +20,14 @@
 <article aria-labelledby="compliance-heading">
 
   <!-- ── Page header ──────────────────────────────────────────────────── -->
-  <header class="mb-8">
-    <h1
-      id="compliance-heading"
-      class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
-    >
-      IT and compliance
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Resources for IT administrators, data protection officers, and procurement
-      teams evaluating Jura Trace for institutional deployment.
-    </p>
-  </header>
+  <PageHeader title="IT and compliance" id="compliance-heading" description="Resources for IT administrators, data protection officers, and procurement teams evaluating Jura Trace for institutional deployment." />
 
   <!-- Earth-line divider -->
   <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
@@ -163,7 +153,7 @@
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       The database location can be overridden via the <code class="font-mono text-xs bg-gray-100 dark:bg-graphite-light px-1 py-0.5 rounded">JURA_DB_PATH</code> environment variable
-      or the Change Location button in Settings, allowing placement on a network share,
+      or the Change location button in Settings, allowing placement on a network share,
       managed drive, or encrypted volume.
     </p>
 
@@ -190,7 +180,7 @@
         your operating system, processor, install type and the version you are running, so
         the service can answer with the right installer; it carries no identifier, no user
         data and no file content. This automatic check only reports that an update exists.
-        Choosing Check for Updates makes the same request in either mode, and if an update
+        Choosing Check for updates makes the same request in either mode, and if an update
         is found it downloads and installs it.
       </li>
       <li>
@@ -224,7 +214,7 @@
         when you sign a file, a hash of the signature is sent to DigiCert's timestamp
         service. No file content is sent. In Enhanced mode this always happens. In Standard
         mode Jura Trace asks the first time you sign, remembers your answer, and signs without
-        a timestamp if you say no; you can change the answer in Settings, Network Access.
+        a timestamp if you say no; you can change the answer in Settings, Network access.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Reverse image search:</strong>
@@ -254,7 +244,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-10" role="separator" aria-hidden="true"></div>
 
   <!-- ── Section 2: DPIA ───────────────────────────────────────────────── -->
   <section id="dpia" aria-labelledby="dpia-heading" class="mb-12">
@@ -287,7 +276,7 @@
     <ul class="space-y-3 text-sm muted-help mb-6">
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -299,7 +288,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -310,7 +299,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -322,7 +311,7 @@
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-amber"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -365,7 +354,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-10" role="separator" aria-hidden="true"></div>
 
   <!-- ── Section 3: Regulatory Compliance Overview ────────────────────── -->
   <section id="regulatory" aria-labelledby="regulatory-heading" class="mb-12">
@@ -529,11 +517,11 @@
 
     <!-- Status callout -->
     <div
-      class="rounded-lg border border-malachite/30 bg-malachite/5 dark:bg-malachite/10 p-4 mb-6"
+      class="rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4 mb-6"
       role="status"
       aria-label="Security review status"
     >
-      <p class="text-sm font-semibold text-malachite-dark dark:text-malachite-light">
+      <p class="text-sm font-semibold text-text-light dark:text-quartz">
         The report of the 16 May 2026 review gives the current status of each of its findings.
       </p>
     </div>

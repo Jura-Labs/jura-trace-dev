@@ -1536,7 +1536,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     : `${actualCount} (expected count not derivable for this content type)`;
 
   // Trust-formula row updated 2026-05-22 after the doc-drift audit. The
-  // earlier "40% EXIF + 60% forensic" string was a Berkeley Protocol §6
+  // earlier "40% EXIF + 60% forensic" string was a Berkeley Protocol (para. 210(b))
   // reproducibility risk: the code uses 20/80 (reduced from 40/60 after a
   // security audit). The new copy walks the actual algorithm shape so a
   // reviewer with the open-source AGPL source can trace any number printed
@@ -1837,7 +1837,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     y += SECTION_GAP + 4;
     heading('Appendix: Tool Versions');
 
-    // Berkeley Protocol requires reproducible identifiers, not marketing version
+    // Berkeley Protocol paras 25 and 210(b) ask for replicable methods, so we print identifiers, not marketing version
     // strings. The classifier is identified by the SHA-256 hash of the model file
     // captured in MethodologyRecord at verification time — a legally defensible
     // fingerprint that cannot go stale as models are retrained.

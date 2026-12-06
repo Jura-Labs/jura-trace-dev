@@ -3540,7 +3540,7 @@
                            "Q-table encoder" row was withdrawn: its labels
                            matched no real table. -->
                       <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-                        <span class="section-label uppercase tracking-wider text-xs">JPEG Quality</span>
+                        <span class="section-label text-xs">JPEG quality</span>
                         <span class="text-obsidian dark:text-quartz tabular-nums ml-1" data-testid="jpeg-quality">about {jpegQualityShown} / 100</span>
                       </p>
                     {/if}

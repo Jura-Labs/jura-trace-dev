@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import { onMount } from 'svelte';
 
   // Letters that have at least one entry — used to render the jump bar.
@@ -18,14 +19,7 @@
 </script>
 
 <!-- Page header -->
-<header class="mb-6">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Glossary
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Technical terms used throughout Jura Trace, explained in plain language.
-  </p>
-</header>
+<PageHeader title="Glossary" description="Technical terms used throughout Jura Trace, explained in plain language." />
 
 <div class="earth-line mb-6" role="separator" aria-hidden="true"></div>
 
@@ -89,7 +83,6 @@
       id="letter-A"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >A</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -130,7 +123,7 @@
           A key that lets a script or the <code class="font-mono text-xs">jura</code> command
           line use the local
           <a href="#term-rest-api" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">REST API</a>.
-          Made in Settings, API Keys, and shown once, when it is created. Keys start
+          Made in Settings, API keys, and shown once, when it is created. Keys start
           with <code class="font-mono text-xs">jt_</code>.
         </dd>
       </div>
@@ -157,7 +150,6 @@
       id="letter-C"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >C</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -292,7 +284,6 @@
       id="letter-D"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >D</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -345,7 +336,6 @@
       id="letter-E"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >E</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -386,7 +376,6 @@
       id="letter-F"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >F</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -413,7 +402,6 @@
       id="letter-G"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >G</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -427,7 +415,7 @@
           80-feature vector extracted from the forensic signal pipeline using a
           corpus of over 10,000 images (balanced authentic and AI-generated from 14
           generator families). Achieves a cross-validation AUC-ROC of 0.9868 with
-          an authentic false-positive rate of 4.54% at the calibrated threshold.
+          an authentic false-positive rate of 4.54% at a 0.5 threshold, measured on its training images.
           Combined with the UnivFD v10onnx CLIP probe (AUC-ROC 0.9929) into an ensemble
           score. Degrades gracefully: analysis continues with heuristic scoring
           alone if the model file is not present.
@@ -443,7 +431,6 @@
       id="letter-I"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >I</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -487,7 +474,6 @@
       id="letter-J"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >J</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -532,7 +518,6 @@
       id="letter-L"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >L</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -573,7 +558,6 @@
       id="letter-M"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >M</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -600,7 +584,6 @@
       id="letter-N"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >N</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -609,7 +592,7 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Network modes <span class="font-normal muted-help">(Standard and Enhanced)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The setting in Settings, Network Access. Enhanced, the default, allows the
+          The setting in Settings, Network access. Enhanced, the default, allows the
           automatic update check, weather lookup, scheduled Watched Locations checks,
           reverse image search and fetching Content Credentials that a file keeps
           online. Standard turns these off. In either mode,
@@ -658,7 +641,6 @@
       id="letter-P"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >P</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -712,7 +694,6 @@
       id="letter-Q"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >Q</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -739,7 +720,6 @@
       id="letter-R"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >R</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -796,7 +776,6 @@
       id="letter-S"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >S</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -867,7 +846,6 @@
       id="letter-T"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >T</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -934,7 +912,6 @@
       id="letter-V"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >V</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -982,7 +959,6 @@
       id="letter-W"
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >W</h2>
-    <div class="earth-line mb-5" role="separator" aria-hidden="true"></div>
     <dl class="space-y-5">
 
       <div>
@@ -1009,7 +985,7 @@
         >Watched Locations</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           Addresses of images you have published, listed on the Monitor tab. While Jura
-          Trace is open and Network Access is set to Enhanced, it fetches each address
+          Trace is open and Network access is set to Enhanced, it fetches each address
           hourly, daily or weekly and tells you if the image's Content Credentials have been
           removed or changed. Check now checks an address straight away, in either mode. It
           checks only the addresses on the list. It is not a reverse image search.

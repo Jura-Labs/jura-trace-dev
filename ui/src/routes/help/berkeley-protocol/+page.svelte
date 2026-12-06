@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static compliance reference page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -17,23 +18,14 @@
 -->
 
 <!-- ── Page header ──────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    International evidence standards
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    This page compares Jura Trace's features with the Berkeley Protocol on Digital Open
-    Source Investigations, to help legal teams judge whether it suits their work. It is
-    not a certification.
-  </p>
-</header>
+<PageHeader title="International evidence standards" description="This page compares Jura Trace's features with the Berkeley Protocol on Digital Open Source Investigations, to help legal teams judge whether it suits their work. It is not a certification." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ─────────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -166,6 +158,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     The table below summarises how Jura Trace's features relate to the Protocol's key
     areas. Detailed explanations for each area follow in subsequent sections.
+    References are to the numbered paragraphs of the 2022 edition (HR/PUB/20/2).
   </p>
 
   <div class="overflow-x-auto mb-6">
@@ -173,32 +166,39 @@
       <thead>
         <tr class="border-b border-border-light dark:border-border-dark">
           <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Protocol area</th>
+          <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Where in the Protocol</th>
           <th class="text-left py-2 font-semibold text-text-light dark:text-text-dark">Jura Trace capability</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-border-light dark:divide-border-dark">
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Chain of custody</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">VI.D, para. 167</td>
           <td class="py-2.5 muted-help">Activity log with each entry linked to the one before by a SHA-256 hash</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Content integrity</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 155(h), 160</td>
           <td class="py-2.5 muted-help">Content Credentials, perceptual hashing</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Methodology documentation</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 210(b)</td>
           <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); trust score formula fully disclosed</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Analyst accountability</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 30, 210(e)</td>
           <td class="py-2.5 muted-help">Analyst declaration in PDF export; a pipeline designed to give the same result for the same file</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Privacy and security</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Chapter IV; paras 61 to 63</td>
           <td class="py-2.5 muted-help">Analysis on this computer; no telemetry; optional online features listed in section 7</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Preservation of original evidence</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 168, 169</td>
           <td class="py-2.5 muted-help">Original files never modified; signing creates a new file; metadata preserved</td>
         </tr>
       </tbody>
@@ -214,14 +214,14 @@
     id="chain-of-custody-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    3. Chain of custody
+    3. Chain of custody <span class="text-base font-normal muted-help ml-2">chapter VI.D, para. 167</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Berkeley Protocol requires that organisations maintain a reliable record of who
-    accessed, processed, or transferred evidence, and when. Every action must be
-    logged so that the integrity of the evidentiary chain can be demonstrated to a
-    tribunal or reviewing body.
+    The Protocol describes chain of custody as a record, in date order, of everyone who
+    has held an item, and of its control, transfer, analysis and disposal, with dates and
+    times. It says that once an item is collected, its chain of custody should be kept
+    through a proper digital preservation system.
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -279,14 +279,14 @@
     id="content-integrity-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    4. Content integrity
+    4. Content integrity <span class="text-base font-normal muted-help ml-2">paras 155(h) and 160</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that organisations be able to demonstrate a file has not been
-    altered since it was first collected. This means creating an integrity record at the
-    moment of acquisition and verifying it remains consistent through the evidence
-    lifecycle.
+    The Protocol says a hash value should be added to an item when it is collected
+    (para. 155(h)). It calls the ability to show that an item is unchanged since
+    collection "authenticity": the item stays unaltered, or any change to it is
+    documented (para. 160).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -345,13 +345,14 @@
     id="methodology-documentation-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    5. Methodology documentation
+    5. Methodology documentation <span class="text-base font-normal muted-help ml-2">paras 25 and 210(b)</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that analysts document the tools and methods used in their
-    investigation so that findings can be independently assessed, challenged, and reproduced.
-    A finding that cannot be explained or replicated carries limited evidentiary weight.
+    The Protocol says every step of an investigation, from finding material to
+    reporting, should be documented consistently and clearly (para. 25). Reports should
+    describe the research methods, so that others can repeat the work and judge how
+    credible the findings are (para. 210(b)).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -435,14 +436,15 @@
     id="analyst-accountability-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    6. Analyst accountability
+    6. Analyst accountability <span class="text-base font-normal muted-help ml-2">paras 25, 30 and 210(e)</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that individuals conducting investigations be identifiable,
-    and that their findings not overstate the strength of the evidence. This protects
-    the integrity of proceedings and establishes a clear line of professional
-    responsibility for the analysis.
+    Accountability is the Protocol's first professional principle. Investigators should
+    keep records of their activities and expect their methods to be questioned, including
+    as a witness at trial (para. 25). Conclusions should not be exaggerated or overstated
+    (para. 30), and reports should set out any gaps or uncertainties in the data or the
+    analysis (para. 210(e)).
   </p>
 
   <div class="space-y-5 mb-6">
@@ -493,14 +495,14 @@
     id="privacy-and-security-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    7. Privacy and security
+    7. Privacy and security <span class="text-base font-normal muted-help ml-2">chapter IV; paras 61 to 63</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that organisations consider the security of their investigation
-    infrastructure and take reasonable steps to protect evidence, sources, and analysts,
-    particularly when working in contexts where state surveillance or hostile actors
-    present a realistic threat.
+    The Protocol gives a whole chapter to security (chapter IV). Investigators should
+    understand the basics of cybersecurity and risk management, identify what needs
+    protecting, and assess threats, risks and weak points (para. 69). They should also
+    respect the right to privacy and the protection of personal data (paras 61 to 63).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -547,12 +549,12 @@
 
   <!-- Callout: URL verification caution -->
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
     <span class="font-medium text-text-light dark:text-quartz">Note on online features: </span>
     URL checks download a remote file, and reverse image search sends the image to Google.
-    If your security policy forbids outbound requests, use neither and set Network Access
+    If your security policy forbids outbound requests, use neither and set Network access
     to Standard.
   </div>
 </section>
@@ -565,19 +567,19 @@
     id="preservation-of-evidence-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    8. Preservation of original evidence
+    8. Preservation of original evidence <span class="text-base font-normal muted-help ml-2">paras 168 and 169</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that original evidence be preserved unaltered. Any analysis
-    or processing should operate on a copy, never on the source file. This allows the
-    original to be re-examined independently and ensures the chain of custody is not
-    compromised by the investigation process itself.
+    The Protocol says a collected item should be kept in its original form as an
+    evidentiary copy that is not altered (para. 168). Analysis should be done on a
+    separate working copy, so the original is handled as little as possible, and any
+    change to the item, including making copies, should be documented (para. 169).
   </p>
 
   <ul class="space-y-3 mb-6">
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Verification never modifies the source file.</strong>
         When you submit a file for analysis, Jura Trace reads it into memory. The
@@ -586,7 +588,7 @@
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Signing creates a new file.</strong>
         When you add Content Credentials to a file, Jura Trace writes a new file
@@ -595,7 +597,7 @@
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Existing metadata is preserved during signing.</strong>
         Signing preserves all existing IPTC, XMP, and EXIF metadata
@@ -747,7 +749,7 @@
   </h2>
 
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
     <p class="mb-3">

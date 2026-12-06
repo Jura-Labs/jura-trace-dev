@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static transparency page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -18,26 +19,12 @@
 <article aria-labelledby="methodology-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="methodology-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            How analysis works
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace runs several checks on an image and turns them into a trust
-      score and a band. No single check decides the result: the weakest group
-      of checks sets the score, and caps can hold it down. This page explains each
-      detector, how scores are computed, and the known limitations of automated
-      analysis.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="How analysis works" id="methodology-heading" description="Jura Trace runs several checks on an image and turns them into a trust score and a band. No single check decides the result: the weakest group of checks sets the score, and caps can hold it down. This page explains each detector, how scores are computed, and the known limitations of automated analysis." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
+    <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
         { href: '#trust-score',         label: 'Trust score' },
@@ -337,7 +324,7 @@
 
     <!-- Not legal proof callout -->
     <div
-      class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
+      class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
       <span class="font-medium text-text-light dark:text-quartz">Important: </span>
@@ -350,7 +337,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 2. Investigation Modes ─────────────────────────────────────────── -->
   <section aria-labelledby="investigation-modes-heading" class="mb-12" id="investigation-modes">
@@ -416,7 +402,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 3. Detector Reference ──────────────────────────────────────────── -->
   <section aria-labelledby="detector-reference-heading" class="mb-12" id="detector-reference">
@@ -811,7 +796,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the verify-page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, authentic false-positive rate 4.54%, calibrated threshold 0.49) assigns a probability score. This is combined with the AI image comparison (a logistic regression classifier on CLIP ViT-B/32 embeddings, trained on over 50,000 samples including platform-forwarded and multi-format augmentation across PNG, TIFF, WebP and HEIC, AUC&#8209;ROC 0.9929, authentic FP rate 3.87%, recall 95.77%) into one AI score.
+                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the verify-page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, authentic false-positive rate 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison (a logistic regression classifier on CLIP ViT-B/32 embeddings, trained on over 50,000 samples including platform-forwarded and multi-format augmentation across PNG, TIFF, WebP and HEIC, AUC&#8209;ROC 0.9929, authentic FP rate 3.87%, recall 95.77%) into one AI score. A combined AI score above 0.58 counts as a synthetic verdict, and one below 0.25 as authentic.
               </dd>
             </div>
             <div>
@@ -1142,7 +1127,7 @@
 
       <!-- On-demand investigation tools — visually distinct block -->
       <div
-        class="mt-8 rounded-lg border border-amber/30 dark:border-amber/20 bg-amber/5 dark:bg-amber/[0.04] p-4"
+        class="mt-8 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4"
         aria-labelledby="on-demand-heading"
       >
         <h3
@@ -1329,7 +1314,6 @@
     </div><!-- /detector list -->
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 4. What This Does Not Prove ──────────────────────────────────────── -->
   <section aria-labelledby="limitations-heading" class="mb-12" id="limitations">
@@ -1350,7 +1334,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1365,7 +1349,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1382,7 +1366,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1390,15 +1374,13 @@
           <p class="muted-help leading-relaxed">
             No forensic detector has a zero false positive or false negative rate. Results
             must be interpreted by a human, in context, alongside other available evidence.
-            The "Know What's Real" tagline reflects an aspiration, not a guarantee that
-            analysis will always reach the correct conclusion.
           </p>
         </div>
       </li>
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1415,7 +1397,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1432,7 +1414,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>

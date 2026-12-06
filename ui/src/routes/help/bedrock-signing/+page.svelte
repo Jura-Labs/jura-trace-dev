@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state — static help page.
   // Section IDs are used for deep linking from Settings.
 </script>
@@ -16,29 +17,22 @@
 <article aria-labelledby="bedrock-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="bedrock-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Signing modes
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
+  <PageHeader title="Signing modes" id="bedrock-heading" />
+  <p class="-mt-4 mb-8 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
       Jura Trace adds Content Credentials with <strong>Local Signing</strong>. It works
       offline, on your device, with no account, no data sent to Jura Labs, and no
       dependency on any external service.
       <strong>Conformant Signing</strong>, with a certificate from a C2PA-approved
       authority, is planned for a later release and is not available yet.
     </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Quick answer: "untrusted" callout ────────────────────────────── -->
   <div
     id="untrusted"
     role="note"
     aria-label="Quick answer: the &ldquo;untrusted&rdquo; warning"
-    class="mb-8 rounded-lg border border-amber/40 bg-amber/8 dark:bg-amber/5 px-5 py-4 text-sm text-amber-dark dark:text-amber-light leading-relaxed"
+    class="mb-8 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-5 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
   >
     <p class="mb-1"><strong class="font-semibold text-text-light dark:text-quartz">Quick answer.</strong></p>
     <p>
@@ -52,7 +46,7 @@
     </p>
     <p class="mt-2">
       <strong class="font-semibold text-text-light dark:text-quartz">The name other tools show.</strong>
-      Set your organisation in Settings, Signing Mode, and Jura Trace issues a new local
+      Set your organisation in Settings, Signing mode, and Jura Trace issues a new local
       certificate that names it, so other tools show your organisation as the signer. The name is
       your own statement: nobody has checked it. Until v1.3.0 every install's certificate named
       Jura Labs CIC; an install keeps that certificate until you set a name.
@@ -61,7 +55,7 @@
 
   <!-- ── Table of contents ────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
@@ -143,7 +137,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── The "untrusted" warning ──────────────────────────────────────── -->
   <section aria-labelledby="untrusted-heading" id="untrusted-detail" class="mb-12">
@@ -191,7 +184,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Which should I use ───────────────────────────────────────────── -->
   <section aria-labelledby="which-heading" id="which-should-i-use" class="mb-12">
@@ -242,7 +234,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Conformant overview ──────────────────────────────────────────── -->
   <section aria-labelledby="conformant-heading" id="conformant" class="mb-12">
@@ -316,13 +307,13 @@
           chain) and a corresponding private key. Store both securely: the private
           key should be protected with the same care as any other cryptographic
           secret.</li>
-        <li>When Conformant Signing is available, import both files in the Signing Mode
+        <li>When Conformant Signing is available, import both files in the Signing mode
           section of the Settings page. Jura Trace checks the certificate against the C2PA
           certificate profile and checks that the key matches the certificate
           before accepting it.</li>
       </ol>
 
-      <div class="bg-malachite/5 dark:bg-malachite/10 border border-malachite/30 dark:border-malachite/40 rounded-lg p-5 mb-4">
+      <div class="border border-border-light dark:border-border-dark bg-white dark:bg-graphite rounded-lg p-5 mb-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           <strong>Jura Trace holds C2PA Validator-Conformant status</strong>
           (recordId <span class="font-mono text-xs">019d8d83-ed1c-787c-920c-8fad67b55cbe</span>,
@@ -346,7 +337,7 @@
 
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
         These controls are not in the app yet. When Conformant Signing arrives, the active
-        mode will be set in the <strong>Signing Mode</strong> section of the Settings page,
+        mode will be set in the <strong>Signing mode</strong> section of the Settings page,
         and a switch will apply to the next file you protect, with no restart.
       </p>
 
@@ -385,7 +376,7 @@
 
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li><a href="/help/protect" class="text-lapis dark:text-lapis-light underline hover:no-underline">Protect workflow</a>: the full Protect page covering signing and fingerprinting.</li>
-      <li><a href="/help/settings" class="text-lapis dark:text-lapis-light underline hover:no-underline">Settings</a>: Settings, Signing Mode is where you set the organisation name.</li>
+      <li><a href="/help/settings" class="text-lapis dark:text-lapis-light underline hover:no-underline">Settings</a>: Settings, Signing mode is where you set the organisation name.</li>
       <li><a href="/help/continuity" class="text-lapis dark:text-lapis-light underline hover:no-underline">Continuity promise</a>: what happens to your signed content if Jura Labs CIC ever ceases operations.</li>
       <li><a href="/help/glossary" class="text-lapis dark:text-lapis-light underline hover:no-underline">Glossary</a>: definitions of C2PA, trust list, certificate authority, and other terms used on this page.</li>
     </ul>

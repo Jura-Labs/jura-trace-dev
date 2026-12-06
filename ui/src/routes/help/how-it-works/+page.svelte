@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static help page.
   // Section IDs are used for deep linking from the Verify page.
 </script>
@@ -18,28 +19,12 @@
 <article aria-labelledby="how-it-works-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Start here
-    </p>
-    <h1
-      id="how-it-works-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            How it works
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace checks a file in four ways: its Content Credentials, its
-      camera metadata, its pixels, and signs of AI generation. This page
-      explains each check and how to read the result. You do not need a
-      technical background.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="How it works" id="how-it-works-heading" description="Jura Trace checks a file in four ways: its Content Credentials, its camera metadata, its pixels, and signs of AI generation. This page explains each check and how to read the result. You do not need a technical background." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
@@ -165,7 +150,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -221,7 +205,7 @@
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
+              <p class="text-xs section-label mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Low-level image artefacts. JPEG compression patterns, noise
                 distribution and colour channel statistics: 80 measurements in
@@ -229,7 +213,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
+              <p class="text-xs section-label mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 High-level semantic patterns. What the image depicts and whether
                 the overall composition, textures, and spatial relationships match
@@ -240,7 +224,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">When it helps most</p>
+              <p class="text-xs section-label mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Detecting AI images that have been re-saved, re-compressed, or
                 shared through social media. The pixel-level traces survive
@@ -248,7 +232,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">When it helps most</p>
+              <p class="text-xs section-label mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Detecting AI images where pixel-level artefacts have been
                 smoothed away. The semantic pattern remains even when individual
@@ -258,7 +242,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Known limitations</p>
+              <p class="text-xs section-label mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 May be less reliable on images from very recent AI generators not
                 yet represented in the training data, or on heavily cropped images
@@ -266,7 +250,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Known limitations</p>
+              <p class="text-xs section-label mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 May score some older diffusion-model images (e.g. early Stable
                 Diffusion) with lower confidence, and can be uncertain on
@@ -277,7 +261,7 @@
           </tr>
           <tr>
             <td class="py-3 pr-6 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Accuracy on photographs</p>
+              <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 <span class="tabular-nums">4.5%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
@@ -290,7 +274,7 @@
               </p>
             </td>
             <td class="py-3 align-top">
-              <p class="text-xs section-label uppercase tracking-widest mb-1">Accuracy on photographs</p>
+              <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 <span class="tabular-nums">3.9%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
@@ -331,7 +315,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -349,7 +332,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Some results carry a small
       <span class="inline-flex items-center gap-1 align-middle">
-        <span class="text-xs px-1.5 py-0.5 rounded border border-amber/40 dark:border-amber/50 text-amber-dark dark:text-amber-light bg-amber/5 dark:bg-amber/10 font-medium">Experimental</span>
+        <span class="text-xs px-1.5 py-0.5 rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light font-medium">Experimental</span>
       </span>
       label. It means we are still measuring how accurate that check is. JPEG
       ghost counts at half weight in the trust score. DCT Analysis and Fourier
@@ -367,20 +350,20 @@
       clear, the Experimental flag warrants curiosity but not alarm.
     </p>
 
-    <div class="bg-amber/5 dark:bg-amber/10 border border-amber/20 dark:border-amber/25 rounded-lg px-5 py-4">
+    <div class="border border-border-light dark:border-border-dark bg-white dark:bg-graphite rounded-lg px-5 py-4">
       <p class="text-sm font-medium text-text-light dark:text-quartz mb-1">What to do with an Experimental result</p>
       <ul class="space-y-1.5 text-sm muted-help">
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           Read the finding alongside all the other detector results, not in isolation.
         </li>
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           If multiple detectors agree, that agreement is meaningful regardless of which
           ones are Experimental.
         </li>
         <li class="flex gap-2">
-          <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
+          <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
           If the result is Uncertain (40% to 69%) and an Experimental detector
           is contributing to that uncertainty, consider running a deeper investigation or
           consulting the on-demand tools.
@@ -390,7 +373,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -446,7 +428,6 @@
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
 
   <!-- ══════════════════════════════════════════════════════════════════
@@ -470,7 +451,7 @@
     <ul class="space-y-4 mb-6" aria-label="Situations that warrant deeper investigation">
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         The result is Uncertain (40% to 69%)
@@ -484,7 +465,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         A single check flags something
@@ -498,7 +479,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         Content Credentials fail or are missing
@@ -513,7 +494,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
                         The camera metadata check flags something
@@ -530,7 +511,7 @@
       </li>
 
       <li class="flex gap-3">
-        <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
+        <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
             The two AI checks disagree

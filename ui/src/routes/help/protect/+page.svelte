@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
@@ -19,22 +20,14 @@
 </div>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Protecting your content
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Protect adds Content Credentials to a copy of your file. They record who signed it and
-    when, and show if it changes later. Many platforms remove them on upload.
-  </p>
-</header>
+<PageHeader title="Protecting your content" description="Protect adds Content Credentials to a copy of your file. They record who signed it and when, and show if it changes later. Many platforms remove them on upload." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -189,13 +182,13 @@
 
   <ul class="space-y-2 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Claim generator:</strong>
       identifies Jura Trace as the signing application, including the application version
       (sourced from <code class="font-mono text-xs">CARGO_PKG_VERSION</code> at build time).</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Action:</strong>
       either <code class="font-mono text-xs">c2pa.created</code> (you authored the
       content) or <code class="font-mono text-xs">c2pa.published</code> (you are
@@ -209,14 +202,14 @@
       creator's signature stays in the provenance chain.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Licence + copyright:</strong>
       embedded as <code class="font-mono text-xs">stds.schema-org.CreativeWork</code> with
       <code class="font-mono text-xs">creator</code>, <code class="font-mono text-xs">copyrightNotice</code>,
       and a canonical Creative Commons URI when the selected licence has one.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">AI training and data mining:</strong>
       a <code class="font-mono text-xs">cawg.training-mining</code> assertion declares whether
       the four canonical uses (generative training, inference, training, data mining) are
@@ -224,7 +217,7 @@
       waiver and cannot legally prohibit training.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">How it was made:</strong>
       for <code class="font-mono text-xs">c2pa.created</code>, the Sign panel asks how
       the content was made and writes your answer as the IPTC digital source type:
@@ -240,13 +233,13 @@
       parent ingredient instead.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Timestamp:</strong>
       a trusted time from DigiCert, if you allow it, so the signature can still be
       checked after the certificate expires.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Content hash:</strong>
       a cryptographic hash of the file's pixel or media data. Any subsequent modification
       to the file will cause the hash to fail verification.</span>
@@ -270,22 +263,22 @@
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">JPEG</td>
           <td class="py-2 pr-4 font-mono text-xs">image/jpeg</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">PNG</td>
           <td class="py-2 pr-4 font-mono text-xs">image/png</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">TIFF</td>
           <td class="py-2 pr-4 font-mono text-xs">image/tiff</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">WebP</td>
           <td class="py-2 pr-4 font-mono text-xs">image/webp</td>
-          <td class="py-2 text-malachite-dark dark:text-malachite-light">✓</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓</td>
         </tr>
       </tbody>
     </table>
@@ -315,15 +308,15 @@
 
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span>The signed copy is saved alongside the original. <strong class="text-text-light dark:text-text-dark">The source file is never overwritten.</strong></span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span>All original EXIF fields are carried through into the signed output file.</span>
     </li>
     <li class="flex gap-2">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span>Both the original and the signed copy remain in your care, neither is sent to any external service.</span>
     </li>
   </ul>

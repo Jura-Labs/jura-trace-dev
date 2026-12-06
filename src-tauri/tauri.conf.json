@@ -13,7 +13,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Jura Trace \u2014 Know What's Real",
+        "title": "Jura Trace",
         "width": 1200,
         "height": 800,
         "minWidth": 900,

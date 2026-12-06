@@ -1,36 +1,38 @@
-<script lang="ts">
-  // Props
-  let { currentPath }: { currentPath: string } = $props();
+<script lang="ts" module>
+  // The full list of help topics (DES-043, W48-17). The sidebar carries the
+  // whole list; the help landing page only offers three task-led entry
+  // points. The mobile tab strip in help/+layout.svelte reads the same list,
+  // so the two cannot drift apart.
+  export type HelpItem = { href: string; label: string; title: string };
+  export type HelpSection = { groupLabel: string; items: HelpItem[] };
 
-  // Sidebar navigation sections
-  const sections = [
+  export const helpSections: HelpSection[] = [
     {
       groupLabel: 'Overview',
       items: [
-        { href: '/help',            label: 'Getting started',     title: 'Introduction and first steps' },
+        { href: '/help',              label: 'Getting started', title: 'Introduction and first steps' },
+        { href: '/help/how-it-works', label: 'How it works',    title: 'Plain-English guide for non-technical users' },
       ],
     },
     {
       groupLabel: 'Features',
-      // Protect + Signing Modes restored 2026-04-28 alongside the
-      // top-nav restoration — Validator evaluation phase complete.
       items: [
-        { href: '/help/protect',         label: 'Protect',             title: 'Sign content with Content Credentials' },
-        { href: '/help/bedrock-signing', label: 'Signing modes',       title: 'Local Signing and what other tools show' },
-        { href: '/help/verify',          label: 'Verify',              title: 'Forensic analysis and trust scores' },
-        { href: '/help/forensic-detectors', label: 'Detector reference', title: 'Per-detector reference guide' },
-        { href: '/help/monitor',         label: 'Monitor',             title: 'Activity log and Watched Locations' },
-        { href: '/help/settings',        label: 'Settings',            title: 'Configuration and deployment' },
+        { href: '/help/protect',            label: 'Protect',            title: 'Sign content with Content Credentials' },
+        { href: '/help/bedrock-signing',    label: 'Signing modes',      title: 'Local Signing and what other tools show' },
+        { href: '/help/verify',             label: 'Verify',             title: 'Checking a file and reading the result' },
+        { href: '/help/forensic-detectors', label: 'Detector reference', title: 'What each check looks for' },
+        { href: '/help/format-support',     label: 'Format support',     title: 'Which file types Jura Trace can check and sign' },
+        { href: '/help/monitor',            label: 'Monitor',            title: 'Activity log and Watched Locations' },
+        { href: '/help/settings',           label: 'Settings',           title: 'Configuration and deployment' },
       ],
     },
     {
       groupLabel: 'Understanding',
       items: [
-        { href: '/help/how-it-works', label: 'How it works',       title: 'Plain-English guide for non-technical users' },
-        { href: '/help/methodology',  label: 'How analysis works', title: 'Methodology and trust score computation' },
-        { href: '/help/model-cards',  label: 'Model cards',        title: 'ML classifier training data and performance' },
-        { href: '/help/glossary',     label: 'Glossary',           title: 'Definitions of technical terms' },
-        { href: '/help/personas',     label: 'Usage guides',       title: 'Workflows for different use cases' },
+        { href: '/help/methodology', label: 'How analysis works', title: 'Methodology and trust score computation' },
+        { href: '/help/model-cards', label: 'Model cards',        title: 'What the two AI models were trained on' },
+        { href: '/help/glossary',    label: 'Glossary',           title: 'Definitions of technical terms' },
+        { href: '/help/personas',    label: 'Usage guides',       title: 'Workflows for different use cases' },
       ],
     },
     {
@@ -45,8 +47,9 @@
     },
   ];
 
-  function isActive(href: string): boolean {
-    // Exact match for the index; prefix match for sub-routes
+  /** Exact match for the index; prefix match for sub-routes. Hash links are never "current". */
+  export function isHelpActive(href: string, currentPath: string): boolean {
+    if (href.includes('#')) return false;
     if (href === '/help') {
       return currentPath === '/help' || currentPath === '/help/';
     }
@@ -54,14 +57,15 @@
   }
 </script>
 
+<script lang="ts">
+  let { currentPath }: { currentPath: string } = $props();
+</script>
+
 <nav aria-label="Help topics">
-  {#each sections as section, i}
+  {#each helpSections as section, i}
     <div class="mb-6">
       <!-- Section group label (names the list below for screen readers) -->
-      <p
-        id="help-group-{i}"
-        class="px-2 mb-1 text-[0.65rem] section-label uppercase tracking-widest select-none"
-      >
+      <p id="help-group-{i}" class="px-2 mb-1 text-xs section-label select-none">
         {section.groupLabel}
       </p>
 
@@ -71,13 +75,13 @@
             <a
               href={item.href}
               title={item.title}
-              aria-current={isActive(item.href) ? 'page' : undefined}
+              aria-current={isHelpActive(item.href, currentPath) ? 'page' : undefined}
               class="
                 flex items-center min-h-[44px] px-2 py-1.5 rounded text-sm border-l-2
                 transition-colors duration-150
                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
-                {isActive(item.href)
+                {isHelpActive(item.href, currentPath)
                   ? 'border-lapis dark:border-lapis-light text-lapis dark:text-lapis-light font-semibold bg-lapis/5 dark:bg-graphite-light'
                   : 'border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light hover:bg-gray-50 dark:hover:bg-graphite-light/30'}
               "

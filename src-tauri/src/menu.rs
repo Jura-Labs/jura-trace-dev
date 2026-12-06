@@ -57,7 +57,6 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
     let about_meta = AboutMetadata {
         name: Some("Jura Trace".to_string()),
         version: Some(version),
-        comments: Some("Know What's Real".to_string()),
         website: Some("https://juralabs.org".to_string()),
         website_label: Some("juralabs.org".to_string()),
         copyright: Some("Jura Labs CIC".to_string()),

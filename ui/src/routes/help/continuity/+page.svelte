@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — static policy page.
 </script>
 
@@ -15,22 +16,8 @@
 <article aria-labelledby="continuity-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="continuity-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Continuity promise
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace is built by Jura Labs CIC (a Community Interest Company), a UK
-      social enterprise. We understand that institutions and organisations need
-      confidence that the tools they depend on will remain available, and that
-      their data will remain accessible regardless of what happens to the company
-      behind the software.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Continuity promise" id="continuity-heading" description="Jura Trace is built by Jura Labs CIC (a Community Interest Company), a UK social enterprise. We understand that institutions and organisations need confidence that the tools they depend on will remain available, and that their data will remain accessible regardless of what happens to the company behind the software." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Our commitments ──────────────────────────────────────────────── -->
   <section aria-labelledby="commitments-heading" class="mb-12">
@@ -102,7 +89,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Governance ───────────────────────────────────────────────────── -->
   <section aria-labelledby="governance-heading" class="mb-12">

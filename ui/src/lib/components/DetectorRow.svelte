@@ -73,7 +73,7 @@
     badges?: Snippet;
     /** Optional snippet for the raw-score display rendered between
         the spacer and the score percentage (e.g. "score: 0.74 ·
-        threshold: 0.49").  Caller is responsible for gating on
+        threshold: 0.58").  Caller is responsible for gating on
         showRawScores if relevant. */
     rawScore?: Snippet;
     /** Body content rendered after the row title — sub-lines,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — static transparency page.
 </script>
 
@@ -15,14 +16,8 @@
 <article aria-labelledby="model-cards-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="model-cards-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-            Model cards
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
+  <PageHeader title="Model cards" id="model-cards-heading" />
+  <p class="-mt-4 mb-8 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
       Jura Trace uses two machine learning models to judge whether an image is
       AI-generated: the AI classifier (a gradient boosting model, GBM) and the AI
       image comparison (a probe on CLIP image features, called UnivFD in the
@@ -32,12 +27,11 @@
          class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>
       format.
     </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
+    <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
         { href: '#gbm-classifier',     label: 'AI classifier' },
@@ -229,7 +223,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-14" aria-hidden="true"></div>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
   <!-- UnivFD Linear Probe                                               -->
@@ -392,7 +385,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-14" aria-hidden="true"></div>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
   <!-- Device Coverage                                                   -->
@@ -476,7 +468,7 @@
             <td class="py-2 pr-4">Global Majority handset</td>
             <td class="py-2 pr-4">Tecno, Infinix, Samsung A-series, Xiaomi Redmi, Realme C</td>
             <td class="py-2 pr-4 font-mono">Not yet individually characterised</td>
-            <td class="py-2 pr-4 font-weight-medium text-amber-600 dark:text-amber-400">Gap (see note below)</td>
+            <td class="py-2 pr-4 font-medium text-text-light dark:text-quartz">Gap (see note below)</td>
           </tr>
         </tbody>
       </table>
@@ -484,12 +476,12 @@
 
     <!-- The coverage gap — stated plainly -->
     <div
-      class="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4 mb-6"
+      class="rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4 mb-6"
       role="note"
       aria-label="Coverage gap notice"
     >
-      <p class="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">Coverage gap at v1.0</p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+      <p class="text-sm font-medium text-text-light dark:text-quartz mb-1">Coverage gap at v1.0</p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The training corpus collected for v1.0 contains approximately 1,000 fewer photographs
         from Global Majority handsets than the target set for this device category (the shortfall
         is in the Tecno, Infinix, Samsung A-series, Xiaomi, and Realme families specifically).
@@ -498,14 +490,14 @@
         false-positive rate at the resolution of "Tecno Camon" or "Xiaomi Redmi Note" has
         not been measured and cannot be stated at this release.
       </p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed mt-2">
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         In practice, this means: if you check a photograph taken on one of these devices and
         the result is "Uncertain" or lower, you should not rely on that result alone as
         evidence of AI generation. Use the detector rows under the result to understand which signals drove the assessment, and
         apply the same scrutiny you would apply to any automated tool whose accuracy on
         your specific device class has not been published.
       </p>
-      <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed mt-2">
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         Addressing this gap is an open priority. A future retraining cycle will include
         an expanded corpus of Global Majority handset photographs collected under
         explicit consent, and per-device-family FP rates will be published in this
