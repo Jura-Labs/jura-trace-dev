@@ -266,6 +266,7 @@
                 (real photographs incorrectly flagged as AI),
                 <span class="tabular-nums">92.5%</span> recall on AI-generated
                 content. Measured on its own training images (over 10,000), so likely optimistic.
+                Results on held-out images will be published with v1.3.0.
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"

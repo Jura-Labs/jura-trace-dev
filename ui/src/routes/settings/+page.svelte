@@ -1162,11 +1162,10 @@
             </p>
 
             <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed pt-3 border-t border-border-light dark:border-border-dark">
-              Third-party tools will confirm this file's integrity. Your identity as signer will show
-              as <code class="font-mono text-xs">signingCredential.untrusted</code> in external
-              validators, expected in Local Signing mode (the manifest is valid; trust scope is local
-              to this install). Conformant Signing (verifiable against the C2PA trust list) is
-              planned, with no release date yet.
+              Other C2PA tools can check that a signed file has not changed. They will show you as an
+              unknown signer, because your signing certificate is made on this computer and is not on
+              the C2PA trust list. That is expected in Local Signing mode. Conformant Signing (checked
+              against the C2PA trust list) is planned, with no release date yet.
             </p>
 
             <!-- Certificate Details expandable -->

@@ -10,6 +10,7 @@
  * If a future PR renames or removes the IPC functions, or changes the
  * user-facing copy, these tests fail before the regression ships.
  */
+import settingsSource from '../routes/settings/+page.svelte?raw';
 import { describe, expect, it } from 'vitest';
 
 import { getPowerSaverMode, setPowerSaverMode } from './api';
@@ -46,7 +47,14 @@ describe('Settings toggle copy (British English contract)', () => {
   // Pin the exact user-facing strings so accidental copy changes are caught.
   const TOGGLE_LABEL = 'Power-saver mode';
   const HELPER_TEXT =
-    'Stops the analysis engine after five minutes of inactivity to free approximately 300–500 MB of RAM. The first verification afterwards takes 30–90 seconds longer while the engine reloads. Recommended only on machines with under 16 GB of RAM.';
+    'Stops the analysis engine after five minutes of inactivity, freeing about 300 to 500 MB of memory. The next check then takes 30 to 90 seconds longer. Use it only on computers with less than 16 GB of memory.';
+
+  // The strings above are only worth pinning if Settings really shows them.
+  it('Settings shows this label and helper text', () => {
+    const flat = (t: string) => t.replace(/\s+/g, ' ');
+    expect(flat(settingsSource)).toContain(TOGGLE_LABEL);
+    expect(flat(settingsSource)).toContain(HELPER_TEXT);
+  });
 
   it('toggle label is "Power-saver mode" with no emoji', () => {
     expect(TOGGLE_LABEL).toBe('Power-saver mode');
@@ -57,20 +65,20 @@ describe('Settings toggle copy (British English contract)', () => {
     expect(HELPER_TEXT).toContain('five minutes');
   });
 
-  it('helper text mentions 300–500 MB', () => {
-    expect(HELPER_TEXT).toContain('300–500 MB');
+  it('helper text mentions 300 to 500 MB', () => {
+    expect(HELPER_TEXT).toContain('300 to 500 MB');
   });
 
-  it('helper text mentions 30–90 seconds', () => {
-    expect(HELPER_TEXT).toContain('30–90 seconds');
+  it('helper text mentions 30 to 90 seconds', () => {
+    expect(HELPER_TEXT).toContain('30 to 90 seconds');
   });
 
-  it('helper text mentions 16 GB of RAM', () => {
-    expect(HELPER_TEXT).toContain('16 GB of RAM');
+  it('helper text mentions 16 GB of memory', () => {
+    expect(HELPER_TEXT).toContain('16 GB of memory');
   });
 
-  it('helper text uses "verification" not just "analysis" in reload sentence', () => {
-    expect(HELPER_TEXT).toContain('verification afterwards');
+  it('helper text says the next check is slower (the Check verb)', () => {
+    expect(HELPER_TEXT).toContain('The next check then takes');
   });
 
   it('helper text does not use American spelling "aluminum" or "color"', () => {
