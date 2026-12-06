@@ -1266,7 +1266,7 @@ impl Database {
         let sql = "SELECT log_id, action, target_type, target_id, details, created_at
                    FROM audit_log
                    WHERE (?1 IS NULL OR action = ?1)
-                   ORDER BY created_at DESC, log_id DESC
+                   ORDER BY created_at DESC, rowid DESC
                    LIMIT ?2 OFFSET ?3";
 
         let mut stmt = conn.prepare(sql)?;
