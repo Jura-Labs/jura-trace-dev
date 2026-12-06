@@ -188,7 +188,12 @@ pub(crate) fn check_now(state: &Mutex<AppState>, url_id: &str) -> Result<Monitor
             .find(|u| u.url_id == url_id)
     }
     .ok_or_else(|| AppError::Validation("This watched address is no longer on the list.".into()))?;
-    let mut event = check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)?;
+    let mut event = check_and_record(
+        state,
+        &Fetcher::http().started_by_you(),
+        &monitor_url,
+        CHECK_MODE,
+    )?;
     fill_error_message(&mut event);
     Ok(event)
 }
@@ -415,6 +420,24 @@ impl FetchPurpose {
         }
     }
 
+    /// The network activity purpose (BL-NET-001).
+    fn net_purpose(self) -> crate::net_log::Purpose {
+        match self {
+            Self::WatchedLocation => crate::net_log::Purpose::WatchedLocation,
+            Self::UrlCheck => crate::net_log::Purpose::UrlCheck,
+            Self::RemoteManifest => crate::net_log::Purpose::RemoteCredentials,
+        }
+    }
+
+    /// Who starts a fetch for this purpose, unless the caller says
+    /// otherwise ([`Fetcher::started_by_you`]).
+    fn default_started_by(self) -> crate::net_log::StartedBy {
+        match self {
+            Self::UrlCheck => crate::net_log::StartedBy::You,
+            Self::WatchedLocation | Self::RemoteManifest => crate::net_log::StartedBy::Automatic,
+        }
+    }
+
     /// Redirects followed before the fetch is refused. Fewer for a remote
     /// manifest, because the verify gate is held while it is fetched.
     fn max_redirects(self) -> usize {
@@ -442,9 +465,26 @@ pub(crate) struct Fetcher {
     host_check: fn(&str) -> HostCheck,
     max_bytes: u64,
     purpose: FetchPurpose,
+    /// Who started it, for the network activity list.
+    started_by: crate::net_log::StartedBy,
+    /// False for a `record=none` check: the network activity row keeps the
+    /// time, purpose and host only.
+    details_kept: bool,
 }
 
 impl Fetcher {
+    /// The person asked for this fetch (Check now on a watched address).
+    pub(crate) fn started_by_you(mut self) -> Self {
+        self.started_by = crate::net_log::StartedBy::You;
+        self
+    }
+
+    /// The fetch belongs to a `record=none` check.
+    pub(crate) fn without_details(mut self) -> Self {
+        self.details_kept = false;
+        self
+    }
+
     fn http() -> Self {
         Self {
             transport: Arc::new(HttpTransport {
@@ -455,6 +495,8 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            started_by: FetchPurpose::WatchedLocation.default_started_by(),
+            details_kept: true,
         }
     }
 
@@ -473,6 +515,8 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: URL_CHECK_MAX_BYTES,
             purpose: FetchPurpose::UrlCheck,
+            started_by: FetchPurpose::UrlCheck.default_started_by(),
+            details_kept: true,
         }
     }
 
@@ -493,6 +537,8 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: REMOTE_MANIFEST_MAX_BYTES,
             purpose: FetchPurpose::RemoteManifest,
+            started_by: FetchPurpose::RemoteManifest.default_started_by(),
+            details_kept: true,
         }
     }
 
@@ -509,10 +555,49 @@ impl Fetcher {
             host_check,
             max_bytes,
             purpose,
+            started_by: purpose.default_started_by(),
+            details_kept: true,
         }
     }
 
+    /// Fetch `url`, and record the connection in the network activity list
+    /// (BL-NET-001): one row, for the first host, with every redirect host
+    /// in `hops`. Nothing is recorded when no host was looked up (an
+    /// address that is not a web address).
     pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
+        let mut hosts: Vec<String> = Vec::new();
+        let result = self.fetch_hops(url, &mut hosts);
+        if let Some((first, rest)) = hosts.split_first() {
+            let outcome = match &result {
+                Ok(_) => crate::net_log::Outcome::Ok,
+                Err(e) if e == self.purpose.private_address() => {
+                    crate::net_log::Outcome::RefusedPrivateAddress
+                }
+                Err(e) if e == self.purpose.too_large() => crate::net_log::Outcome::TooLarge,
+                Err(e) if e == DOWNLOAD_TOO_SLOW => crate::net_log::Outcome::TimedOut,
+                Err(_) => crate::net_log::Outcome::Failed,
+            };
+            crate::net_log::record(crate::net_log::NetEvent {
+                purpose: self.purpose.net_purpose(),
+                host: first.clone(),
+                hops: rest.to_vec(),
+                started_by: self.started_by,
+                sent: crate::net_log::Sent::RequestOnly,
+                outcome,
+                bytes_in: result
+                    .as_ref()
+                    .ok()
+                    .and_then(|f| std::fs::metadata(&f.path).ok())
+                    .map(|m| m.len()),
+                details_kept: self.details_kept,
+            });
+        }
+        result
+    }
+
+    /// [`Self::fetch`] without the record. `hosts` collects each host
+    /// looked up, in order.
+    fn fetch_hops(&self, url: &str, hosts: &mut Vec<String>) -> Result<Fetched, String> {
         let mut current = url::Url::parse(url).map_err(|_| NOT_A_WEB_ADDRESS.to_string())?;
         let max_redirects = self.purpose.max_redirects();
         for hop in 0..=max_redirects {
@@ -522,6 +607,7 @@ impl Fetcher {
             let host = current
                 .host_str()
                 .ok_or_else(|| NOT_A_WEB_ADDRESS.to_string())?;
+            hosts.push(crate::net_log::host_of(current.as_str()));
             let pin = match (self.host_check)(host) {
                 HostCheck::Blocked => return Err(self.purpose.private_address().to_string()),
                 HostCheck::Public(addrs) => addrs,
@@ -581,7 +667,7 @@ impl Fetcher {
         let written = std::io::copy(&mut body, &mut out).map_err(|e| {
             log::warn!("Watched Locations: body read failed: {e}");
             if e.kind() == std::io::ErrorKind::TimedOut {
-                "The download took too long, so Jura Trace stopped it.".to_string()
+                DOWNLOAD_TOO_SLOW.to_string()
             } else {
                 "The download did not finish.".to_string()
             }
@@ -598,6 +684,9 @@ impl Fetcher {
         })
     }
 }
+
+/// The answer when a body takes longer than its deadline.
+const DOWNLOAD_TOO_SLOW: &str = "The download took too long, so Jura Trace stopped it.";
 
 /// A reader that fails once its deadline has passed.
 struct DeadlineReader {
@@ -1800,6 +1889,8 @@ mod tests {
             host_check: public,
             max_bytes,
             purpose: FetchPurpose::WatchedLocation,
+            started_by: crate::net_log::StartedBy::Automatic,
+            details_kept: true,
         }
     }
 
@@ -2179,6 +2270,8 @@ mod tests {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            started_by: crate::net_log::StartedBy::Automatic,
+            details_kept: true,
         };
         // The first host is a literal public address, so no lookup is made.
         assert_eq!(
@@ -2203,6 +2296,31 @@ mod tests {
             looping.fetch("https://example.org/start").err().as_deref(),
             Some("This address redirected too many times.")
         );
+    }
+
+    #[test]
+    fn watched_location_fetch_is_recorded_as_automatic_and_check_now_as_you() {
+        use crate::net_log::{test_sink, Outcome, Purpose, Sent, StartedBy};
+        let f = fake_fetcher(
+            |_| Ok(response(200, "image/png", png(1), None)),
+            MAX_BODY_BYTES,
+        );
+        test_sink::start();
+        f.fetch("https://photos.example.org/a.png?token=secret")
+            .unwrap();
+        f.clone()
+            .started_by_you()
+            .fetch("https://photos.example.org/b.png")
+            .unwrap();
+        let got = test_sink::events();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].purpose, Purpose::WatchedLocation);
+        assert_eq!(got[0].host, "photos.example.org");
+        assert_eq!(got[0].started_by, StartedBy::Automatic);
+        assert_eq!(got[0].sent, Sent::RequestOnly);
+        assert_eq!(got[0].outcome, Outcome::Ok);
+        assert!(got[0].bytes_in.is_some_and(|n| n > 0));
+        assert_eq!(got[1].started_by, StartedBy::You);
     }
 
     #[test]

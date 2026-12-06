@@ -725,8 +725,38 @@ impl GoogleVisionProvider {
     }
 }
 
+/// Record a provider request in the network activity list (BL-NET-001):
+/// the host and that a copy of the image was sent. A connection that was
+/// never made is recorded too, as failed, because the name was looked up.
+fn record_search(url: &str, result: &Result<Vec<RisMatch>, ProviderFailure>) {
+    use crate::net_log::{NetEvent, Outcome, Purpose, Sent, StartedBy};
+    crate::net_log::record(NetEvent::new(
+        Purpose::ReverseImageSearch,
+        url,
+        StartedBy::You,
+        Sent::ImageCopy,
+        if result.is_ok() {
+            Outcome::Ok
+        } else {
+            Outcome::Failed
+        },
+    ));
+}
+
 impl RisProvider for GoogleVisionProvider {
     async fn search(
+        &self,
+        image_bytes: &[u8],
+        filename: &str,
+    ) -> Result<Vec<RisMatch>, ProviderFailure> {
+        let result = self.search_unrecorded(image_bytes, filename).await;
+        record_search(GOOGLE_VISION_URL, &result);
+        result
+    }
+}
+
+impl GoogleVisionProvider {
+    async fn search_unrecorded(
         &self,
         image_bytes: &[u8],
         _filename: &str,
@@ -828,6 +858,19 @@ fn parse_tineye_response(body: &serde_json::Value) -> Vec<RisMatch> {
 
 impl RisProvider for TineyeProvider {
     async fn search(
+        &self,
+        image_bytes: &[u8],
+        filename: &str,
+    ) -> Result<Vec<RisMatch>, ProviderFailure> {
+        let result = self.search_unrecorded(image_bytes, filename).await;
+        record_search(TINEYE_SEARCH_URL, &result);
+        result
+    }
+}
+
+#[allow(dead_code)] // hidden until smoke test
+impl TineyeProvider {
+    async fn search_unrecorded(
         &self,
         image_bytes: &[u8],
         filename: &str,
@@ -1021,6 +1064,25 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_is_recorded_with_the_host_and_image_copy() {
+        use crate::net_log::{test_sink, Outcome, Purpose, Sent, StartedBy};
+        test_sink::start();
+        record_search(GOOGLE_VISION_URL, &Ok(Vec::new()));
+        record_search(
+            GOOGLE_VISION_URL,
+            &Err(ProviderFailure::sent(AppError::Internal("x".into()))),
+        );
+        let got = test_sink::events();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].purpose, Purpose::ReverseImageSearch);
+        assert_eq!(got[0].host, "vision.googleapis.com");
+        assert_eq!(got[0].started_by, StartedBy::You);
+        assert_eq!(got[0].sent, Sent::ImageCopy);
+        assert_eq!(got[0].outcome, Outcome::Ok);
+        assert_eq!(got[1].outcome, Outcome::Failed);
+    }
 
     fn kind_of(err: &AppError) -> Option<RisErrorKind> {
         match err {

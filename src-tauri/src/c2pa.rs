@@ -1049,13 +1049,30 @@ pub fn sign_file_how(
     )
     .map_err(|e| format!("Failed to create signer: {e}"))?;
 
-    builder
-        .sign_file(&*signer, source, output)
-        .map_err(|e| format!("Failed to sign file: {e}"))?;
+    let signed = builder.sign_file(&*signer, source, output);
+    // c2pa-rs makes the timestamp request itself, inside `sign_file`, so
+    // the outcome recorded is the signing outcome: a failed signing is
+    // shown as an attempt (BL-NET-001).
+    if let Some(tsa) = tsa_url {
+        record_timestamp(tsa, signed.is_ok());
+    }
+    signed.map_err(|e| format!("Failed to sign file: {e}"))?;
 
     // Read back the manifest we just created. Always standard mode — signing is local-only.
     read_manifest(output, false)?
         .ok_or_else(|| "Signed file but could not read back manifest".to_string())
+}
+
+/// Record a signing timestamp request in the network activity list.
+fn record_timestamp(tsa_url: &str, signed: bool) {
+    use crate::net_log::{NetEvent, Outcome, Purpose, Sent, StartedBy};
+    crate::net_log::record(NetEvent::new(
+        Purpose::Timestamp,
+        tsa_url,
+        StartedBy::You,
+        Sent::SignatureHash,
+        if signed { Outcome::Ok } else { Outcome::Failed },
+    ));
 }
 
 // ===== Validity derivation =====
@@ -5028,6 +5045,57 @@ mod tests {
     /// timestamp" gets a valid seal with no signing time, and nothing is sent
     /// to a TSA. `None` must reach the signer; if it did not, c2pa would
     /// request a timestamp and `signed_at` would be set.
+    /// BL-NET-001: a signing with a timestamp authority is recorded with
+    /// the authority's host and the signing outcome; one without is not.
+    /// The authority here is a closed local port, so nothing leaves the
+    /// machine and the request fails at once.
+    #[test]
+    fn timestamp_request_is_recorded_only_when_one_is_used() {
+        use crate::net_log::{test_sink, Outcome, Purpose, Sent, StartedBy};
+        let tmp = tempfile::tempdir().expect("create tempdir");
+        let (cert, key) = ensure_certificate(&tmp.path().join("data")).expect("cert");
+        let source_path = tmp.path().join("ts.png");
+        image::RgbImage::new(32, 32)
+            .save(&source_path)
+            .expect("save");
+        test_sink::start();
+        sign_file(
+            &source_path,
+            &tmp.path().join("none.png"),
+            "Test User",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            None,
+        )
+        .expect("sign without TSA");
+        assert!(test_sink::events().is_empty());
+
+        let result = sign_file(
+            &source_path,
+            &tmp.path().join("ts_signed.png"),
+            "Test User",
+            None,
+            SignAction::Created,
+            &cert,
+            &key,
+            Some("http://127.0.0.1:9/tsa?x=1"),
+        );
+        let got = test_sink::events();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].purpose, Purpose::Timestamp);
+        assert_eq!(got[0].host, "127.0.0.1");
+        assert_eq!(got[0].started_by, StartedBy::You);
+        assert_eq!(got[0].sent, Sent::SignatureHash);
+        let expected = if result.is_ok() {
+            Outcome::Ok
+        } else {
+            Outcome::Failed
+        };
+        assert_eq!(got[0].outcome, expected);
+    }
+
     #[test]
     fn sign_without_timestamp_is_valid_and_carries_no_signing_time() {
         let tmp = tempfile::tempdir().expect("create tempdir");

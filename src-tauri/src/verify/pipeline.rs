@@ -1091,13 +1091,9 @@ pub fn verify_content_inner_with(
         .as_deref()
         .is_some_and(crate::network_mode::is_enhanced);
     let remote_credentials = c2pa_remote_manifest_url.as_deref().map(|url| {
-        let mut remote = resolve_remote_credentials(
-            &path,
-            &info.mime_type,
-            url,
-            enhanced,
-            fetch_remote_manifest,
-        );
+        let mut remote = resolve_remote_credentials(&path, &info.mime_type, url, enhanced, |u| {
+            fetch_remote_manifest(u, record != Record::None)
+        });
         if matches!(remote, RemoteCredentials::NotFetched) && network_mode_dir.is_none() {
             remote = RemoteCredentials::NotFetchedNoSettings;
         }
@@ -2153,14 +2149,24 @@ pub(crate) fn resolve_remote_credentials(
 /// [`crate::monitor_scheduler::Fetcher::remote_manifest`]. In tests it
 /// never touches the network: a test sets [`tests_remote::set`] or the
 /// fetch fails.
-fn fetch_remote_manifest(url: &str) -> Result<Vec<u8>, String> {
+///
+/// `details_kept` is false for a `record=none` check: the network activity
+/// list then keeps only the time, purpose and host (BL-NET-001).
+fn fetch_remote_manifest(url: &str, details_kept: bool) -> Result<Vec<u8>, String> {
     #[cfg(test)]
     {
+        let _ = details_kept;
         tests_remote::fetch(url)
     }
     #[cfg(not(test))]
     {
-        fetch_remote_manifest_with(&crate::monitor_scheduler::Fetcher::remote_manifest(), url)
+        let fetcher = crate::monitor_scheduler::Fetcher::remote_manifest();
+        let fetcher = if details_kept {
+            fetcher
+        } else {
+            fetcher.without_details()
+        };
+        fetch_remote_manifest_with(&fetcher, url)
     }
 }
 
@@ -2238,7 +2244,23 @@ pub fn verify_url_inner(
 pub(crate) fn download_for_url_check(
     url: &str,
 ) -> Result<crate::monitor_scheduler::Fetched, AppError> {
-    download_with(&crate::monitor_scheduler::Fetcher::url_check(), url)
+    download_for_url_check_recording(url, Record::History)
+}
+
+/// [`download_for_url_check`] for a check with a choice of what is kept. A
+/// [`Record::None`] check keeps only the time, purpose and host in the
+/// network activity list (BL-NET-001).
+pub(crate) fn download_for_url_check_recording(
+    url: &str,
+    record: Record,
+) -> Result<crate::monitor_scheduler::Fetched, AppError> {
+    let fetcher = crate::monitor_scheduler::Fetcher::url_check();
+    let fetcher = if record == Record::None {
+        fetcher.without_details()
+    } else {
+        fetcher
+    };
+    download_with(&fetcher, url)
 }
 
 pub(crate) fn download_with(
@@ -3394,6 +3416,48 @@ mod url_check_tests {
     }
 
     #[test]
+    fn url_check_records_one_row_with_redirect_hosts_and_no_path() {
+        use crate::net_log::{test_sink, Outcome, Purpose, Sent, StartedBy};
+        let (f, _) = fetcher(1 << 20, |u| match u.host_str() {
+            Some("a.example") => redirect("http://b.example/final.png?sig=abc"),
+            _ => ok("image/png", png_bytes(), None),
+        });
+        test_sink::start();
+        download_with(&f, "http://a.example/start?lat=51.5").expect("download");
+        let got = test_sink::events();
+        assert_eq!(got.len(), 1);
+        let ev = &got[0];
+        assert_eq!(ev.purpose, Purpose::UrlCheck);
+        assert_eq!(ev.host, "a.example");
+        assert_eq!(ev.hops, vec!["b.example".to_string()]);
+        assert_eq!(ev.started_by, StartedBy::You);
+        assert_eq!(ev.sent, Sent::RequestOnly);
+        assert_eq!(ev.outcome, Outcome::Ok);
+        assert!(ev.details_kept);
+    }
+
+    #[test]
+    fn url_check_refusal_and_record_none_are_recorded() {
+        use crate::net_log::{test_sink, Outcome};
+        let (f, _) = fetcher(1 << 20, |_| redirect("http://evil.example/x.png"));
+        test_sink::start();
+        download_with(&f, "http://a.example/x").unwrap_err();
+        let (big, _) = fetcher(1024, |_| ok("image/jpeg", vec![0u8; 2048], None));
+        download_with(&big, "http://a.example/big.jpg").unwrap_err();
+        let (quiet, _) = fetcher(1 << 20, |_| ok("image/png", png_bytes(), None));
+        download_with(&quiet.without_details(), "http://a.example/p.png").unwrap();
+        // Not a web address: nothing was looked up, so nothing is recorded.
+        download_with(&f, "ftp://a.example/x").unwrap_err();
+        let got = test_sink::events();
+        assert_eq!(got.len(), 3);
+        assert_eq!(got[0].outcome, Outcome::RefusedPrivateAddress);
+        assert_eq!(got[0].hops, vec!["evil.example".to_string()]);
+        assert_eq!(got[1].outcome, Outcome::TooLarge);
+        assert!(!got[2].details_kept);
+        assert_eq!(got[2].host, "a.example");
+    }
+
+    #[test]
     fn bodies_over_the_cap_are_refused_with_or_without_a_length() {
         let big = vec![0u8; 2048];
         let (f, _) = fetcher(1024, move |_| ok("image/jpeg", big.clone(), None));
@@ -3733,6 +3797,26 @@ mod remote_credentials_tests {
         });
         let f = Fetcher::with_transport(t.clone(), hosts, max_bytes, FetchPurpose::RemoteManifest);
         (f, t)
+    }
+
+    #[test]
+    fn remote_manifest_fetch_is_recorded_as_automatic() {
+        use crate::net_log::{test_sink, Outcome, Purpose, StartedBy};
+        let (f, _) = fetcher(1024, |_| response(200, None, b"manifest".to_vec()));
+        test_sink::start();
+        fetch_remote_manifest_with(&f, URL).unwrap();
+        fetch_remote_manifest_with(&f.without_details(), URL).unwrap();
+        let got = test_sink::events();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].purpose, Purpose::RemoteCredentials);
+        assert_eq!(got[0].host, "manifests.example");
+        assert_eq!(got[0].started_by, StartedBy::Automatic);
+        assert_eq!(got[0].outcome, Outcome::Ok);
+        assert!(got[0].details_kept);
+        assert!(
+            !got[1].details_kept,
+            "record=none keeps purpose and host only"
+        );
     }
 
     #[test]

@@ -58,6 +58,7 @@ mod menu;
 mod metadata;
 mod monitor_scheduler;
 mod net_guard;
+mod net_log;
 mod network_mode;
 mod pdf_provenance;
 mod ris;
@@ -1336,6 +1337,25 @@ pub struct WeatherContext {
 ///   date is not `YYYY-MM-DD`)
 ///
 /// Returns [`AppError::Internal`] on upstream HTTP / JSON / network errors.
+/// The Open-Meteo archive address; the query is added per lookup.
+const WEATHER_URL: &str = "https://archive-api.open-meteo.com/v1/archive";
+
+/// The network activity row for a weather lookup: the host and that a
+/// location and a date were sent. Never the coordinates or the date.
+fn weather_event(ok: bool) -> net_log::NetEvent {
+    net_log::NetEvent::new(
+        net_log::Purpose::Weather,
+        WEATHER_URL,
+        net_log::StartedBy::You,
+        net_log::Sent::LocationAndDate,
+        if ok {
+            net_log::Outcome::Ok
+        } else {
+            net_log::Outcome::Failed
+        },
+    )
+}
+
 #[tauri::command]
 async fn fetch_weather_context(
     app_handle: tauri::AppHandle,
@@ -1385,7 +1405,7 @@ async fn fetch_weather_context(
 
     // ── Upstream fetch ──────────────────────────────────────────────────
     let url = format!(
-        "https://archive-api.open-meteo.com/v1/archive?latitude={latitude}&longitude={longitude}\
+        "{WEATHER_URL}?latitude={latitude}&longitude={longitude}\
          &start_date={date}&end_date={date}\
          &hourly=temperature_2m,cloudcover,precipitation,visibility,windspeed_10m\
          &timezone=UTC"
@@ -1394,21 +1414,27 @@ async fn fetch_weather_context(
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client build failed: {e}")))?;
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
-    if !resp.status().is_success() {
-        return Err(AppError::Internal(format!(
-            "Weather API returned {}",
-            resp.status()
-        )));
+    let fetched: Result<serde_json::Value, AppError> = async {
+        let resp = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
+        if !resp.status().is_success() {
+            return Err(AppError::Internal(format!(
+                "Weather API returned {}",
+                resp.status()
+            )));
+        }
+        resp.json()
+            .await
+            .map_err(|e| AppError::Internal(format!("Weather response not JSON: {e}")))
     }
-    let json: serde_json::Value = resp
-        .json()
-        .await
-        .map_err(|e| AppError::Internal(format!("Weather response not JSON: {e}")))?;
+    .await;
+    // The row says a location and a date were sent, never the values
+    // (BL-NET-001).
+    net_log::record(weather_event(fetched.is_ok()));
+    let json = fetched?;
 
     // ── Extract hourly value at the requested hour index ────────────────
     let hourly = json
@@ -1787,6 +1813,71 @@ fn delete_asset(asset_id: String, state: State<'_, Arc<Mutex<AppState>>>) -> Res
         .log_action("delete", "asset", &asset_id, None, None, None);
     log::info!("Deleted asset {asset_id}");
     Ok(())
+}
+
+/// Most rows [`list_network_events`] returns in one call.
+const NETWORK_EVENTS_PAGE_MAX: u32 = 500;
+
+/// The network activity list (BL-NET-001), newest first: what connected to
+/// the internet, when, what for, which site (host only), what kind of thing
+/// was sent and what happened. `purpose` filters to one purpose
+/// (`update_check`, `timestamp`, `url_check` and so on); an unknown purpose
+/// is refused. `limit` defaults to 100 and is capped at 500.
+#[tauri::command]
+fn list_network_events(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    purpose: Option<String>,
+) -> Result<Vec<net_log::NetworkEventRow>, AppError> {
+    list_network_events_in(&state, limit, offset, purpose.as_deref())
+}
+
+fn list_network_events_in(
+    state: &Mutex<AppState>,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    purpose: Option<&str>,
+) -> Result<Vec<net_log::NetworkEventRow>, AppError> {
+    if let Some(p) = purpose {
+        if net_log::Purpose::parse(p).is_none() {
+            return Err(AppError::Validation(format!(
+                "Unknown network activity purpose: {p}"
+            )));
+        }
+    }
+    let limit = limit.unwrap_or(100).clamp(1, NETWORK_EVENTS_PAGE_MAX);
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    Ok(app
+        .db
+        .list_network_events(limit, offset.unwrap_or(0), purpose)?)
+}
+
+/// Clear the network activity list (BL-NET-001). Returns how many rows
+/// were deleted. The audit log keeps one line saying the list was cleared,
+/// with the count only.
+#[tauri::command]
+fn clear_network_events(state: State<'_, Arc<Mutex<AppState>>>) -> Result<u64, AppError> {
+    clear_network_events_in(&state)
+}
+
+fn clear_network_events_in(state: &Mutex<AppState>) -> Result<u64, AppError> {
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    let count = app.db.clear_network_events()?;
+    let details = serde_json::json!({ "rows_deleted": count }).to_string();
+    let _ = app.db.log_action(
+        "clear_network_activity",
+        "database",
+        "network_events",
+        Some(&details),
+        None,
+        None,
+    );
+    Ok(count)
 }
 
 /// Wipe the entire asset library. Destructive. Caller must confirm via typed
@@ -4260,6 +4351,10 @@ pub fn run() {
             log::info!("Licence tier: {licence_tier:?}");
 
             let database = db::Database::open(&db_path).expect("failed to open database");
+            // Network activity older than 90 days goes at startup (BL-NET-001).
+            if let Err(e) = database.prune_network_events() {
+                log::warn!("Network activity: prune at startup failed: {e}");
+            }
 
             // SECURITY (LOW-6): In production builds, auto-generate a random
             // session key if none is set in the environment.  This ensures the
@@ -4583,6 +4678,9 @@ pub fn run() {
             //
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
+            // The network activity writer (BL-NET-001). Before the
+            // scheduler, so its first fetch is recorded.
+            net_log::start(shared_state.clone(), Some(data_dir.clone()));
             // Reverse image search pause between searches (B3). Its own
             // state, so a search never takes the AppState lock to check it.
             app.manage(ris::RisCooldowns::default());
@@ -4774,6 +4872,8 @@ pub fn run() {
             get_recent_assets,
             delete_asset,
             clear_asset_library,
+            list_network_events,
+            clear_network_events,
             verify_content,
             verify_sample,
             get_sample_image_path,
@@ -4886,6 +4986,19 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weather_row_names_the_host_and_never_the_values() {
+        let ev = weather_event(true);
+        assert_eq!(ev.purpose, net_log::Purpose::Weather);
+        assert_eq!(ev.host, "archive-api.open-meteo.com");
+        assert_eq!(ev.sent, net_log::Sent::LocationAndDate);
+        assert_eq!(ev.started_by, net_log::StartedBy::You);
+        assert_eq!(weather_event(false).outcome, net_log::Outcome::Failed);
+        let row = net_log::NetworkEventRow::from_event(&ev, "t".into(), None);
+        let json = serde_json::to_string(&row).unwrap();
+        assert!(!json.contains("latitude") && !json.contains('?'), "{json}");
+    }
 
     // ── Watermark thumbnail (B1 phase 4b) ─────────────────────────
 

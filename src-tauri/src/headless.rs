@@ -240,6 +240,10 @@ fn open_db(explicit: Option<PathBuf>) -> Result<(db::Database, PathBuf, Option<P
         EXIT_START
     })?;
     log::info!("Database: {}", path.display());
+    // Network activity older than 90 days goes at startup (BL-NET-001).
+    if let Err(e) = database.prune_network_events() {
+        log::warn!("Network activity: prune at startup failed: {e}");
+    }
     Ok((database, path, data_dir))
 }
 
@@ -512,6 +516,9 @@ fn serve(args: ServeArgs) -> i32 {
         sidecar_startup_started_at: Arc::new(AtomicU64::new(now)),
         sidecar_status_since: status_since,
     }));
+
+    // The network activity writer (BL-NET-001).
+    crate::net_log::start(state.clone(), data_dir.clone());
 
     let has_key = state
         .lock()

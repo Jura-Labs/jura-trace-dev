@@ -435,7 +435,7 @@ pub async fn verify_url(
     // Download, then the same format check as an upload (422 for a format
     // the pipeline does not analyse), then verify (v1.3.0 A10).
     let result = tokio::task::spawn_blocking(move || {
-        let download = crate::verify::pipeline::download_for_url_check(&url)?;
+        let download = crate::verify::pipeline::download_for_url_check_recording(&url, record)?;
         ensure_supported(&download.path)?;
         crate::verify::pipeline::verify_content_inner_with(
             &download.path.to_string_lossy(),

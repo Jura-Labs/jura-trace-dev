@@ -3,7 +3,7 @@
 //! SQLite persistence layer for Jura Trace.
 //!
 //! Owns the [`Database`] wrapper (a `Mutex<Connection>` opened in WAL mode)
-//! and the versioned schema (currently v10, tracked via SQLite `user_version`
+//! and the versioned schema (currently v11, tracked via SQLite `user_version`
 //! with incremental migrations). Tables cover protected assets, perceptual
 //! fingerprints, verification results, monitor URLs and events, annotations,
 //! false-positive reports, API keys, and a hash-chained audit log whose
@@ -48,7 +48,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 10;
+    const SCHEMA_VERSION: i32 = 11;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -261,6 +261,44 @@ impl Database {
             )?;
             conn.pragma_update(None, "user_version", 10)?;
             log::info!("Database migrated to schema version 10 (reverse image search count)");
+        }
+
+        // v11 NETWORK ACTIVITY (BL-NET-001, 6 December 2026). Renumber at
+        // merge: the W48-17 design branch adds history fields as v11, and
+        // this block then becomes v12. It is written to survive that: the
+        // `|| !table_exists` guard creates the table on a database another
+        // branch already moved to this version number, and the block is safe
+        // to run twice (same pattern as v8).
+        //
+        // One row per outbound connection: time, purpose, host only, the
+        // redirect hosts, who started it, a code for what kind of thing was
+        // sent, the result, bytes received and the network mode. Never a
+        // full address, file name, hash, coordinate or key. Not in
+        // `audit_log`, which is hash-chained and cannot be pruned; these rows
+        // are kept 90 days and at most 5,000 (`net_log`). `started_by`,
+        // `sent`, `outcome` and `mode` are NULL for a `record=none` check,
+        // which keeps the time, purpose and host only.
+        if current_version < 11 || !table_exists(&conn, "network_events")? {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS network_events (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    at          TEXT NOT NULL,
+                    purpose     TEXT NOT NULL,
+                    host        TEXT NOT NULL,
+                    hops        TEXT,
+                    started_by  TEXT,
+                    sent        TEXT,
+                    outcome     TEXT,
+                    bytes_in    INTEGER,
+                    mode        TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_network_events_at
+                    ON network_events(at);",
+            )?;
+            if current_version < 11 {
+                conn.pragma_update(None, "user_version", 11)?;
+            }
+            log::info!("Database migrated to schema version 11 (network activity)");
         }
 
         Ok(())
@@ -966,7 +1004,8 @@ impl Database {
         Ok(())
     }
 
-    /// Wipe the asset library: assets, fingerprints, verifications, annotations.
+    /// Wipe the asset library: assets, fingerprints, verifications,
+    /// annotations, and the network activity list.
     ///
     /// Audit log is preserved so the wipe itself remains traceable for any user
     /// (Niamh, Elena) who depends on chain-of-custody continuity. Monitor URLs
@@ -982,7 +1021,113 @@ impl Database {
         conn.execute("DELETE FROM verifications", [])?;
         conn.execute("DELETE FROM fingerprints", [])?;
         conn.execute("DELETE FROM assets", [])?;
+        // The network activity list goes with the rest (BL-NET-001).
+        conn.execute("DELETE FROM network_events", [])?;
         Ok(count)
+    }
+
+    // ── Network activity (BL-NET-001) ───────────────────────────────────
+
+    /// Insert one network activity row, then prune (see
+    /// [`Self::prune_network_events`]). Called by the `net_log` writer.
+    pub fn insert_network_event(&self, row: &crate::net_log::NetworkEventRow) -> SqliteResult<()> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let hops = row
+            .hops
+            .as_ref()
+            .map(|h| serde_json::to_string(h).unwrap_or_else(|_| "[]".into()));
+        conn.execute(
+            "INSERT INTO network_events
+                (at, purpose, host, hops, started_by, sent, outcome, bytes_in, mode)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                row.at,
+                row.purpose,
+                row.host,
+                hops,
+                row.started_by,
+                row.sent,
+                row.outcome,
+                row.bytes_in,
+                row.mode
+            ],
+        )?;
+        Self::prune_network_events_on(&conn, chrono::Utc::now())?;
+        Ok(())
+    }
+
+    /// Delete rows older than 90 days and all but the newest 5,000. Called
+    /// at startup and after every insert. Returns the rows deleted.
+    pub fn prune_network_events(&self) -> SqliteResult<u64> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Self::prune_network_events_on(&conn, chrono::Utc::now())
+    }
+
+    fn prune_network_events_on(
+        conn: &Connection,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> SqliteResult<u64> {
+        let old = conn.execute(
+            "DELETE FROM network_events WHERE at < ?1",
+            params![crate::net_log::retention_cutoff(now)],
+        )?;
+        let over = conn.execute(
+            "DELETE FROM network_events WHERE id NOT IN
+                (SELECT id FROM network_events ORDER BY at DESC, id DESC LIMIT ?1)",
+            params![crate::net_log::MAX_ROWS],
+        )?;
+        Ok((old + over) as u64)
+    }
+
+    /// Network activity, newest first, optionally for one purpose.
+    pub fn list_network_events(
+        &self,
+        limit: u32,
+        offset: u32,
+        purpose: Option<&str>,
+    ) -> SqliteResult<Vec<crate::net_log::NetworkEventRow>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT id, at, purpose, host, hops, started_by, sent, outcome, bytes_in, mode
+             FROM network_events
+             WHERE ?1 IS NULL OR purpose = ?1
+             ORDER BY at DESC, id DESC
+             LIMIT ?2 OFFSET ?3",
+        )?;
+        let rows = stmt.query_map(params![purpose, limit, offset], |r| {
+            let hops: Option<String> = r.get(4)?;
+            Ok(crate::net_log::NetworkEventRow {
+                id: r.get(0)?,
+                at: r.get(1)?,
+                purpose: r.get(2)?,
+                host: r.get(3)?,
+                hops: hops.and_then(|h| serde_json::from_str(&h).ok()),
+                started_by: r.get(5)?,
+                sent: r.get(6)?,
+                outcome: r.get(7)?,
+                bytes_in: r.get(8)?,
+                mode: r.get(9)?,
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Delete every network activity row. Returns how many were deleted.
+    pub fn clear_network_events(&self) -> SqliteResult<u64> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(conn.execute("DELETE FROM network_events", [])? as u64)
     }
 
     /// Get assets matching optional filters, ordered by created_at DESC.
@@ -4791,7 +4936,10 @@ mod tests {
         conn.pragma_update(None, "user_version", 8).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(
+            db.schema_version().unwrap(),
+            Database::current_schema_version()
+        );
     }
 
     #[test]
@@ -4805,7 +4953,10 @@ mod tests {
         conn.pragma_update(None, "user_version", 9).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(
+            db.schema_version().unwrap(),
+            Database::current_schema_version()
+        );
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 0);
         let (n, _day) = db
             .record_ris_search("google_vision", 50, "ab", "{}")
@@ -4816,6 +4967,164 @@ mod tests {
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 1);
+    }
+
+    // ── Network activity (BL-NET-001) ───────────────────────────────
+
+    fn net_row(at: &str, purpose: &str, host: &str) -> crate::net_log::NetworkEventRow {
+        crate::net_log::NetworkEventRow {
+            id: 0,
+            at: at.into(),
+            purpose: purpose.into(),
+            host: host.into(),
+            hops: Some(vec!["cdn.example".into()]),
+            started_by: Some("you".into()),
+            sent: Some("request_only".into()),
+            outcome: Some("ok".into()),
+            bytes_in: Some(42),
+            mode: Some("enhanced".into()),
+        }
+    }
+
+    #[test]
+    fn network_events_migration_from_v10() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        // Wind back to v10 as an older install would be.
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("DROP TABLE network_events;").unwrap();
+        conn.pragma_update(None, "user_version", 10).unwrap();
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 11);
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+        let now = crate::net_log::now_string();
+        db.insert_network_event(&net_row(&now, "url_check", "example.com"))
+            .unwrap();
+        // A second start changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.list_network_events(10, 0, None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn network_events_table_is_made_on_a_database_already_at_v11() {
+        // The design branch also uses v11 (history fields). A database it
+        // moved to v11 has no network_events table; the guard makes it.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("DROP TABLE network_events;").unwrap();
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn network_events_fresh_database_has_the_table() {
+        let db = open_temp_db();
+        assert_eq!(db.schema_version().unwrap(), 11);
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn network_events_list_filter_and_clear() {
+        let db = open_temp_db();
+        let now = chrono::Utc::now();
+        let t = |mins: i64| {
+            (now - chrono::Duration::minutes(mins))
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+        };
+        db.insert_network_event(&net_row(&t(3), "url_check", "a.example"))
+            .unwrap();
+        db.insert_network_event(&net_row(&t(2), "weather", "archive-api.open-meteo.com"))
+            .unwrap();
+        let mut unrecorded = net_row(&t(1), "remote_credentials", "m.example");
+        unrecorded.hops = None;
+        unrecorded.started_by = None;
+        unrecorded.sent = None;
+        unrecorded.outcome = None;
+        unrecorded.bytes_in = None;
+        unrecorded.mode = None;
+        db.insert_network_event(&unrecorded).unwrap();
+
+        let all = db.list_network_events(10, 0, None).unwrap();
+        let hosts: Vec<_> = all.iter().map(|r| r.host.as_str()).collect();
+        assert_eq!(
+            hosts,
+            ["m.example", "archive-api.open-meteo.com", "a.example"]
+        );
+        assert_eq!(all[0].outcome, None);
+        assert_eq!(all[2].hops, Some(vec!["cdn.example".to_string()]));
+        assert_eq!(all[2].bytes_in, Some(42));
+
+        let page = db.list_network_events(1, 1, None).unwrap();
+        assert_eq!(page[0].host, "archive-api.open-meteo.com");
+        let weather = db.list_network_events(10, 0, Some("weather")).unwrap();
+        assert_eq!(weather.len(), 1);
+
+        assert_eq!(db.clear_network_events().unwrap(), 3);
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn network_events_pruned_after_90_days_and_past_5000_rows() {
+        let db = open_temp_db();
+        let now = chrono::Utc::now();
+        let old =
+            (now - chrono::Duration::days(91)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let recent =
+            (now - chrono::Duration::days(89)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        {
+            // Insert directly, so the old row is there before any prune.
+            let conn = db.conn.lock().unwrap();
+            conn.execute(
+                "INSERT INTO network_events (at, purpose, host) VALUES (?1, 'weather', 'old.example')",
+                params![old],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO network_events (at, purpose, host) VALUES (?1, 'weather', 'recent.example')",
+                params![recent],
+            )
+            .unwrap();
+        }
+        assert_eq!(db.prune_network_events().unwrap(), 1);
+        let left = db.list_network_events(10, 0, None).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].host, "recent.example");
+
+        // The row cap: 5,001 rows leave 5,000, the oldest gone.
+        {
+            let conn = db.conn.lock().unwrap();
+            let t = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+            conn.execute(
+                "INSERT INTO network_events (at, purpose, host)
+                 WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ?2)
+                 SELECT ?1, 'url_check', 'new.example' FROM n",
+                params![t, crate::net_log::MAX_ROWS],
+            )
+            .unwrap();
+        }
+        assert_eq!(db.prune_network_events().unwrap(), 1);
+        let rows = db.list_network_events(6000, 0, None).unwrap();
+        assert_eq!(rows.len() as i64, crate::net_log::MAX_ROWS);
+        assert!(rows.iter().all(|r| r.host == "new.example"));
+    }
+
+    #[test]
+    fn clear_asset_library_also_clears_network_events() {
+        let db = open_temp_db();
+        db.insert_network_event(&net_row(
+            &crate::net_log::now_string(),
+            "url_check",
+            "a.example",
+        ))
+        .unwrap();
+        db.clear_asset_library().unwrap();
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
     }
 
     #[test]
