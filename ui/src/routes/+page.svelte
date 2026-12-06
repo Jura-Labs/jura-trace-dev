@@ -12,6 +12,8 @@
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Card from '$lib/components/ui/Card.svelte';
+  import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
+  import { NEW_USER_CARDS } from '$lib/localProcessing';
   import {
     NEWSLETTER_HEADING,
     NEWSLETTER_BODY,
@@ -35,6 +37,11 @@
   // One-time newsletter card (W38-3). Starts hidden and is only shown once
   // onMount has read the dismissal flag, so a dismissed card never flashes.
   let showNewsletterCard = $state(false);
+  let loaded = $state(false);
+
+  // W48-17 P11: no checks of their own yet (practice checks do not count,
+  // BL-UX-006; get_stats leaves them out), so show the three cards.
+  const isNewUser = $derived(loaded && stats.totalVerifications === 0);
 
   function closeNewsletterCard() {
     showNewsletterCard = false;
@@ -112,6 +119,7 @@
       checkSidecarHealth(),
       getVerificationHistory(5),
     ]);
+    loaded = true;
   });
 </script>
 
@@ -131,16 +139,39 @@
 </PageHeader>
 
 <div class="space-y-10">
+  {#if isNewUser}
+    <!-- W48-17 P11 (item 5): three cards until the first check of your own. -->
+    <section aria-label="Get started" class="space-y-3">
+      <ul class="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="home-new-user-cards">
+        {#each NEW_USER_CARDS as card (card.id)}
+          <li>
+            <Card class="h-full flex flex-col" data-testid="home-card-{card.id}">
+              <h2 class="font-heading text-lg text-text-light dark:text-quartz">{card.title}</h2>
+              <p class="mt-1 mb-4 text-sm text-flint-dark dark:text-flint-light leading-relaxed flex-1">{card.line}</p>
+              <div>
+                <Button variant={card.primary ? 'primary' : 'secondary'} href={card.href}>{card.button}</Button>
+              </div>
+            </Card>
+          </li>
+        {/each}
+      </ul>
+      <LocalProcessingLine />
+    </section>
+  {:else}
   <!-- The main action (DES-034): one primary button, one text link. -->
-  <section aria-label="Check a file" class="flex flex-col sm:flex-row sm:items-center gap-4">
-    <Button variant="primary" href="/verify" class="px-6">Check a file</Button>
-    <a
-      href="/protect"
-      class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-    >
-      Or sign your own work with Content Credentials
-    </a>
+  <section aria-label="Check a file" class="space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+      <Button variant="primary" href="/verify" class="px-6">Check a file</Button>
+      <a
+        href="/protect"
+        class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+      >
+        Or sign your own work with Content Credentials
+      </a>
+    </div>
+    <LocalProcessingLine />
   </section>
+  {/if}
 
   {#if activitySentence}
     <p class="text-sm text-flint-dark dark:text-flint-light tabular-nums lining-nums" data-testid="activity-summary">

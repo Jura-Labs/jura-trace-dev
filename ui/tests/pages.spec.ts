@@ -31,6 +31,26 @@ test.describe('Page smoke tests', () => {
       await expect(page.locator('section[aria-label="Summary statistics"]')).toHaveCount(0);
     });
 
+    test('a new user sees three cards and the local-processing line (P11)', async ({ page }) => {
+      await page.goto('/');
+      // Browser dev mode has no backend, so there are no checks yet.
+      const cards = page.getByTestId('home-new-user-cards').locator('li');
+      await expect(cards).toHaveCount(3);
+      await expect(page.getByTestId('home-card-check')).toContainText(
+        "See what a file's Content Credentials, camera details and pixels show.",
+      );
+      await expect(page.getByRole('link', { name: 'Protect a file' })).toHaveAttribute('href', '/protect');
+      await expect(page.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '/monitor');
+      const line = page.getByTestId('local-processing-line');
+      await expect(line).toContainText('Files are checked on this computer. Some optional features connect to the internet.');
+      await expect(line.getByRole('link', { name: 'See what connects' })).toHaveAttribute('href', /\/settings#/);
+    });
+
+    test('the Check page shows the local-processing line by the drop area (P11)', async ({ page }) => {
+      await page.goto('/verify');
+      await expect(page.getByTestId('local-processing-line')).toBeVisible();
+    });
+
     test('"What else you can do" is one linked line each (DES-035)', async ({ page }) => {
       await page.goto('/');
       const more = page.locator('section[aria-labelledby="more-heading"]');

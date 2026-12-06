@@ -87,6 +87,7 @@
   import { nextStepFor, gbmSignalLabel } from '$lib/resultWording';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
   import FindingDetail from '$lib/components/FindingDetail.svelte';
+  import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
   import {
     evidenceRows,
     hostOf,
@@ -2534,6 +2535,8 @@
               >Try a practice image</button>.
             </p>
           {/if}
+          <!-- W48-17 P11: the local-processing line beside the drop area. -->
+          <LocalProcessingLine class="mt-2 text-center" />
           {#if loading}
             <div class="mt-3 flex justify-center">
               <button
