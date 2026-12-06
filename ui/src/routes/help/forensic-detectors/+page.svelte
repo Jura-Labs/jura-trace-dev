@@ -3,7 +3,7 @@
   import Badge from '$lib/components/ui/Badge.svelte';
   // No reactive state required — this is a static reference page.
   // Section IDs are deep-link targets from the Verify page's
-  // "Is the content intact?" card; per-row `?` icons in `verify/+page.svelte`
+  // "Signs of editing" card; per-row `?` icons in `verify/+page.svelte`
   // navigate here with the relevant fragment.
 </script>
 
@@ -11,7 +11,7 @@
   Help — Forensic Detectors (Detector Reference)
   ===============================================
   Plain-English explanation of every detector that appears on the
-  "Is the content intact?" card in the Verify page.  Authored from the
+  "Signs of editing" card in the Verify page.  Authored from the
   three-agent review session 2026-04-28 (persona-testing for the copy,
   content-authenticity-expert for the technical caveats, ux-frontend-designer
   for the IA pattern).
@@ -37,7 +37,7 @@
 <article aria-labelledby="forensic-detectors-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check on the “Is the content intact?” card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the trust score, where high is good." />
+  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check in the Signs of editing card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the trust score, where high is good." />
   <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── How to read this page ───────────────────────────────────────────── -->

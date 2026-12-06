@@ -1,7 +1,7 @@
 <!--
   DetectorRow.svelte
   ─────────────────────────────────────────────────────────────────────
-  Row chrome for the "Is the content intact?" card on the verify page.
+  Row chrome for the "Signs of editing" card on the verify page.
 
   Consolidates the title-line pattern that was duplicated 11 times in
   `routes/verify/+page.svelte` before this component existed:

@@ -590,10 +590,10 @@
     <img
       src="/help/verify-uncertain-ela.png"
       width="860"
-      height="1389"
+      height="1533"
       loading="lazy"
       class="w-full max-w-2xl h-auto rounded-lg border border-border-light dark:border-border-dark"
-      alt="A result for a re-saved JPEG: the band reads Uncertain with a score of 61 on the 0 to 100 bar. Below it are the next steps and the check cards. The Is the content intact? card is open at Error level analysis, which shows a dark ELA heatmap with no bright patches, and Noise analysis. Neither check is flagged."
+      alt="A result for a re-saved JPEG: the band reads Uncertain, with a combined signal score of 61 out of 100 in a small ring. Under it, four rows: Content Credentials, Not found; Signs of editing, Nothing flagged; Signs of AI, Nothing flagged; File details, Inconclusive. Below are the next steps and the cards. The Signs of editing card is open at Error level analysis, which shows a dark ELA image with no bright patches."
     />
     <figcaption class="mt-2 text-xs muted-help">
       Example: a photo that scored 61 (Uncertain), with the ELA row open. Made from example data.

@@ -67,7 +67,7 @@
     {
       href: '/help/forensic-detectors',
       title: 'Detector reference',
-      description: 'What each check on the "Is the content intact?" card looks for, in plain English.',
+      description: 'What each check in the Signs of editing card looks for, in plain English.',
     },
     {
       href: '/help/monitor',

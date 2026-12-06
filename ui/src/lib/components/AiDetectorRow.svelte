@@ -1,7 +1,7 @@
 <!--
   AiDetectorRow.svelte
   ─────────────────────────────────────────────────────────────────────
-  Row chrome for the "Is this AI-generated?" card on the verify page.
+  Row chrome for the "Signs of AI" card on the verify page.
 
   Sibling of `DetectorRow.svelte` for the integrity card — separated
   rather than parameterised because the AI card's row layout is

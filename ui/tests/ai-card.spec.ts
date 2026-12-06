@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  * AI card regression suite.
  *
  * Counterpart to integrity-card.spec.ts.  Exercises the
- * "Is this AI-generated?" card on /verify, covering:
+ * "Signs of AI" card on /verify, covering:
  *   - panel-level state-label and Pass/Concern derivation across
  *     verdict combinations
  *   - the plain-English aiVerdictSentence (JTV-89) for each state
@@ -745,11 +745,11 @@ test.describe('Headline verdict — AI detection suppressed', () => {
   }
 
   const headline = (page: Page) =>
-    page.locator('[role="img"][aria-label^="Trust score"]');
+    page.locator('[role="img"][aria-label^="Combined signal score"]');
 
   test('follows the band, not the suppressed deepfake verdict', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(false));
-    await expect(headline(page)).toHaveAttribute('aria-label', /per cent, Uncertain\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /out of 100\. Uncertain\./);
   });
 
   // v1.3.0 A5: the headline follows the band even when the AI checks say
@@ -757,7 +757,7 @@ test.describe('Headline verdict — AI detection suppressed', () => {
   // "Low Trust" here.
   test('a synthetic deepfake verdict in the uncertain band reads Uncertain', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(true));
-    await expect(headline(page)).toHaveAttribute('aria-label', /per cent, Uncertain\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /out of 100\. Uncertain\./);
   });
 });
 

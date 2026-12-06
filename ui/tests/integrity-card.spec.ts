@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
  * Authored as the Stage 1+2 baseline for the DetectorRow refactor
  * (2026-04-28).  The integrity card had zero direct e2e coverage
  * before this file landed — this exercises every detector row in
- * the "Is the content intact?" card on `/verify` so that subsequent
+ * the "Signs of editing" card on `/verify` so that subsequent
  * structural changes (e.g. extracting a `DetectorRow.svelte`
  * component) cannot regress the user-visible rendering without
  * breaking these tests.

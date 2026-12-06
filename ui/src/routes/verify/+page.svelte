@@ -85,6 +85,17 @@
   } from '$lib/c2pa-labels';
   import { nextStepFor, gbmSignalLabel } from '$lib/resultWording';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
+  import {
+    evidenceRows,
+    hostOf,
+    scoreAriaLabel,
+    scoreOutOf,
+    SCORE_EXPLAINER,
+    SCORE_LABEL,
+    SCORE_LINK_TEXT,
+    type EvidenceRow,
+    type EvidenceRowId,
+  } from '$lib/evidenceRows';
   import { jpegQualityFromTable } from '$lib/jpegQuality';
   // EnhancedModeBanner removed — see comment near its previous mount point.
   import ExperimentalPill from '$lib/components/ExperimentalPill.svelte';
@@ -847,10 +858,10 @@
   });
 
   // ── SVG ring ───────────────────────────────────────────────────────
-  // circumference for r=47: 2π×47 ≈ 295.3. The design pass replaced the
+  // circumference for r=44: 2π×44 ≈ 276.5. The design pass replaced the
   // ring with a bar (DES-008); on 6 Dec Paul chose a smaller, labelled ring
-  // instead (decision D1), which P9 builds. Until then v2's ring stays.
-  const RING_CIRC = 295.3;
+  // instead (decision D1): 64px, with "Combined signal score" beside it (P9).
+  const RING_CIRC_SMALL = 276.5;
 
   // ── Trust-score display (DES-019) ──────────────────────────────────
   // The settled result shows at once. The ring used to fill over a second
@@ -866,9 +877,58 @@
     if (lv === 'low') return 'stroke-cinnabar';
     return 'stroke-flint';
   });
-  const ringDashoffset = $derived(
-    result ? RING_CIRC * (1 - result.overallTrust) : RING_CIRC
+  const ringDashoffsetSmall = $derived(
+    result ? RING_CIRC_SMALL * (1 - result.overallTrust) : RING_CIRC_SMALL
   );
+
+  // ── Evidence rows (W48-17 P9) ──────────────────────────────────────
+  const ROW_CARD: Record<EvidenceRowId, CardKey> = {
+    credentials: 'credentials',
+    editing: 'integrity',
+    ai: 'ai',
+    file: 'file',
+  };
+  // A PDF shows only the Content Credentials card, so only that row opens one.
+  function rowHasCard(id: EvidenceRowId): boolean {
+    return !documentMode || id === 'credentials';
+  }
+  const evidence = $derived((): EvidenceRow[] => {
+    if (!result) return [];
+    const engineDown = isDegradedRun();
+    return evidenceRows({
+      documentMode,
+      credentials: {
+        state: credentialsState(),
+        source: effectiveTrustSource(result.c2paManifest) ?? null,
+        signer: c2paSignerName,
+        declaresAi: c2paDeclaresAi(),
+        partlyUnsigned: result.verdict?.ceilingApplied === 'credentialPartlyUnsigned',
+        sharedCopy: looksLikeSharedCopy(result.credentials),
+        remoteHost: hostOf(result.credentials?.remoteUrl),
+      },
+      editing: {
+        state: integrityState(),
+        ran: ranCount(INTEGRITY_CHECK_IDS),
+        flagged: integrityFindings,
+        deep: checkedModeLabel() === 'Deep check',
+        engineDown,
+      },
+      ai: {
+        deepfake: checkState('deepfake'),
+        clip: checkState('clip'),
+        suppressed: aiDetectionSuppressed,
+        credentialsSayAi: result.c2paValid === true && c2paDeclaresAi(),
+        metadataSaysAi: (result.scoreCaps ?? []).some((c) => c.kind === 'selfDeclaredAi'),
+        engineDown,
+      },
+      file: {
+        state: fileDetailsState(),
+        highFindings: (result.exifAnalysis?.findings ?? [])
+          .filter((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical')
+          .map((f: AnomalyFinding) => f.title),
+      },
+    });
+  });
 
   // ── Identity strip (DES-009) ───────────────────────────────────────
   // Which file this result belongs to, next to the result. The file size
@@ -2884,31 +2944,6 @@
           </div>
         {/if}
 
-        <!-- Trust ring. Not shown in document mode: a PDF has no score. -->
-        {#if !documentMode}
-        <div class="flex-shrink-0 relative w-[110px] h-[110px]" data-testid="score-ring" role="img" aria-label="Trust score {trustScorePercent} per cent, {trustLabelText() || 'no result yet'}.">
-          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-            <!-- DES-007: a theme token for the track, so the full circle shows in both themes. -->
-            <circle cx="50" cy="50" r="47" fill="none" class="stroke-border-light dark:stroke-graphite-light" stroke-width="9"/>
-            <circle
-              cx="50" cy="50" r="47"
-              fill="none"
-              class={trustStrokeClass()}
-              stroke-width="9"
-              stroke-linecap="round"
-              stroke-dasharray="{RING_CIRC}"
-              stroke-dashoffset="{ringDashoffset}"
-            />
-          </svg>
-          <div
-            class="absolute inset-0 flex flex-col items-center justify-center"
-            style="opacity: {scoreRevealVisible ? 1 : 0}"
-            aria-hidden="true"
-          >
-            <span class="font-serif text-2xl leading-none {trustColorClass()}">{trustScorePercent}<span class="text-sm">%</span></span>
-          </div>
-        </div>
-        {/if}
 
         <!-- Screen-reader live summary: announces the complete settled result
              once, after the reveal animation completes (or immediately under
@@ -2928,7 +2963,7 @@
             {#if documentMode}
               Check complete. {DOCUMENT_MODE_HEADLINE}. {trustLevelLabel(result)}. No score.
             {:else}
-              Check complete. {trustLabelText() || 'No result'}. Score {trustScorePercent} on a 0 to 100 scale. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
+              Check complete. {trustLabelText() || 'No result'}. {SCORE_LABEL} {scoreOutOf(trustScorePercent)}. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
             {/if}
           {/if}
         </div>
@@ -2985,15 +3020,41 @@
           </p>
 
           {#if !documentMode}
-          <!-- Methodology link (2026-05-22): one-click path to the scoring
-               method, in the result card (Berkeley Protocol §6). -->
-          <a
-            href="/help/methodology#scoring-formula"
-            class="inline-block mb-2 text-xs text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >
-            How this score is calculated
-          </a>
+          <!-- W48-17 P9 (item 3): a small labelled ring, supporting data for
+               the band above. Not shown in document mode: a PDF has no score.
+               The link keeps the one-click path to the scoring method
+               (Berkeley Protocol §6). -->
+          <div class="flex items-start gap-3 mb-3" data-testid="score-block">
+            <div class="flex-shrink-0 relative w-16 h-16" data-testid="score-ring" role="img" aria-label={scoreAriaLabel(trustScorePercent, trustLabelText() || 'No result yet')}>
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <!-- DES-007: a theme token for the track, so the full circle shows in both themes. -->
+                <circle cx="50" cy="50" r="44" fill="none" class="stroke-border-light dark:stroke-graphite-light" stroke-width="10"/>
+                <circle
+                  cx="50" cy="50" r="44"
+                  fill="none"
+                  class={trustStrokeClass()}
+                  stroke-width="10"
+                  stroke-linecap="round"
+                  stroke-dasharray="{RING_CIRC_SMALL}"
+                  stroke-dashoffset="{ringDashoffsetSmall}"
+                />
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                <span class="font-serif text-xl leading-none tabular-nums {trustColorClass()}">{trustScorePercent}</span>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-obsidian dark:text-quartz">
+                {SCORE_LABEL}<span class="font-normal text-flint-dark dark:text-flint-light">, <span class="tabular-nums" data-testid="score-out-of">{scoreOutOf(trustScorePercent)}</span></span>
+              </p>
+              <p class="text-xs muted-help leading-relaxed max-w-prose">{SCORE_EXPLAINER}</p>
+              <a
+                href="/help/methodology#scoring-formula"
+                class="inline-block mt-0.5 text-xs text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+              >{SCORE_LINK_TEXT}</a>
+            </div>
+          </div>
           {/if}
 
           <!-- Reliance note (JTV-208). Always shown with the verdict and never
@@ -3127,95 +3188,50 @@
               {failedDetectorsNote(result.failedDetectors)}
             </p>
           {/if}
-
-          <!-- Breakdown row -->
-          <div class="flex items-center gap-4 flex-wrap border-t border-border-light dark:border-border-dark/60 pt-3" role="list" aria-label="Verification summary">
-            {#if !documentMode}
-            <!-- VER-012: automatic checks for this file's mode only; the
-                 on-demand tools are counted separately. DES-024: the engine
-                 status shows here after a check, not in the pill above. -->
-            <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-xs {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'}">
-                Checks run{insufficientSignal() ? ' (partial)' : ''}
-              </span>
-              <span class="text-sm {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-bold' : 'text-obsidian dark:text-quartz font-medium'}" data-testid="checks-run">
-                {detectorsRun()} of {detectorsAvailable()}
-              </span>
-              {#if onDemandRemaining() > 0 || !sidecarAvailable}
-                <span class="text-xs muted-help">
-                  {#if onDemandRemaining() > 0}{onDemandRemaining()} more on request{/if}{#if onDemandRemaining() > 0 && !sidecarAvailable}.{' '}{/if}{#if !sidecarAvailable}Analysis Engine not running{/if}
-                </span>
-              {/if}
-            </div>
-            <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
-            <!-- DES-002: neutral when nothing was flagged. Green is kept for the
-                 trusted band, so "none" never reads as an all-clear here. -->
-            <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-xs section-label">Findings</span>
-              <span class="text-sm font-medium {totalFindings > 0 ? 'text-amber-dark dark:text-amber-light' : 'text-obsidian dark:text-quartz'}" data-testid="flagged-count">
-                {totalFindings === 1 ? '1 flagged check' : `${totalFindings} flagged checks`}
-              </span>
-            </div>
-            {#if cameraLabel()}
-              <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
-              <div role="listitem" class="flex flex-col gap-0.5">
-                <span class="text-xs section-label">Camera</span>
-                <span class="text-sm text-obsidian dark:text-quartz font-medium">{cameraLabel()}</span>
-              </div>
-            {/if}
-            <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
-            {/if}
-            <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-xs section-label">Content Credentials</span>
-              <!--
-                Status labels per C2PA UX Rec v1.4 Table 4:
-                  invalid -> "Content Credential unavailable or invalid" (verbatim).
-                The header strip summary compresses the label visually
-                to "Invalid or unavailable" for layout reasons, but the
-                full verbatim Table 4 string is exposed to screen readers
-                via aria-label AND is also rendered as a direct disclosure
-                in the L1 card at :2239.  Valid/Not attached are
-                spec-silent — plain consumer copy used.
-
-                "Valid at signing" is the Jura Trace extension for the
-                Pixel-Camera-style case where the leaf signing cert has
-                since expired but a trusted timestamp + valid claim
-                signature confirm signing-time validity.  Flagged in the
-                C2PA conformance submission letter as a deliberate
-                nuance preserved from Table 4 Valid, not a new state.
-              -->
-              <!-- DES-005: a valid signature is shown in neutral text with an
-                   icon. Green would read as a good sign, but it only
-                   means the signature checks out. What the credential says
-                   (made with AI) sits beside it in the band's colour. -->
-              <span
-                class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'own' ? 'text-lapis dark:text-lapis-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
-                title={result.c2paValid === false
-                  ? C2PA_STATUS_INVALID
-                  : isValidAtSigning() ? C2PA_MSG_VALID_AT_SIGNING_DETAIL : undefined}
-                aria-label={result.c2paValid === false
-                  ? C2PA_STATUS_INVALID
-                  : isValidAtSigning() ? `${C2PA_STATUS_VALID_AT_SIGNING}: ${C2PA_MSG_VALID_AT_SIGNING_DETAIL}` : undefined}
-              >
-                {c2paSealState() === 'untrusted'
-                  ? 'Valid, signer not confirmed'
-                  : c2paSealState() === 'own'
-                  ? OWN_INSTALL_SHORT
-                  : result.c2paValid === true
-                  ? (isValidAtSigning() ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
-                  : result.c2paValid === false ? C2PA_STATUS_INVALID_SHORT
-                  : result.credentials?.remoteUrl ? remoteStatusShort(result.credentials.state)
-                  : result.c2paReadError ? 'Could not be read' : 'Not attached'}
-              </span>
-              {#if result.c2paValid === true && c2paDeclaresAi()}
-                <span class="text-xs font-medium {trustColorClass()}" data-testid="credentials-declare-ai">{c2paSourceStatement()?.term === 'trainedAlgorithmicMedia' ? 'Made with an AI tool' : 'Says AI was used'}</span>
-              {/if}
-            </div>
-          </div>
         </div>
 
       </div>
     </section>
+
+    <!-- W48-17 P9 (items 1 and 2): four rows say what was found before any
+         detail. Each opens its card below. Words come from lib/scoring.ts
+         through lib/evidenceRows.ts, so a row and its card cannot disagree.
+         A PDF keeps all four rows; the ones that do not apply say so. -->
+    {#snippet evidenceRowBody(row: EvidenceRow)}
+      <span class="text-sm font-medium text-obsidian dark:text-quartz">{row.label}</span>
+      <span class="text-sm font-semibold {row.statusClass}" data-testid="evidence-status-{row.id}">{row.status}</span>
+      <span class="text-sm text-text-light dark:text-quartz leading-snug min-w-0">
+        <span class="block" data-testid="evidence-subline-{row.id}">{row.subLine}</span>
+        {#each row.secondLines as line (line)}<span class="block mt-0.5 text-amber-dark dark:text-amber-light">{line}</span>{/each}
+      </span>
+    {/snippet}
+    {#if evidence().length > 0}
+      <section aria-label="What was found" class="mb-4 bg-white dark:bg-graphite rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+        <ul class="divide-y divide-border-light/70 dark:divide-border-dark/40" data-testid="evidence-rows">
+          {#each evidence() as row (row.id)}
+            <li>
+              {#if rowHasCard(row.id)}
+                <button
+                  type="button"
+                  class="w-full grid grid-cols-1 sm:grid-cols-[10rem_9rem_1fr_auto] gap-x-4 gap-y-0.5 items-baseline px-5 py-3 min-h-[44px] text-left
+                         hover:bg-gray-50 dark:hover:bg-obsidian/40 transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+                  onclick={() => jumpToCard(ROW_CARD[row.id])}
+                  data-testid="evidence-row-{row.id}"
+                >
+                  {@render evidenceRowBody(row)}
+                  <svg class="hidden sm:block w-4 h-4 text-flint-dark dark:text-flint-light self-center" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
+              {:else}
+                <div class="grid grid-cols-1 sm:grid-cols-[10rem_9rem_1fr_auto] gap-x-4 gap-y-0.5 items-baseline px-5 py-3" data-testid="evidence-row-{row.id}">
+                  {@render evidenceRowBody(row)}
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     <!-- VER-053: the input limitations show once, under the result summary,
          not repeated inside each of the three cards. -->
@@ -4477,7 +4493,7 @@
       <!-- Cards 2 and 3 are image checks; document mode does not show them,
            or the on-demand footer inside card 2. -->
       {#if !documentMode}
-      <!-- Card 2: Is the content intact? -->
+      <!-- Card 3: Signs of editing -->
       <div
         id="card-integrity"
         class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
@@ -4498,7 +4514,7 @@
           ><path d="M9 5l7 7-7 7"/></svg>
 
           <span class="flex-1 min-w-0">
-            <span class="block font-serif text-base text-obsidian dark:text-quartz">Is the content intact?</span>
+            <span class="block font-serif text-base text-obsidian dark:text-quartz">Signs of editing</span>
             {@render checkDots(signalDots().integrity)}
           </span>
 
@@ -5071,7 +5087,7 @@
         {/if}
       </div>
 
-      <!-- Card 3: Is this AI-generated? -->
+      <!-- Card 4: Signs of AI -->
       <div
         id="card-ai"
         class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
@@ -5093,7 +5109,7 @@
             ><path d="M9 5l7 7-7 7"/></svg>
 
             <span class="flex-1 min-w-0">
-              <span class="block font-serif text-base text-obsidian dark:text-quartz">Is this AI-generated?</span>
+              <span class="block font-serif text-base text-obsidian dark:text-quartz">Signs of AI</span>
               {@render checkDots(signalDots().ai)}
             </span>
 

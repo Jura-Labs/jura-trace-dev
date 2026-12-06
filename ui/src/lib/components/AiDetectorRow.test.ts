@@ -4,7 +4,7 @@
  * AiDetectorRow component unit tests.
  *
  * Sibling to DetectorRow.test.ts — covers the AI card row chrome
- * (the "Is this AI-generated?" panel).  Asserts the contract in
+ * (the "Signs of AI" panel).  Asserts the contract in
  * isolation; the integration is exercised by ai-card.spec.ts via
  * Playwright.
  */

@@ -630,7 +630,7 @@
           NPR patterns: spatial correlations that AI generation tends to disrupt. Jura Trace
           computes horizontal/vertical correlation, differential variance ratio, and
           high-frequency energy ratio to produce a single NPR anomaly score. An on-demand
-          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -806,7 +806,7 @@
           highlights point toward the same light source throughout the frame. Composited
           images often contain elements from different source photographs, so shadows in
           different regions can point in conflicting directions. An on-demand
-          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
         </dd>
       </div>
 
@@ -821,7 +821,7 @@
           at boundaries, and feathering artefacts consistent with soft-selection pasting.
           Genuine photographs show smooth, continuous edge characteristics; spliced images
           often have abrupt transitions in one or more of these signals. An on-demand
-          investigation tool, run from the result's Is the content intact? section; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
         </dd>
       </div>
 
