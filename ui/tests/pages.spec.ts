@@ -9,30 +9,34 @@ test.describe('Page smoke tests', () => {
     });
   });
 
-  test.describe('Dashboard (/)', () => {
+  test.describe('Home (/)', () => {
     test('page loads successfully', async ({ page }) => {
       await page.goto('/');
       await expect(page).toHaveTitle("Jura Trace — Know What's Real");
       // No JS errors
     });
 
-    test('shows four accomplishment statistics', async ({ page }) => {
+    test('start page leads with one "Check a file" action (DES-033, DES-034)', async ({ page }) => {
       await page.goto('/');
-      const statsSection = page.locator('section[aria-label="Summary statistics"]');
-      await expect(statsSection).toBeVisible();
-
-      // Four quiet accomplishments rendered as text-center divs
-      const statItems = statsSection.locator('div.text-center');
-      await expect(statItems).toHaveCount(4);
+      await expect(page.locator('h1')).toHaveText('Home');
+      const check = page.getByRole('link', { name: 'Check a file' });
+      await expect(check).toBeVisible();
+      await expect(check).toHaveAttribute('href', '/verify');
     });
 
-    test('shows narrative chapters for Protect and Verify', async ({ page }) => {
+    test('no counters before any activity (DES-032)', async ({ page }) => {
       await page.goto('/');
-      const chaptersSection = page.locator('section[aria-label="What you can do"]');
-      await expect(chaptersSection).toBeVisible();
+      // Browser dev mode has no backend, so every count is zero.
+      await expect(page.getByTestId('activity-summary')).toHaveCount(0);
+      await expect(page.locator('section[aria-label="Summary statistics"]')).toHaveCount(0);
+    });
 
-      await expect(chaptersSection.getByRole('link', { name: /Sign your work with Content Credentials/i })).toBeVisible();
-      await expect(chaptersSection.getByRole('link', { name: /Check what you're looking at/i })).toBeVisible();
+    test('"What else you can do" is one linked line each (DES-035)', async ({ page }) => {
+      await page.goto('/');
+      const more = page.locator('section[aria-labelledby="more-heading"]');
+      await expect(more).toBeVisible();
+      await expect(more.getByRole('link', { name: /See what you have signed and checked/i })).toHaveAttribute('href', '/monitor');
+      await expect(more.getByRole('link', { name: /Read how Jura Trace checks a file/i })).toHaveAttribute('href', '/help');
     });
   });
 
@@ -135,10 +139,10 @@ test.describe('Page smoke tests', () => {
       await expect(allBtn).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('Monitor link appears in dashboard narrative chapters', async ({ page }) => {
+    test('Monitor link appears on the start page', async ({ page }) => {
       await page.goto('/');
-      const chaptersSection = page.locator('section[aria-label="What you can do"]');
-      await expect(chaptersSection.getByRole('link', { name: /See what has happened/i })).toBeVisible();
+      const more = page.locator('section[aria-labelledby="more-heading"]');
+      await expect(more.getByRole('link', { name: /See what you have signed and checked/i })).toHaveAttribute('href', '/monitor');
     });
   });
 
@@ -149,7 +153,7 @@ test.describe('Page smoke tests', () => {
     });
   });
 
-  test.describe('Help: Signing Modes (/help/bedrock-signing)', () => {
+  test.describe('Help: Signing modes (/help/bedrock-signing)', () => {
     test('signing modes help page loads', async ({ page }) => {
       await page.goto('/help/bedrock-signing');
       await expect(page.locator('h1')).toContainText('Signing modes');

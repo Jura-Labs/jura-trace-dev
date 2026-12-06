@@ -208,8 +208,7 @@
 >
   <!-- Card — wider than onboarding to accommodate status rows -->
   <div
-    class="relative w-full max-w-xl mx-4 rounded-xl overflow-hidden"
-    style="background: #272B34; border: 1px solid rgba(122,119,112,0.2);"
+    class="relative w-full max-w-xl mx-4 rounded-xl overflow-hidden bg-graphite border border-[rgba(122,119,112,0.2)]"
   >
 
     <!-- ── Step indicator bar ──────────────────────────────────────── -->
@@ -260,7 +259,7 @@
           role="group"
           aria-labelledby="step0-heading"
         >
-          <p class="text-xs font-medium text-lapis dark:text-lapis-light uppercase tracking-widest mb-3">
+          <p class="text-xs text-flint-light mb-3">
             Step 1 of {TOTAL_STEPS}
           </p>
 
@@ -344,7 +343,7 @@
           role="group"
           aria-labelledby="step1-heading"
         >
-          <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light uppercase tracking-widest mb-3">
+          <p class="text-xs text-flint-light mb-3">
             All done
           </p>
 

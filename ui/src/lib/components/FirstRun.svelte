@@ -88,8 +88,7 @@
   data-testid="first-run"
 >
   <div
-    class="relative w-full max-w-lg mx-4 rounded-xl overflow-hidden px-8 pt-10 pb-8"
-    style="background: #272B34; border: 1px solid rgba(122,119,112,0.2);"
+    class="relative w-full max-w-lg mx-4 rounded-xl overflow-hidden px-8 pt-10 pb-8 bg-graphite border border-[rgba(122,119,112,0.2)]"
   >
     <h2
       id="first-run-heading"

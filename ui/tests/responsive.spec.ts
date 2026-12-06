@@ -61,8 +61,10 @@ test.describe('Responsive behaviour — mobile (375px)', () => {
 
     const mobileNav = page.locator('#mobile-menu nav[aria-label="Mobile navigation"]');
     await expect(mobileNav.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-    await expect(mobileNav.getByRole('link', { name: 'Protect' })).toBeVisible();
     await expect(mobileNav.getByRole('link', { name: 'Verify' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Protect' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Monitor' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Help' })).toBeVisible();
     await expect(mobileNav.getByRole('link', { name: 'Settings' })).toBeVisible();
   });
 
