@@ -96,7 +96,9 @@ pub struct AppState {
     /// (v1.3.0 C3). `None` means the mode is unknown, and then nothing is
     /// fetched: it is not derived from `db_path`, because a missing
     /// `network_mode.json` reads as Enhanced and a database kept elsewhere
-    /// would then fetch against the user's choice.
+    /// would then fetch against the user's choice. Verify also looks here
+    /// for this install's own local CA, which desktop signing writes to the
+    /// app data directory whatever the database's location.
     pub network_mode_dir: Option<std::path::PathBuf>,
     /// Active licence tier for this installation (pilot phase: manually settable).
     pub licence_tier: LicenceTier,

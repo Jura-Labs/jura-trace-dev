@@ -533,6 +533,29 @@ pub(crate) fn thumbnail_mismatch_finding(
 /// verify pipeline.  `restore_database` follows the same order.
 pub(crate) static VERIFY_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// The directories that may hold this install's own local CA
+/// (`<dir>/certs/`): the database's directory, where the API's signing route
+/// writes it, and the app data directory, where desktop signing writes it.
+/// The second is `AppState::network_mode_dir`, the app data directory.
+/// Duplicates are dropped.
+fn own_ca_dirs(db_path: &str, app_data_dir: Option<&std::path::Path>) -> Vec<std::path::PathBuf> {
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    let db_dir = std::path::Path::new(db_path).parent();
+    for dir in [db_dir, app_data_dir].into_iter().flatten() {
+        if !dir.as_os_str().is_empty() && !dirs.iter().any(|d| d == dir) {
+            dirs.push(dir.to_path_buf());
+        }
+    }
+    dirs
+}
+
+/// True when the signing chain's leaf was issued by the local CA found in
+/// any of `dirs`.
+fn signed_by_own_ca_in(chain_pem: &str, dirs: &[std::path::PathBuf]) -> bool {
+    dirs.iter()
+        .any(|dir| c2pa::signed_by_own_ca(chain_pem, dir))
+}
+
 /// Inner verification logic shared by `verify_content` and `verify_url`.
 ///
 /// `mode` controls which pipeline stages run:
@@ -1037,17 +1060,15 @@ pub fn verify_content_inner_with(
     // ── Own-install credential (B1, Paul's decision F1, 5 Dec 2026) ─────
     // Whether this install made the file's credential: its signing
     // certificate was issued by this install's own local CA. The CA is
-    // found where the API's signing route keeps it, beside the database
-    // (`<db dir>/certs/`). When the database lives elsewhere the check
-    // finds no CA and the credential counts as any other self-signed one.
-    let own_certs_dir = std::path::Path::new(&db_path_snap)
-        .parent()
-        .map(std::path::Path::to_path_buf);
+    // looked for where each signing path writes it: the desktop app in the
+    // app data directory, the API's signing route beside the database
+    // (`<dir>/certs/` in both). The two differ when `JURA_DB_PATH` or a
+    // custom location moves the database, so both are checked.
+    let own_ca_dirs = own_ca_dirs(&db_path_snap, network_mode_dir.as_deref());
     let signed_by_this_install = c2pa_manifest
         .as_ref()
         .and_then(|m| m.signer_chain_pem.as_deref())
-        .zip(own_certs_dir.as_deref())
-        .is_some_and(|(pem, dir)| c2pa::signed_by_own_ca(pem, dir));
+        .is_some_and(|pem| signed_by_own_ca_in(pem, &own_ca_dirs));
     if let Some(m) = c2pa_manifest.as_mut() {
         m.signed_by_this_install = signed_by_this_install;
     }
@@ -1085,8 +1106,7 @@ pub fn verify_content_inner_with(
                 .active
                 .signer_chain_pem
                 .as_deref()
-                .zip(own_certs_dir.as_deref())
-                .is_some_and(|(pem, dir)| c2pa::signed_by_own_ca(pem, dir));
+                .is_some_and(|pem| signed_by_own_ca_in(pem, &own_ca_dirs));
         }
         c2pa_read_error = Some(remote.user_message().to_string());
         remote
@@ -3551,6 +3571,52 @@ mod engine_down_tests {
 mod own_install_pipeline_tests {
     use super::pdf_pipeline_tests::state;
     use super::*;
+
+    /// Desktop signing writes the CA to the app data directory. When the
+    /// database lives elsewhere (`JURA_DB_PATH`), verify must still find it
+    /// there. Only the own-install label changes: the score does not, as the
+    /// +0.10 is for trust-listed signers only.
+    #[test]
+    fn the_ca_is_found_in_the_app_data_dir_when_the_database_has_moved() {
+        let app_data = tempfile::tempdir().unwrap();
+        let moved_db = tempfile::tempdir().unwrap();
+        let file = signed_by(app_data.path(), app_data.path());
+
+        let run = |data_dir: Option<&std::path::Path>| {
+            let st = state(moved_db.path());
+            st.lock().unwrap().network_mode_dir = data_dir.map(std::path::Path::to_path_buf);
+            verify_content_inner(&file.to_string_lossy(), "file", Some("standard"), &st)
+                .expect("verify")
+        };
+        let found = run(Some(app_data.path()));
+        assert!(found.c2pa_manifest.as_ref().unwrap().signed_by_this_install);
+        let json = serde_json::to_value(&found).unwrap();
+        assert_eq!(json["credentials"]["signer"], "ownInstall");
+
+        let not_found = run(None);
+        assert!(
+            !not_found
+                .c2pa_manifest
+                .as_ref()
+                .unwrap()
+                .signed_by_this_install
+        );
+        assert_eq!(found.overall_trust, not_found.overall_trust);
+    }
+
+    #[test]
+    fn own_ca_dirs_lists_each_directory_once() {
+        let d = std::path::Path::new("/data");
+        assert_eq!(own_ca_dirs("/data/jura.db", Some(d)), vec![d.to_path_buf()]);
+        assert_eq!(
+            own_ca_dirs("/moved/jura.db", Some(d)),
+            vec![std::path::PathBuf::from("/moved"), d.to_path_buf()]
+        );
+        assert_eq!(
+            own_ca_dirs("/moved/jura.db", None),
+            vec![std::path::PathBuf::from("/moved")]
+        );
+    }
 
     fn signed_by(data_dir: &std::path::Path, out_dir: &std::path::Path) -> std::path::PathBuf {
         let (cert, key) = c2pa::ensure_certificate(data_dir).unwrap();
