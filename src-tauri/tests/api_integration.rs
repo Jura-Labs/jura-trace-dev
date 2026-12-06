@@ -1730,6 +1730,127 @@ async fn test_verify_response_carries_the_verdict_block() {
     );
 }
 
+/// `record=none` (v1.3.0): a check sent by the browser extension or the
+/// phone app is not written to Verify history, and the audit line it leaves
+/// names no file. `record=history` and no `record` keep the old behaviour;
+/// any other value is refused with 400 before the file is analysed.
+#[tokio::test]
+async fn test_record_none_keeps_nothing_of_the_check() {
+    let (base_url, auth, state) = server_with_key().await;
+    let client = reqwest::Client::new();
+    let post = |url: String, form: reqwest::multipart::Form| {
+        client
+            .post(url)
+            .header("Authorization", &auth)
+            .multipart(form)
+            .send()
+    };
+    let rows = |state: &Arc<Mutex<AppState>>| {
+        state
+            .lock()
+            .unwrap()
+            .db
+            .get_verification_history(100, 0)
+            .unwrap()
+            .len()
+    };
+    let verify_audit = |state: &Arc<Mutex<AppState>>| {
+        state
+            .lock()
+            .unwrap()
+            .db
+            .get_audit_log(100, Some("verify"))
+            .unwrap()
+    };
+
+    for url in [
+        format!("{base_url}/api/v1/verify?mode=quick&record=none"),
+        format!("{base_url}/api/v1/verify/batch?mode=quick&record=none"),
+    ] {
+        let field = if url.contains("batch") {
+            "files"
+        } else {
+            "file"
+        };
+        let resp = post(url, reqwest::multipart::Form::new().part(field, png_part()))
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+    // As a form field too.
+    let resp = post(
+        format!("{base_url}/api/v1/verify?mode=quick"),
+        reqwest::multipart::Form::new()
+            .text("record", "none")
+            .part("file", png_part()),
+    )
+    .await
+    .expect("request");
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(rows(&state), 0, "record=none wrote a history row");
+    let audit = verify_audit(&state);
+    assert_eq!(audit.len(), 3, "one content-free audit line per check");
+    for entry in &audit {
+        assert_eq!(entry.target_id, jura_trace_lib::UNRECORDED_TARGET);
+        let details = entry.details.as_deref().unwrap_or("");
+        assert!(!details.contains("score"), "{details}");
+        assert!(!details.contains(".png"), "{details}");
+        assert!(details.contains("\"record\":\"none\""), "{details}");
+    }
+
+    // The default and record=history keep the check, as before.
+    for url in [
+        format!("{base_url}/api/v1/verify?mode=quick"),
+        format!("{base_url}/api/v1/verify?mode=quick&record=history"),
+    ] {
+        let resp = post(
+            url,
+            reqwest::multipart::Form::new().part("file", png_part()),
+        )
+        .await
+        .expect("request");
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+    assert_eq!(rows(&state), 2);
+
+    // Anything else is refused, on every verify route, and nothing is kept.
+    for (url, field) in [
+        (format!("{base_url}/api/v1/verify?record=None"), "file"),
+        (format!("{base_url}/api/v1/verify?record=off"), "file"),
+        (
+            format!("{base_url}/api/v1/verify/batch?record=nothing"),
+            "files",
+        ),
+    ] {
+        let resp = post(url, reqwest::multipart::Form::new().part(field, png_part()))
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let body: Value = resp.json().await.expect("json");
+        assert_eq!(body["code"], "InvalidParameter", "{body}");
+    }
+    let resp = post(
+        format!("{base_url}/api/v1/verify?record=none"),
+        reqwest::multipart::Form::new()
+            .text("record", "history")
+            .part("file", png_part()),
+    )
+    .await
+    .expect("request");
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let resp = client
+        .post(format!("{base_url}/api/v1/verify/url?record=maybe"))
+        .header("Authorization", &auth)
+        .json(&serde_json::json!({ "url": "https://example.org/a.jpg" }))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body: Value = resp.json().await.expect("json");
+    assert_eq!(body["code"], "InvalidParameter", "{body}");
+    assert_eq!(rows(&state), 2);
+}
+
 /// `mode` is accepted in the query string, where every example in the old
 /// documentation put it and where it was silently ignored.
 #[tokio::test]

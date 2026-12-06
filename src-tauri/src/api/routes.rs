@@ -262,7 +262,10 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
     ),
     params(
         ("mode" = Option<String>, Query, description = "quick, standard or deep. Default deep. \
-            May be sent as a form field instead; if both are sent they must agree.")
+            May be sent as a form field instead; if both are sent they must agree."),
+        ("record" = Option<String>, Query, description = "history (default) or none. With none \
+            the check is not written to Verify history; the audit log keeps one line with no \
+            file details. May be sent as a form field instead; if both are sent they must agree.")
     ),
     responses(
         (status = 200, description = "Verification result"),
@@ -279,6 +282,8 @@ pub async fn verify_file(
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<crate::VerificationResult>>, ApiError> {
     reject_unimplemented(&query)?;
+    // A bad `record` in the query is refused before the upload is read.
+    types::resolve_record(&query, None)?;
 
     // Stream the upload directly to a tempfile — avoids holding the full file
     // in memory and eliminates the previous `bytes.clone()` that caused a 2×
@@ -292,6 +297,7 @@ pub async fn verify_file(
     // 5-detector subset and is available via explicit `mode=standard` form
     // field. Per smoke-test report 2026-06-01.
     let mut form_mode: Option<String> = None;
+    let mut form_record: Option<String> = None;
 
     while let Some(mut field) = multipart
         .next_field()
@@ -352,22 +358,30 @@ pub async fn verify_file(
                 })?;
                 form_mode = Some(text);
             }
+            "record" => {
+                let text = field.text().await.map_err(|e| {
+                    ApiError::bad_request(format!("Failed to read record field: {e}"))
+                })?;
+                form_record = Some(text);
+            }
             _ => {} // ignore unknown fields
         }
     }
 
     let tmp = tmp_file.ok_or_else(|| ApiError::missing_field("Missing 'file' field"))?;
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
+    let record = types::resolve_record(&query, form_record)?;
     ensure_supported(tmp.path())?;
 
     let mode_clone = mode.clone();
     let result = tokio::task::spawn_blocking(move || {
         let path = tmp.path().to_path_buf();
-        let result = crate::verify_content_inner(
+        let result = crate::verify::pipeline::verify_content_inner_with(
             &path.to_string_lossy(),
             "upload",
             mode_clone.as_deref(),
             &state,
+            record,
         );
         // `tmp` drops here, auto-deleting the file (NamedTempFile invariant).
         drop(tmp);
@@ -394,6 +408,13 @@ pub async fn verify_file(
     summary = "Verify a URL",
     description = "Download and verify the content at a public URL.",
     request_body(content = VerifyUrlRequest, content_type = "application/json"),
+    params(
+        ("mode" = Option<String>, Query, description = "quick, standard or deep. Default standard. \
+            May be sent in the body instead; if both are sent they must agree."),
+        ("record" = Option<String>, Query, description = "history (default) or none. With none \
+            the check is not written to Verify history; the audit log keeps one line with no \
+            file details. May be sent in the body instead; if both are sent they must agree.")
+    ),
     responses(
         (status = 200, description = "Verification result"),
         (status = 400, description = "Invalid or unsafe URL"),
@@ -408,6 +429,7 @@ pub async fn verify_url(
 ) -> Result<Json<ApiResponse<crate::VerificationResult>>, ApiError> {
     reject_unimplemented(&query)?;
     let mode = resolve_mode(&query, body.mode.clone(), None)?;
+    let record = types::resolve_record(&query, body.record.clone())?;
     let url = body.url.clone();
 
     // Download, then the same format check as an upload (422 for a format
@@ -415,11 +437,12 @@ pub async fn verify_url(
     let result = tokio::task::spawn_blocking(move || {
         let download = crate::verify::pipeline::download_for_url_check(&url)?;
         ensure_supported(&download.path)?;
-        crate::verify_content_inner(
+        crate::verify::pipeline::verify_content_inner_with(
             &download.path.to_string_lossy(),
             "url",
             mode.as_deref(),
             &state,
+            record,
         )
         .map_err(ApiError::from)
     })
@@ -1130,7 +1153,10 @@ pub async fn revoke_api_key(
     ),
     params(
         ("mode" = Option<String>, Query, description = "quick, standard or deep. Default deep. \
-            May be sent as a form field instead; if both are sent they must agree.")
+            May be sent as a form field instead; if both are sent they must agree."),
+        ("record" = Option<String>, Query, description = "history (default) or none. With none \
+            the check is not written to Verify history; the audit log keeps one line with no \
+            file details. May be sent as a form field instead; if both are sent they must agree.")
     ),
     responses(
         (status = 200, description = "Batch verification results"),
@@ -1146,12 +1172,15 @@ pub async fn verify_batch(
     use super::types::{BatchVerifyItem, BatchVerifyResponse};
 
     reject_unimplemented(&query)?;
+    // A bad `record` in the query is refused before the files are read.
+    types::resolve_record(&query, None)?;
 
     let mut files: Vec<(String, Bytes)> = Vec::new();
     // Default mode is "deep" so batch verification exercises the full
     // 10-detector automatic pipeline by default (matches the single-file
     // /api/v1/verify endpoint). Explicit `mode=standard` still available.
     let mut form_mode: Option<String> = None;
+    let mut form_record: Option<String> = None;
 
     while let Some(field) = multipart
         .next_field()
@@ -1176,10 +1205,17 @@ pub async fn verify_batch(
                 })?;
                 form_mode = Some(text);
             }
+            "record" => {
+                let text = field.text().await.map_err(|e| {
+                    ApiError::bad_request(format!("Failed to read record field: {e}"))
+                })?;
+                form_record = Some(text);
+            }
             _ => {}
         }
     }
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
+    let record = types::resolve_record(&query, form_record)?;
 
     if files.is_empty() {
         return Err(ApiError::missing_field("No files provided"));
@@ -1238,11 +1274,12 @@ pub async fn verify_batch(
             };
 
             let result = match ensure_supported(&tmp_path) {
-                Ok(()) => crate::verify_content_inner(
+                Ok(()) => crate::verify::pipeline::verify_content_inner_with(
                     &tmp_path.to_string_lossy(),
                     "upload",
                     mode_clone.as_deref(),
                     &state_clone,
+                    record,
                 ),
                 Err(e) => Err(crate::error::AppError::Validation(e.message)),
             };

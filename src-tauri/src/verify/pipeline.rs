@@ -565,7 +565,18 @@ pub enum Record {
     /// A scheduled Watched Locations check. It keeps its own record in
     /// `monitor_events`, so it adds nothing to Verify history or Activity.
     MonitorOnly,
+    /// A check whose content must not be kept, such as one sent by the
+    /// browser extension or the phone app through the API (`record=none`).
+    /// No `verifications` row is written. The audit log keeps one line that
+    /// a check happened, with the mode only: no file name, path, hash,
+    /// score or finding, so the user's own record still shows the API was
+    /// used without saying on what.
+    None,
 }
+
+/// The audit entry's target for a [`Record::None`] check. Fixed text, so
+/// nothing about the file reaches the log.
+pub const UNRECORDED_TARGET: &str = "a file through the API (not kept: record=none)";
 
 /// [`verify_content_inner`] with a choice of what is recorded. Everything
 /// else, the watermark register lookup included, is the same either way.
@@ -1787,6 +1798,7 @@ pub fn verify_content_inner_with(
         if let Ok(app) = state.lock() {
             // A scheduled Watched Locations check is not a verification a
             // person asked for: it stays out of Verify history and Activity.
+            // A `record=none` API check leaves only a content-free audit line.
             if record == Record::History {
                 let _ = app.db.insert_verification(
                     &verification_id,
@@ -1825,6 +1837,18 @@ pub fn verify_content_inner_with(
                             "findings_count": metadata_flags.len(),
                         })
                         .to_string(),
+                    ),
+                    None,
+                    None,
+                );
+            } else if record == Record::None {
+                let _ = app.db.log_action(
+                    "verify",
+                    "file",
+                    UNRECORDED_TARGET,
+                    Some(
+                        &serde_json::json!({ "mode": effective_mode, "record": "none" })
+                            .to_string(),
                     ),
                     None,
                     None,
@@ -3817,5 +3841,79 @@ mod jpeg_quality_pipeline_tests {
             let json = serde_json::to_value(&r).unwrap();
             assert_eq!(json["inputQuality"]["jpegTableQuality"], u64::from(q));
         }
+    }
+}
+
+/// `Record::None` (v1.3.0, the API's `record=none`): nothing of the check's
+/// content is kept. No sidecar runs: a PDF never asks for one.
+#[cfg(test)]
+mod record_none_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+    use crate::c2pa::pdf_fixtures::write_tiny_pdf;
+
+    fn files_in(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut v: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn record_none_writes_no_history_row_and_no_file_details() {
+        let data = tempfile::tempdir().unwrap();
+        let input = tempfile::tempdir().unwrap();
+        let pdf = input.path().join("private-name.pdf");
+        write_tiny_pdf(&pdf);
+        let st = state(data.path());
+        let data_before = files_in(data.path());
+        let input_before = files_in(input.path());
+
+        let r = verify_content_inner_with(
+            &pdf.to_string_lossy(),
+            "upload",
+            Some("quick"),
+            &st,
+            Record::None,
+        )
+        .expect("verify");
+        let hash = r.input_sha256.clone().expect("hash");
+
+        let app = st.lock().unwrap();
+        assert!(app.db.get_verification_history(10, 0).unwrap().is_empty());
+        let audit = app.db.get_audit_log(10, None).unwrap();
+        assert_eq!(audit.len(), 1, "{audit:?}");
+        let entry = &audit[0];
+        assert_eq!(entry.action, "verify");
+        assert_eq!(entry.target_id, UNRECORDED_TARGET);
+        let details = entry.details.as_deref().unwrap_or("");
+        for leak in ["private-name", &hash[..16], "score", "c2pa_valid"] {
+            assert!(!entry.target_id.contains(leak), "{leak}");
+            assert!(!details.contains(leak), "{leak} in {details}");
+        }
+        drop(app);
+        // No thumbnail, copy or other file is left behind.
+        assert_eq!(files_in(data.path()), data_before);
+        assert_eq!(files_in(input.path()), input_before);
+    }
+
+    #[test]
+    fn record_history_still_writes_the_row() {
+        let data = tempfile::tempdir().unwrap();
+        let pdf = data.path().join("plain.pdf");
+        write_tiny_pdf(&pdf);
+        let st = state(data.path());
+        verify_content_inner(&pdf.to_string_lossy(), "file", Some("quick"), &st).expect("verify");
+        assert_eq!(
+            st.lock()
+                .unwrap()
+                .db
+                .get_verification_history(10, 0)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 }
