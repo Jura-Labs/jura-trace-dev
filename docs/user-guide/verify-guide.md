@@ -1,13 +1,13 @@
 ---
-title: "Verify Workflow Guide — Jura Trace"
-description: "A complete guide to verifying digital content with Jura Trace — investigation modes, trust scores, forensic signals, C2PA credentials, video analysis, and exporting results."
+title: "Check guide: Jura Trace"
+description: "A guide to checking files with Jura Trace: investigation modes, the combined signal score, forensic signals, Content Credentials, video analysis and exporting results."
 last-updated: 25 March 2026
 status: published
 ---
 
-# Verify Workflow Guide
+# Check guide
 
-The VERIFY section of Jura Trace analyses a file and gives you a structured picture of its technical integrity. It runs a layered pipeline of forensic detectors — each one examining a different aspect of the file — and combines the findings into a trust score and a three-way verdict. This guide explains what each part of the analysis means, how to interpret the results, and what the analysis cannot tell you.
+The Check page of Jura Trace looks at a file and gives you a structured picture of its technical history. It runs a set of forensic checks, each looking at a different aspect of the file, and combines the findings into a combined signal score out of 100 and a band. This guide explains what each part of the analysis means, how to interpret the results, and what the analysis cannot tell you.
 
 ---
 
@@ -17,8 +17,8 @@ The VERIFY section of Jura Trace analyses a file and gives you a structured pict
 2. [The combined signal score and the band](#the-combined-signal-score-and-the-band)
 3. [Metadata analysis](#metadata-analysis)
 4. [Forensic signals](#forensic-signals)
-5. [C2PA provenance](#c2pa-provenance-in-verification)
-6. [Video and audio verification](#video-and-audio-verification)
+5. [Content Credentials](#content-credentials-in-a-check)
+6. [Video and audio](#video-and-audio)
 7. [PDF documents](#pdf-documents)
 8. [Exporting results](#exporting-results)
 9. [Investigate further](#investigate-further)
@@ -28,14 +28,14 @@ The VERIFY section of Jura Trace analyses a file and gives you a structured pict
 
 ## Investigation modes
 
-Every verification starts with choosing an investigation mode. The mode controls which detectors run and how much processing time the analysis takes.
+Every check starts with choosing an investigation mode. The mode controls which detectors run and how much processing time the analysis takes.
 
 | Mode | Analysis depth | Approximate time | When to use |
 |---|---|---|---|
 | Standard | Core pipeline only | 3–10 seconds | Quick triage — initial assessment of whether a file warrants closer attention |
 | Deep | All detectors, including region-based analysis | 30–60 seconds | When you plan to act on the result — write a story, publish, include in a report, or submit to a formal record |
 
-**Standard mode** runs the essential checks: EXIF metadata analysis, Error Level Analysis (a technique that reveals compression inconsistencies), noise analysis, copy-move detection, perceptual fingerprinting, and C2PA credential verification.
+**Standard mode** runs the essential checks: EXIF metadata analysis, Error Level Analysis (a technique that reveals compression inconsistencies), noise analysis, copy-move detection, perceptual fingerprinting, and the Content Credentials check.
 
 **Deep mode** adds four region-based forensic detectors that identify composite images — cases where different parts of an image originate from different sources. It also runs the full deepfake classification pipeline, including the trained AI classifier. Every analysis (Standard or Deep) writes a hash-chained audit-log entry to your local database; if the result will be cited in a formal record or legal document, run Deep mode and export the ZIP case file alongside the audit-log entry.
 
@@ -86,7 +86,7 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 **Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera, or that a messaging app or platform removed it.
 
-Metadata flags contribute to the trust score but are not individually determinative. A photograph that has been professionally edited will often have several flags that are entirely legitimate.
+Metadata flags count towards the combined signal score, but none decides the result on its own. A photograph that has been professionally edited will often have several flags that are entirely legitimate.
 
 ---
 
@@ -100,15 +100,15 @@ The forensic signals section shows the output of each individual detector. In St
 
 **Error Level Analysis (ELA)** — re-compresses the image at a known quality level and examines the difference between the re-compressed version and the original. Areas that have been copied, pasted, or edited at a different time often show a different error level from the surrounding image. A high ELA score or clearly delineated regions in the ELA heatmap are a signal of potential manipulation.
 
-**Noise Analysis** — examines the distribution of random pixel-level variation (noise) across the image. Authentic camera images have consistent noise patterns. Composited images, where sections have been pasted from different sources, often show abrupt noise changes at the boundaries. The noise heatmap visualises this variation across the image.
+**Noise Analysis** — examines the distribution of random pixel-level variation (noise) across the image. Unedited camera images have consistent noise patterns. Composited images, where sections have been pasted from different sources, often show abrupt noise changes at the boundaries. The noise heatmap visualises this variation across the image.
 
 **Copy-Move Detection** — looks for regions within the image that have been duplicated and moved to another position. This is a common technique in image manipulation, used to cover up or duplicate elements. Matched regions are highlighted in the visualisation.
 
-**Deepfake and AI Detection** — an ensemble of two trained classifiers. GBM v4 (Gradient Boosting Machine) uses 80 features covering noise statistics, spectral patterns, texture descriptors and demosaic coherence, and was trained on 10,712 images (cross-validation AUC-ROC 0.9868; authentic false positives 4.54% and AI recall 92.52%, both measured on its training images). The AI image probe runs in parallel. From v1.3.0 it is the B2 probe, a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16), trained on the v10 training set plus images from 2026 generators; its results will be published with v1.3.0. It replaces the v10onnx probe (CLIP features only) used in v1.0.0 to v1.2.0. The model cards in `docs/model-cards/` give the detail. Their ensemble score drives the verdict.
+**Deepfake and AI Detection** — an ensemble of two trained classifiers. GBM v4 (Gradient Boosting Machine) uses 80 features covering noise statistics, spectral patterns, texture descriptors and demosaic coherence, and was trained on 10,712 images (cross-validation AUC-ROC 0.9868; false positives on camera photos 4.54% and AI recall 92.52%, both measured on its training images). The AI image probe runs in parallel. From v1.3.0 it is the B2 probe, a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16), trained on the v10 training set plus images from 2026 generators; its results will be published with v1.3.0. It replaces the v10onnx probe (CLIP features only) used in v1.0.0 to v1.2.0. The model cards in `docs/model-cards/` give the detail. Their ensemble score drives the verdict.
 
-The verdict reflects the probability that the image was generated or significantly manipulated by AI. A score above 0.58 returns a 'Synthetic' classification; below 0.25 returns 'Authentic'; between 0.25 and 0.58 returns 'Inconclusive'.
+The AI check gives one of three readings. A high score is flagged as patterns often seen in AI images. A low score reads "Looks like a camera photo". A score in between reads Inconclusive. The reading feeds the Signs of AI row.
 
-**JPEG Ghost Analysis** — analyses the image at multiple compression quality levels and looks for regions that appear to originate from a different compression history. A region that was copied from a JPEG file and pasted into another JPEG file will typically show a characteristic "ghost" at certain quality levels. Contributes to the trust score at half the weight of ELA, noise, and copy-move pending empirical calibration.
+**JPEG Ghost Analysis** — analyses the image at multiple compression quality levels and looks for regions that appear to originate from a different compression history. A region that was copied from a JPEG file and pasted into another JPEG file will typically show a characteristic "ghost" at certain quality levels. Counts towards the combined signal score at half the weight of ELA, noise, and copy-move pending empirical calibration.
 
 ### Regional detectors (Deep mode only)
 
@@ -116,11 +116,11 @@ The verdict reflects the probability that the image was generated or significant
 
 **Colour Temperature** — analyses the colour balance of different regions and checks for consistency. Composited images often have visible colour temperature shifts at region boundaries, even after attempts to colour-correct the composite.
 
-When Segmented ELA and Colour Temperature fire simultaneously, the trust score receives a composite amplification penalty, reflecting that multiple independent signals pointing to the same conclusion is a stronger finding than any one signal alone.
+When Segmented ELA and Colour Temperature both flag the same image, the combined signal score is held at 55 or below, reflecting that multiple independent signals pointing to the same conclusion is a stronger finding than any one signal alone.
 
 ### On-demand investigation tools (Expert View)
 
-Three detectors were demoted from the automatic scoring pipeline in April 2026 after a forensic audit rated their discriminative power too low to contribute reliably, but they remain available as manual investigation tools in Expert View. They do **not** contribute to the numeric trust score.
+Three detectors were demoted from the automatic scoring pipeline in April 2026 after a forensic audit rated their discriminative power too low to contribute reliably, but they remain available as manual investigation tools in Expert View. They do **not** count towards the combined signal score.
 
 **Neighbouring Pixel Relationships (NPR)** — examines the statistical relationships between adjacent pixels. Demoted because the Tan et al. AAAI 2024 paper on which the signal is based uses NPR features as input to a learned classifier rather than a standalone threshold, and the UnivFD probe already encodes upsampling artefacts at a higher level of abstraction.
 
@@ -130,29 +130,29 @@ Three detectors were demoted from the automatic scoring pipeline in April 2026 a
 
 ---
 
-## C2PA provenance in verification
+## Content Credentials in a check
 
-When Jura Trace analyses a file, it automatically checks for an embedded C2PA provenance manifest. The result appears in the credentials section of the results page.
+When Jura Trace checks a file, it looks for embedded Content Credentials (a C2PA manifest). The result appears in the Content Credentials row and card.
 
 [Screenshot: C2PA credential panel showing status, signing date, and claim generator]
 
 ### Credential status
 
-**Valid** — the credential is present and the file's content matches the signed hash. The file has not been altered since signing.
+**Signature valid**: the credentials are present and the file matches what was signed. The file has not changed since signing. The row also says whether the signer is on a trust list.
 
-**Valid, signer not on a trust list** (amber seal): the file has not been altered since signing, but no trust list vouches for the signer. Anyone can put any name in a self-signed certificate, so the panel shows "Name in the certificate" rather than "Issued by", and who signed cannot be confirmed.
+**Signature valid, signer not on a trust list** (amber): the file has not been altered since signing, but no trust list vouches for the signer. Anyone can put any name in a self-signed certificate, so the panel shows "Name in the certificate" rather than "Issued by", and who signed cannot be confirmed.
 
-**Invalid** — the credential is present but the content has been altered since signing. This could indicate deliberate manipulation, but it could also mean the file was re-saved, compressed, or had its metadata stripped by a platform.
+**Signature failed**: the credentials are present, but the file or the credentials changed after signing. That can be deliberate editing, or the file being saved again, compressed or stripped by a platform.
 
-**Not present** — no C2PA credential was found. This is the most common result — the majority of files in circulation have never been signed.
+**Not found**: no Content Credentials were found. This is the most common result, because most files have never been signed. It tells you nothing either way.
 
 ### AI declaration detection
 
-Some generative AI tools embed a C2PA credential that explicitly declares the content is AI-generated. When Jura Trace finds such a credential, it reports this clearly in the results — and this declaration **lowers the trust score**, even if the credential itself is valid.
+Some generative AI tools embed a C2PA credential that explicitly declares the content is AI-generated. When Jura Trace finds such a credential, it says so in the results, flags the Signs of AI row and **holds the combined signal score low**, even if the credential itself is valid.
 
-This is correct and deliberate behaviour. A valid C2PA credential on an AI-generated image is evidence that the content is synthetic, not evidence that it is authentic. The verdict will reflect this accordingly.
+This is correct and deliberate behaviour. A valid credential on an AI image says that AI was used. It is not a sign that what the image shows is real. The band reflects this.
 
-This is one case where a valid credential produces a 'Synthetic' verdict. A valid credential is evidence of what was signed; it is not a guarantee that what was signed was real.
+This is one case where a valid credential goes with a Low Trust band. A valid credential tells you what was signed. It does not tell you that what was signed was real.
 
 ### What a valid credential does and does not show
 
@@ -167,14 +167,14 @@ Since v1.3.0, Jura Trace looks for an invisible TrustMark watermark of the kind 
 
 - **Matched**: the row says where the match came from. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture.
 - **Possible watermark, not linked**: something was read, but it matches neither the credentials nor the register.
-- **No watermark found**: watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.
+- **No watermark found**: watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark tells you nothing.
 - **Not checked**: the reader is not installed, the Analysis Engine was not running, or the picture could not be read.
 
-The watermark check never changes the combined signal score or the verdict.
+The watermark check never changes the combined signal score or the band.
 
 ---
 
-## Video and audio verification
+## Video and audio
 
 Jura Trace supports MP4 and MOV video files, and MP3 and WAV audio files. Video and audio analysis requires FFmpeg to be installed on your system.
 
@@ -220,7 +220,7 @@ For audio files and the audio tracks in video files, Jura Trace reports codec, s
 
 ## PDF documents
 
-Jura Trace analyses PDF files read only, in a document mode. PDFs are accepted in single and bulk verify, the `jura` command line and the REST API. Other document types (DOCX, TXT, CSV, RTF, Office spreadsheets and presentations) are refused, and so are PDFs over 200 MB.
+Jura Trace analyses PDF files read only, in a document mode. PDFs are accepted in single and batch checks, the `jura` command line and the REST API. Other document types (DOCX, TXT, CSV, RTF, Office spreadsheets and presentations) are refused, and so are PDFs over 200 MB.
 
 **What runs on a PDF:**
 - A check of the file's structure.
@@ -252,28 +252,28 @@ A PDF never reaches High Trust. A signer on no trust list adds nothing.
 
 ## Exporting results
 
-Jura Trace gives you two ways to export your verification results.
+Jura Trace gives you two ways to export the results of a check.
 
-### PDF Trust Report
+### PDF report
 
-Click **'Export PDF'** on the results page to generate a formatted Trust Report. The report contains:
+Click **'Export PDF'** on the results page to make a formatted PDF report. The report contains:
 
 - The file name, format, and analysis date
-- The overall trust score and verdict
+- The combined signal score out of 100 and the band
 - The investigation mode used
 - A summary of each detector's findings
 - The full metadata flag list
-- The C2PA credential status
+- The Content Credentials status
 
-The Trust Report is designed to be attached to editorial decisions, institutional acquisition records, or case files. It includes a note that the report was generated by Jura Trace and the version number.
+The PDF report is designed to be attached to editorial decisions, institutional acquisition records, or case files. It includes a note that the report was generated by Jura Trace and the version number.
 
-[Screenshot: Example PDF Trust Report showing header, verdict, and signal summary]
+[Screenshot: Example PDF report showing header, band, and signal summary]
 
 ### ZIP Case Export
 
 Click **'Export case'** to generate a ZIP archive containing:
 
-- The PDF Trust Report
+- The PDF report
 - A JSON file with the full structured results data (all scores, all detector outputs, all metadata)
 - A copy of the analysed file (optional — you can deselect this)
 - The ELA heatmap, noise heatmap, and copy-move visualisation as separate image files
@@ -293,7 +293,7 @@ Clicking a reverse image search link opens your default web browser and submits 
 
 Jura Trace does not control what the search engines do with your submission. Check the privacy policies of the search engines you use.
 
-The 'Investigate further' section also links to relevant in-app resources: the Methodology page (which explains each detector in plain language) and the in-app help for the VERIFY section.
+The 'Investigate further' section also links to relevant in-app resources: the Methodology page (which explains each detector in plain language) and the in-app help for the Check page.
 
 ---
 
@@ -308,16 +308,16 @@ A score of 90 in the High Trust band means the checks found no sign of editing o
 The deepfake classifier was trained on a corpus of images from tools available up to early 2026. New generative models may produce images that show fewer of the technical signatures the classifier looks for. Detection accuracy will be lower for images generated by tools that post-date the training corpus.
 
 **Compression erases evidence.**
-Heavy JPEG compression, social media processing, and screen-capture re-encoding all degrade the forensic signals that detectors rely on. A heavily compressed image may return an 'Inconclusive' verdict not because it is authentic, but because the evidence has been eroded. When possible, work from the highest-quality copy available.
+Heavy JPEG compression, social media processing, and screen-capture re-encoding all degrade the forensic signals that detectors rely on. A heavily compressed image may get an Inconclusive band, not because nothing is wrong with it, but because the evidence has worn away. When possible, work from the highest-quality copy available.
 
 **The regional detectors do not run in Standard mode.**
 If you need to detect composite images — where different regions of an image come from different sources — you must use Deep mode. Standard mode is not sufficient for this use case.
 
 **Metadata can be fabricated.**
-EXIF data can be written or rewritten by any image editing application. The presence of realistic-looking EXIF data does not confirm a photograph is genuine — it confirms that EXIF data is present.
+EXIF data can be written or rewritten by any image editing application. Realistic EXIF data does not show that a photograph is real. It only shows that EXIF data is present.
 
 **C2PA does not solve everything.**
-As described above, a valid C2PA credential shows that the file has not changed since it was signed. It does not show that the content is authentic, and signing an AI-generated image creates a valid credential for that AI-generated image.
+As described above, a valid C2PA credential shows that the file has not changed since it was signed. It does not show that what the content shows is true, and signing an AI-generated image creates a valid credential for that AI-generated image.
 
 **The system is not deterministic across formats.**
 Different file formats, codecs, and quality settings produce different baseline characteristics. A finding that is unusual for a camera JPEG might be normal for a WebP exported from a browser. Jura Trace accounts for this where possible, but results should always be interpreted in the context of the file's origin.
