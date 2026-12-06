@@ -101,6 +101,10 @@ describe('Content Credentials row state', () => {
     expect(credentialsStatusClass(st)).not.toMatch(/amber|cinnabar/);
   });
 
+  it('reads Could not be read from a read error alone', () => {
+    expect(credentialsRowState({ ...run, c2paValid: null, c2paReadError: 'x' }, 'none')).toBe('unread');
+  });
+
   it('reads Not checked with no result', () => {
     expect(credentialsRowState(null, null)).toBe('not-checked');
   });

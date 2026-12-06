@@ -211,6 +211,8 @@ export interface CredentialsInput {
   c2paValid?: boolean | null;
   detectorsRun?: string[] | null;
   credentials?: { state: string; remoteUrl?: string | null } | null;
+  /** The backend's read error: credentials were present but not readable. */
+  c2paReadError?: string | null;
 }
 
 export function credentialsRowState(
@@ -230,6 +232,7 @@ export function credentialsRowState(
   if (cr?.state === 'remoteNotFetched') return 'not-fetched';
   if (cr?.state === 'unreadable' || cr?.state === 'remoteUnavailable') return 'unread';
   if (result.c2paValid === false) return 'invalid';
+  if (result.c2paValid !== true && result.c2paReadError) return 'unread';
   if (result.c2paValid === true) {
     if (seal === 'valid') return 'trusted';
     if (seal === 'own') return 'own';

@@ -173,7 +173,15 @@
   let fpClipboardCopied = $state(false);
 
   // Forensic question card expand state
-  let openCard = $state<'provenance' | 'integrity' | 'ai' | null>(null);
+  type CardKey = 'credentials' | 'file' | 'integrity' | 'ai';
+  let openCard = $state<CardKey | null>(null);
+  // The element id of each card (W48-17 P9: provenance split in two).
+  const CARD_ELEMENT_ID: Record<CardKey, string> = {
+    credentials: 'card-credentials',
+    file: 'card-file-details',
+    integrity: 'card-integrity',
+    ai: 'card-ai',
+  };
 
   // Raw scores toggle (persisted to localStorage)
   let showRawScores = $state(false);
@@ -930,7 +938,7 @@
   const credentialsState = $derived(() => credentialsRowState(result, c2paSealState()));
 
   const signalDots = $derived(() => {
-    if (!result) return { provenance: [], integrity: [], ai: [] };
+    if (!result) return { provenance: [], credentials: [], file: [], integrity: [], ai: [] };
 
     const exifHighFindings = (result.exifAnalysis?.findings ?? []).filter(
       (f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'
@@ -941,10 +949,10 @@
     const c2paState = dotFor('c2pa');
     const exifState = dotFor('exif_anomaly');
 
-    return {
+    const dots = {
       provenance: [
         {
-          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.exif_anomaly,
+          id: 'card-file-details', label: DETECTOR_SHORT_LABELS.exif_anomaly,
           state: exifState,
           ariaDetail: exifState === 'suspicious'
             ? `${exifHighFindings.length} high-severity anomal${exifHighFindings.length === 1 ? 'y' : 'ies'}`
@@ -956,7 +964,7 @@
             : 'Not checked',
         },
         {
-          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.c2pa,
+          id: 'card-credentials', label: DETECTOR_SHORT_LABELS.c2pa,
           state: c2paState,
           // Invalid label is the C2PA UX Rec Table 4 verbatim string.  "Valid at
           // signing" is the Jura Trace extension for the Pixel-Camera-style
@@ -982,7 +990,7 @@
         // the reader ran: a match does not change the trust score and a
         // missing mark proves nothing.
         ...(V1_SHOW_WATERMARK && result.contentType === 'image' ? [{
-          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.watermark,
+          id: 'card-credentials', label: DETECTOR_SHORT_LABELS.watermark,
           state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
           ariaDetail:
             result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
@@ -1056,6 +1064,12 @@
         }] : []),
       ],
     };
+    // P9: the provenance dots, split between the two cards.
+    return {
+      ...dots,
+      credentials: dots.provenance.filter((d) => d.id === 'card-credentials'),
+      file: dots.provenance.filter((d) => d.id === 'card-file-details'),
+    };
   });
 
   // ── Card states (DES-001, DES-004) ─────────────────────────────────
@@ -1063,6 +1077,7 @@
   // check that ran is clear, Concern when any raised one, Inconclusive
   // (neutral, never green) otherwise, and a dash when nothing ran.
   const provenanceState = $derived(() => cardState(PROVENANCE_CHECK_IDS));
+  const fileDetailsState = $derived(() => checkState('exif_anomaly'));
   const integrityState = $derived(() => cardState(INTEGRITY_CHECK_IDS));
   const aiState = $derived(() => (aiDetectionSuppressed ? 'not-run' as CheckState : cardState(AI_CHECK_IDS)));
 
@@ -1229,9 +1244,10 @@
   $effect(() => {
     if (!result) { openCard = null; return; }
     // A PDF shows only the provenance card, so open it.
-    if (documentMode) { openCard = 'provenance'; return; }
+    if (documentMode) { openCard = 'credentials'; return; }
     if (integrityFindings > 0) { openCard = 'integrity'; return; }
-    if (provenanceFindings > 0) { openCard = 'provenance'; return; }
+    if (checkState('c2pa') === 'concern') { openCard = 'credentials'; return; }
+    if (checkState('exif_anomaly') === 'concern') { openCard = 'file'; return; }
     if (aiFindings > 0) { openCard = 'ai'; return; }
     openCard = null;
   });
@@ -1825,15 +1841,16 @@
   }
 
   // ── Signal dot scroll ─────────────────────────────────────────────
-  function jumpToCard(cardId: 'provenance' | 'integrity' | 'ai') {
+  function jumpToCard(cardId: CardKey) {
     openCard = cardId;
+    const elId = CARD_ELEMENT_ID[cardId];
     requestAnimationFrame(() => {
-      const el = document.getElementById(`card-${cardId}`);
+      const el = document.getElementById(elId);
       if (!el) return;
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       // Move focus to the card's toggle so keyboard users land on it too.
-      el.querySelector<HTMLElement>(`[aria-controls="card-${cardId}-body"]`)?.focus({ preventScroll: true });
+      el.querySelector<HTMLElement>(`[aria-controls="${elId}-body"]`)?.focus({ preventScroll: true });
     });
   }
 
@@ -3263,397 +3280,39 @@
         {/if}
       </div>
 
-      <!-- Card 1: Where did it come from? -->
+      <!-- Card 1: Content Credentials (W48-17 P9: the provenance card split in two). -->
       <div
-        id="card-provenance"
+        id="card-credentials"
         class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
-               {openCard === 'provenance' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}
-               focus-within:border-lapis/25"
+               {openCard === 'credentials' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}"
       >
         <button
           class="w-full flex items-center gap-3 px-5 py-4 text-left min-h-[56px] hover:bg-white/[0.02] transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light rounded-xl"
-          aria-expanded={openCard === 'provenance'}
-          aria-controls="card-provenance-body"
-          onclick={() => openCard = openCard === 'provenance' ? null : 'provenance'}
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+          aria-expanded={openCard === 'credentials'}
+          aria-controls="card-credentials-body"
+          onclick={() => openCard = openCard === 'credentials' ? null : 'credentials'}
         >
           <svg
-            class="w-4 h-4 text-flint-dark dark:text-flint-light flex-shrink-0 motion-safe:transition-transform motion-safe:duration-200 {openCard === 'provenance' ? 'rotate-90' : ''}"
+            class="w-4 h-4 text-flint-dark dark:text-flint-light flex-shrink-0 motion-safe:transition-transform motion-safe:duration-200 {openCard === 'credentials' ? 'rotate-90' : ''}"
             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             aria-hidden="true"
           ><path d="M9 5l7 7-7 7"/></svg>
 
           <span class="flex-1 min-w-0">
-            <span class="block font-serif text-base text-obsidian dark:text-quartz">Where did it come from?</span>
-            {#if !documentMode}{@render checkDots(signalDots().provenance)}{/if}
+            <span class="block font-serif text-base text-obsidian dark:text-quartz">Content Credentials</span>
+            {#if !documentMode}{@render checkDots(signalDots().credentials)}{/if}
           </span>
 
-          {#if documentMode}
-            <!-- B5: the EXIF check does not run on a PDF, so no pass count.
-                 Only failed credentials raise a concern here; the band above
-                 says the rest. -->
-            <span class="text-xs font-semibold {credentialsStatusClass(credentialsState(), c2paDeclaresAi())}" data-testid="provenance-card-status">
-              {credentialsStatusLabel(credentialsState())}
-            </span>
-          {:else}
-          <!-- VER-027, DES-004: no fixed "of 2" count; the status comes from
-               the same checkState() as the signal-map dots. -->
-          <span class="text-xs font-semibold {cardStatusClass(provenanceState())}" data-testid="provenance-card-status">
-            {cardStatusLabel(provenanceState())}
+          <!-- P8/P9: the same status word as the Content Credentials row. -->
+          <span class="text-xs font-semibold {credentialsStatusClass(credentialsState(), c2paDeclaresAi())}" data-testid="credentials-card-status">
+            {credentialsStatusLabel(credentialsState())}
           </span>
-          {/if}
         </button>
 
-        {#if openCard === 'provenance'}
-          <div id="card-provenance-body" class="border-t border-border-light dark:border-border-dark/60">
-            <ul class="divide-y divide-border-light/70 dark:divide-border-dark/40" aria-label="Provenance checks">
-
-              <!-- Filename Analysis -->
-              {#if result.filenameAnalysis}
-                {@const fa = result.filenameAnalysis}
-                <li class="px-5 py-4">
-                  <div class="flex items-start gap-3">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-lapis dark:text-lapis-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">File name</span>
-                        <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border
-                          {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
-                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
-                           : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
-                          {fa.pattern.replace('_', ' ')}
-                        </span>
-                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
-                          {Math.round(fa.confidence * 100)}% confidence
-                        </span>
-                      </div>
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{fa.summary}</p>
-                      {#if fa.matchedPattern}
-                        <p class="text-xs mt-1 font-mono text-flint-dark dark:text-flint-light break-all">{fa.matchedPattern}</p>
-                      {/if}
-                    </div>
-                  </div>
-                </li>
-              {/if}
-
-              <!-- EXIF -->
-              <li class="px-5 py-4 {(result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical') ? 'bg-amber/[0.04]' : ''}">
-                <div class="flex items-start gap-3">
-                  <svg class="w-4 h-4 mt-0.5 flex-shrink-0 {result.exifAnalysis ? forensicScoreClass(1 - result.exifAnalysis.trustScore) : 'text-flint-dark dark:text-flint-light'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    {#if !result.exifAnalysis}
-                      <!-- No EXIF to read: neutral, never a green tick (principle 3, DES-004) -->
-                      <line x1="6" y1="12" x2="18" y2="12"/>
-                    {:else if (result.exifAnalysis.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical')}
-                      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                    {:else}
-                      <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
-                    {/if}
-                  </svg>
-                  <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                      <span class="text-sm font-medium text-obsidian dark:text-quartz">Camera metadata (EXIF)</span>
-                      {#if result.exifAnalysis}
-                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light">
-                          {result.exifAnalysis.fieldsPopulated} / {result.exifAnalysis.fieldsTotal} fields
-                        </span>
-                      {/if}
-                    </div>
-                    {#if result.exifAnalysis}
-                      <!-- MakerNote camera authenticity badge -->
-                      {#if (result.exifAnalysis as any).cameraAuthenticityBonus != null && (result.exifAnalysis as any).cameraAuthenticityBonus > 0.5}
-                        <div
-                          class="mb-2 flex items-start gap-2 rounded px-2.5 py-2 bg-malachite/10 border border-malachite/30"
-                          role="note"
-                          aria-label="Camera maker's note"
-                        >
-                          <span class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
-                            Camera
-                          </span>
-                          <div class="flex-1 min-w-0">
-                            <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light leading-snug">
-                              Camera maker's note present and consistent with the camera make
-                            </p>
-                            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
-                              Camera firmware writes this block in its own format, and AI generators do not usually write one. It can be copied from another photo, and its content is not checked.
-                              Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
-                            </p>
-                          </div>
-                        </div>
-                      {/if}
-
-                      {#if result.exifAnalysis.findings.length === 0}
-                        <p class="text-xs text-malachite-dark dark:text-malachite-light">No anomalies detected</p>
-                      {:else}
-                        <ul class="space-y-1.5 mt-1">
-                          {#each highestSeverityFindings(result.exifAnalysis.findings).slice(0, 5) as finding}
-                            <li class="text-xs leading-relaxed">
-                              <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
-                                [{finding.severity.toUpperCase()}]
-                              </span>
-                              <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
-                              <span class="text-flint-dark dark:text-flint-light ml-1">: {finding.description}</span>
-                            </li>
-                          {/each}
-                          {#if result.exifAnalysis.findings.length > 5}
-                            <li>
-                              <details class="group">
-                                <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
-                                  <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-                                  Show {result.exifAnalysis.findings.length - 5} more finding{result.exifAnalysis.findings.length - 5 === 1 ? '' : 's'}
-                                </summary>
-                                <ul class="space-y-1.5 mt-1.5">
-                                  {#each highestSeverityFindings(result.exifAnalysis.findings).slice(5) as finding}
-                                    <li class="text-xs leading-relaxed">
-                                      <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
-                                        [{finding.severity.toUpperCase()}]
-                                      </span>
-                                      <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
-                                      <span class="text-flint-dark dark:text-flint-light ml-1">: {finding.description}</span>
-                                    </li>
-                                  {/each}
-                                </ul>
-                              </details>
-                            </li>
-                          {/if}
-                        </ul>
-                      {/if}
-                    {:else}
-                      <p class="text-xs text-flint-dark dark:text-flint-light">EXIF data not available for this file type.</p>
-                    {/if}
-
-                    <!-- Expandable raw EXIF metadata fields -->
-                    {#if result.imageMetadata}
-                      {@const meta = result.imageMetadata}
-                      <details class="mt-2">
-                        <summary class="text-xs text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
-                          View EXIF metadata fields
-                        </summary>
-                        <div class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
-                          {#if meta.cameraMake || meta.cameraModel}
-                            <div>
-                              <p class="text-xs section-label">Camera</p>
-                              <p class="text-obsidian dark:text-quartz">{[meta.cameraMake, meta.cameraModel].filter(Boolean).join(' ')}</p>
-                            </div>
-                          {/if}
-                          {#if meta.software}
-                            <div>
-                              <p class="text-xs section-label">Software</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.software}</p>
-                            </div>
-                          {/if}
-                          {#if meta.datetimeOriginal}
-                            <div>
-                              <p class="text-xs section-label">Date taken</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.datetimeOriginal}</p>
-                            </div>
-                          {/if}
-                          {#if meta.datetimeModified}
-                            <div>
-                              <p class="text-xs section-label">Date modified</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.datetimeModified}</p>
-                            </div>
-                          {/if}
-                          {#if meta.iso}
-                            <div>
-                              <p class="text-xs section-label">ISO</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.iso}</p>
-                            </div>
-                          {/if}
-                          {#if meta.focalLength}
-                            <div>
-                              <p class="text-xs section-label">Focal length</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.focalLength}</p>
-                            </div>
-                          {/if}
-                          {#if meta.exposureTime}
-                            <div>
-                              <p class="text-xs section-label">Exposure</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.exposureTime}</p>
-                            </div>
-                          {/if}
-                          {#if meta.fNumber}
-                            <div>
-                              <p class="text-xs section-label">Aperture</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.fNumber}</p>
-                            </div>
-                          {/if}
-                          {#if meta.colorSpace}
-                            <div>
-                              <p class="text-xs section-label">Colour space</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.colorSpace}</p>
-                            </div>
-                          {/if}
-                          {#if meta.exifWidth && meta.exifHeight}
-                            <div>
-                              <p class="text-xs section-label">EXIF dimensions</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.exifWidth} x {meta.exifHeight}</p>
-                            </div>
-                          {/if}
-                          {#if meta.gpsLatitude != null && meta.gpsLongitude != null}
-                            <div>
-                              <p class="text-xs section-label">GPS</p>
-                              <p class="text-obsidian dark:text-quartz">
-                                {meta.gpsLatitude.toFixed(6)}, {meta.gpsLongitude.toFixed(6)}
-                                <a
-                                  href="https://www.openstreetmap.org/?mlat={meta.gpsLatitude}&mlon={meta.gpsLongitude}#map=16/{meta.gpsLatitude}/{meta.gpsLongitude}"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  class="ml-1.5 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline text-xs"
-                                >View on map</a>
-                              </p>
-                            </div>
-                          {/if}
-                          {#if meta.iccProfileDescription}
-                            <div>
-                              <p class="text-xs section-label">ICC profile</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
-                            </div>
-                          {/if}
-                          {#if meta.artist}
-                            <div>
-                              <p class="text-xs section-label">Artist</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.artist}</p>
-                            </div>
-                          {/if}
-                          {#if meta.copyright}
-                            <div>
-                              <p class="text-xs section-label">Copyright</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.copyright}</p>
-                            </div>
-                          {/if}
-                          {#if meta.description}
-                            <div class="col-span-2">
-                              <p class="text-xs section-label">Description</p>
-                              <p class="text-obsidian dark:text-quartz">{meta.description}</p>
-                            </div>
-                          {/if}
-                        </div>
-                      </details>
-                    {/if}
-                    {#if jpegQualityShown != null}
-                      <!-- v1.3.0 A6: outside the EXIF grid, so a shared copy with
-                           no EXIF block shows it too. Worked out from the stored
-                           table first, so older results (which carried about 100
-                           minus the quality) show the right figure. The
-                           "Q-table encoder" row was withdrawn: its labels
-                           matched no real table. -->
-                      <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-                        <span class="section-label text-xs">JPEG quality</span>
-                        <span class="text-obsidian dark:text-quartz tabular-nums ml-1" data-testid="jpeg-quality">about {jpegQualityShown} / 100</span>
-                      </p>
-                    {/if}
-                  </div>
-                  {#if result.exifAnalysis}
-                    <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
-                      <span class="text-sm font-medium tabular-nums {forensicScoreClass(1 - result.exifAnalysis.trustScore)}">
-                        {Math.round(result.exifAnalysis.trustScore * 100)}%
-                      </span>
-                      {#if showRawScores}
-                        <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">trust score</span>
-                      {/if}
-                    </div>
-                  {/if}
-                </div>
-              </li>
-
-              <!-- Historical Weather Context — Enhanced mode, GPS + date required.
-                   Hidden in Standard mode entirely (no broken button surface).
-                   The EnhancedModeBanner higher up the page offers the upgrade. -->
-              {#if gpsCoords && exifDate() && networkMode === 'enhanced'}
-                <li class="px-5 py-4">
-                  <div class="flex items-start gap-3">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-lapis dark:text-lapis-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 15h4l3-6 4 12 3-6h4"/>
-                    </svg>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-2">
-                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Weather Context</span>
-                        <span class="text-xs px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
-                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect trust score</span>
-                      </div>
-                      <p class="text-xs text-flint-dark dark:text-flint-light mb-3">
-                        Historical weather at {gpsCoords.lat.toFixed(4)}, {gpsCoords.lon.toFixed(4)} on {exifDate()} ~{exifHour()}:00 UTC.
-                        Useful for verifying that visible conditions match the claimed time and location.
-                        Fetching this data does not change the trust score.
-                      </p>
-
-                      {#if weatherData}
-                        <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs" aria-label="Historical weather conditions">
-                          <div>
-                            <dt class="text-xs section-label">Temperature</dt>
-                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.temperature.toFixed(1)} °C</dd>
-                          </div>
-                          <div>
-                            <dt class="text-xs section-label">Cloud cover</dt>
-                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.cloudCover.toFixed(0)}%
-                              {#if weatherData.cloudCover > 80}
-                                <span class="text-flint-dark dark:text-flint-light ml-1">(overcast, no sharp shadows expected)</span>
-                              {:else if weatherData.cloudCover > 50}
-                                <span class="text-flint-dark dark:text-flint-light ml-1">(partly cloudy)</span>
-                              {:else}
-                                <span class="text-flint-dark dark:text-flint-light ml-1">(clear)</span>
-                              {/if}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt class="text-xs section-label">Precipitation</dt>
-                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.precipitation.toFixed(1)} mm</dd>
-                          </div>
-                          <div>
-                            <dt class="text-xs section-label">Visibility</dt>
-                            <dd class="text-obsidian dark:text-quartz font-medium">{(weatherData.visibility / 1000).toFixed(1)} km
-                              {#if weatherData.visibility < 1000}
-                                <span class="text-amber-dark dark:text-amber-light ml-1">(fog/mist)</span>
-                              {/if}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt class="text-xs section-label">Wind speed</dt>
-                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.windSpeed.toFixed(1)} km/h</dd>
-                          </div>
-                        </dl>
-                        {#if result.shadowConsistencyResult && weatherData.cloudCover > 80}
-                          <p class="mt-2 text-xs text-amber-dark dark:text-amber-light">
-                            Shadow consistency analysis may be unreliable. Cloud cover was {weatherData.cloudCover.toFixed(0)}% (overcast), producing diffuse lighting without distinct shadows.
-                          </p>
-                        {/if}
-                      {:else if weatherError}
-                        <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">{weatherError}</p>
-                      {:else}
-                        <button
-                          type="button"
-                          onclick={handleFetchWeather}
-                          disabled={weatherLoading}
-                          class="px-3 py-1.5 min-h-[32px] text-xs rounded bg-lapis text-white hover:bg-lapis-dark
-                                 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed
-                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
-                                 dark:focus-visible:ring-offset-obsidian"
-                        >
-                          {#if weatherLoading}
-                            <span class="flex items-center gap-1.5">
-                              <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" role="status" aria-label="Loading"></span>
-                              Fetching weather...
-                            </span>
-                          {:else}
-                            Fetch historical weather
-                          {/if}
-                        </button>
-                        <p class="mt-1.5 text-xs text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
-                      {/if}
-                    </div>
-                  </div>
-                </li>
-              {/if}
-
-              <!-- Platform Fingerprint withdrawn in v1.3.0 (provenance review A6):
-                   its profiles were guesses and its quality estimate was wrong,
-                   so it told nearly every messaging-app copy "No social media
-                   processing detected". To be rebuilt from real app output
-                   (plan C7), as context only. Older stored results still carry
-                   the field; it is not shown. -->
+        {#if openCard === 'credentials'}
+          <div id="card-credentials-body" class="border-t border-border-light dark:border-border-dark/60">
+            <ul class="divide-y divide-border-light/70 dark:divide-border-dark/40" aria-label="Content Credentials checks">
 
               <!-- Content Credentials (C2PA) — 3-tier progressive disclosure
                    per C2PA UX Recommendations v1.4. Internal identifiers
@@ -4425,6 +4084,395 @@
           </div>
         {/if}
       </div>
+
+      <!-- Card 2: File details. A PDF has no camera details, so it is not shown. -->
+      {#if !documentMode}
+      <div
+        id="card-file-details"
+        class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
+               {openCard === 'file' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}"
+      >
+        <button
+          class="w-full flex items-center gap-3 px-5 py-4 text-left min-h-[56px] hover:bg-white/[0.02] transition-colors
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
+          aria-expanded={openCard === 'file'}
+          aria-controls="card-file-details-body"
+          onclick={() => openCard = openCard === 'file' ? null : 'file'}
+        >
+          <svg
+            class="w-4 h-4 text-flint-dark dark:text-flint-light flex-shrink-0 motion-safe:transition-transform motion-safe:duration-200 {openCard === 'file' ? 'rotate-90' : ''}"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true"
+          ><path d="M9 5l7 7-7 7"/></svg>
+
+          <span class="flex-1 min-w-0">
+            <span class="block font-serif text-base text-obsidian dark:text-quartz">File details</span>
+            {@render checkDots(signalDots().file)}
+          </span>
+
+          <!-- VER-027, DES-004: the status comes from the same checkState()
+               as the dots, in the words of the File details row. -->
+          <span class="text-xs font-semibold {cardStatusClass(fileDetailsState())}" data-testid="file-details-card-status">
+            {cardStatusLabel(fileDetailsState())}
+          </span>
+        </button>
+
+        {#if openCard === 'file'}
+          <div id="card-file-details-body" class="border-t border-border-light dark:border-border-dark/60">
+            <ul class="divide-y divide-border-light/70 dark:divide-border-dark/40" aria-label="File details checks">
+
+              <!-- Filename Analysis -->
+              {#if result.filenameAnalysis}
+                {@const fa = result.filenameAnalysis}
+                <li class="px-5 py-4">
+                  <div class="flex items-start gap-3">
+                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-lapis dark:text-lapis-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="text-sm font-medium text-obsidian dark:text-quartz">File name</span>
+                        <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border
+                          {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
+                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
+                           : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
+                          {fa.pattern.replace('_', ' ')}
+                        </span>
+                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light tabular-nums">
+                          {Math.round(fa.confidence * 100)}% confidence
+                        </span>
+                      </div>
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">{fa.summary}</p>
+                      {#if fa.matchedPattern}
+                        <p class="text-xs mt-1 font-mono text-flint-dark dark:text-flint-light break-all">{fa.matchedPattern}</p>
+                      {/if}
+                    </div>
+                  </div>
+                </li>
+              {/if}
+
+              <!-- EXIF -->
+              <li class="px-5 py-4 {(result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical') ? 'bg-amber/[0.04]' : ''}">
+                <div class="flex items-start gap-3">
+                  <svg class="w-4 h-4 mt-0.5 flex-shrink-0 {result.exifAnalysis ? forensicScoreClass(1 - result.exifAnalysis.trustScore) : 'text-flint-dark dark:text-flint-light'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    {#if !result.exifAnalysis}
+                      <!-- No EXIF to read: neutral, never a green tick (principle 3, DES-004) -->
+                      <line x1="6" y1="12" x2="18" y2="12"/>
+                    {:else if (result.exifAnalysis.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical')}
+                      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                    {:else}
+                      <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                    {/if}
+                  </svg>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-sm font-medium text-obsidian dark:text-quartz">Camera metadata (EXIF)</span>
+                      {#if result.exifAnalysis}
+                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light">
+                          {result.exifAnalysis.fieldsPopulated} / {result.exifAnalysis.fieldsTotal} fields
+                        </span>
+                      {/if}
+                    </div>
+                    {#if result.exifAnalysis}
+                      <!-- MakerNote camera authenticity badge -->
+                      {#if (result.exifAnalysis as any).cameraAuthenticityBonus != null && (result.exifAnalysis as any).cameraAuthenticityBonus > 0.5}
+                        <div
+                          class="mb-2 flex items-start gap-2 rounded px-2.5 py-2 bg-malachite/10 border border-malachite/30"
+                          role="note"
+                          aria-label="Camera maker's note"
+                        >
+                          <span class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
+                            Camera
+                          </span>
+                          <div class="flex-1 min-w-0">
+                            <p class="text-xs font-medium text-malachite-dark dark:text-malachite-light leading-snug">
+                              Camera maker's note present and consistent with the camera make
+                            </p>
+                            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
+                              Camera firmware writes this block in its own format, and AI generators do not usually write one. It can be copied from another photo, and its content is not checked.
+                              Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
+                            </p>
+                          </div>
+                        </div>
+                      {/if}
+
+                      {#if result.exifAnalysis.findings.length === 0}
+                        <p class="text-xs text-malachite-dark dark:text-malachite-light">No anomalies detected</p>
+                      {:else}
+                        <ul class="space-y-1.5 mt-1">
+                          {#each highestSeverityFindings(result.exifAnalysis.findings).slice(0, 5) as finding}
+                            <li class="text-xs leading-relaxed">
+                              <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
+                                [{finding.severity.toUpperCase()}]
+                              </span>
+                              <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
+                              <span class="text-flint-dark dark:text-flint-light ml-1">: {finding.description}</span>
+                            </li>
+                          {/each}
+                          {#if result.exifAnalysis.findings.length > 5}
+                            <li>
+                              <details class="group">
+                                <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
+                                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
+                                  <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+                                  Show {result.exifAnalysis.findings.length - 5} more finding{result.exifAnalysis.findings.length - 5 === 1 ? '' : 's'}
+                                </summary>
+                                <ul class="space-y-1.5 mt-1.5">
+                                  {#each highestSeverityFindings(result.exifAnalysis.findings).slice(5) as finding}
+                                    <li class="text-xs leading-relaxed">
+                                      <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
+                                        [{finding.severity.toUpperCase()}]
+                                      </span>
+                                      <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
+                                      <span class="text-flint-dark dark:text-flint-light ml-1">: {finding.description}</span>
+                                    </li>
+                                  {/each}
+                                </ul>
+                              </details>
+                            </li>
+                          {/if}
+                        </ul>
+                      {/if}
+                    {:else}
+                      <p class="text-xs text-flint-dark dark:text-flint-light">EXIF data not available for this file type.</p>
+                    {/if}
+
+                    <!-- Expandable raw EXIF metadata fields -->
+                    {#if result.imageMetadata}
+                      {@const meta = result.imageMetadata}
+                      <details class="mt-2">
+                        <summary class="text-xs text-lapis cursor-pointer hover:text-lapis dark:text-lapis-light">
+                          View EXIF metadata fields
+                        </summary>
+                        <div class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+                          {#if meta.cameraMake || meta.cameraModel}
+                            <div>
+                              <p class="text-xs section-label">Camera</p>
+                              <p class="text-obsidian dark:text-quartz">{[meta.cameraMake, meta.cameraModel].filter(Boolean).join(' ')}</p>
+                            </div>
+                          {/if}
+                          {#if meta.software}
+                            <div>
+                              <p class="text-xs section-label">Software</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.software}</p>
+                            </div>
+                          {/if}
+                          {#if meta.datetimeOriginal}
+                            <div>
+                              <p class="text-xs section-label">Date taken</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.datetimeOriginal}</p>
+                            </div>
+                          {/if}
+                          {#if meta.datetimeModified}
+                            <div>
+                              <p class="text-xs section-label">Date modified</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.datetimeModified}</p>
+                            </div>
+                          {/if}
+                          {#if meta.iso}
+                            <div>
+                              <p class="text-xs section-label">ISO</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.iso}</p>
+                            </div>
+                          {/if}
+                          {#if meta.focalLength}
+                            <div>
+                              <p class="text-xs section-label">Focal length</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.focalLength}</p>
+                            </div>
+                          {/if}
+                          {#if meta.exposureTime}
+                            <div>
+                              <p class="text-xs section-label">Exposure</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.exposureTime}</p>
+                            </div>
+                          {/if}
+                          {#if meta.fNumber}
+                            <div>
+                              <p class="text-xs section-label">Aperture</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.fNumber}</p>
+                            </div>
+                          {/if}
+                          {#if meta.colorSpace}
+                            <div>
+                              <p class="text-xs section-label">Colour space</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.colorSpace}</p>
+                            </div>
+                          {/if}
+                          {#if meta.exifWidth && meta.exifHeight}
+                            <div>
+                              <p class="text-xs section-label">EXIF dimensions</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.exifWidth} x {meta.exifHeight}</p>
+                            </div>
+                          {/if}
+                          {#if meta.gpsLatitude != null && meta.gpsLongitude != null}
+                            <div>
+                              <p class="text-xs section-label">GPS</p>
+                              <p class="text-obsidian dark:text-quartz">
+                                {meta.gpsLatitude.toFixed(6)}, {meta.gpsLongitude.toFixed(6)}
+                                <a
+                                  href="https://www.openstreetmap.org/?mlat={meta.gpsLatitude}&mlon={meta.gpsLongitude}#map=16/{meta.gpsLatitude}/{meta.gpsLongitude}"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  class="ml-1.5 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline text-xs"
+                                >View on map</a>
+                              </p>
+                            </div>
+                          {/if}
+                          {#if meta.iccProfileDescription}
+                            <div>
+                              <p class="text-xs section-label">ICC profile</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.iccProfileDescription}</p>
+                            </div>
+                          {/if}
+                          {#if meta.artist}
+                            <div>
+                              <p class="text-xs section-label">Artist</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.artist}</p>
+                            </div>
+                          {/if}
+                          {#if meta.copyright}
+                            <div>
+                              <p class="text-xs section-label">Copyright</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.copyright}</p>
+                            </div>
+                          {/if}
+                          {#if meta.description}
+                            <div class="col-span-2">
+                              <p class="text-xs section-label">Description</p>
+                              <p class="text-obsidian dark:text-quartz">{meta.description}</p>
+                            </div>
+                          {/if}
+                        </div>
+                      </details>
+                    {/if}
+                    {#if jpegQualityShown != null}
+                      <!-- v1.3.0 A6: outside the EXIF grid, so a shared copy with
+                           no EXIF block shows it too. Worked out from the stored
+                           table first, so older results (which carried about 100
+                           minus the quality) show the right figure. The
+                           "Q-table encoder" row was withdrawn: its labels
+                           matched no real table. -->
+                      <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
+                        <span class="section-label text-xs">JPEG quality</span>
+                        <span class="text-obsidian dark:text-quartz tabular-nums ml-1" data-testid="jpeg-quality">about {jpegQualityShown} / 100</span>
+                      </p>
+                    {/if}
+                  </div>
+                  {#if result.exifAnalysis}
+                    <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
+                      <span class="text-sm font-medium tabular-nums {forensicScoreClass(1 - result.exifAnalysis.trustScore)}">
+                        {Math.round(result.exifAnalysis.trustScore * 100)}%
+                      </span>
+                      {#if showRawScores}
+                        <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">trust score</span>
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+              </li>
+
+              <!-- Historical Weather Context — Enhanced mode, GPS + date required.
+                   Hidden in Standard mode entirely (no broken button surface).
+                   The EnhancedModeBanner higher up the page offers the upgrade. -->
+              {#if gpsCoords && exifDate() && networkMode === 'enhanced'}
+                <li class="px-5 py-4">
+                  <div class="flex items-start gap-3">
+                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-lapis dark:text-lapis-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 15h4l3-6 4 12 3-6h4"/>
+                    </svg>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2 mb-2">
+                        <span class="text-sm font-medium text-obsidian dark:text-quartz">Weather Context</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect trust score</span>
+                      </div>
+                      <p class="text-xs text-flint-dark dark:text-flint-light mb-3">
+                        Historical weather at {gpsCoords.lat.toFixed(4)}, {gpsCoords.lon.toFixed(4)} on {exifDate()} ~{exifHour()}:00 UTC.
+                        Useful for verifying that visible conditions match the claimed time and location.
+                        Fetching this data does not change the trust score.
+                      </p>
+
+                      {#if weatherData}
+                        <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs" aria-label="Historical weather conditions">
+                          <div>
+                            <dt class="text-xs section-label">Temperature</dt>
+                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.temperature.toFixed(1)} °C</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs section-label">Cloud cover</dt>
+                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.cloudCover.toFixed(0)}%
+                              {#if weatherData.cloudCover > 80}
+                                <span class="text-flint-dark dark:text-flint-light ml-1">(overcast, no sharp shadows expected)</span>
+                              {:else if weatherData.cloudCover > 50}
+                                <span class="text-flint-dark dark:text-flint-light ml-1">(partly cloudy)</span>
+                              {:else}
+                                <span class="text-flint-dark dark:text-flint-light ml-1">(clear)</span>
+                              {/if}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs section-label">Precipitation</dt>
+                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.precipitation.toFixed(1)} mm</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs section-label">Visibility</dt>
+                            <dd class="text-obsidian dark:text-quartz font-medium">{(weatherData.visibility / 1000).toFixed(1)} km
+                              {#if weatherData.visibility < 1000}
+                                <span class="text-amber-dark dark:text-amber-light ml-1">(fog/mist)</span>
+                              {/if}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs section-label">Wind speed</dt>
+                            <dd class="text-obsidian dark:text-quartz font-medium">{weatherData.windSpeed.toFixed(1)} km/h</dd>
+                          </div>
+                        </dl>
+                        {#if result.shadowConsistencyResult && weatherData.cloudCover > 80}
+                          <p class="mt-2 text-xs text-amber-dark dark:text-amber-light">
+                            Shadow consistency analysis may be unreliable. Cloud cover was {weatherData.cloudCover.toFixed(0)}% (overcast), producing diffuse lighting without distinct shadows.
+                          </p>
+                        {/if}
+                      {:else if weatherError}
+                        <p class="text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">{weatherError}</p>
+                      {:else}
+                        <button
+                          type="button"
+                          onclick={handleFetchWeather}
+                          disabled={weatherLoading}
+                          class="px-3 py-1.5 min-h-[32px] text-xs rounded bg-lapis text-white hover:bg-lapis-dark
+                                 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
+                                 dark:focus-visible:ring-offset-obsidian"
+                        >
+                          {#if weatherLoading}
+                            <span class="flex items-center gap-1.5">
+                              <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" role="status" aria-label="Loading"></span>
+                              Fetching weather...
+                            </span>
+                          {:else}
+                            Fetch historical weather
+                          {/if}
+                        </button>
+                        <p class="mt-1.5 text-xs text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
+                      {/if}
+                    </div>
+                  </div>
+                </li>
+              {/if}
+
+              <!-- Platform Fingerprint withdrawn in v1.3.0 (provenance review A6):
+                   its profiles were guesses and its quality estimate was wrong,
+                   so it told nearly every messaging-app copy "No social media
+                   processing detected". To be rebuilt from real app output
+                   (plan C7), as context only. Older stored results still carry
+                   the field; it is not shown. -->
+
+            </ul>
+          </div>
+        {/if}
+      </div>
+      {/if}
 
       <!-- Cards 2 and 3 are image checks; document mode does not show them,
            or the on-demand footer inside card 2. -->

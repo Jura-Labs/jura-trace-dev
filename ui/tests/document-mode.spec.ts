@@ -118,7 +118,7 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByTestId('document-mode-band')).toHaveText('Inconclusive');
 
     await expect(page.getByTestId('score-ring')).toHaveCount(0);
-    await expect(page.getByText('How this score is calculated')).toHaveCount(0);
+    await expect(page.getByText('What goes into this number?')).toHaveCount(0);
     await expect(page.getByText('Checks run')).toHaveCount(0);
   });
 
@@ -135,10 +135,11 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByTestId('card-check-dots')).toHaveCount(0);
     await expect(page.getByText('Library check')).toHaveCount(0);
 
-    // The provenance card stays, and opens by itself. Its header claims no
-    // passes: the EXIF check does not run on a PDF.
-    await expect(page.locator('#card-provenance-body')).toBeVisible();
-    const header = page.locator('button[aria-controls="card-provenance-body"]');
+    // The Content Credentials card stays, and opens by itself. Its header
+    // claims no passes. File details is not shown: no EXIF check on a PDF.
+    await expect(page.locator('#card-credentials-body')).toBeVisible();
+    await expect(page.locator('#card-file-details')).toHaveCount(0);
+    const header = page.locator('button[aria-controls="card-credentials-body"]');
     await expect(header).not.toContainText('passed');
     await expect(header).not.toContainText('Pass');
   });
@@ -176,7 +177,7 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByTestId('c2pa-read-error')).toHaveText(READ_ERROR);
     await expect(page.getByText('No Content Credentials attached.')).toHaveCount(0);
     await expect(page.getByText('Not attached', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Could not be read', { exact: true })).toBeVisible();
+    await expect(page.getByText('Could not be read', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('img', { name: 'No Content Credentials attached' })).toHaveCount(0);
     await expect(page.getByRole('img', { name: 'Content Credentials could not be read' })).toHaveCount(1);
   });
