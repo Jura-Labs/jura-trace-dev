@@ -312,7 +312,7 @@
                              ? 'bg-amber/15 text-amber-dark dark:text-amber-light'
                              : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light'}"
                   >
-                    {signal.triggered ? 'Triggered' : 'Clear'}
+                    {signal.triggered ? 'Flagged' : 'Nothing flagged'}
                   </span>
                 </div>
               </div>

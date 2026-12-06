@@ -161,9 +161,121 @@ export function dotFor(result: CheckInput | null | undefined, id: string, ctx: C
   return 'suspicious';
 }
 
+// ── Status words (W48-17 P8, decision 4) ─────────────────────────────
+// One map for the card headers and the evidence rows, so the two can never
+// disagree. Colour follows principle 1: amber marks Flagged and a signer no
+// trust list vouches for, cinnabar marks only a failed signature, lapis marks
+// a signature made on this computer. There is no green here: green belongs
+// to the band. Not checked is never a warning colour (BL-UX-005).
+
+/** Status words for the detector rows and cards. */
+export const DETECTOR_STATUS: Record<CheckState, string> = {
+  concern: 'Flagged',
+  clear: 'Nothing flagged',
+  inconclusive: 'Inconclusive',
+  'not-run': 'Not checked',
+};
+
 export function cardStatusLabel(st: CheckState): string {
-  if (st === 'clear') return 'Clear';
-  if (st === 'concern') return 'Concern';
-  if (st === 'inconclusive') return 'Inconclusive';
-  return 'Not run';
+  return DETECTOR_STATUS[st];
 }
+
+const NEUTRAL_STATUS = 'text-flint-dark dark:text-flint-light';
+const FLAGGED_STATUS = 'text-amber-dark dark:text-amber-light';
+const FAILED_STATUS = 'text-cinnabar-dark dark:text-cinnabar-light';
+const OWN_STATUS = 'text-lapis dark:text-lapis-light';
+
+export function cardStatusClass(st: CheckState): string {
+  return st === 'concern' ? FLAGGED_STATUS : NEUTRAL_STATUS;
+}
+
+/**
+ * The Content Credentials row, one state per case the person needs told
+ * apart. Not derived from checkState('c2pa'): with no credentials that
+ * returns 'not-run', which would read "Not checked" when the truth is
+ * "Not found".
+ */
+export type CredentialsRowState =
+  | 'trusted'          // valid, signer on a trust list
+  | 'own'              // valid, signed by this install
+  | 'untrusted'        // valid, no trust list vouches for the signer
+  | 'invalid'          // signature or hash fails
+  | 'none'             // looked for, none present
+  | 'unread'           // present but could not be read, or online and not fetchable
+  | 'not-fetched'      // kept online, Standard mode, so not fetched
+  | 'fetched'          // kept online, fetched: shown, not scored
+  | 'fetched-invalid'  // kept online, fetched, signature fails
+  | 'not-checked';     // not looked for (file type, or no record of it)
+
+export interface CredentialsInput {
+  c2paValid?: boolean | null;
+  detectorsRun?: string[] | null;
+  credentials?: { state: string; remoteUrl?: string | null } | null;
+}
+
+export function credentialsRowState(
+  result: CredentialsInput | null | undefined,
+  seal: string | null,
+): CredentialsRowState {
+  if (!result) return 'not-checked';
+  const cr = result.credentials;
+  if (cr?.remoteUrl) {
+    switch (cr.state) {
+      case 'remoteNotFetched': return 'not-fetched';
+      case 'valid': return 'fetched';
+      case 'invalid': return 'fetched-invalid';
+      default: return 'unread';
+    }
+  }
+  if (cr?.state === 'remoteNotFetched') return 'not-fetched';
+  if (cr?.state === 'unreadable' || cr?.state === 'remoteUnavailable') return 'unread';
+  if (result.c2paValid === false) return 'invalid';
+  if (result.c2paValid === true) {
+    if (seal === 'valid') return 'trusted';
+    if (seal === 'own') return 'own';
+    return 'untrusted';
+  }
+  if (cr?.state === 'none' || (result.detectorsRun ?? []).includes('c2pa')) return 'none';
+  return 'not-checked';
+}
+
+/** Status words for the Content Credentials row and card. */
+export const CREDENTIALS_STATUS: Record<CredentialsRowState, string> = {
+  trusted: 'Signature valid',
+  own: 'Signature valid',
+  untrusted: 'Signature valid',
+  invalid: 'Signature failed',
+  none: 'Not found',
+  unread: 'Could not be read',
+  'not-fetched': 'Not checked',
+  fetched: 'Found',
+  'fetched-invalid': 'Signature failed',
+  'not-checked': 'Not checked',
+};
+
+/** The signer words that go with "Signature valid". */
+export const SIGNER_ON_TRUST_LIST = 'Signer on a trust list';
+export const SIGNER_NOT_ON_TRUST_LIST = 'Signer not on a trust list';
+
+export function credentialsStatusLabel(st: CredentialsRowState): string {
+  return CREDENTIALS_STATUS[st];
+}
+
+/**
+ * Colour for the credentials status. Valid credentials that say AI was used
+ * are amber, like an unlisted signer (#305); only a failed signature is red.
+ */
+export function credentialsStatusClass(st: CredentialsRowState, declaresAi = false): string {
+  if (st === 'invalid' || st === 'fetched-invalid') return FAILED_STATUS;
+  if (st === 'untrusted') return FLAGGED_STATUS;
+  if ((st === 'trusted' || st === 'own') && declaresAi) return FLAGGED_STATUS;
+  if (st === 'own') return OWN_STATUS;
+  return NEUTRAL_STATUS;
+}
+
+/** Every status word in use, for the design-rules guard and the vocabulary. */
+export const ALL_STATUS_WORDS: readonly string[] = [
+  ...new Set([...Object.values(DETECTOR_STATUS), ...Object.values(CREDENTIALS_STATUS)]),
+  SIGNER_ON_TRUST_LIST,
+  SIGNER_NOT_ON_TRUST_LIST,
+];

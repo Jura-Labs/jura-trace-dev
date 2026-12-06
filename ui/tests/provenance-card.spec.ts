@@ -208,7 +208,7 @@ test.describe('Provenance card — header', () => {
     });
   });
 
-  test('Clear when camera data is present and c2paValid (DES-004)', async ({ page }) => {
+  test('Nothing flagged when camera data is present and c2paValid (DES-004)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95, cameraAuthenticityBonus: 0.85 });
     r.c2paValid = true;
@@ -224,7 +224,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
 
     const status = page.getByTestId('provenance-card-status');
-    await expect(status).toHaveText('Clear');
+    await expect(status).toHaveText('Nothing flagged');
     // VER-027: no fixed "of 2" count.
     const header = page.locator('button[aria-controls="card-provenance-body"]');
     await expect(header).not.toContainText('of 2');
@@ -560,7 +560,7 @@ test.describe('Provenance card — header', () => {
     );
   });
 
-  test('Concern when EXIF has high-severity finding', async ({ page }) => {
+  test('Flagged when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
       findings: [
@@ -577,7 +577,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
 
     const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('Concern');
+    await expect(page.getByTestId('provenance-card-status')).toHaveText('Flagged');
   });
 });
 

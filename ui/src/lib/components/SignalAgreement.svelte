@@ -228,17 +228,18 @@
 
   function outcomeLabel(outcome: SignalOutcome): string {
     switch (outcome) {
-      case 'clean':       return 'Clean';
-      case 'authentic':   return 'Looks like a photo';
-      case 'valid':       return 'Valid';
-      case 'concerns':    return 'Concerns';
+      // Status words from decision 4 (docs/design/copy-vocabulary.md).
+      case 'clean':       return 'Nothing flagged';
+      case 'authentic':   return 'Looks like a camera photo';
+      case 'valid':       return 'Signature valid';
+      case 'concerns':    return 'Flagged';
       case 'inconclusive': return 'Inconclusive';
-      case 'suspicious':  return 'Concern';
-      case 'synthetic':   return 'Synthetic';
-      case 'invalid':     return 'Invalid';
-      case 'not_present': return 'Not present';
+      case 'suspicious':  return 'Flagged';
+      case 'synthetic':   return 'Flagged';
+      case 'invalid':     return 'Signature failed';
+      case 'not_present': return 'Not found';
       case 'not_run':
-      default:            return 'Not run';
+      default:            return 'Not checked';
     }
   }
 

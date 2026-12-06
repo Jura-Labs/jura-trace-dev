@@ -203,7 +203,7 @@ test.describe('AI card — header', () => {
     });
   });
 
-  test('"Both detectors flagged AI" + Concern when both verdicts synthetic', async ({ page }) => {
+  test('"Both detectors flagged AI" + Flagged when both verdicts synthetic', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({
       score: 0.78,
@@ -220,10 +220,10 @@ test.describe('AI card — header', () => {
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
     await expect(header).toContainText('Both detectors flagged AI');
-    await expect(header).toContainText('Concern');
+    await expect(page.locator('[data-testid="ai-card-status"]')).toHaveText('Flagged');
   });
 
-  test('"Neither check found AI patterns" + Clear when both verdicts authentic', async ({ page }) => {
+  test('"Neither check found AI patterns" + Nothing flagged when both verdicts authentic', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({
       score: 0.05,
@@ -238,10 +238,10 @@ test.describe('AI card — header', () => {
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
     await expect(header).toContainText('Neither check found AI patterns');
-    await expect(header).toContainText('Clear');
+    await expect(page.locator('[data-testid="ai-card-status"]')).toHaveText('Nothing flagged');
   });
 
-  test('Inconclusive, not Clear, when both verdicts inconclusive (DES-001)', async ({ page }) => {
+  test('Inconclusive, not Nothing flagged, when both verdicts inconclusive (DES-001)', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({ score: 0.45, suspicious: false, verdictLevel: 'inconclusive' });
     r.clipResult = clipFixture({ score: 0.45, verdictLevel: 'inconclusive' });
@@ -284,7 +284,7 @@ test.describe('AI card — header', () => {
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
     await expect(header).toContainText('Not used for this kind of image');
-    // The state-label and Clear/Concern badges should NOT appear.
+    // The state-label and status badges should NOT appear.
     await expect(header).not.toContainText('Both detectors');
     await expect(header).not.toContainText('Detectors disagree');
   });

@@ -100,6 +100,10 @@
     cardState as cardStateFor,
     dotFor as dotForCheck,
     cardStatusLabel,
+    cardStatusClass,
+    credentialsRowState,
+    credentialsStatusLabel,
+    credentialsStatusClass,
     PROVENANCE_CHECK_IDS,
     INTEGRITY_CHECK_IDS,
     AI_CHECK_IDS,
@@ -922,11 +926,8 @@
   }
 
 
-  function cardStatusClass(st: CheckState): string {
-    if (st === 'clear') return 'text-malachite-dark dark:text-malachite-light';
-    if (st === 'concern') return 'text-amber-dark dark:text-amber-light';
-    return 'text-flint-dark dark:text-flint-light';
-  }
+  // P8: the Content Credentials status, from the same function the rows use.
+  const credentialsState = $derived(() => credentialsRowState(result, c2paSealState()));
 
   const signalDots = $derived(() => {
     if (!result) return { provenance: [], integrity: [], ai: [] };
@@ -952,7 +953,7 @@
               ? (result.exifAnalysis?.hasExif === false
                   ? 'No EXIF metadata, common for shared copies'
                   : 'No camera provenance in the metadata')
-            : 'Not run',
+            : 'Not checked',
         },
         {
           id: 'card-provenance', label: DETECTOR_SHORT_LABELS.c2pa,
@@ -987,61 +988,61 @@
             result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
             : result.watermarkCheck?.state === 'notMatched' ? 'Possible watermark, not linked'
             : result.watermarkCheck?.state === 'noMark' ? 'No watermark found'
-            : 'Not run',
+            : 'Not checked',
         }] : []),
       ],
       integrity: [
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.ela,
           state: dotFor('ela'),
-          ariaDetail: result.elaResult ? `Score ${Math.round((result.elaResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.elaResult ? `Score ${Math.round((result.elaResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.noise,
           state: dotFor('noise'),
-          ariaDetail: result.noiseResult ? `Score ${Math.round((result.noiseResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.noiseResult ? `Score ${Math.round((result.noiseResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.copy_move,
           state: dotFor('copy_move'),
-          ariaDetail: result.copyMoveResult ? `Score ${Math.round((result.copyMoveResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.copyMoveResult ? `Score ${Math.round((result.copyMoveResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.jpeg_ghost,
           state: dotFor('jpeg_ghost'),
-          ariaDetail: result.jpegGhostResult ? `Score ${Math.round((result.jpegGhostResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.jpegGhostResult ? `Score ${Math.round((result.jpegGhostResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.segmented_ela,
           state: dotFor('segmented_ela'),
-          ariaDetail: result.segmentedElaResult ? `Score ${Math.round((result.segmentedElaResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.segmentedElaResult ? `Score ${Math.round((result.segmentedElaResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.colour_temperature,
           state: dotFor('colour_temperature'),
-          ariaDetail: result.colourTemperatureResult ? `Score ${Math.round((result.colourTemperatureResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.colourTemperatureResult ? `Score ${Math.round((result.colourTemperatureResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.shadow_consistency,
           state: dotFor('shadow_consistency'),
-          ariaDetail: result.shadowConsistencyResult ? `Score ${Math.round((result.shadowConsistencyResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.shadowConsistencyResult ? `Score ${Math.round((result.shadowConsistencyResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.splice_boundary,
           state: dotFor('splice_boundary'),
-          ariaDetail: result.spliceBoundaryResult ? `Score ${Math.round((result.spliceBoundaryResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.spliceBoundaryResult ? `Score ${Math.round((result.spliceBoundaryResult.score) * 100)}%` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.npr,
           state: dotFor('npr'),
-          ariaDetail: result.nprResult ? `Score ${Math.round((result.nprResult.score) * 100)}%` : 'Not run',
+          ariaDetail: result.nprResult ? `Score ${Math.round((result.nprResult.score) * 100)}%` : 'Not checked',
         },
       ],
       ai: [
         {
           id: 'card-ai', label: DETECTOR_SHORT_LABELS.deepfake,
           state: dotFor('deepfake'),
-          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)}%` : 'Not run',
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)}%` : 'Not checked',
         },
         // CLIP cross-check is conditional on the sidecar shipping with open-clip-torch.
         // The CI-built sidecar (requirements-ci.txt) excludes it (~2 GB install size);
@@ -1051,7 +1052,7 @@
         ...(sidecarHealth?.capabilities?.clipDetect || result.clipResult ? [{
           id: 'card-ai', label: DETECTOR_SHORT_LABELS.clip,
           state: dotFor('clip'),
-          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not checked',
         }] : []),
       ],
     };
@@ -3291,8 +3292,8 @@
             <!-- B5: the EXIF check does not run on a PDF, so no pass count.
                  Only failed credentials raise a concern here; the band above
                  says the rest. -->
-            <span class="text-xs font-semibold {cardStatusClass(result.c2paValid === false ? 'concern' : 'not-run')}" data-testid="provenance-card-status">
-              {result.c2paValid === false ? 'Concern' : '—'}
+            <span class="text-xs font-semibold {credentialsStatusClass(credentialsState(), c2paDeclaresAi())}" data-testid="provenance-card-status">
+              {credentialsStatusLabel(credentialsState())}
             </span>
           {:else}
           <!-- VER-027, DES-004: no fixed "of 2" count; the status comes from
@@ -5169,7 +5170,7 @@
                                 {gbmSignalLabel(sig.name)}
                               </span>
                               <span class="{sig.triggered ? 'text-amber-dark dark:text-amber-light font-medium' : 'text-malachite-dark dark:text-malachite-light'}">
-                                {sig.triggered ? 'Triggered' : 'Clear'} · w={sig.weight.toFixed(2)}
+                                {sig.triggered ? 'Flagged' : 'Nothing flagged'} · w={sig.weight.toFixed(2)}
                               </span>
                             </li>
                           {/each}

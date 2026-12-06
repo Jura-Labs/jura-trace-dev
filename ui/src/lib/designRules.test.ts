@@ -6,6 +6,8 @@
  *   DES-049  12px minimum text, no all-caps labels
  *   DES-050  no hex colour literals in classes: tokens come from palette.js,
  *            and the brand document's colour table matches palette.js
+ *   P8       status words come from lib/scoring.ts (decision 4): the old
+ *            labels "Clear" and "Not run" are not used as a status
  *
  * A deliberate all-caps exception (the wordmark) carries `data-caps-ok` on
  * the same line. Acronyms such as JPEG are written in capitals, not styled.
@@ -32,7 +34,26 @@ function offenders(test: (line: string) => boolean): string[] {
   return out;
 }
 
+const scripts = import.meta.glob(['/src/**/*.ts', '!/src/**/*.test.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
 describe('design rules', () => {
+  // P8: a quoted or rendered "Clear" or "Not run" on its own is an old status
+  // label. "Clear this list" and other button verbs are not caught.
+  it('uses no "Clear" or "Not run" status labels', () => {
+    const old = /(['"`>])\s*(?:Clear|Not run)\s*(['"`<])/;
+    const hits: string[] = [];
+    for (const [path, text] of Object.entries({ ...sources, ...scripts })) {
+      text.split('\n').forEach((line, i) => {
+        if (old.test(line)) hits.push(`${path}:${i + 1}`);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+
   it('uses no text smaller than 12px', () => {
     expect(offenders((l) => /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/.test(l))).toEqual([]);
   });
