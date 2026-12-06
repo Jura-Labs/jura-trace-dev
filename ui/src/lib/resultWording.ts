@@ -249,6 +249,23 @@ export function untrustedSignerLine(source: string | undefined | null): string {
 }
 
 /**
+ * The PDF report's validation summary line for an intact signature that no
+ * trust list vouches for. Same reasons as `untrustedSignerLine`, so a reader
+ * never sees a plain pass for a signer nobody has checked.
+ */
+export function untrustedSignatureLine(source: string | undefined | null): string {
+  if (source === 'other')
+    return 'Signature intact, but Jura Trace could not match the signer to the C2PA or Interim trust list, so who signed cannot be confirmed.';
+  return source === 'none'
+    ? 'Signature intact, but no trust list vouches for the signer, so who signed cannot be confirmed.'
+    : 'Signature intact, but Jura Trace could not tell whether a trust list vouches for the signer, so who signed cannot be confirmed.';
+}
+
+/** The PDF report's validation summary line for this install's own credential. */
+export const OWN_INSTALL_SIGNATURE_LINE =
+  "Signature intact, signed on this computer with this install's own certificate, which is not on a trust list.";
+
+/**
  * The provenance card's count (provenance review A9). With no credentials
  * only the EXIF check counted, so "2 of 2 passed" overstated it; a valid
  * credential from an unconfirmed signer passes validation but says so.

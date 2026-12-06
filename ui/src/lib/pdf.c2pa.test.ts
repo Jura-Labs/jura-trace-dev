@@ -13,6 +13,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const written: string[] = [];
+/** Each string written, with the text colour in force when it was written. */
+const coloured: { text: string; rgb: string }[] = [];
+let currentRgb = '0';
 
 vi.mock('jspdf', () => {
   class FakeJsPdf {
@@ -21,7 +24,15 @@ vi.mock('jspdf', () => {
         get(target, prop) {
           if (prop === 'text') {
             return (t: string | string[]) => {
-              written.push(Array.isArray(t) ? t.join(' ') : String(t));
+              const text = Array.isArray(t) ? t.join(' ') : String(t);
+              written.push(text);
+              coloured.push({ text, rgb: currentRgb });
+              return target;
+            };
+          }
+          if (prop === 'setTextColor') {
+            return (...rgb: number[]) => {
+              currentRgb = rgb.join(',');
               return target;
             };
           }
@@ -71,6 +82,7 @@ function imageResult(manifest: Partial<ManifestInfo>): VerificationResult {
 describe('C2PA section of the trust report', () => {
   beforeEach(() => {
     written.length = 0;
+    coloured.length = 0;
   });
 
   it('an untrusted signer is not reported as a plain pass', async () => {
@@ -136,6 +148,81 @@ describe('C2PA section of the trust report', () => {
     expect(written).toContain('Name in certificate:');
     expect(written).not.toContain('Valid');
     expect(written).toContain('Valid, signer not confirmed by a trust list');
+  });
+
+  const GREEN = '91,138,95';
+  const AMBER = '180,140,50';
+  const RED = '205,92,92';
+  const LAPIS = '55,99,153';
+  const colourOf = (prefix: string) => coloured.find((c) => c.text.startsWith(prefix))?.rgb;
+  const signed = [{ code: 'claimSignature.validated', outcome: 'pass' as const }];
+
+  it('draws the Status row green only when a trust list vouches for the signer', async () => {
+    await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
+    expect(colourOf('Valid, and the signer is on a trust list')).toBe(GREEN);
+
+    for (const trustSource of ['none', 'other'] as const) {
+      coloured.length = 0;
+      await generateTrustReport(imageResult({ trustSource }), meta);
+      expect(colourOf('Valid, but')).toBe(AMBER);
+    }
+
+    coloured.length = 0;
+    await generateTrustReport(imageResult({ trustSource: 'none', signedByThisInstall: true }), meta);
+    expect(colourOf('Valid, signed by the Jura Trace install')).toBe(LAPIS);
+  });
+
+  it('a manifest that leaves part of the file unsigned is not drawn green', async () => {
+    const r = imageResult({ trustSource: 'c2pa-trust-list', isValid: true });
+    r.c2paValid = false;
+    await generateTrustReport(r, meta);
+    expect(written).not.toContain('Valid, and the signer is on a trust list');
+    expect(coloured.find((c) => c.text === 'Status')).toBeTruthy();
+    const statusIdx = coloured.findIndex((c) => c.text === 'Status');
+    expect(coloured[statusIdx + 1].rgb).toBe(RED);
+  });
+
+  it('the validation summary passes a signature plainly only for a trust-listed signer', async () => {
+    await generateTrustReport(
+      imageResult({ trustSource: 'c2pa-trust-list', validationChecks: signed }),
+      meta,
+    );
+    expect(written).toContain('Signature valid');
+    expect(colourOf('[OK]')).toBe(GREEN);
+
+    written.length = 0;
+    coloured.length = 0;
+    await generateTrustReport(imageResult({ trustSource: 'none', validationChecks: signed }), meta);
+    expect(written).not.toContain('Signature valid');
+    expect(written).not.toContain('[OK]');
+    expect(written.join('\n')).toContain(
+      'Signature intact, but no trust list vouches for the signer, so who signed cannot be confirmed.',
+    );
+    expect(colourOf('[!]')).toBe(AMBER);
+
+    written.length = 0;
+    coloured.length = 0;
+    await generateTrustReport(imageResult({ trustSource: 'other', validationChecks: signed }), meta);
+    expect(written.join('\n')).toContain(
+      'Signature intact, but Jura Trace could not match the signer to the C2PA or Interim trust list',
+    );
+    expect(colourOf('[!]')).toBe(AMBER);
+
+    written.length = 0;
+    coloured.length = 0;
+    await generateTrustReport(
+      imageResult({ trustSource: 'none', signedByThisInstall: true, validationChecks: signed }),
+      meta,
+    );
+    expect(written.join('\n')).toContain("signed on this computer with this install's own certificate");
+    expect(colourOf('[-]')).toBe(LAPIS);
+  });
+
+  it('the methodology says the +0.10 needs a trust-listed signer', async () => {
+    await generateTrustReport(imageResult({ trustSource: 'none' }), meta);
+    const all = written.join('\n');
+    expect(all).toContain('Valid manifest from a signer on the C2PA or Interim trust list: +0.10');
+    expect(all).not.toContain('honest disclosure is not penalised');
   });
 
   it('a trusted signer keeps "Issued by"', async () => {

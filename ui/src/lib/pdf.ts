@@ -26,12 +26,15 @@ import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
+  OWN_INSTALL_SIGNATURE_LINE,
+  c2paSealState,
   c2paStatusText,
   effectiveTrustSource,
   revocationLine,
   scoreCapLines,
   signerTrusted,
   trustSourceLine,
+  untrustedSignatureLine,
 } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 import {
@@ -725,17 +728,28 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // Renders a label/value pair where the value wraps onto subsequent lines
   // if it exceeds the column width. Used for fields that can be arbitrarily
   // long (signer CN, claim generator, Table 4 status strings).
-  function wrappedRow(labelText: string, valueText: string) {
+  function wrappedRow(labelText: string, valueText: string, colour?: Rgb) {
     checkPage(LINE_HEIGHT + 1);
     doc.setFontSize(8);
     doc.setTextColor(100);
     doc.text(labelText, MARGIN, y);
     doc.setFontSize(9);
-    doc.setTextColor(40);
+    if (colour) doc.setTextColor(colour[0], colour[1], colour[2]);
+    else doc.setTextColor(40);
     const valLines = doc.splitTextToSize(valueText, CONTENT_WIDTH - 45);
     doc.text(valLines, MARGIN + 45, y);
+    doc.setTextColor(40);
     y += Math.max(LINE_HEIGHT, valLines.length * 4 + 1);
   }
+
+  // Green / red / amber / neutral colour triples (pass / fail / warn / info),
+  // and lapis for a credential this install made, as on the verify page.
+  type Rgb = [number, number, number];
+  const OK: Rgb = [91, 138, 95];
+  const FAIL: Rgb = [205, 92, 92];
+  const WARN: Rgb = [180, 140, 50];
+  const INFO: Rgb = [140, 140, 140];
+  const OWN: Rgb = [55, 99, 153];
 
   heading('C2PA Provenance');
   if (result.c2paManifest) {
@@ -744,9 +758,25 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // no trust list never reads as a plain pass.
     const source = effectiveTrustSource(m);
     const trusted = signerTrusted(source);
+    // The same seal decision as the verify page: green only when a trust
+    // list vouches for the signer, lapis for this install's own credential,
+    // amber for any other signer. The result's own flag comes first, as on
+    // the page: a manifest that leaves part of the file unsigned is valid to
+    // c2pa-rs but not to Trace.
+    const sealValid = result.c2paValid ?? m.isValid;
+    const seal = c2paSealState(sealValid, source, m.signedByThisInstall === true);
+    const SEAL_COLOUR: Record<typeof seal, Rgb> = {
+      valid: OK,
+      own: OWN,
+      untrusted: WARN,
+      invalid: FAIL,
+      none: INFO,
+    };
     wrappedRow(
       'Status',
-      c2paStatusText(m.isValid, source, m.signedByThisInstall === true) ?? C2PA_STATUS_INVALID
+      c2paStatusText(sealValid === true, source, m.signedByThisInstall === true) ??
+        C2PA_STATUS_INVALID,
+      SEAL_COLOUR[seal],
     );
     // What was actually checked, stated separately from which network mode was
     // selected, because the two are independent and used to be conflated.
@@ -868,17 +898,17 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         y += Math.max(LINE_HEIGHT, lines.length * 4);
       }
 
-      // Green / red / amber / neutral colour triples (pass / fail / warn / info).
-      const OK: [number, number, number] = [91, 138, 95];
-      const FAIL: [number, number, number] = [205, 92, 92];
-      const WARN: [number, number, number] = [180, 140, 50];
-      const INFO: [number, number, number] = [140, 140, 140];
-
-      summaryLine(
-        sigValid ? '[OK]' : '[FAIL]',
-        ...(sigValid ? OK : FAIL),
-        sigValid ? 'Signature valid' : C2PA_STATUS_INVALID,
-      );
+      // Provenance review follow-up: an intact signature is a plain pass
+      // only when a trust list vouches for the signer.
+      if (!sigValid) {
+        summaryLine('[FAIL]', ...FAIL, C2PA_STATUS_INVALID);
+      } else if (trusted) {
+        summaryLine('[OK]', ...OK, 'Signature valid');
+      } else if (m.signedByThisInstall === true) {
+        summaryLine('[-]', ...OWN, OWN_INSTALL_SIGNATURE_LINE);
+      } else {
+        summaryLine('[!]', ...WARN, untrustedSignatureLine(source));
+      }
       summaryLine(
         integrity === 'confirmed' ? '[OK]' : integrity === 'not-checked' ? '[-]' : '[FAIL]',
         ...(integrity === 'confirmed' ? OK : integrity === 'not-checked' ? INFO : FAIL),
@@ -1535,7 +1565,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     ['Analysis mode', modeLabel],
     ['Analysis completeness', completenessLabel],
     ['Trust formula', trustFormulaText],
-    ['C2PA Content Credentials', 'Valid manifest: +0.10 trust signal. AI disclosure (DigitalSourceType) surfaced separately at L2/L3 — honest disclosure is not penalised.'],
+    ['C2PA Content Credentials', 'Valid manifest from a signer on the C2PA or Interim trust list: +0.10 trust signal. A valid manifest from any other signer, this install\u2019s own certificate included, adds nothing. A manifest or XMP that declares AI generation lowers the score by 0.25 instead.'],
     ['Classifier model', classifierModel + (classifierHash ? ` (${classifierHash})` : '')],
     ['CLIP model', clipModel],
     ['Detectors run', detectorsRunText],
