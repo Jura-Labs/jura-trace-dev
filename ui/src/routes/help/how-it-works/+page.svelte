@@ -262,9 +262,9 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label uppercase tracking-widest mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                Detecting AI images where pixel-level artefacts have been
-                smoothed away. The semantic pattern remains even when individual
-                pixel statistics have been normalised.
+                Images that have been shared or converted. Its training data
+                includes re-compressed, platform-forwarded and multi-format
+                copies (PNG, TIFF, WebP, HEIC).
               </p>
             </td>
           </tr>
@@ -280,10 +280,9 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label uppercase tracking-widest mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                May score some older diffusion-model images (e.g. early Stable
-                Diffusion) with lower confidence, and can be uncertain on
-                content types far from its training distribution (e.g. scanned
-                documents, technical diagrams).
+                Can be uncertain on content far from its training data (for
+                example scanned documents and technical diagrams), and may miss
+                images from generators released after its training.
               </p>
             </td>
           </tr>

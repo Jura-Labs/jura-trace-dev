@@ -109,7 +109,7 @@
       image (noise, frequency content, colour, local texture and compression
       traces). It produces a probability
       score indicating how likely an image is to be AI-generated. This score runs
-      as one head of a two-head AI-detection ensemble alongside the UnivFD probe;
+      as one head of a two-head AI-detection ensemble alongside the AI image probe;
       the combined output feeds the final trust assessment.
     </p>
 
@@ -510,7 +510,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
       The following figures are GBM v4 alone, at a threshold of 0.5, from a
       check run over its own training images in April 2026, so they are likely
-      optimistic. They do not include the UnivFD probe, the EXIF pipeline or
+      optimistic. They do not include the AI image probe, the EXIF pipeline or
       the MakerNote bonus.
     </p>
     <div class="overflow-x-auto mb-6">
