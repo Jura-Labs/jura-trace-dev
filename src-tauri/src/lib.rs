@@ -2039,16 +2039,22 @@ async fn ris_status(app_handle: &tauri::AppHandle, state: &Arc<Mutex<AppState>>)
         .app_data_dir()
         .map(|d| ris::key_marker_present(&d))
         .unwrap_or(false);
-    let calls_today = state
+    let (calls_today, calls_this_month) = state
         .lock()
         .ok()
-        .and_then(|g| g.db.ris_calls_today(ris::PROVIDER).ok())
-        .unwrap_or(0);
+        .map(|g| {
+            (
+                g.db.ris_calls_today(ris::PROVIDER).unwrap_or(0),
+                g.db.ris_calls_this_month(ris::PROVIDER).unwrap_or(0),
+            )
+        })
+        .unwrap_or((0, 0));
     ris::RisStatus::new(
         ris_enhanced(app_handle),
         keystore_available,
         marker,
         calls_today,
+        calls_this_month,
     )
 }
 

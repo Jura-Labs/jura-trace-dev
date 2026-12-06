@@ -29,6 +29,10 @@
     openResultUrl,
     risCountLine,
     risDialogBody,
+    risMonthLine,
+    RIS_COST_TEXT,
+    RIS_COST_LINK_TEXT,
+    RIS_COST_HELP_HREF,
     risErrorText,
     risErrorTextFrom,
     safeResultUrl,
@@ -186,11 +190,13 @@
         {:else if !searchResult}
           <p>
             Look for other pages on the web that show this image, using Google Cloud Vision and your own key.
+            Each search is a request to Google that may be charged to your Google account.
             You will be asked before anything is sent.
+            <a href={RIS_COST_HELP_HREF} class={linkClass}>{RIS_COST_LINK_TEXT}</a>.
           </p>
         {/if}
         {#if status.enhanced && status.configured}
-          <p class="mt-1">Searches today: {status.callsToday} of {status.dailyCap}</p>
+          <p class="mt-1">Searches today: {status.callsToday} of {status.dailyCap}. This month: {status.callsThisMonth}.</p>
         {/if}
       </div>
 
@@ -278,6 +284,12 @@
       <h2 id="ris-dialog-title" class="font-serif text-lg text-obsidian dark:text-quartz">{RIS_DIALOG_TITLE}</h2>
       <p id="ris-dialog-body" class="text-sm text-obsidian dark:text-quartz leading-relaxed break-words">
         {risDialogBody(preflight.fileName, formatFileSize(preflight.sizeBytes))}
+      </p>
+      <p class="text-sm text-obsidian dark:text-quartz leading-relaxed" data-testid="ris-cost-notice">
+        <strong class="font-semibold">This search may cost money.</strong>
+        {RIS_COST_TEXT}
+        {#if status}{risMonthLine(status.callsThisMonth)}{/if}
+        <a href={RIS_COST_HELP_HREF} class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">{RIS_COST_LINK_TEXT}</a>.
       </p>
       <!-- Cancel comes first in the DOM so focusTrap focuses it by default. -->
       <div class="flex flex-wrap justify-end gap-2 pt-2">

@@ -51,7 +51,25 @@ export const RIS_STANDARD_MODE_TEXT =
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 
 export function risDialogBody(name: string, size: string): string {
-  return `To search, Jura Trace will send this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. Google may charge your account. The image is sent once, for this search only. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+  return `To search, Jura Trace will send this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The image is sent once, for this search only. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+}
+
+/**
+ * Cost notice (Paul, 6 Dec 2026): every search is a paid request to Google,
+ * charged to the user's own Google account, and the dialog must say so and
+ * link to the help. No prices in the app: Google's change.
+ */
+export const RIS_COST_TEXT =
+  'Each search is one request to the Google Cloud Vision API, charged to your Google account. Google allows a number of free requests each month, then charges for each one. Jura Trace cannot see or limit your Google bill.';
+
+export const RIS_COST_LINK_TEXT = 'How searches are charged';
+
+export const RIS_COST_HELP_HREF = '/help/settings#ris-costs';
+
+export function risMonthLine(callsThisMonth: number): string {
+  return callsThisMonth === 1
+    ? '1 search sent to Google this month from this computer.'
+    : `${callsThisMonth} searches sent to Google this month from this computer.`;
 }
 
 export const RIS_DIALOG_CANCEL = 'Cancel';
