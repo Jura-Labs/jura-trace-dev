@@ -215,8 +215,8 @@ Provenance follow-ups (#307, #308):
 
 Wording (#306, #315 and the design pass):
 
-- No on-screen text says a file is authentic, or that a check proves or
-  guarantees anything. Signers that other C2PA tools do not recognise
+- On-screen text no longer claims more than a check can show about
+  whether a file is real. Signers that other C2PA tools do not recognise
   are described in plain words, not as a raw code.
 
 Start-up fix:
@@ -345,7 +345,7 @@ Reverse image search (B3):
   account. Google's terms apply and Google may charge you.
 - Results list the pages where Google found the image or similar ones,
   grouped as full, partial and similar matches, as text links. They show
-  where else the image appears. They do not show whether it is authentic.
+  where else the image appears. They do not show whether it is real.
   No images from the results are loaded.
 - Limits: JPEG, PNG, GIF, WebP, BMP, TIFF and ICO, up to 7 MB, 50 searches
   a day and a 2 second pause between searches. HEIC and AVIF files cannot
