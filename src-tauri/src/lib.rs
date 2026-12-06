@@ -3489,6 +3489,137 @@ async fn backup_database(
     })
 }
 
+// ===== Updater (W48-17 P13) =====
+//
+// The update check and download run here rather than in the web view, so
+// each connection is listed in network activity with the host that
+// answered, and the Standard-mode rule for the check at start is enforced
+// in Rust. The web view has no updater permission (capabilities/default.json).
+
+/// The update found by the last check, kept until it is installed.
+#[derive(Default)]
+struct PendingUpdate(std::sync::Mutex<Option<tauri_plugin_updater::Update>>);
+
+/// What the web view learns about an update.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    version: String,
+}
+
+/// The update endpoints from tauri.conf.json, in order.
+fn updater_endpoints(app: &tauri::AppHandle) -> Vec<url::Url> {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|u| u.get("endpoints"))
+        .and_then(|e| e.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str())
+                .filter_map(|s| url::Url::parse(s).ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether a check at start may connect: Enhanced mode only. A check you
+/// ask for runs in either mode.
+fn update_check_allowed(automatic: bool, enhanced: bool) -> bool {
+    !automatic || enhanced
+}
+
+/// Check for an update, one endpoint at a time like the plugin's own loop:
+/// any answer (an update, or none) stops; an error moves on to the next.
+/// Every endpoint tried gets a network activity row.
+#[tauri::command]
+async fn check_for_update(
+    app_handle: tauri::AppHandle,
+    pending: State<'_, PendingUpdate>,
+    automatic: bool,
+) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+    if !update_check_allowed(automatic, network_mode::is_enhanced(&data_dir)) {
+        // Refused before any connection, so no row.
+        return Err("Update checks at start are off in Standard mode.".into());
+    }
+    let started_by = if automatic {
+        net_log::StartedBy::Automatic
+    } else {
+        net_log::StartedBy::You
+    };
+    let mut last_err: Option<String> = None;
+    for endpoint in updater_endpoints(&app_handle) {
+        let host = net_log::host_only(endpoint.as_str()).unwrap_or_default();
+        let checked = match app_handle.updater_builder().endpoints(vec![endpoint]) {
+            Ok(b) => match b.build() {
+                Ok(u) => u.check().await.map_err(|e| e.to_string()),
+                Err(e) => Err(e.to_string()),
+            },
+            Err(e) => Err(e.to_string()),
+        };
+        net_log::record(net_log::NetEvent::new(
+            net_log::NetPurpose::UpdateCheck,
+            host,
+            started_by,
+            net_log::Sent::VersionAndPlatform,
+            if checked.is_ok() {
+                net_log::Outcome::Ok
+            } else {
+                net_log::Outcome::Failed
+            },
+        ));
+        match checked {
+            Ok(found) => {
+                let info = found.as_ref().map(|u| UpdateInfo {
+                    version: u.version.clone(),
+                });
+                *pending.0.lock().unwrap_or_else(|p| p.into_inner()) = found;
+                return Ok(info);
+            }
+            Err(e) => last_err = Some(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| "Could not fetch a valid release JSON from the remote".into()))
+}
+
+/// Download and install the update found by the last check. The download
+/// is listed before installing, because on Windows installing ends this
+/// process. Relaunch is the web view's job, as before.
+#[tauri::command]
+async fn install_update(pending: State<'_, PendingUpdate>) -> Result<(), String> {
+    let update = pending
+        .0
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take()
+        .ok_or_else(|| "No update to install. Check for updates first.".to_string())?;
+    let mut received: u64 = 0;
+    let bytes = update
+        .download(|chunk, _| received += chunk as u64, || {})
+        .await;
+    let mut ev = net_log::NetEvent::new(
+        net_log::NetPurpose::UpdateDownload,
+        net_log::host_only(update.download_url.as_str()).unwrap_or_default(),
+        net_log::StartedBy::You,
+        net_log::Sent::RequestOnly,
+        if bytes.is_ok() {
+            net_log::Outcome::Ok
+        } else {
+            net_log::Outcome::Failed
+        },
+    );
+    ev.bytes_in = Some(received);
+    net_log::record(ev);
+    let bytes = bytes.map_err(|e| e.to_string())?;
+    update.install(bytes).map_err(|e| e.to_string())
+}
+
 // ===== Network activity (W48-17 P13) =====
 
 /// The network activity list for Settings, newest first.
@@ -4675,6 +4806,7 @@ pub fn run() {
             // Reverse image search pause between searches (B3). Its own
             // state, so a search never takes the AppState lock to check it.
             app.manage(ris::RisCooldowns::default());
+            app.manage(PendingUpdate::default());
 
             // ── Watched Locations scheduler (Monitor tab) ────────────────────
             // Spawns a background task that wakes every 60 s and checks any
@@ -4900,6 +5032,8 @@ pub fn run() {
             run_splice_boundary_on_demand,
             get_db_path,
             set_db_path,
+            check_for_update,
+            install_update,
             list_network_events,
             clear_network_events,
             backup_database,
@@ -4979,6 +5113,20 @@ mod tests {
     use super::*;
 
     // ── Network activity (W48-17 P13) ──────────────────────────────────
+
+    #[test]
+    fn the_update_check_at_start_needs_enhanced_mode() {
+        assert!(
+            update_check_allowed(false, false),
+            "a check you ask for runs in Standard"
+        );
+        assert!(update_check_allowed(false, true));
+        assert!(update_check_allowed(true, true));
+        assert!(
+            !update_check_allowed(true, false),
+            "no check at start in Standard"
+        );
+    }
 
     #[test]
     fn the_weather_row_names_the_host_and_never_the_values() {

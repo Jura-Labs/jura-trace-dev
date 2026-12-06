@@ -45,16 +45,39 @@ export interface UpdaterDeps {
 }
 
 /**
+ * The update check and install run in Rust (W48-17 P13): each connection is
+ * listed in network activity, and the Standard-mode rule for the check at
+ * start is enforced there. The web view has no updater permission. The
+ * shape matches what the plugin's own `check()` returned, so the state
+ * machine below is unchanged; backup still runs before install.
+ */
+async function rustCheck(automatic: boolean): Promise<{
+  version: string;
+  downloadAndInstall: (cb: (event: { event: 'Started' | 'Progress' | 'Finished' }) => void) => Promise<void>;
+} | null> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  const info = await invoke<{ version: string } | null>('check_for_update', { automatic });
+  if (!info) return null;
+  return {
+    version: info.version,
+    downloadAndInstall: async (cb) => {
+      cb({ event: 'Started' });
+      await invoke<void>('install_update');
+      cb({ event: 'Finished' });
+    },
+  };
+}
+
+/**
  * Real Tauri-backed deps — imported lazily inside the function so the
  * plugin never loads in a browser bundle.
  */
 export async function makeTauriDeps(): Promise<UpdaterDeps> {
-  const { check } = await import('@tauri-apps/plugin-updater');
   const { relaunch } = await import('@tauri-apps/plugin-process');
   const { autoBackupBeforeUpdate } = await import('$lib/api');
   return {
     isTauri: () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window,
-    checkPlugin: check,
+    checkPlugin: () => rustCheck(false),
     backup: autoBackupBeforeUpdate,
     relaunch,
   };
@@ -235,11 +258,10 @@ export function shouldCheckNow(
  * browser console, which is why the weather lookup's gate was moved into
  * Rust. The distinction here is that this gate exists to honour a user's own
  * preference, not to contain a hostile caller, and the thing it withholds is
- * a version number rather than the GPS coordinates of evidence. It is a
- * preference, enforced where the call is made. Moving the updater behind a
- * Rust command would make it a boundary as well; that is worth doing if the
- * updater ever carries anything identifying, and is noted in the backlog
- * rather than done here.
+ * a version number rather than the GPS coordinates of evidence. Since
+ * W48-17 P13 the check runs behind a Rust command (`check_for_update`),
+ * which refuses a check at start in Standard mode too, so this gate is
+ * now a boundary as well as a preference.
  */
 export async function runStartupUpdateCheck(
   deps: StartupCheckDeps,
@@ -283,12 +305,12 @@ export async function runStartupUpdateCheck(
  * should still get a working check rather than an exception at launch.
  */
 export async function makeStartupCheckDeps(): Promise<StartupCheckDeps> {
-  const { check } = await import('@tauri-apps/plugin-updater');
   const { getNetworkMode } = await import('$lib/api');
   return {
     isTauri: () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window,
     getNetworkMode,
-    checkPlugin: check,
+    // Rust refuses this in Standard mode as well (W48-17 P13).
+    checkPlugin: () => rustCheck(true),
     now: () => Date.now(),
     readLastCheck: () => {
       try {

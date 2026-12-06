@@ -81,8 +81,6 @@ impl StartedBy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Sent {
     /// App version, operating system, architecture and bundle type.
-    // Used by the update check, which moves to Rust in the next commit.
-    #[allow(dead_code)]
     VersionAndPlatform,
     /// An RFC 3161 time-stamp request: a hash of the signature.
     SignatureHash,
@@ -659,6 +657,18 @@ mod net_log_guard {
             listed,
             vec!["file_io", "pdf"],
             "c2pa features changed; a new one may fetch remote manifests or OCSP"
+        );
+    }
+
+    #[test]
+    fn the_web_view_cannot_call_the_updater() {
+        let caps = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/default.json"),
+        )
+        .unwrap();
+        assert!(
+            !caps.contains("\"updater:"),
+            "the update check runs in Rust so it is listed; the web view must not call the plugin"
         );
     }
 }
