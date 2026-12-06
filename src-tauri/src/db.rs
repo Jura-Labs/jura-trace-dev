@@ -1243,6 +1243,18 @@ impl Database {
         limit: u32,
         action_filter: Option<&str>,
     ) -> SqliteResult<Vec<AuditLogEntry>> {
+        self.get_audit_log_page(limit, 0, action_filter)
+    }
+
+    /// One page of audit log entries, most recent first, skipping `offset`
+    /// rows. Monitor's "Show more" uses this; without the offset it could
+    /// only ever show the newest page.
+    pub fn get_audit_log_page(
+        &self,
+        limit: u32,
+        offset: u32,
+        action_filter: Option<&str>,
+    ) -> SqliteResult<Vec<AuditLogEntry>> {
         let conn = self
             .conn
             .lock()
@@ -1254,11 +1266,11 @@ impl Database {
         let sql = "SELECT log_id, action, target_type, target_id, details, created_at
                    FROM audit_log
                    WHERE (?1 IS NULL OR action = ?1)
-                   ORDER BY created_at DESC
-                   LIMIT ?2";
+                   ORDER BY created_at DESC, log_id DESC
+                   LIMIT ?2 OFFSET ?3";
 
         let mut stmt = conn.prepare(sql)?;
-        let rows = stmt.query_map(params![action_filter, limit], |row| {
+        let rows = stmt.query_map(params![action_filter, limit, offset], |row| {
             Ok(AuditLogEntry {
                 log_id: row.get(0)?,
                 action: row.get(1)?,
@@ -3532,6 +3544,35 @@ mod tests {
 
         let verifications = db.get_audit_log(50, Some("verify")).unwrap();
         assert_eq!(verifications.len(), 1);
+    }
+
+    #[test]
+    fn get_audit_log_page_reaches_older_entries() {
+        let db = open_temp_db();
+        for i in 0..7 {
+            db.log_action("import", "asset", &format!("a{i}"), None, None, None)
+                .unwrap();
+        }
+        db.log_action("verify", "file", "v0", None, None, None)
+            .unwrap();
+        let first = db.get_audit_log_page(3, 0, None).unwrap();
+        let second = db.get_audit_log_page(3, 3, None).unwrap();
+        let third = db.get_audit_log_page(3, 6, None).unwrap();
+        assert_eq!(first.len(), 3);
+        assert_eq!(second.len(), 3);
+        assert_eq!(third.len(), 2);
+        let mut ids: Vec<_> = first
+            .iter()
+            .chain(&second)
+            .chain(&third)
+            .map(|e| e.log_id.clone())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 8, "pages overlap or skip entries");
+        let imports = db.get_audit_log_page(5, 5, Some("import")).unwrap();
+        assert_eq!(imports.len(), 2);
+        assert!(imports.iter().all(|e| e.action == "import"));
     }
 
     #[test]
