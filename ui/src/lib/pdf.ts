@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * Trust Report PDF generation using jsPDF.
+ * Content Check Report PDF generation using jsPDF.
  * Client-side only — no server calls, no canvas dependency.
  */
 
@@ -436,7 +436,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80);
-    doc.text('Content Verification Report', MARGIN, y);
+    doc.text('Content Check Report', MARGIN, y);
     y += 4;
     doc.setFontSize(8);
     doc.text(`Jura Labs CIC, ${new Date(meta.analysedAt).toLocaleString('en-GB')}`, MARGIN, y);

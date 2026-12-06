@@ -625,7 +625,7 @@
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">Export verification reports before sharing findings.</strong>
+        <strong class="text-text-light dark:text-text-dark">Export Content Check Reports before sharing findings.</strong>
         When communicating verification results to a colleague, client, or institution,
         export a PDF trust report or a case ZIP from the Check page. This captures the
         full evidence package (including signal scores, the verdict, and a timestamp)

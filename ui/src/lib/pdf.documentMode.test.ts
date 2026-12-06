@@ -86,6 +86,9 @@ describe('trust report for a PDF', () => {
     await generateTrustReport(pdfResult(), meta);
     const all = written.join('\n');
     expect(written).toContain('Document provenance');
+    // Paul, 6 Dec 2026: the report is the Content Check Report.
+    expect(written).toContain('Content Check Report');
+    expect(written).not.toContain('Verification Report');
     expect(all).toContain(DOCUMENT_MODE_SENTENCE);
     expect(all).toContain('Producer, as the file states');
     expect(all).toContain('Example PDF Library 15.0');

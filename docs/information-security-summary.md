@@ -390,7 +390,7 @@ A DPIA (Data Protection Impact Assessment) template is included in the Enterpris
 
 Jura Trace detects AI-generated content but does not itself generate AI content. The application is therefore not subject to the provider obligations under the EU AI Act applicable to general-purpose AI models or high-risk AI systems.
 
-Organisations using Jura Trace verification reports in automated decision-making processes should assess their obligations under Article 14 (human oversight) of the EU AI Act. The application explicitly supports human oversight through its visual inspection checklist and signal agreement dashboard.
+Organisations using Jura Trace Content Check Reports in automated decision-making processes should assess their obligations under Article 14 (human oversight) of the EU AI Act. The application explicitly supports human oversight through its visual inspection checklist and signal agreement dashboard.
 
 ### AGPL-3.0-or-later
 
