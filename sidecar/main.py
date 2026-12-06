@@ -208,4 +208,10 @@ if __name__ == "__main__":
     parser.add_argument("--log-level", default="info")
     args = parser.parse_args()
 
+    # Stop with the app even when it is killed (JURA_PARENT_PID, set by
+    # sidecar_supervisor.rs).
+    from app import parent_watch  # noqa: PLC0415
+
+    parent_watch.start()
+
     uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)

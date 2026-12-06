@@ -3530,6 +3530,17 @@ fn update_check_allowed(automatic: bool, enhanced: bool) -> bool {
     !automatic || enhanced
 }
 
+/// Take the sidecar out of the state and stop it. Used on SIGTERM and
+/// SIGINT, which skip RunEvent::Exit.
+#[cfg_attr(not(all(unix, feature = "api")), allow(dead_code))]
+fn stop_sidecar_on_signal(state: &Arc<Mutex<AppState>>) {
+    let child = state.lock().ok().and_then(|mut g| g.sidecar_process.take());
+    if let Some(child) = child {
+        child.shutdown();
+        log::info!("Sidecar process terminated on signal");
+    }
+}
+
 /// The automatic check waits this long after the last one that got an answer.
 const AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS: i64 = 24;
 
@@ -4879,6 +4890,34 @@ pub fn run() {
             //
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
+
+            // SIGTERM or SIGINT (pkill, a logout, Ctrl+C in a terminal) ends
+            // the process without RunEvent::Exit, so the sidecar used to be
+            // left running (staging test, 6 Dec 2026). Stop it, then exit.
+            // The sidecar also watches this pid (parent_watch.py), which
+            // covers SIGKILL and crashes.
+            #[cfg(all(unix, feature = "api"))]
+            {
+                let on_signal_state = shared_state.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    use tokio::signal::unix::{signal, SignalKind};
+                    let (Ok(mut term), Ok(mut int)) = (
+                        signal(SignalKind::terminate()),
+                        signal(SignalKind::interrupt()),
+                    ) else {
+                        log::warn!("Could not listen for SIGTERM and SIGINT");
+                        return;
+                    };
+                    let name = tokio::select! {
+                        _ = term.recv() => "SIGTERM",
+                        _ = int.recv() => "SIGINT",
+                    };
+                    log::info!("{name} received: stopping the sidecar and exiting");
+                    stop_sidecar_on_signal(&on_signal_state);
+                    handle.exit(0);
+                });
+            }
             // Reverse image search pause between searches (B3). Its own
             // state, so a search never takes the AppState lock to check it.
             app.manage(ris::RisCooldowns::default());
@@ -5203,6 +5242,20 @@ mod tests {
             !update_check_allowed(true, false),
             "no check at start in Standard"
         );
+    }
+
+    #[test]
+    fn sigterm_and_sigint_stop_the_sidecar_before_exit() {
+        let src = include_str!("lib.rs");
+        let setup = src
+            .find("SignalKind::terminate()")
+            .expect("SIGTERM handler");
+        assert!(src[setup..].contains("SignalKind::interrupt()"));
+        let stop = src[setup..]
+            .find("stop_sidecar_on_signal(&on_signal_state)")
+            .unwrap();
+        let exit = src[setup..].find("handle.exit(0)").unwrap();
+        assert!(stop < exit, "the sidecar is stopped before the app exits");
     }
 
     #[test]
