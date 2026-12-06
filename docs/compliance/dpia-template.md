@@ -91,7 +91,7 @@ Potential categories include:
 | Photographer/author identity | EXIF, XMP, IPTC metadata embedded in files | Extracted and displayed to operator | Summary metadata stored in SQLite |
 | GPS coordinates | EXIF geolocation tags in photographs | Extracted as part of EXIF anomaly analysis | Stored as part of metadata summary in SQLite |
 | Device identifiers | EXIF camera serial number, lens model, software version | Extracted as part of metadata analysis | Stored as part of metadata summary in SQLite |
-| File paths on operator's device | User's local filesystem | Used to locate and read files | Stored in SQLite (asset records) |
+| File paths and names on operator's device | User's local filesystem | Used to locate and read files | Paths stored in SQLite (asset records, audit log); the file name of each check is kept in check history (from v1.3.0) |
 
 **Special category data (Article 9 UK GDPR)**: Jura Trace does **not** perform facial recognition, biometric identification, or any processing specifically designed to reveal racial or ethnic origin, political opinions, religious beliefs, trade union membership, health data, sex life, or sexual orientation. However, if photographs submitted for analysis happen to depict individuals in contexts that reveal such information (e.g., a photograph taken at a political rally or a medical facility), the operator should be aware that such data passes through the application's in-memory analysis pipeline. It is not extracted, classified, or stored as special category data by the application.
 
@@ -421,6 +421,7 @@ This DPIA should be reviewed:
 | C2PA manifest data | Yes (if present in source file) | SQLite database | OS-level | User-configurable | Potentially (signer identity in C2PA claims) |
 | Forensic analysis scores (per-detector) | Yes | SQLite database | OS-level | User-configurable | No |
 | Aggregate trust score and verdict | Yes | SQLite database | OS-level | User-configurable | No |
+| Check history file names (from v1.3.0) | Yes | SQLite database | OS-level | Until the library is cleared | Potentially (a file name can include a person's name). For a web address, only the last part of its path is kept, without any query |
 | Audit trail entries | Yes (SHA-256 hash chain) | SQLite database | OS-level | 12 months (Community) / 24 months (Professional+) | No (records action type, timestamp, file hash — not file content) |
 | Transcription text (optional, requires Whisper) | Yes (when feature is used) | SQLite database | OS-level | User-configurable | Potentially (names, addresses spoken in recordings) |
 | Monitor URL watchlist | Yes | SQLite database | OS-level | User-configurable | Unlikely (URLs of published content) |

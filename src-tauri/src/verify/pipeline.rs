@@ -576,7 +576,41 @@ pub fn verify_content_inner(
     mode: Option<&str>,
     state: &Mutex<AppState>,
 ) -> Result<VerificationResult, AppError> {
-    verify_content_inner_with(source, source_type, mode, state, Record::History)
+    verify_content_inner_with(source, source_type, mode, state, Record::History, None)
+}
+
+/// The name a web address's file is shown and stored under: the last
+/// non-empty part of its path, without the query or fragment (they can
+/// carry tokens). `None` when the path has no name, e.g. `https://a.org/`.
+pub fn url_display_name(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    let segment = parsed.path_segments()?.rev().find(|s| !s.is_empty())?;
+    let decoded = percent_decode_lossy(segment);
+    let name: String = decoded
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(200)
+        .collect();
+    (!name.trim().is_empty()).then_some(name)
+}
+
+fn percent_decode_lossy(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = |b: u8| (b as char).to_digit(16);
+            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Whether a verification is written to Verify history and the audit log.
@@ -609,7 +643,21 @@ pub fn verify_content_inner_with(
     mode: Option<&str>,
     state: &Mutex<AppState>,
     record: Record,
+    display_name: Option<&str>,
 ) -> Result<VerificationResult, AppError> {
+    // The name kept in Verify history (schema v11). A web address passes
+    // its own (`url_display_name`); a file or practice image uses its file
+    // name. An API upload or other temp file stores none, so a random temp
+    // name is never kept. A `record=none` check stores no row at all.
+    let history_file_name: Option<String> = display_name.map(str::to_owned).or_else(|| {
+        matches!(source_type, "file" | "sample")
+            .then(|| {
+                std::path::Path::new(source)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+            })
+            .flatten()
+    });
     // ── Overall pipeline timer ───────────────────────────────────────────
     let t_pipeline = std::time::Instant::now();
 
@@ -1805,6 +1853,25 @@ pub fn verify_content_inner_with(
     }
     let detectors_run_json = serde_json::to_string(&detectors_run_list).ok();
 
+    // The band is fixed before the history row is written, so the row
+    // keeps the band this result shows (schema v11). compute_verdict is the
+    // only place the band is set: the caps (#305, #307) are inside it.
+    let verdict = compute_verdict(&VerdictInputs {
+        overall_trust,
+        detectors_run: &detectors_run_list,
+        exif_analysis: exif_analysis.as_ref(),
+        image_metadata: raw_exif_meta.as_ref(),
+        c2pa_valid,
+        c2pa_manifest: c2pa_manifest.as_ref(),
+        c2pa_chain: c2pa_chain.as_ref(),
+        deepfake_result: deepfake_result.as_ref(),
+        ai_detection_suitable,
+        document: is_pdf.then_some(DocumentEvidence {
+            ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp || pdf_ai_tool.is_some(),
+            signer_trusted: c2pa_signer_trusted,
+        }),
+    });
+
     // ── Re-acquire AppState for DB write ─────────────────────────────────
     // The state lock was dropped before the detector pipeline to allow
     // concurrent commands to proceed.  Re-acquire now for the write-only
@@ -1834,6 +1901,8 @@ pub fn verify_content_inner_with(
                     classifier_hash.as_deref(),
                     Some(effective_mode),
                     detectors_run_json.as_deref(),
+                    history_file_name.as_deref(),
+                    Some(verdict.band.as_str()),
                 );
                 let _ = app.db.log_action(
                     "verify",
@@ -1904,22 +1973,6 @@ pub fn verify_content_inner_with(
     );
     log::info!("PERF: total pipeline took {:?}", t_pipeline.elapsed());
 
-    let verdict = compute_verdict(&VerdictInputs {
-        overall_trust,
-        detectors_run: &detectors_run_list,
-        exif_analysis: exif_analysis.as_ref(),
-        image_metadata: raw_exif_meta.as_ref(),
-        c2pa_valid,
-        c2pa_manifest: c2pa_manifest.as_ref(),
-        c2pa_chain: c2pa_chain.as_ref(),
-        deepfake_result: deepfake_result.as_ref(),
-        ai_detection_suitable,
-        document: is_pdf.then_some(DocumentEvidence {
-            ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp || pdf_ai_tool.is_some(),
-            signer_trusted: c2pa_signer_trusted,
-        }),
-    });
-
     // The `credentials` block (v1.3.0 C1): reporting only, built after the
     // score and verdict from what they already used, plus anything fetched
     // online (C3), which they did not.
@@ -1950,6 +2003,7 @@ pub fn verify_content_inner_with(
         claim_verdict: None,
         overall_trust,
         verdict: Some(verdict),
+        file_size_bytes: Some(file_size),
         exif_analysis,
         image_metadata: raw_exif_meta,
         c2pa_manifest,
@@ -2225,7 +2279,15 @@ pub fn verify_url_inner(
     if let Some(reason) = unsupported_format_reason(&download.path) {
         return Err(AppError::Validation(reason));
     }
-    verify_content_inner(&download.path.to_string_lossy(), "url", mode, state)
+    let name = url_display_name(url);
+    verify_content_inner_with(
+        &download.path.to_string_lossy(),
+        "url",
+        mode,
+        state,
+        Record::History,
+        name.as_deref(),
+    )
 }
 
 /// Download a URL for checking (v1.3.0 A10), through the same fetcher as
@@ -2290,6 +2352,29 @@ mod tests {
     use crate::format_router;
     use crate::net_guard::is_private_or_loopback_host;
     use crate::sidecar;
+
+    #[test]
+    fn url_display_name_keeps_the_last_path_part_only() {
+        assert_eq!(
+            url_display_name("https://a.org/img/harbour.jpg").as_deref(),
+            Some("harbour.jpg")
+        );
+        // The query and fragment can carry tokens: never kept.
+        assert_eq!(
+            url_display_name("https://cdn.a.org/x/photo.png?token=secret#f").as_deref(),
+            Some("photo.png")
+        );
+        assert_eq!(
+            url_display_name("https://a.org/dir/").as_deref(),
+            Some("dir")
+        );
+        assert_eq!(
+            url_display_name("https://a.org/my%20photo.jpg").as_deref(),
+            Some("my photo.jpg")
+        );
+        assert_eq!(url_display_name("https://a.org/"), None);
+        assert_eq!(url_display_name("not a url"), None);
+    }
 
     // trust_* and input_quality_* tests have moved to verify/trust.rs and
     // verify/input_quality.rs respectively (Step A2 decomposition).
@@ -3943,6 +4028,7 @@ mod record_none_tests {
             Some("quick"),
             &st,
             Record::None,
+            Some("private-name.pdf"),
         )
         .expect("verify");
         let hash = r.input_sha256.clone().expect("hash");
@@ -3971,15 +4057,21 @@ mod record_none_tests {
         let pdf = data.path().join("plain.pdf");
         write_tiny_pdf(&pdf);
         let st = state(data.path());
-        verify_content_inner(&pdf.to_string_lossy(), "file", Some("quick"), &st).expect("verify");
+        let r = verify_content_inner(&pdf.to_string_lossy(), "file", Some("quick"), &st)
+            .expect("verify");
+        let rows = st
+            .lock()
+            .unwrap()
+            .db
+            .get_verification_history(10, 0)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        // Schema v11: the row keeps the file name and the band the result
+        // showed, after every cap compute_verdict applies.
+        assert_eq!(rows[0].file_name.as_deref(), Some("plain.pdf"));
         assert_eq!(
-            st.lock()
-                .unwrap()
-                .db
-                .get_verification_history(10, 0)
-                .unwrap()
-                .len(),
-            1
+            rows[0].verdict_band.as_deref(),
+            Some(r.verdict.as_ref().expect("verdict").band.as_str())
         );
     }
 }

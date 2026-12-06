@@ -382,6 +382,7 @@ pub async fn verify_file(
             mode_clone.as_deref(),
             &state,
             record,
+            None,
         );
         // `tmp` drops here, auto-deleting the file (NamedTempFile invariant).
         drop(tmp);
@@ -437,12 +438,14 @@ pub async fn verify_url(
     let result = tokio::task::spawn_blocking(move || {
         let download = crate::verify::pipeline::download_for_url_check(&url)?;
         ensure_supported(&download.path)?;
+        let name = crate::verify::pipeline::url_display_name(&url);
         crate::verify::pipeline::verify_content_inner_with(
             &download.path.to_string_lossy(),
             "url",
             mode.as_deref(),
             &state,
             record,
+            name.as_deref(),
         )
         .map_err(ApiError::from)
     })
@@ -1280,6 +1283,7 @@ pub async fn verify_batch(
                     mode_clone.as_deref(),
                     &state_clone,
                     record,
+                    None,
                 ),
                 Err(e) => Err(crate::error::AppError::Validation(e.message)),
             };

@@ -172,6 +172,14 @@ pub struct VerificationSummary {
     /// `None` for rows written before schema v6; empty vec vs None is preserved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detectors_run: Option<Vec<String>>,
+    /// The checked file's name (schema v11). For a web address, the last
+    /// part of its path, without any query. `None` on older rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    /// The band the result showed: `trusted`, `uncertain`, `untrusted` or
+    /// `inconclusive` (schema v11). `None` on older rows: not guessed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict_band: Option<String>,
 }
 
 /// Bucketed distribution of trust scores across all verifications.
@@ -179,9 +187,16 @@ pub struct VerificationSummary {
 #[serde(rename_all = "camelCase")]
 pub struct TrustDistribution {
     pub total: u64,
+    /// Rows whose stored band is `trusted`.
     pub high_count: u64,
+    /// Rows whose stored band is `uncertain`.
     pub medium_count: u64,
+    /// Rows whose stored band is `untrusted`.
     pub low_count: u64,
+    /// Rows whose stored band is `inconclusive`.
+    pub inconclusive_count: u64,
+    /// Rows from before schema v11, whose band was not stored.
+    pub unbanded_count: u64,
     pub average_trust: f64,
     pub latest_at: Option<String>,
 }
@@ -1907,7 +1922,15 @@ fn verify_url_blocking(
     let temp_str = download.path.to_string_lossy().to_string();
 
     // Run through verify pipeline
-    let mut result = verify_content_inner(&temp_str, "url", mode.as_deref(), state.as_ref())?;
+    let name = verify::pipeline::url_display_name(&url);
+    let mut result = verify::pipeline::verify_content_inner_with(
+        &temp_str,
+        "url",
+        mode.as_deref(),
+        state.as_ref(),
+        verify::pipeline::Record::History,
+        name.as_deref(),
+    )?;
     result.source_type = "url".to_string();
     apply_heatmaps_to_result(&mut result, &app, state);
 
