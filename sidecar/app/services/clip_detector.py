@@ -3,11 +3,19 @@
 """
 Jura Trace Sidecar — CLIP-based AI Image Detection.
 
-Uses CLIP ViT-B/32 embeddings (via ONNX runtime) with zero-shot
-classification AND a trained UnivFD LogReg probe to detect AI-generated
-images. The probe (5 KB joblib, AUC 0.9929, FP 3.87%, recall 95.77%)
-is the load-bearing detection signal; zero-shot text similarity is the
-auxiliary readout shown as the 5-bar class breakdown in Expert View.
+The headline score comes from a trained probe. From v1.3.0 that is the B2
+probe (`univfd_probe_b2.joblib`): a StandardScaler and LogisticRegression
+on 1,664 features joined from three ONNX image encoders, CLIP ViT-B/32
+(512), PE-Core-B16-224 (768) and Community Forensics ViT-S/16-384 (384).
+It is used whenever its file is in the models dir, and then needs both
+extra encoders; if either is missing or fails its SHA-256 the probe
+reports unavailable (no fall back to v10onnx). Without the B2 file the
+v10onnx probe (`univfd_probe.joblib`, CLIP features only) is used, as in
+v1.0.0 to v1.2.0. Figures: docs/model-cards/ (v10onnx.md, b2-probe.md).
+
+Zero-shot text similarity against five fixed prompts is not part of the
+probe score. It is the auxiliary 5-bar class breakdown in Expert View,
+and it becomes the score only when no probe can be loaded.
 
 **JTV-143 (3 May 2026): switched from PyTorch + open_clip to ONNX runtime.**
 The PyInstaller bundle no longer ships PyTorch (~700 MB) or open_clip; the
@@ -570,7 +578,7 @@ def _encode_text_prompts() -> np.ndarray:
 
 
 def _score_univfd_probe(image: Image.Image) -> float | None:
-    """Score an image using the UnivFD linear probe on CLIP embeddings.
+    """Score an image with the B2 probe if present, else the v10onnx probe.
 
     Returns the AI-generated probability [0, 1] or None if unavailable.
     JTV-143: ONNX-derived embeddings validated bit-identical to the
@@ -655,7 +663,10 @@ def _unavailable_response() -> ClipDetectionResponse:
 
 
 def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
-    """Detect AI-generated images using CLIP zero-shot classification.
+    """Score how closely an image resembles AI-generated images.
+
+    The score is the trained probe's (B2 when present, else v10onnx); CLIP
+    zero-shot is the score only when no probe is available.
 
     Args:
         image_bytes: Raw bytes of the input image.

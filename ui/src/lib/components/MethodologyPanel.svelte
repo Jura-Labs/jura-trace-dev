@@ -61,14 +61,14 @@
     {
       id: 'copymove',
       label: 'Copy-Move Detection',
-      description: 'Searches for duplicated regions within the image using feature matching. A high number of matched pairs may indicate content has been cloned from one area to another.',
+      description: 'Searches for duplicated regions within the image by matching SIFT features, keeping pairs that fit a consistent shift, rotation or scaling, and grouping them into regions. Two or more regions covering part of the image may indicate content has been cloned from one area to another.',
       ran: !documentMode && result.copyMoveResult !== undefined,
       citation: { authors: 'Lowe, D.G.', year: 2004, paper: 'Distinctive Image Features from Scale-Invariant Keypoints' } as StageCitation,
     },
     {
       id: 'deepfake',
       label: 'AI Generation Detection',
-      description: 'Applies a weighted ensemble of statistical signals — frequency spectrum analysis, colour distribution, texture regularity — to assess whether the image is likely AI-generated.',
+      description: 'Combines three scores to assess whether the image is likely AI-generated: a trained probe on image features from three encoders (CLIP, PE-Core and Community Forensics), the GBM v4 classifier on 80 forensic features, and a set of weighted statistical signals.',
       ran: !documentMode && result.deepfakeResult !== undefined,
       citation: { authors: 'Ojha, U. et al.', year: 2023, paper: 'Towards Universal Fake Image Detectors that Generalise Across Generative Models' } as StageCitation,
     },

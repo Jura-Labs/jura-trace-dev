@@ -59,7 +59,9 @@
         ['BPE vocabulary', 'MIT', 'OpenAI / OpenCLIP'],
         ['UnivFD detection method', 'Cited', 'Ojha, Li & Lee, CVPR 2023'],
         ['Adobe TrustMark: variant Q weights', 'MIT', 'Copyright 2023 Adobe; invisible watermark (hashes and licence text in THIRD-PARTY-LICENSES.txt)'],
-        ['GBM classifier + UnivFD probe weights', 'AGPL-3.0-or-later', 'First-party (Jura Labs CIC)'],
+        ['PE-Core-B16-224 image tower (Meta)', 'Apache-2.0', 'timm/vit_pe_core_base_patch16_224.fb; fp16 ONNX features for the AI image probe'],
+        ['Community Forensics ViT-S/16-384', 'MIT', 'Park and Owens, CVPR 2025; fp16 ONNX features for the AI image probe'],
+        ['GBM classifier, AI image probe and content gate weights', 'AGPL-3.0-or-later', 'First-party (Jura Labs CIC)'],
       ],
     },
   ] as const;

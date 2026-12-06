@@ -60,7 +60,7 @@
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6">
         <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">2. Model Weight Preservation</h3>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-          All trained model weights (the GBM deepfake classifier, UnivFD linear
+          All trained model weights (the GBM deepfake classifier, AI image
           probe, and any future classifiers) will be deposited in a public archive
           such as HuggingFace Hub or Zenodo. These weights are essential for
           continued operation of the detection pipeline and will be freely

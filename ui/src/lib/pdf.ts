@@ -1519,7 +1519,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
 
   // Model version labels
   const classifierModel = result.deepfakeResult?.classifierAvailable
-    ? 'GBM v4 (AUC 0.9868) + UnivFD v10onnx (AUC 0.9929) ensemble'
+    ? 'GBM v4 (AUC 0.9868) + AI image probe (CLIP, PE-Core and Community Forensics features) ensemble'
     : 'Heuristic only';
   const clipModel = result.clipResult
     ? 'ViT-B/32 (open_clip)'
@@ -1644,11 +1644,11 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       citationKey: 'noise',
     },
     {
-      text: 'Copy-Move Detection: Uses SIFT feature matching with RANSAC geometric verification to find duplicated regions within the image. Clustered, geometrically consistent matches suggest content has been cloned from one area to another.',
+      text: 'Copy-Move Detection: Matches SIFT features within the image, keeps only pairs that fit a consistent shift, rotation or scaling (RANSAC), and groups them into regions (DBSCAN). The score rises with the share of the image those regions cover; two or more regions suggest content has been cloned from one area to another.',
       citationKey: 'copyMove',
     },
     {
-      text: 'AI Generation Detection: A two-head ensemble — GBM v4 (80-feature gradient-boosted classifier on hand-engineered forensic features, AUC 0.9868) and UnivFD v10onnx (logistic regression on CLIP ViT-B/32 embeddings, AUC 0.9929, multi-format augmentation across PNG/TIFF/WebP/HEIC). Each head runs independently and the verdict reflects their combined output.',
+      text: 'AI Generation Detection: Two trained checks. GBM v4 is an 80-feature gradient-boosted classifier on hand-engineered forensic features (AUC 0.9868). The AI image probe is a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16), trained on the v10 training set plus images from 2026 generators; its results will be published with v1.3.0. Each runs on its own and the verdict reflects their combined output.',
       citationKey: 'deepfake',
     },
     {
