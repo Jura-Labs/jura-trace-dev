@@ -640,6 +640,26 @@
       non-destructive design.
     </p>
   </div>
+
+  <!-- Callout: material from the eyeWitness app (v1.3.0, Paul 6 Dec 2026) -->
+  <div id="eyewitness-material" class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mt-4">
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+      <strong class="text-text-light dark:text-text-dark">Material from the eyeWitness to Atrocities app.</strong>
+      The eyeWitness app keeps the original footage and its capture details encrypted, and
+      sends them to eyeWitness's own secure storage. What a user can share from the app is
+      a copy without that metadata. Jura Trace cannot read or check eyeWitness's own record
+      of a file, and a shared copy carries nothing that ties it back to that record.
+    </p>
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+      If a file came from the eyeWitness app, the original and its record are held by
+      eyeWitness. Ask the person who sent it, or contact eyeWitness's investigations team
+      through
+      <a href="https://www.eyewitness.global/connect.html" target="_blank" rel="noopener noreferrer"
+         class="text-lapis dark:text-lapis-light underline hover:no-underline">eyewitness.global</a>,
+      rather than relying on the copy you have. A Jura Trace result on the shared copy
+      describes that copy only.
+    </p>
+  </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
