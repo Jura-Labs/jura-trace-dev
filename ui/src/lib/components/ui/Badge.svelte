@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   Status badge (DES-040, W48-17). Pills are only for status badges and
-  filter chips. Tone follows principle 1: green supports authenticity,
+  filter chips. Tone follows principle 1: green means nothing was flagged,
   amber needs review, red is a concern, grey is not known, lapis is info.
 -->
 <script lang="ts">

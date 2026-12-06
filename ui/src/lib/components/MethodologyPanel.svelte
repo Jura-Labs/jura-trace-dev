@@ -85,7 +85,7 @@
     {
       id: 'copy_move',
       label: DETECTOR_ID_LABELS.copy_move,
-      description: 'Looks for areas copied from one part of the image to another, using SIFT feature matching.',
+      description: 'Looks for areas copied from one part of the image to another. It matches SIFT features, keeps pairs that fit a consistent shift, rotation or scaling, and groups them into regions.',
       ran: ran('copy_move', result.copyMoveResult),
       citation: DETECTOR_CITATIONS.copyMove as StageCitation | undefined,
     },

@@ -1263,6 +1263,18 @@ impl Database {
         limit: u32,
         action_filter: Option<&str>,
     ) -> SqliteResult<Vec<AuditLogEntry>> {
+        self.get_audit_log_page(limit, 0, action_filter)
+    }
+
+    /// One page of audit log entries, most recent first, skipping `offset`
+    /// rows. Monitor's "Show more" uses this; without the offset it could
+    /// only ever show the newest page.
+    pub fn get_audit_log_page(
+        &self,
+        limit: u32,
+        offset: u32,
+        action_filter: Option<&str>,
+    ) -> SqliteResult<Vec<AuditLogEntry>> {
         let conn = self
             .conn
             .lock()
@@ -1274,11 +1286,11 @@ impl Database {
         let sql = "SELECT log_id, action, target_type, target_id, details, created_at
                    FROM audit_log
                    WHERE (?1 IS NULL OR action = ?1)
-                   ORDER BY created_at DESC
-                   LIMIT ?2";
+                   ORDER BY created_at DESC, rowid DESC
+                   LIMIT ?2 OFFSET ?3";
 
         let mut stmt = conn.prepare(sql)?;
-        let rows = stmt.query_map(params![action_filter, limit], |row| {
+        let rows = stmt.query_map(params![action_filter, limit, offset], |row| {
             Ok(AuditLogEntry {
                 log_id: row.get(0)?,
                 action: row.get(1)?,
@@ -1652,6 +1664,22 @@ impl Database {
     /// Today's reverse image search count for `provider` (local date).
     pub fn ris_calls_today(&self, provider: &str) -> SqliteResult<u32> {
         self.ris_calls_on(provider, &Self::ris_today())
+    }
+
+    /// This calendar month's reverse image search count for `provider`
+    /// (local dates), from the per-day counts. Google bills by month, so
+    /// Settings and the search card show this beside the daily cap.
+    pub fn ris_calls_this_month(&self, provider: &str) -> SqliteResult<u32> {
+        let month = chrono::Local::now().format("%Y-%m-").to_string();
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT COALESCE(SUM(count), 0) FROM ris_calls WHERE provider = ?1 AND substr(day, 1, 8) = ?2",
+            params![provider, month],
+            |r| r.get(0),
+        )
     }
 
     fn ris_today() -> String {
@@ -3571,6 +3599,35 @@ mod tests {
     }
 
     #[test]
+    fn get_audit_log_page_reaches_older_entries() {
+        let db = open_temp_db();
+        for i in 0..7 {
+            db.log_action("import", "asset", &format!("a{i}"), None, None, None)
+                .unwrap();
+        }
+        db.log_action("verify", "file", "v0", None, None, None)
+            .unwrap();
+        let first = db.get_audit_log_page(3, 0, None).unwrap();
+        let second = db.get_audit_log_page(3, 3, None).unwrap();
+        let third = db.get_audit_log_page(3, 6, None).unwrap();
+        assert_eq!(first.len(), 3);
+        assert_eq!(second.len(), 3);
+        assert_eq!(third.len(), 2);
+        let mut ids: Vec<_> = first
+            .iter()
+            .chain(&second)
+            .chain(&third)
+            .map(|e| e.log_id.clone())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 8, "pages overlap or skip entries");
+        let imports = db.get_audit_log_page(5, 5, Some("import")).unwrap();
+        assert_eq!(imports.len(), 2);
+        assert!(imports.iter().all(|e| e.action == "import"));
+    }
+
+    #[test]
     fn get_audit_log_entry_fields() {
         let db = open_temp_db();
         db.log_action(
@@ -5059,5 +5116,27 @@ mod tests {
             table_exists(&conn, "ris_quota").unwrap(),
             "old table left alone"
         );
+    }
+
+    #[test]
+    fn ris_calls_this_month_sums_days_in_the_month_only() {
+        let db = open_temp_db();
+        let month = chrono::Local::now().format("%Y-%m").to_string();
+        {
+            let conn = db.conn.lock().unwrap();
+            for (day, n) in [
+                (format!("{month}-01"), 3),
+                (format!("{month}-02"), 4),
+                ("1999-12-31".to_string(), 9),
+            ] {
+                conn.execute(
+                    "INSERT INTO ris_calls (provider, day, count) VALUES ('google_vision', ?1, ?2)",
+                    params![day, n],
+                )
+                .unwrap();
+            }
+        }
+        assert_eq!(db.ris_calls_this_month("google_vision").unwrap(), 7);
+        assert_eq!(db.ris_calls_this_month("other").unwrap(), 0);
     }
 }

@@ -100,8 +100,8 @@ These contribute to the numeric trust score. Together with the two Rust-side det
 | `copy_move` | OpenCV, NumPy | Copy-move forgery detection via SIFT keypoint matching (migrated from ORB, April 2026) |
 | `jpeg_ghost` | Pillow, NumPy | Double-compression ghost detection for splice/composite forgeries; contributes at 0.5x weight |
 | `colour_temperature` | OpenCV, NumPy | Per-region white-balance analysis in CIELAB space; flags discontinuous colour casts that suggest compositing |
-| `deepfake` | NumPy, SciPy, scikit-image, scikit-learn | AI-generated image detection: GBM v4 classifier (80-feature vector, cross-validation AUC 0.9868) ensembled with the UnivFD probe |
-| `clip_detector` | ONNX Runtime, NumPy | CLIP ViT-B/32 embeddings with zero-shot classification plus the trained UnivFD v10onnx logistic-regression probe (AUC 0.9929); lazy-loaded, optional, graceful degradation |
+| `deepfake` | NumPy, SciPy, scikit-image, scikit-learn | AI-generated image detection: GBM v4 classifier (80-feature vector, cross-validation AUC 0.9868) ensembled with the AI image probe |
+| `clip_detector` | ONNX Runtime, NumPy | AI image probe: from v1.3.0 the B2 logistic-regression probe on joined CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16 features (v10onnx, CLIP only, when the B2 file is absent); CLIP zero-shot label bars as an auxiliary readout; lazy-loaded, optional, graceful degradation |
 
 ### On-demand investigation tools
 

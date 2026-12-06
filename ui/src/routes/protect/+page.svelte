@@ -3777,8 +3777,14 @@
       <div id="timestamp-ask-body" class="text-sm text-flint-dark dark:text-flint-light leading-relaxed space-y-2 mb-5">
         <p>
           You are in Standard network mode. A trusted timestamp records when a file was signed,
-          and lets its seal be checked after your signing certificate expires. Getting one means
+          and helps its seal be checked after your signing certificate expires. Getting one means
           sending a hash of the signature to DigiCert's timestamp service. No file content is sent.
+        </p>
+        <p data-testid="timestamp-ask-limits">
+          The request is sent unencrypted, so anyone watching the network can see that this
+          computer signed something, and when. DigiCert's general timestamp service is not on the
+          C2PA list of trusted timestamp services, so other C2PA tools may show the time as untrusted.
+          <a href="/help/protect#timestamp-limits" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">About timestamps</a>.
         </p>
         <p>
           Without it, nothing leaves this device, but the seal carries no proof of when it was

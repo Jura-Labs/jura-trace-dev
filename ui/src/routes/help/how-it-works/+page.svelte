@@ -215,10 +215,10 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                High-level semantic patterns. What the image depicts and whether
-                the overall composition, textures, and spatial relationships match
-                the signature of AI-generated imagery rather than real-world
-                photography.
+                High-level patterns seen by three image encoders (CLIP,
+                PE-Core and Community Forensics). A trained probe scores how
+                closely their combined features match AI-generated imagery
+                rather than real-world photography.
               </p>
             </td>
           </tr>
@@ -234,9 +234,9 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label mb-1">When it helps most</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                Detecting AI images where pixel-level artefacts have been
-                smoothed away. The semantic pattern remains even when individual
-                pixel statistics have been normalised.
+                Images that have been shared or converted. Its training data
+                includes re-compressed, platform-forwarded and multi-format
+                copies (PNG, TIFF, WebP, HEIC).
               </p>
             </td>
           </tr>
@@ -252,10 +252,9 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label mb-1">Known limitations</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                May score some older diffusion-model images (e.g. early Stable
-                Diffusion) with lower confidence, and can be uncertain on
-                content types far from its training distribution (e.g. scanned
-                documents, technical diagrams).
+                Can be uncertain on content far from its training data (for
+                example scanned documents and technical diagrams), and may miss
+                images from generators released after its training.
               </p>
             </td>
           </tr>
@@ -276,13 +275,7 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                <span class="tabular-nums">3.9%</span> false-positive rate
-                (real photographs incorrectly flagged as AI),
-                <span class="tabular-nums">95.8%</span> recall on AI-generated
-                content. Measured on a held-out part of over 50,000 samples, mostly
-                re-encoded copies of training images, so likely optimistic.
-                Training included copies re-saved by social media and in other
-                file formats.
+                Results for this probe will be published with v1.3.0.
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -296,7 +289,8 @@
 
     <div class="rounded-md border border-lapis/20 bg-lapis/[0.04] dark:bg-lapis/[0.06] p-4 mb-4">
             <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The figures above are for each model on its own. In practice the two
+        The figures above are for each model on its own. Results for the
+        combined check will be published with v1.3.0. In practice the two
         models run together with some simpler checks, and the AI result is the
         weighted sum (0.20 × simpler checks + 0.30 × AI classifier + 0.50 × AI
         image comparison). A synthetic result needs the combined score to be

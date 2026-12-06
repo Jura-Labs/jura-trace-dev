@@ -1510,7 +1510,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
 
   // Model version labels
   const classifierModel = result.deepfakeResult?.classifierAvailable
-    ? 'GBM v4 (AUC 0.9868) + UnivFD v10onnx (AUC 0.9929) ensemble'
+    ? 'GBM v4 (AUC 0.9868) + AI image comparison (CLIP, PE-Core and Community Forensics features) ensemble'
     : 'Heuristic only';
   const clipModel = result.clipResult
     ? 'ViT-B/32 (open_clip)'

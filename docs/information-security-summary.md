@@ -94,7 +94,7 @@ When a user submits an image, video, audio file, or PDF to Jura Trace:
 
 All 12 automatic forensic detectors plus 3 on-demand investigation tools run locally via the Python sidecar. No detector sends data to an external service.
 
-**12 automatic detectors (contribute to trust scoring)**: EXIF anomaly + XMP AI-provenance, C2PA manifest verification, Error Level Analysis (ELA), noise analysis, copy-move (SIFT) detection, deepfake (GBM v4 + UnivFD v9 ensemble), JPEG ghost, segmented ELA, colour temperature consistency, CLIP zero-shot AI/authentic classification, watermark embed/extract, video deepfake (per-frame + temporal).
+**12 automatic detectors (contribute to trust scoring)**: EXIF anomaly + XMP AI-provenance, C2PA manifest verification, Error Level Analysis (ELA), noise analysis, copy-move (SIFT) detection, deepfake (GBM v4 + AI image probe ensemble), JPEG ghost, segmented ELA, colour temperature consistency, CLIP detection (the AI image probe's score, with zero-shot label bars), watermark embed/extract, video deepfake (per-frame + temporal).
 
 **3 on-demand investigation tools (do not contribute to trust score)**: NPR (neighbouring pixel relationships), shadow consistency, splice boundary.
 

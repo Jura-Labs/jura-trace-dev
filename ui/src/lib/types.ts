@@ -55,6 +55,8 @@ export interface RisStatus {
   provider: RisProvider;
   configured: boolean;
   callsToday: number;
+  /** Searches this calendar month; Google bills by month. */
+  callsThisMonth: number;
   dailyCap: number;
   maxImageBytes: number;
 }

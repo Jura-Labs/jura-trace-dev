@@ -2062,16 +2062,22 @@ async fn ris_status(app_handle: &tauri::AppHandle, state: &Arc<Mutex<AppState>>)
         .app_data_dir()
         .map(|d| ris::key_marker_present(&d))
         .unwrap_or(false);
-    let calls_today = state
+    let (calls_today, calls_this_month) = state
         .lock()
         .ok()
-        .and_then(|g| g.db.ris_calls_today(ris::PROVIDER).ok())
-        .unwrap_or(0);
+        .map(|g| {
+            (
+                g.db.ris_calls_today(ris::PROVIDER).unwrap_or(0),
+                g.db.ris_calls_this_month(ris::PROVIDER).unwrap_or(0),
+            )
+        })
+        .unwrap_or((0, 0));
     ris::RisStatus::new(
         ris_enhanced(app_handle),
         keystore_available,
         marker,
         calls_today,
+        calls_this_month,
     )
 }
 
@@ -2723,19 +2729,24 @@ fn get_monitor_overview(
 
 /// Fetch audit log entries with optional filtering by action type.
 ///
-/// `limit` defaults to 50 when omitted. `action_filter` is an exact-match
+/// `limit` defaults to 50 when omitted and `offset` to 0. `action_filter` is an exact-match
 /// filter on the `action` column (e.g. `"import"`, `"verify"`, `"sign"`).
 #[tauri::command]
 fn get_audit_log(
     state: State<'_, Arc<Mutex<AppState>>>,
     limit: Option<u32>,
+    offset: Option<u32>,
     action_filter: Option<String>,
 ) -> Result<Vec<AuditLogEntry>, AppError> {
     let app = state
         .lock()
         .map_err(|_| AppError::Internal("State lock failed".into()))?;
     app.db
-        .get_audit_log(limit.unwrap_or(50), action_filter.as_deref())
+        .get_audit_log_page(
+            limit.unwrap_or(50),
+            offset.unwrap_or(0),
+            action_filter.as_deref(),
+        )
         .map_err(Into::into)
 }
 

@@ -3167,7 +3167,7 @@
                 nuance preserved from Table 4 Valid, not a new state.
               -->
               <!-- DES-005: a valid signature is shown in neutral text with an
-                   icon. Green would say "supports authenticity", but it only
+                   icon. Green would read as a good sign, but it only
                    means the signature checks out. What the credential says
                    (made with AI) sits beside it in the band's colour. -->
               <span
@@ -3257,7 +3257,7 @@
         {#if !documentMode}
           <SignalAgreement {result} variant="summary" />
           <p class="mt-1 text-xs muted-help" data-testid="dot-legend">
-            Dots: green supports authenticity, amber needs review, red is a concern, grey means the check did not run or found nothing either way.
+            Dots: green means nothing was flagged, amber needs review, red is a concern, grey means the check did not run or found nothing either way.
           </p>
         {/if}
       </div>
@@ -5191,9 +5191,8 @@
                     score={clip.score}
                     suspicious={clip.verdictLevel === 'synthetic'}
                   >
-                    <!-- VER-047: 50,710 training images (docs/model-cards/v10onnx.md). -->
                     <p class="text-xs text-flint-dark dark:text-flint-light leading-snug mb-1">
-                      Trained on more than 50,000 images in JPEG, PNG, TIFF, WebP and HEIC.
+                      A trained probe on image features from CLIP, PE-Core and Community Forensics.
                       <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{clip.summary}</p>

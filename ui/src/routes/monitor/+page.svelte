@@ -36,6 +36,8 @@
   let assetNames = $state<Record<string, string>>({});
   let activeFilter = $state<string>('all');
   let auditOffset = $state(0);
+  // True while the last page came back full, so there may be older entries.
+  let auditHasMore = $state(false);
   let loading = $state(true);
   let loadingMore = $state(false);
 
@@ -96,16 +98,16 @@
       auditEntries = audit;
     }
     auditOffset = auditEntries.length;
+    auditHasMore = auditEntries.length >= PAGE_SIZE;
     loading = false;
   });
 
   // ── Derived ────────────────────────────────────────────────────
 
-  const filteredAudit = $derived(
-    activeFilter === 'all'
-      ? auditEntries
-      : auditEntries.filter(e => e.action === activeFilter),
-  );
+  // The filter runs in the database (see setFilter), so every loaded entry
+  // already matches it. Filtering in the page alone only ever searched the
+  // newest page.
+  const filteredAudit = $derived(auditEntries);
 
   // ── Helpers ────────────────────────────────────────────────────
 
@@ -155,15 +157,32 @@
     });
   }
 
+  async function setFilter(key: string) {
+    if (key === activeFilter) return;
+    activeFilter = key;
+    loadingMore = true;
+    const filter = key === 'all' ? undefined : key;
+    const page = await getAuditLog(PAGE_SIZE, filter, 0);
+    // Ignore a late answer if the user has picked another filter meanwhile.
+    if (activeFilter !== key) return;
+    auditEntries = page;
+    auditOffset = page.length;
+    auditHasMore = page.length >= PAGE_SIZE;
+    loadingMore = false;
+  }
+
   async function loadMore() {
     loadingMore = true;
-    const filter = activeFilter === 'all' ? undefined : activeFilter;
-    const more = await getAuditLog(PAGE_SIZE, filter);
-    // Append only entries not already present (dedup by logId)
+    const key = activeFilter;
+    const filter = key === 'all' ? undefined : key;
+    const more = await getAuditLog(PAGE_SIZE, filter, auditOffset);
+    if (activeFilter !== key) return;
+    // Entries logged since the last page shift the offset; skip any repeat.
     const existingIds = new Set(auditEntries.map(e => e.logId));
     const fresh = more.filter(e => !existingIds.has(e.logId));
     auditEntries = [...auditEntries, ...fresh];
-    auditOffset += fresh.length;
+    auditOffset += more.length;
+    auditHasMore = more.length >= PAGE_SIZE;
     loadingMore = false;
   }
 
@@ -386,7 +405,7 @@
       aria-label="Filter activity by action type"
     >
       {#each filterTabs as tab}
-        <Chip pressed={activeFilter === tab.key} onclick={() => { activeFilter = tab.key; }}>
+        <Chip pressed={activeFilter === tab.key} onclick={() => { void setFilter(tab.key); }}>
           {tab.label}
         </Chip>
       {/each}
@@ -420,7 +439,7 @@
         </ul>
 
         <!-- Show more -->
-        {#if auditEntries.length >= PAGE_SIZE}
+        {#if auditHasMore}
           <div class="mt-6">
             <Button
               onclick={loadMore}

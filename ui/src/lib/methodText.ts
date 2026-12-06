@@ -107,8 +107,8 @@ export const DETECTOR_CITATIONS: Record<string, Citation> = {
 export const NOISE_METHOD =
   'Divides the image into blocks and measures variance in each. Inconsistent noise patterns across blocks can indicate splicing or inpainting.';
 export const COPY_MOVE_METHOD =
-  'Uses SIFT feature matching with RANSAC geometric verification to find duplicated regions within the image. Clustered, geometrically consistent matches suggest content has been cloned from one area to another.';
+  'Matches SIFT features within the image, keeps only pairs that fit a consistent shift, rotation or scaling (RANSAC), and groups them into regions (DBSCAN). The score rises with the share of the image those regions cover; two or more regions suggest content has been cloned from one area to another.';
 export const AI_CHECKS_METHOD =
   'Two AI checks, each giving its own score. The AI classifier is GBM v4, an 80-feature gradient-boosted classifier on hand-engineered forensic features (AUC 0.9868). ' +
-  'The AI image comparison is UnivFD v10onnx, a logistic regression on CLIP ViT-B/32 image features (AUC 0.9929), trained with PNG, TIFF, WebP and HEIC augmentation. ' +
+  'The AI image comparison is a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16), trained on the v10 training set plus images from 2026 generators; its results will be published with v1.3.0. ' +
   'Both run independently and the result reflects their combined output.';

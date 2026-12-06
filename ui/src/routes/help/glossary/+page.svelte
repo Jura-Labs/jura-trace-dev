@@ -189,9 +189,11 @@
         >CLIP <span class="font-normal muted-help">(Contrastive Language-Image Pre-training)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A neural network trained to understand images and text jointly. Jura Trace uses an
-          open-source implementation (open_clip ViT-B/32) for zero-shot AI/authentic
-          classification without requiring task-specific training data. The image encoder
-          (about 350 MB) ships with the installer, so nothing needs downloading.
+          open-source implementation (open_clip ViT-B/32) as one of three image encoders
+          feeding the AI image comparison, a classifier trained on labelled real and AI-generated
+          images. CLIP also draws the experimental zero-shot label bars, which compare the
+          image with fixed text descriptions and do not count towards the score. The image
+          encoder ships with the installer, so nothing needs downloading.
         </dd>
       </div>
 
@@ -415,9 +417,9 @@
           80-feature vector extracted from the forensic signal pipeline using a
           corpus of over 10,000 images (balanced authentic and AI-generated from 14
           generator families). Achieves a cross-validation AUC-ROC of 0.9868 with
-          an authentic false-positive rate of 4.54% at a 0.5 threshold, measured on its training images.
-          Combined with the UnivFD v10onnx CLIP probe (AUC-ROC 0.9929) into an ensemble
-          score. Degrades gracefully: analysis continues with heuristic scoring
+          a false-positive rate on real photographs of 4.54% at a 0.5 threshold, measured on its training images.
+          Combined with the AI image comparison (a probe on CLIP, PE-Core and Community Forensics
+          features) into an ensemble score. Degrades gracefully: analysis continues with heuristic scoring
           alone if the model file is not present.
         </dd>
       </div>

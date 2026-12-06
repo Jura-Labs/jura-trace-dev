@@ -212,7 +212,8 @@
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Signing timestamps:</strong>
         when you sign a file, a hash of the signature is sent to DigiCert's timestamp
-        service. No file content is sent. In Enhanced mode this always happens. In Standard
+        service. No file content is sent. The request is unencrypted (plain HTTP), so the network
+        can see that a signing happened, and when, but not what. In Enhanced mode this always happens. In Standard
         mode Jura Trace asks the first time you sign, remembers your answer, and signs without
         a timestamp if you say no; you can change the answer in Settings, Network access.
       </li>
