@@ -20,8 +20,8 @@
   <p class="-mt-4 mb-8 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
       Jura Trace uses two machine learning models to judge whether an image is
       AI-generated: the AI classifier (a gradient boosting model, GBM) and the AI
-      image comparison (a probe on CLIP image features, called UnivFD in the
-      research). This page says what they were trained on, how accurate they are,
+      image comparison (a probe on image features from three encoders, CLIP,
+      PE-Core and Community Forensics, in the manner of UnivFD in the research). This page says what they were trained on, how accurate they are,
       where they fail and when they change. It follows the
       <a href="https://arxiv.org/abs/1810.03993" target="_blank" rel="noopener noreferrer"
          class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>
