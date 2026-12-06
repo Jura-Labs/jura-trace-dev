@@ -34,6 +34,20 @@
 #   untrust   remove the throwaway CA from the keychain.
 #   status    show what is in place right now.
 #
+# New-client mode (December 2026). By default the installed app is the public
+# v1.0.0, which tests the OLD updater client. From BL-NET-001 the check and
+# install run in Rust (src-tauri/src/update_check.rs) and are recorded in the
+# network activity list, so the client under test must be a local build:
+#
+#   JURA_STAGE_OLD_APP=<path to a built Jura Trace.app>   the installed app
+#   JURA_STAGE_NEW_ARCHIVE=<path to Jura Trace.app.tar.gz> the served update
+#                 (its .sig must sit beside it; default: the bundle dir)
+#
+# The served version is read from the archive's own Info.plist, and the
+# installed version from the old app's, which must be lower. The manifest is
+# also written at the per-platform path the client asks for,
+# /api/updates/darwin-aarch64-app/<installed version>.
+#
 # Every artefact lives under $STAGE_ROOT (default: the SSD). Nothing is
 # written to /Applications, and the only two things touched outside that
 # directory are the hosts entry and the keychain trust, both of which have
@@ -83,6 +97,10 @@ OLD_DIR="${JURA_STAGE_APP_DIR:-$HOME/Applications/jura-trace-updater-staging}"
 DMG_DIR="$STAGE_ROOT/v1.0.0"
 PUBLIC_REPO="Jura-Labs/jura-trace"
 PUBLIC_TAG="v1.0.0"
+# New-client mode: a local build as the installed app, and optionally a
+# specific archive as the served update. Both unset is the original leg.
+OLD_APP_SRC="${JURA_STAGE_OLD_APP:-}"
+NEW_ARCHIVE="${JURA_STAGE_NEW_ARCHIVE:-}"
 
 log()  { printf "\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n" "$*"; }
 ok()   { printf "\033[1;32m✓\033[0m %s\n" "$*"; }
@@ -97,15 +115,42 @@ cmd_prepare() {
   mkdir -p "$TLS_DIR" "$WWW_DIR/api/updates" "$WWW_DIR/staging" "$OLD_DIR" "$DMG_DIR"
   printf '%s\n' "$STAGE_ROOT" > "$MARKER"
 
-  log "Local v1.1.0 build artefacts"
-  local tgz="$BUNDLE_MACOS/Jura Trace.app.tar.gz" sig="$BUNDLE_MACOS/Jura Trace.app.tar.gz.sig"
+  log "Local build artefacts (the served update)"
+  local tgz="$BUNDLE_MACOS/Jura Trace.app.tar.gz"
+  [[ -n "$NEW_ARCHIVE" ]] && tgz="$NEW_ARCHIVE"
+  local sig="$tgz.sig"
   [[ -s "$tgz" ]] || die "No updater archive at $tgz. Run scripts/build-local-mac.sh first."
   [[ -s "$sig" ]] || die "No signature at $sig. The build ran without the updater key."
-  local ver; ver=$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version": *"([^"]+)".*/\1/')
+  local ver
+  if [[ -n "$NEW_ARCHIVE" || -n "$OLD_APP_SRC" ]]; then
+    # The archive's own Info.plist, because in new-client mode tauri.conf.json
+    # in this checkout describes the installed build, not the served one.
+    local plist; plist=$(mktemp)
+    tar -xzOf "$tgz" "Jura Trace.app/Contents/Info.plist" > "$plist" 2>/dev/null \
+      || { rm -f "$plist"; die "No Jura Trace.app/Contents/Info.plist inside $tgz."; }
+    ver=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$plist"); rm -f "$plist"
+  else
+    ver=$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version": *"([^"]+)".*/\1/')
+  fi
   ok "archive $(du -h "$tgz" | cut -f1), signature $(wc -c < "$sig" | tr -d ' ') bytes, declared version $ver"
 
-  log "Pristine public $PUBLIC_TAG"
-  if [[ ! -d "$OLD_DIR/Jura Trace.app" ]]; then
+  local expect_old="1.0.0"
+  if [[ -n "$OLD_APP_SRC" ]]; then
+    log "Local build as the installed app (new-client mode)"
+    [[ -f "$OLD_APP_SRC/Contents/Info.plist" ]] || die "JURA_STAGE_OLD_APP is not an app bundle: $OLD_APP_SRC"
+    expect_old=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$OLD_APP_SRC/Contents/Info.plist")
+    # Lower, or the client sees no update.
+    [[ "$(printf '%s\n%s\n' "$expect_old" "$ver" | sort -V | head -1)" == "$expect_old" && "$expect_old" != "$ver" ]] \
+      || die "Installed build is $expect_old and the served archive is $ver; the served one must be higher."
+    # Always a fresh copy: a previous run leaves the updated bundle here.
+    # Never in a real install location.
+    case "${OLD_DIR%/}" in
+      /Applications|"$HOME/Applications") die "JURA_STAGE_APP_DIR is $OLD_DIR, a real install location. Use a throwaway folder." ;;
+    esac
+    rm -rf "$OLD_DIR/Jura Trace.app"
+    ditto "$OLD_APP_SRC" "$OLD_DIR/Jura Trace.app"
+  elif [[ ! -d "$OLD_DIR/Jura Trace.app" ]]; then
+    log "Pristine public $PUBLIC_TAG"
     local dmg; dmg=$(ls "$DMG_DIR"/*.dmg 2>/dev/null | head -1 || true)
     if [[ -z "$dmg" ]]; then
       gh release download "$PUBLIC_TAG" --repo "$PUBLIC_REPO" --pattern '*.dmg' --dir "$DMG_DIR" \
@@ -122,10 +167,20 @@ cmd_prepare() {
     # matches an installed app, which is what we are simulating.
   fi
   local oldver; oldver=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$OLD_DIR/Jura Trace.app/Contents/Info.plist")
-  [[ "$oldver" == "1.0.0" ]] || die "Throwaway install reports $oldver, expected 1.0.0."
+  [[ "$oldver" == "$expect_old" ]] || die "Throwaway install reports $oldver, expected $expect_old."
   ok "throwaway install: $OLD_DIR/Jura Trace.app (version $oldver, pubkey in its tauri.conf must match the .sig's key)"
 
   log "Throwaway CA and leaf certificate for $HOST (valid one day)"
+  # A pair from an earlier day has expired, and the client would refuse it.
+  # Make a new one, but not while the old CA is still trusted, because
+  # untrust works from the CA file on disk.
+  if [[ -s "$TLS_DIR/ca.pem" ]] && ! openssl x509 -in "$TLS_DIR/ca.pem" -noout -checkend 7200 >/dev/null 2>&1; then
+    if security find-certificate -c "Jura Trace updater staging CA" "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1; then
+      die "The staging CA expires within two hours and is still trusted. Run: $0 untrust, then prepare again."
+    fi
+    warn "the staging CA expires within two hours; making a new pair"
+    rm -f "$TLS_DIR"/ca.* "$TLS_DIR"/leaf.*
+  fi
   if [[ ! -s "$TLS_DIR/ca.pem" ]]; then
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
       -subj "/CN=Jura Trace updater staging CA (throwaway)" \
@@ -142,22 +197,29 @@ cmd_prepare() {
 
   log "Staging manifest"
   cp "$tgz" "$WWW_DIR/staging/Jura.Trace.app.tar.gz"
-  python3 - "$sig" "$ver" "$WWW_DIR/api/updates/latest.json" "$HOST" <<'PY'
+  # The same manifest at both paths: latest.json for the original leg, and
+  # the per-platform path that tauri.conf.json's templated endpoint becomes
+  # on a Mac (.../{{target}}-{{arch}}-{{bundle_type}}/{{current_version}}).
+  # Without the second, a new client gets a 404 from "juralabs.org" and
+  # falls through to the live GitHub endpoint.
+  mkdir -p "$WWW_DIR/api/updates/darwin-aarch64-app"
+  python3 - "$sig" "$ver" "$HOST" "$WWW_DIR/api/updates/latest.json" "$WWW_DIR/api/updates/darwin-aarch64-app/$oldver" <<'PY'
 import json, sys, datetime
-sig, ver, out, host = sys.argv[1:5]
+sig, ver, host, *outs = sys.argv[1:]
+entry = {
+  "signature": open(sig).read().strip(),
+  "url": f"https://{host}/staging/Jura.Trace.app.tar.gz",
+}
 manifest = {
   "version": ver,
   "notes": "Updater STAGING leg. Not a release. Served from 127.0.0.1 via a hosts redirect.",
   "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-  "platforms": {
-    "darwin-aarch64": {
-      "signature": open(sig).read().strip(),
-      "url": f"https://{host}/staging/Jura.Trace.app.tar.gz",
-    }
-  },
+  # The plugin looks for darwin-aarch64-app first, then darwin-aarch64.
+  "platforms": {"darwin-aarch64-app": entry, "darwin-aarch64": entry},
 }
-json.dump(manifest, open(out, "w"), indent=2)
-print(f"  {out}: version {ver}, darwin-aarch64, signature {len(manifest['platforms']['darwin-aarch64']['signature'])} chars")
+for out in outs:
+    json.dump(manifest, open(out, "w"), indent=2)
+    print(f"  {out}: version {ver}, signature {len(entry['signature'])} chars")
 PY
   ok "prepared. Next: $0 trust, then: sudo $0 serve"
 }
@@ -231,8 +293,9 @@ cmd_serve() {
   ok "$(grep "$MARK" "$HOSTS_FILE" | head -1)"
 
   log "Serving https://$HOST:$PORT/ from $WWW_DIR (Ctrl-C to stop; hosts restored automatically)"
-  echo "   Now, in the throwaway v1.0.0 at $OLD_DIR: launch it, wait for the startup check,"
-  echo "   then Settings -> Check for Updates. Watch below for /api/updates/latest.json and /staging/...tar.gz."
+  echo "   Now, in the throwaway install at $OLD_DIR: launch it, then Settings -> Check for Updates."
+  echo "   Watch below for /api/updates/latest.json (v1.0.0) or /api/updates/darwin-aarch64-app/<version>"
+  echo "   (a build with update_check.rs), then /staging/Jura.Trace.app.tar.gz."
   serve_and_wait
 }
 serve_python() {
@@ -262,6 +325,9 @@ cmd_status() {
   printf "  stage root      %s\n" "$STAGE_ROOT"
   [[ -d "$OLD_DIR/Jura Trace.app" ]] && printf "  throwaway app   %s (version %s)\n" "$OLD_DIR/Jura Trace.app" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$OLD_DIR/Jura Trace.app/Contents/Info.plist" 2>/dev/null)" || printf "  throwaway app   not installed\n"
   [[ -s "$WWW_DIR/api/updates/latest.json" ]] && printf "  manifest        version %s\n" "$(python3 -c "import json;print(json.load(open('$WWW_DIR/api/updates/latest.json'))['version'])")" || printf "  manifest        none\n"
+  local m; for m in "$WWW_DIR"/api/updates/darwin-aarch64-app/*; do
+    if [[ -s "$m" ]]; then printf "  served at       /api/updates/darwin-aarch64-app/%s\n" "$(basename "$m")"; fi
+  done
   if [[ -s "$TLS_DIR/ca.pem" ]]; then
     if security find-certificate -c "Jura Trace updater staging CA" "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1; then printf "  CA in keychain  TRUSTED (undo: %s untrust)\n" "$0"; else printf "  CA in keychain  not present\n"; fi
   else printf "  CA              not generated\n"; fi
@@ -275,5 +341,5 @@ case "${1:-}" in
   untrust) cmd_untrust ;;
   serve)   cmd_serve ;;
   status)  cmd_status ;;
-  *) sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,59p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
