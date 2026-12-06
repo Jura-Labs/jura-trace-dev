@@ -29,6 +29,7 @@ const ready: RisStatus = {
   provider: 'google_vision',
   configured: true,
   callsToday: 3,
+  callsThisMonth: 41,
   dailyCap: 50,
   maxImageBytes: 7 * 1024 * 1024,
 };
@@ -110,6 +111,19 @@ describe('ReverseImageSearch', () => {
     await fireEvent.click(await findByTestId('ris-search-button'));
     await fireEvent.keyDown(await findByTestId('ris-confirm-dialog'), { key: 'Escape' });
     expect(queryByTestId('ris-confirm-dialog')).toBeNull();
+    expect(api.risSearch).not.toHaveBeenCalled();
+  });
+
+  it('the confirmation says the search may cost money, with the month count and a help link', async () => {
+    const { findByTestId } = render(ReverseImageSearch, { props: { filePath: '/home/me/photo.jpg' } });
+    await fireEvent.click(await findByTestId('ris-search-button'));
+    const notice = await findByTestId('ris-cost-notice');
+    expect(notice).toHaveTextContent('This search may cost money.');
+    expect(notice).toHaveTextContent('charged to your Google account');
+    expect(notice).toHaveTextContent('41 searches sent to Google this month from this computer.');
+    const link = notice.querySelector('a');
+    expect(link).toHaveAttribute('href', '/help/settings#ris-costs');
+    expect(link).toHaveTextContent('How searches are charged');
     expect(api.risSearch).not.toHaveBeenCalled();
   });
 

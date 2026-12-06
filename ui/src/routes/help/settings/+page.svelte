@@ -652,6 +652,33 @@ jura --help                (everything else)</code></pre>
     </li>
   </ul>
 
+  <h3 id="ris-costs" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-24">
+    How searches are charged
+  </h3>
+  <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Each search is one paid request</strong> (an API call) to Google Cloud Vision, made with your key and charged to your Google account. Jura Labs is not charged and does not see your bill.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Google allows a number of free requests each month</strong>, then charges for each one. The allowance and the price are set by Google and can change. Check them on Google's
+        <a href="https://cloud.google.com/vision/pricing" target="_blank" rel="noopener noreferrer" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Cloud Vision pricing page</a>.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Jura Trace counts your searches</strong>: today's count and this month's count are shown in Settings, Reverse image search, and before each search. The limit of 50 a day can add up to more than Google's free monthly allowance, so watch the monthly count.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Set a budget alert in Google Cloud</strong> (Billing, Budgets and alerts) so Google emails you before costs grow. Jura Trace cannot see or limit your Google bill. Searches made with the same key from other programs also count.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Nothing else in Jura Trace uses a paid service.</strong> Watched Locations, checking a URL and the weather lookup connect directly to the website or service concerned and cost nothing.</span>
+    </li>
+  </ul>
+
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">A key is a password.</strong>

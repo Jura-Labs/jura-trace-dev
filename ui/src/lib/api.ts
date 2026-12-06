@@ -1612,6 +1612,7 @@ function risMockStatus(): RisStatus {
     provider: 'google_vision',
     configured: risMockConfigured,
     callsToday: risMockCalls,
+    callsThisMonth: risMockCalls,
     dailyCap: RIS_MOCK_CAP,
     maxImageBytes: RIS_MOCK_MAX_BYTES,
   };

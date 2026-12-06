@@ -12,7 +12,7 @@
   import { risDeleteKey, risGetStatus, risSetKey } from '$lib/api';
   import type { NetworkMode, RisStatus } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
-  import { RIS_KEYSTORE_TEXT, risErrorTextFrom } from '$lib/ris';
+  import { RIS_KEYSTORE_TEXT, RIS_COST_TEXT, RIS_COST_LINK_TEXT, RIS_COST_HELP_HREF, risErrorTextFrom } from '$lib/ris';
 
   interface Props {
     /** The page's current network mode, so the status refreshes when it changes. */
@@ -106,6 +106,11 @@
     the image to Google under your account. Your key is kept in your operating system's key store, not in
     Jura Trace's files, and is never shown again after you save it.
   </p>
+  <p class="text-xs text-text-light dark:text-quartz mb-4 leading-relaxed" data-testid="ris-settings-cost">
+    <strong class="font-semibold">Searches may cost money.</strong>
+    {RIS_COST_TEXT}
+    <a href={RIS_COST_HELP_HREF} class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">{RIS_COST_LINK_TEXT}</a>.
+  </p>
 
   {#if loadFailed}
     <p class="text-xs muted-help">Reverse image search settings could not be loaded. Restart Jura Trace and try again.</p>
@@ -119,7 +124,7 @@
         >{status.configured ? 'Key saved' : 'No key'}</span>
       </span>
       <span class="text-flint-dark dark:text-flint-light" data-testid="ris-calls-today">
-        Searches today: {status.callsToday} of {status.dailyCap}
+        Searches today: {status.callsToday} of {status.dailyCap}. This month: {status.callsThisMonth}.
       </span>
     </div>
 

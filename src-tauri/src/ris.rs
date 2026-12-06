@@ -252,6 +252,9 @@ pub struct RisStatus {
     pub provider: String,
     pub configured: bool,
     pub calls_today: u32,
+    /// Searches this calendar month, so the user can compare with
+    /// Google's monthly free allowance before a bill arrives.
+    pub calls_this_month: u32,
     pub daily_cap: u32,
     pub max_image_bytes: u64,
 }
@@ -265,6 +268,7 @@ impl RisStatus {
         keystore_available: bool,
         marker_present: bool,
         calls_today: u32,
+        calls_this_month: u32,
     ) -> Self {
         Self {
             enhanced,
@@ -272,6 +276,7 @@ impl RisStatus {
             provider: PROVIDER.to_string(),
             configured: keystore_available && marker_present,
             calls_today,
+            calls_this_month,
             daily_cap: DEFAULT_DAILY_CAP,
             max_image_bytes: GOOGLE_VISION_MAX_IMAGE_BYTES,
         }
@@ -1256,7 +1261,7 @@ mod tests {
 
     #[test]
     fn ipc_types_serialise_to_contract_names() {
-        let status = RisStatus::new(true, true, true, 3);
+        let status = RisStatus::new(true, true, true, 3, 12);
         let v = serde_json::to_value(&status).unwrap();
         let keys: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
         let mut want = vec![
@@ -1265,6 +1270,7 @@ mod tests {
             "provider",
             "configured",
             "callsToday",
+            "callsThisMonth",
             "dailyCap",
             "maxImageBytes",
         ];
@@ -1277,9 +1283,9 @@ mod tests {
         assert_eq!(v["dailyCap"], 50);
 
         // A marker without a usable key store is not "configured".
-        let unavailable = RisStatus::new(false, false, true, 0);
+        let unavailable = RisStatus::new(false, false, true, 0, 0);
         assert!(!unavailable.keystore_available && !unavailable.configured);
-        assert!(!RisStatus::new(true, true, false, 0).configured);
+        assert!(!RisStatus::new(true, true, false, 0, 0).configured);
 
         let pre = RisPreflight {
             image_sha256: "ab".into(),
