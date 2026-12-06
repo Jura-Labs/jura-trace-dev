@@ -68,11 +68,10 @@
     text-transform: uppercase;
   }
 
-  /* Navigation link styling */
+  /* Navigation link styling. Sentence case, 14px (DES-049, W48-17): the
+   * brand's "lowercase labels" rule, and no all-caps micro-labels. */
   .nav-link {
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 500;
   }
 
@@ -107,7 +106,7 @@
   /*
    * LIGHT-MODE READABILITY — shared text-role utilities
    *
-   * Problem: flint-dark (#5C5A55) at text-[10px] or text-xs with font-weight 400
+   * Problem: flint-dark (#5C5A55) at text-xs or text-xs with font-weight 400
    * is perceptually faint on cream surfaces in light mode, even though the
    * colour contrast of 6.59:1 on #FAFAF7 passes WCAG 2.2 AA (4.5:1).
    * At sub-14px sizes, thin strokes read lighter than contrast numbers imply.
@@ -118,14 +117,13 @@
    * existing weights.
    *
    * Usage:
-   *   section-label — uppercase micro-labels (e.g. "PROVENANCE", "DETECTORS RUN",
-   *                   field keys like "Camera", "ISO"). Always paired with uppercase
-   *                   and tracking-wider/widest in the element itself.
+   *   section-label — small sentence-case labels (e.g. "Provenance", field keys
+   *                   like "Camera"). 12px minimum, never all-caps (DES-049).
    *   muted-help    — helper/subtitle/descriptive text below headings or in forms
    *                   (e.g. "Click a question to expand the full analysis").
    */
 
-  /* Uppercase micro-label (10px–12px, uppercase, wide tracking).
+  /* Small label (12px minimum, sentence case).
    * Darkened to graphite in light mode (per request, 2026-05-27) on top of the
    * font-semibold weight; the labels read faint at small sizes. Graphite
    * (#272B34) gives roughly 12:1 on the cream surface. */

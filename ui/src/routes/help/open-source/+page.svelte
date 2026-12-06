@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // Help — Open Source Licences
   // ===========================
   // Satisfies AGPL-3.0 §5(d) "Appropriate Legal Notices" (copyright, no-warranty,
@@ -24,7 +25,7 @@
         ['openssl / openssl-sys', 'Apache-2.0', 'TLS and signing chain'],
         ['rusqlite (SQLite)', 'MIT (SQLite: public domain)', 'Local database'],
         ['image, image_hasher, reqwest, serde, tokio, axum', 'MIT OR Apache-2.0', 'Core utilities'],
-        ['MPL-2.0 crates (cssparser, selectors, webpki roots, …)', 'MPL-2.0', 'Used unmodified — no source duty'],
+        ['MPL-2.0 crates (cssparser, selectors, webpki roots, …)', 'MPL-2.0', 'Used unmodified, so no source duty'],
       ],
     },
     {
@@ -55,13 +56,13 @@
       title: 'ML models and data',
       blurb: 'Detection model weights and the methods they build on.',
       items: [
-        ['CLIP ViT-B/32 (OpenCLIP)', 'MIT', 'open_clip; checkpoint laion2b_s34b_b79k — credit LAION'],
+        ['CLIP ViT-B/32 (OpenCLIP)', 'MIT', 'open_clip; checkpoint laion2b_s34b_b79k (credit LAION)'],
         ['BPE vocabulary', 'MIT', 'OpenAI / OpenCLIP'],
         ['UnivFD detection method', 'Cited', 'Ojha, Li & Lee, CVPR 2023'],
         ['Adobe TrustMark: variant Q weights', 'MIT', 'Copyright 2023 Adobe; invisible watermark (hashes and licence text in THIRD-PARTY-LICENSES.txt)'],
-        ['PE-Core-B16-224 image tower (Meta)', 'Apache-2.0', 'timm/vit_pe_core_base_patch16_224.fb; fp16 ONNX features for the AI image probe'],
-        ['Community Forensics ViT-S/16-384', 'MIT', 'Park and Owens, CVPR 2025; fp16 ONNX features for the AI image probe'],
-        ['GBM classifier, AI image probe and content gate weights', 'AGPL-3.0-or-later', 'First-party (Jura Labs CIC)'],
+        ['PE-Core-B16-224 image tower (Meta)', 'Apache-2.0', 'timm/vit_pe_core_base_patch16_224.fb; fp16 ONNX features for the AI image comparison'],
+        ['Community Forensics ViT-S/16-384', 'MIT', 'Park and Owens, CVPR 2025; fp16 ONNX features for the AI image comparison'],
+        ['GBM classifier, AI image comparison and content gate weights', 'AGPL-3.0-or-later', 'First-party (Jura Labs CIC)'],
       ],
     },
   ] as const;
@@ -78,20 +79,8 @@
   </a>
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="oss-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Open Source Licences
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace is free software and is built with open source software. This page
-      reproduces the legal notices required by Jura Trace's own licence and by the
-      open source components it bundles.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Open source licences" id="oss-heading" description="Jura Trace is free software and is built with open source software. This page reproduces the legal notices required by Jura Trace's own licence and by the open source components it bundles." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── AGPL §5(d) Appropriate Legal Notices ──────────────────────────── -->
   <section aria-labelledby="notice-heading" class="mb-12">
@@ -139,7 +128,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Third-party attribution inventory ─────────────────────────────── -->
   <section aria-labelledby="third-party-heading" class="mb-12">
@@ -147,7 +135,7 @@
       id="third-party-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      Bundled Open Source Components
+      Bundled open source components
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6 max-w-2xl">
@@ -186,7 +174,7 @@
       id="texts-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      Full Licence Texts
+      Full licence texts
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl">
       The full text of the MIT, BSD-2-Clause, BSD-3-Clause, ISC, zlib, Apache-2.0,

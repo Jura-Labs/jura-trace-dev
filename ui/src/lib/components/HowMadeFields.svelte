@@ -31,7 +31,7 @@
 </script>
 
 <fieldset class="mt-3" data-testid="{idPrefix}-how-made">
-  <legend class="text-xs section-label uppercase tracking-wide mb-1.5">
+  <legend class="text-xs section-label mb-1.5">
     How was this made?
   </legend>
   <p class="text-xs muted-help mb-1.5 leading-relaxed">
@@ -87,7 +87,7 @@
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
         />
       {/if}
-      <p class="mt-1 text-[11px] muted-help leading-relaxed">
+      <p class="mt-1 text-xs muted-help leading-relaxed">
         Shown to anyone who checks the file as the AI tool you named.
       </p>
     </div>

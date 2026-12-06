@@ -8,11 +8,13 @@
   import LogoMark from '$lib/components/LogoMark.svelte';
   import FeedbackPanel from '$lib/components/FeedbackPanel.svelte';
   import WhatsNewDialog from '$lib/components/WhatsNewDialog.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
   import { getSkipWizard, getVersion, getMonitorAlertCounts } from '$lib/api';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
   import { monitorAlertCounts, totalAlertCount, navBadgeText, navBadgeLabel } from '$lib/watchedLocations';
   import { engineReminderVisible, hideEngineReminder, dismissEngineReminderForGood } from '$lib/engineReminder';
   import { DONATE_URL, DONATE_FOOTER_LABEL } from '$lib/donate';
+  import { NAV_ITEMS, isNavActive } from '$lib/nav';
   import { shouldShowWhatsNew, markWhatsNewSeen, openUserGroupPage } from '$lib/userGroup';
 
   let { children } = $props();
@@ -94,9 +96,12 @@
     monitorAlertCounts.set(await getMonitorAlertCounts());
   }
 
-  afterNavigate(() => {
+  afterNavigate((nav) => {
+    if (nav.to?.url) currentPath = nav.to.url.pathname;
     void refreshMonitorAlerts();
   });
+
+  let updateRecheckTimer: ReturnType<typeof setInterval> | null = null;
 
   onDestroy(() => {
     for (const off of menuUnlisteners) {
@@ -104,6 +109,8 @@
     }
     menuUnlisteners = [];
     if (monitorAlertTimer) clearInterval(monitorAlertTimer);
+    if (updateRecheckTimer) clearInterval(updateRecheckTimer);
+    colourSchemeQuery?.removeEventListener('change', followSystemTheme);
   });
 
   // Record "seen" as soon as the screen is actually on screen, so it is shown
@@ -113,9 +120,17 @@
   });
 
   onMount(async () => {
+    // DES-030: with no saved choice the theme follows the OS setting, and
+    // keeps following it until the person picks one with the toggle. A
+    // saved choice ('true' or 'false') always wins.
     const stored = localStorage.getItem('jura-dark-mode');
-    // Treat absence or 'true' as dark (dark-first default)
-    darkMode = stored === null ? true : stored === 'true';
+    colourSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
+    if (stored === null) {
+      darkMode = colourSchemeQuery?.matches ?? true;
+      colourSchemeQuery?.addEventListener('change', followSystemTheme);
+    } else {
+      darkMode = stored === 'true';
+    }
     applyTheme(darkMode);
 
     // Restore persisted zoom level
@@ -152,7 +167,11 @@
     // reaches nobody if nothing asks for it.
     //
     // This path reports; it never installs. See runStartupUpdateCheck.
-    void (async () => {
+    //
+    // Rust decides whether to connect (Enhanced mode, at most once a day)
+    // and logs every outcome. The app may stay open for days, so it asks
+    // again every few hours; Rust skips until a day has passed.
+    const automaticUpdateCheck = async () => {
       try {
         const { runStartupUpdateCheck, makeStartupCheckDeps } = await import('$lib/updater');
         const outcome = await runStartupUpdateCheck(await makeStartupCheckDeps());
@@ -167,7 +186,11 @@
       } catch (err) {
         console.warn('[updater] startup check could not run:', err);
       }
-    })();
+    };
+    void automaticUpdateCheck();
+    void import('$lib/updater').then(({ STARTUP_RECHECK_INTERVAL_MS }) => {
+      updateRecheckTimer = setInterval(() => void automaticUpdateCheck(), STARTUP_RECHECK_INTERVAL_MS);
+    });
 
     // Managed deployments can set skip_setup_wizard=true in config.json to
     // suppress the wizard for all users on that machine. When the flag is set
@@ -235,7 +258,7 @@
       // but it was not being given anything to render: the call ran a second,
       // parallel state machine whose transitions went into an empty function.
       // Since checkForUpdate downloads and installs as soon as it finds a
-      // version, choosing Check for Updates could start an 800 MB download
+      // version, choosing Check for updates could start an 800 MB download
       // and an app restart with no progress shown anywhere.
       //
       // Settings now runs the check itself, through its own state variable,
@@ -358,11 +381,21 @@
     }
   }
 
+  let colourSchemeQuery: MediaQueryList | null = null;
+
+  function followSystemTheme(e: MediaQueryListEvent) {
+    darkMode = e.matches;
+    applyTheme(darkMode);
+  }
+
   function toggleDarkMode() {
     darkMode = !darkMode;
     localStorage.setItem('jura-dark-mode', String(darkMode));
+    colourSchemeQuery?.removeEventListener('change', followSystemTheme);
     applyTheme(darkMode);
   }
+
+  const themeLabel = $derived(darkMode ? 'Switch to light mode' : 'Switch to dark mode');
 
   function toggleMobileMenu() {
     mobileMenuOpen = !mobileMenuOpen;
@@ -384,22 +417,17 @@
     closeMobileMenu();
   }
 
-  // Navigation items.
-  //
-  // Protect was hidden during the C2PA Validator evaluation
-  // (2026-04-23) and Monitor was hidden during the pilot-tester
-  // walkthrough (2026-04-26).  Both restored 2026-04-28 — the
-  // evaluation phases are complete and pilots want the full
-  // navigation surface.  Page contents themselves were never
-  // changed; only the nav entries were suppressed.
-  const navItems = [
-    { href: '/',         label: 'Dashboard', title: 'Overview and statistics' },
-    { href: '/protect',  label: 'Protect',   title: 'Sign content with Content Credentials' },
-    { href: '/verify',   label: 'Verify',    title: 'Check content authenticity' },
-    { href: '/monitor',  label: 'Monitor',   title: 'Activity log and trust landscape' },
-    { href: '/settings', label: 'Settings',  title: 'Application preferences' },
-    { href: '/help',     label: 'Help',      title: 'Documentation and guidance' },
-  ];
+  function isActive(href: string): boolean {
+    return isNavActive(href, currentPath);
+  }
+
+  // Navigation items (DES-025, W48-17) come from NAV_ITEMS in lib/nav.ts,
+  // with v2's items and labels for now (decision D3: the Dashboard item
+  // stays until the menu names are decided). Help and Settings sit apart
+  // at the right; the wordmark also links to the start page ('/').
+  const primaryNav = NAV_ITEMS.filter((i) => i.group === 'primary');
+  const secondaryNav = NAV_ITEMS.filter((i) => i.group === 'secondary');
+  const navItems = [...primaryNav, ...secondaryNav];
 </script>
 
 <!-- Skip navigation -->
@@ -413,65 +441,36 @@
 <div class="min-h-screen flex flex-col bg-surface-light dark:bg-surface-dark text-text-light dark:text-text-dark">
   <!-- Header -->
   <header class="border-b border-border-light dark:border-[rgba(122,119,112,0.15)] sticky top-0 z-40 bg-surface-light dark:bg-surface-dark">
-    <div class="max-w-5xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div class="max-w-page mx-auto px-6 lg:px-8 h-16 flex items-center justify-between">
 
-      <!-- Brand: logo + name -->
+      <!-- Brand: logo + name. Links to the start page. -->
       <a
         href="/"
         onclick={() => handleNavClick('/')}
         class="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
-        aria-label="Jura Trace — home"
+        aria-label="Jura Trace home"
+        aria-current={currentPath === '/' ? 'page' : undefined}
       >
         <LogoMark size={64} />
-        <span class="brand-name text-[21px] text-text-light dark:text-text-dark">Jura Trace</span>
+        <span class="brand-name whitespace-nowrap text-lg sm:text-[21px] text-text-light dark:text-text-dark">Jura Trace</span>
       </a>
 
       <!-- Desktop nav -->
       <nav class="hidden md:flex items-center gap-6" aria-label="Main navigation">
-        {#each navItems as item}
-          <a
-            href={item.href}
-            onclick={() => handleNavClick(item.href)}
-            class="nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded
-                   {currentPath === item.href
-                     ? 'text-lapis dark:text-[#8AABBF]'
-                     : 'text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-[#8AABBF]'}"
-            title={item.title}
-            aria-current={currentPath === item.href ? 'page' : undefined}
-          >
-            {item.label}
-            {#if item.href === '/monitor' && monitorBadge}
-              <span
-                class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white align-middle"
-                data-testid="monitor-alert-count"
-              ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
-            {/if}
-          </a>
+        {#each primaryNav as item}
+          {@render navLink(item)}
         {/each}
-
-        <!-- Dark mode toggle -->
-        <button
-          onclick={toggleDarkMode}
-          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded px-2"
-          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-pressed={darkMode}
-        >
-          {darkMode ? 'Light' : 'Dark'}
-        </button>
+        <span class="h-5 w-px bg-border-light dark:bg-border-dark" aria-hidden="true"></span>
+        {#each secondaryNav as item}
+          {@render navLink(item)}
+        {/each}
+        <span class="h-5 w-px bg-border-light dark:bg-border-dark" aria-hidden="true"></span>
+        {@render themeToggle()}
       </nav>
 
       <!-- Mobile controls -->
       <div class="flex items-center gap-2 md:hidden">
-        <!-- Dark mode toggle (mobile) -->
-        <button
-          onclick={toggleDarkMode}
-          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
-          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-pressed={darkMode}
-        >
-          {darkMode ? 'Light' : 'Dark'}
-        </button>
+        {@render themeToggle()}
 
         <!-- Hamburger button -->
         <button
@@ -499,21 +498,24 @@
         id="mobile-menu"
         class="md:hidden border-t border-border-light dark:border-[rgba(122,119,112,0.15)] bg-surface-light dark:bg-surface-dark"
       >
-        <nav class="flex flex-col py-2 max-w-4xl mx-auto px-6" aria-label="Mobile navigation">
-          {#each navItems as item}
+        <nav class="flex flex-col py-2 max-w-page mx-auto px-6" aria-label="Mobile navigation">
+          {#each navItems as item, i}
+            {#if i === primaryNav.length}
+              <span class="my-2 h-px bg-border-light dark:bg-border-dark" aria-hidden="true"></span>
+            {/if}
             <a
               href={item.href}
               onclick={() => handleNavClick(item.href)}
               class="flex items-center h-[44px] px-2 text-sm nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded
-                     {currentPath === item.href
-                       ? 'text-lapis dark:text-lapis-light'
-                       : 'text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light'}"
-              aria-current={currentPath === item.href ? 'page' : undefined}
+                     {isActive(item.href)
+                       ? 'border-l-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
+                       : 'border-l-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"
+              aria-current={isActive(item.href) ? 'page' : undefined}
             >
               {item.label}
               {#if item.href === '/monitor' && monitorBadge}
                 <span
-                  class="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-cinnabar-dark text-white"
+                  class="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-semibold bg-cinnabar-dark text-white"
                   data-testid="monitor-alert-count-mobile"
                 ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
               {/if}
@@ -524,11 +526,11 @@
     {/if}
   </header>
 
-  <!-- Main content — constrained to Sanctuary max-width of ~900px -->
+  <!-- Main content: header, main and footer share one 900px container (DES-028) -->
   <main
     id="main-content"
     tabindex="-1"
-    class="flex-1 max-w-4xl w-full mx-auto px-6 lg:px-8 py-10 outline-none"
+    class="flex-1 max-w-page w-full mx-auto px-6 lg:px-8 py-10 outline-none"
   >
     {@render children()}
   </main>
@@ -540,7 +542,7 @@
       role="status"
       aria-live="polite"
     >
-      <div class="max-w-4xl mx-auto px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+      <div class="max-w-page mx-auto px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium text-text-light dark:text-quartz">
             Version {updateAvailableVersion} is available
@@ -551,20 +553,8 @@
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button
-            onclick={handleUpdateView}
-            class="px-4 py-2 min-h-[44px] rounded text-xs font-medium bg-lapis text-white hover:bg-lapis-dark transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            View update
-          </button>
-          <button
-            onclick={handleUpdateDismiss}
-            class="px-4 py-2 min-h-[44px] rounded text-xs font-medium border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            Not now
-          </button>
+          <Button variant="primary" onclick={handleUpdateView}>View update</Button>
+          <Button variant="secondary" onclick={handleUpdateDismiss}>Not now</Button>
         </div>
       </div>
     </div>
@@ -577,7 +567,7 @@
       role="status"
       aria-live="polite"
     >
-      <div class="max-w-4xl mx-auto px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+      <div class="max-w-page mx-auto px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium text-text-light dark:text-quartz">
             Your last check ran without the Analysis Engine
@@ -588,27 +578,9 @@
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button
-            onclick={handleSidecarSetUp}
-            class="px-4 py-2 min-h-[44px] rounded text-xs font-medium bg-lapis text-white hover:bg-lapis-dark transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            Check status
-          </button>
-          <button
-            onclick={handleSidecarNotNow}
-            class="px-4 py-2 min-h-[44px] rounded text-xs font-medium border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            Not now
-          </button>
-          <button
-            onclick={handleSidecarDontRemind}
-            class="px-4 py-2 min-h-[44px] rounded text-xs text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
-          >
-            Don't remind me
-          </button>
+          <Button variant="primary" onclick={handleSidecarSetUp}>Check status</Button>
+          <Button variant="secondary" onclick={handleSidecarNotNow}>Not now</Button>
+          <Button variant="quiet" onclick={handleSidecarDontRemind}>Don't remind me</Button>
         </div>
       </div>
     </div>
@@ -616,7 +588,7 @@
 
   <!-- Footer -->
   <footer class="border-t border-border-light dark:border-[rgba(122,119,112,0.15)] mt-auto">
-    <div class="max-w-4xl mx-auto px-6 lg:px-8 py-8">
+    <div class="max-w-page mx-auto px-6 lg:px-8 py-8">
       <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-flint-dark dark:text-flint-light">
         <div class="flex items-center gap-3">
           <LogoMark size={24} />
@@ -627,7 +599,7 @@
         <div class="flex items-center gap-4 text-xs">
           <button
             onclick={() => showFeedback = true}
-            class="text-xs text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
+            class="text-xs text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
           >
             Feedback
           </button>
@@ -635,14 +607,14 @@
             href="https://juralabs.org"
             target="_blank"
             rel="noopener noreferrer"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             Jura Labs CIC
             <span class="sr-only">(opens in new tab)</span>
           </a>
           <a
             href="/help/open-source"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             Licences
           </a>
@@ -650,7 +622,7 @@
             href={DONATE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             {DONATE_FOOTER_LABEL}
             <span class="sr-only">(opens in new tab)</span>
@@ -658,8 +630,8 @@
         </div>
       </div>
       <!-- AGPL-3.0 §5(d) Appropriate Legal Notices -->
-      <p class="mt-4 text-[0.7rem] leading-relaxed text-center muted-help">
-        Copyright &copy; 2025{new Date().getFullYear() > 2025 ? `–${new Date().getFullYear()}` : ''} Paul Griffiths, published by Jura Labs CIC.
+      <p class="mt-4 text-xs leading-relaxed text-center muted-help">
+        Copyright &copy; 2025{new Date().getFullYear() > 2025 ? ` to ${new Date().getFullYear()}` : ''} Paul Griffiths, published by Jura Labs CIC.
         Free software under
         <a
           href="/help/open-source"
@@ -686,3 +658,56 @@
 {#if showFeedback}
   <FeedbackPanel onClose={() => showFeedback = false} />
 {/if}
+
+{#snippet navLink(item: { href: string; label: string; title: string })}
+  <a
+    href={item.href}
+    onclick={() => handleNavClick(item.href)}
+    class="nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded
+           {isActive(item.href)
+             ? 'border-b-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
+             : 'border-b-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"
+    title={item.title}
+    aria-current={isActive(item.href) ? 'page' : undefined}
+  >
+    {item.label}
+    {#if item.href === '/monitor' && monitorBadge}
+      <span
+        class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-semibold bg-cinnabar-dark text-white align-middle"
+        data-testid="monitor-alert-count"
+      ><span aria-hidden="true">{monitorBadge}</span><span class="sr-only">, {navBadgeLabel(monitorAlertTotal)}</span></span>
+    {/if}
+  </a>
+{/snippet}
+
+<!-- Theme toggle (DES-029): a sun or moon icon, not a word, so it does not
+     read as another destination. The label appears under it on keyboard
+     focus; screen readers get the same words from aria-label. -->
+{#snippet themeToggle()}
+  <button
+    type="button"
+    onclick={toggleDarkMode}
+    class="group relative min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
+    title={themeLabel}
+    aria-label={themeLabel}
+    aria-pressed={darkMode}
+    data-testid="theme-toggle"
+  >
+    {#if darkMode}
+      <!-- Sun: switch to light -->
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+      </svg>
+    {:else}
+      <!-- Moon: switch to dark -->
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+      </svg>
+    {/if}
+    <span
+      class="hidden group-focus-visible:block absolute top-full right-0 mt-1 whitespace-nowrap rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-2 py-1 text-xs text-text-light dark:text-quartz shadow-sm"
+      aria-hidden="true"
+    >{themeLabel}</span>
+  </button>
+{/snippet}

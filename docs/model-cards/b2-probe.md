@@ -119,25 +119,40 @@ All figures are for the whole app (probe, GBM, heuristic, content gate),
 deep mode, against v1.2.0 on the same images. App-level figures for
 v1.2.0 are from 2 December 2026.
 
+> **Superseded before release.** The figures in this section are from the
+> build frozen on 4 December 2026. v1.3.0 is held for fixes to the blend
+> and to the screen-size rule, followed by one new sealed run on generator
+> families held out of training. This section will be replaced by that
+> run's figures; do not quote these as v1.3.0 results.
+
 **Sealed exam, run once on the frozen build (4 December 2026).**
-18 generators, 150 prompts each.
+150 prompts per generator. Figures cover 17 generators: one generator
+whose terms bar testing on its output is left out of published figures,
+though it is in the training data.
 
 | | v1.2.0 | v1.3.0 (B2) |
 |---|---|---|
-| AI images caught, originals (2,700), mean per generator | 84.6% | 94.7% |
-| Generators at 95% or more | 1 of 18 | 9 of 18 |
+| AI images caught, originals (2,550), mean per generator | 84.7% | 94.7% |
+| Generators at 95% or more | 1 of 17 | 9 of 17 |
 | Lowest generator | 63% | 84.0% |
-| Photorealistic AI images after JPEG quality 75, 1080 px (612), mean | 62.5% | 93.1% |
+| Photorealistic AI images after JPEG quality 75, 1080 px (578), mean | 62.2% | 93.3% |
 | Lowest generator after compression | 44% | 76.5% |
 | AI images rated Trusted | 0 | 0 |
+
+The last row is not the detector's work alone. An image with no camera
+details and no Content Credentials from a trust-listed signer is held at
+Uncertain however its AI checks score (the no-positive-sign rule), so an
+AI image cannot reach Trusted that way. The new sealed run will give the
+count of AI images that scored 70% or more and were held at Uncertain by
+that rule.
 
 Real photographs at JPEG quality 75 (development images, not sealed):
 phone 0 of 20 and social media 0 of 22 at Low Trust (v1.2.0: 0 and 0);
 stock 4 of 23 (5); scans 3 of 20 (14).
 
-The probe on its own scored higher (96.9% on originals); the blend with
+The probe on its own scored higher (about 97% on originals); the blend with
 the other checks costs about 2 to 3 points. The content gate routed 44 of
-the 3,312 sealed AI images (1.4%) to
+the 3,312 sealed AI images from all 18 generators (1.3%) to
 "document" or "screenshot", and those ended Uncertain. Both are recorded
 as known costs; neither was tuned after the exam.
 

@@ -8,6 +8,217 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Better AI image detection (B2):
+
+- A new AI image check replaces the v10onnx probe. It reads each image
+  with three image models instead of one (CLIP, as before, plus Meta's
+  PE-Core and the Community Forensics model) and was trained on the
+  earlier set plus AI images from generators released in 2026. Results
+  name it `b2-probe-clip-pecore-commfor-2026-12`.
+- A small learned check spots scans and screenshots that the existing
+  rules called photographs. It runs only on an image with no camera
+  metadata, and only when the rules said photograph. When it fires, the AI
+  checks are set aside for that image, as they already were for
+  screenshots, and the result says why.
+- How well it works: accuracy figures, against v1.2.0, are published with
+  the sealed test results, from one sealed run on generator families held
+  out of training. Figures from the 4 December build are superseded and
+  are not quoted here.
+- **Cost, accepted for this release:** the two new image models add about
+  210 MB to every installer (v1.3.0 installers are about 270 to 280 MB
+  larger than v1.2.0 in all, with the watermark models and practice
+  images), and about 0.1 s per image on an Apple M4, 0.25 s on a 4-core
+  x86 Linux machine and 0.33 s on a 4-core Windows machine. Older
+  computers will be slower.
+- The models ship with the app and run on your computer; no image is sent
+  anywhere. If either new model file is missing or fails its checksum, the
+  AI check reports itself unavailable rather than falling back to the old
+  probe.
+- Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
+  Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
+  `THIRD-PARTY-LICENSES.txt`.
+
+What the AI image check cannot do:
+
+- AI-edited photographs may not be detected.
+- Images altered on purpose to fool it can defeat it.
+- Generators it has not seen are caught less often. The measured figure
+  is published with the sealed test results.
+- A screenshot or scan of an AI image has its AI check set aside, so it
+  ends Uncertain, not Low Trust.
+- Stock photographs are the real images most likely to be flagged as AI.
+- AI images made on a local computer with 4-bit models may differ from
+  hosted output.
+- Some AI images are caught by their Content Credentials, not by the
+  detector; the sealed test results will say which.
+- No AI image reaching High Trust is partly the work of a rule, not the
+  detector: an image with no camera details and no Content Credentials
+  from a trust-listed signer is held at Uncertain however it scores. The
+  count of AI images held that way is published with the sealed test
+  results.
+
+Content Credentials and shared copies (provenance review):
+
+- A signer on no trust list gets its own seal, never the green one, and
+  no "Issued by"; the PDF report follows. A signer Jura Trace cannot match
+  to the C2PA or Interim trust list is treated the same way.
+- Only a signer on the C2PA or Interim trust list, or a credential made by
+  this install with its own certificate, counts as positive evidence for
+  High Trust. Any other signer counts for nothing, and signing never lifts
+  an AI cap. **This moves bands.**
+- Every check result has a new `credentials` block: state, signer,
+  online address, read error, ingredients, AI declared, probably stripped
+  and a sentence ready to show `[schema]`, additive. Field names and
+  values are fixed for 1.x.
+- Credentials a file keeps online are fetched only in Enhanced mode, and
+  are reported, never scored. With Enhanced mode off the result says they
+  were not read and how to read them.
+- A JPEG photo with no credentials and no camera details is called a
+  likely shared copy, with what to ask the sender for. JPEG quality is
+  read from the file's own table (the old figure was about 100 minus the
+  real quality) and shown for shared copies too. Platform labels such as
+  "No social media processing detected" are withdrawn until rebuilt.
+- Credentials that could not be read show as invalid or unreadable, not
+  as none. Other signers' claims are attributed ("The signer says"), and
+  the old verdict pill and "MakerNote signature verified" are gone.
+- XMP is read when a file has no EXIF block, so AI declarations there are
+  no longer missed. A missing EXIF block is one informational finding,
+  not two.
+- The URL check caps its download, checks the format and pins every
+  redirect. A deep check with the analysis engine down says the AI checks
+  did not run. c2pa-rs 0.92.3 to 0.92.5.
+
+On-screen wording reviewed (copy review, W48-17):
+
+- Every on-screen string was reviewed for plain English, accuracy and
+  consistency. One name for each thing: the result is High Trust,
+  Uncertain, Low Trust or Inconclusive, the two AI checks are the AI
+  classifier and the AI image comparison, and the check modes are Quick
+  and Deep. The vocabulary is in `docs/design/copy-vocabulary.md`.
+- The old verdict badge beside the result is gone, and a card that could
+  not tell either way no longer shows green.
+- Privacy statements name the optional features that go online, instead
+  of saying nothing ever leaves the computer. PDF reports and case ZIPs
+  say which online lookups (weather, reverse image search) were used.
+- Help pages now match the app: AI thresholds 0.58 and 0.25, Quick runs
+  5 automatic checks and Deep 10, copy-move uses SIFT, and controls that
+  do not exist are no longer described.
+- Dark mode: links, headings and nav items no longer show as links all
+  the time.
+
+New layout (design review, W48-17):
+
+- The menu is Home, Check, Protect, History, Settings, Help, and the verb
+  for looking at a file is Check (it was Verify). Home, also reached from
+  the wordmark, leads with checking a file, then your last five checks
+  and any Watched Locations alerts. A new user sees three cards (check,
+  protect, history) and a line saying files are checked on this computer,
+  with a link to what connects.
+- The result screen leads with the band name and the combined signal
+  score, shown as "NN out of 100" in a small labelled ring. Under them,
+  four rows (Content Credentials, Signs of editing, Signs of AI, File
+  details) each give one status word and one line; a row opens its card.
+  Every finding opens the same way: what was checked, what was found,
+  what it means, its limits, and the method and version. A strip gives
+  the file's name, size and SHA-256, the check mode and the time, and one
+  Save evidence menu holds the PDF (now the Content Check Report), the
+  case ZIP and the signed Examination Record.
+- One set of status words everywhere: Found, Not found, Could not be
+  read, Not checked, Signature valid, Signature failed, Flagged, Nothing
+  flagged, Inconclusive. The AI check's low reading is "Looks like a
+  camera photo". "Trust score" is now the combined signal score.
+- When a file has no Content Credentials, a panel lists other clues about
+  where it came from (watermark, your register, your library, reverse
+  image search, signs of a shared copy, file details), each on its own
+  with what it can and cannot show. They are never added up.
+- Protect runs as five steps, ending with "Check the signed copy" for one
+  file or each file in a batch.
+- Settings is in five groups: Analysis; Signing; Privacy and network;
+  Data and backups; About. Enhanced mode is marked "Connects to the
+  internet". Help opens on three common tasks.
+- Buttons that delete or cannot be undone share one red outline style.
+  Help pages keep green, amber and red for results only.
+- The window title is now "Jura Trace".
+- Check history now keeps each file's name and the band its result
+  showed. Home lists recent checks by name with that band, and
+  History counts results by it, Inconclusive included. Checks made
+  before this version kept no band: they show their score only and are
+  counted apart, never sorted by score. For a web address only the last part of
+  its path is kept, never its query. The result shows the file's size.
+- The app follows your system's light or dark setting until you choose
+  one. Text is never smaller than 12px, and labels are no longer in
+  capitals.
+
+Network activity (W48-17):
+
+- Settings, Privacy and network, has a Network activity list: every
+  connection Jura Trace made, newest first, with what it was for, the
+  site (host name only), what was sent, who started it and the result.
+  It covers Watched Locations, URL checks, online Content Credentials,
+  signing time-stamps, weather, reverse image search, and the update
+  check and download. A globe marks rows that only happen in Enhanced
+  mode. Filter, save as CSV, or clear the list; Clear library clears it
+  too. Rows are kept for 90 days, at most 5,000.
+- Database schema v12 adds the `network_events` table.
+- A test lists every part of the code allowed to connect out, so a new
+  connection cannot be added without being reviewed and listed.
+
+Updates run in Rust:
+
+- The update check and download now run in Rust, not in the web view,
+  which no longer has updater permission. Each endpoint tried is listed
+  in Network activity.
+- The automatic check runs in Enhanced mode only, at most once a day,
+  counted from the last automatic check that got an answer, and never
+  installs. Every outcome, a skip included, is written to the app log.
+  It used to keep its own once-a-day mark in the web view, which an
+  earlier install on the same computer could leave behind, so the check
+  at start was skipped with nothing logged. While the app stays open it
+  asks again every six hours.
+
+The analysis engine stops with the app:
+
+- When Jura Trace is ended by SIGTERM or SIGINT (for example `pkill`, a
+  logout, or Ctrl+C), it stops its analysis engine before exiting. The
+  engine also watches the app's process and exits when it is gone, which
+  covers a crash or SIGKILL. Before, the engine kept running on its own.
+
+Reverse image search costs (#311):
+
+- Each search is a paid Google API call. The app says so plainly and
+  shows how many searches were made this month.
+
+Signing time-stamps (#313):
+
+- The time-stamp request goes to DigiCert over plain HTTP, and the
+  time-stamp service is not on the C2PA trust list. Help says so in a
+  note on the limits of time-stamps, and the result and the PDF read
+  "Timestamp signature valid".
+
+Method text (#312, #314):
+
+- The Methodology page describes the B2 AI image check as the code runs
+  it, and copy-move as RANSAC then DBSCAN. Stale accuracy figures are
+  removed. Second-stage figures are marked as measured on training
+  images, and the past retraining date is dropped.
+
+History (#310):
+
+- "Show more" reaches older activity, and the filters search the whole
+  log, not only the page shown.
+
+Provenance follow-ups (#307, #308):
+
+- Follow-ups that do not move scores: PDF trust colours, the shared-copy
+  note, `record=none` and the own-install certificate path. Help says
+  what Jura Trace can and cannot do with eyeWitness material.
+
+Wording (#306, #315 and the design pass):
+
+- On-screen text no longer claims more than a check can show about
+  whether a file is real. Signers that other C2PA tools do not recognise
+  are described in plain words, not as a raw code.
+
 Start-up fix:
 
 - Jura Trace no longer crashes at start on a database touched by an
@@ -112,8 +323,9 @@ Results say what they rest on:
 - "No Content Credentials attached" now explains that most images have
   none, real or AI-made, so their absence tells you nothing either way. In
   the app, the help page and the PDF.
-- The credentials panel says revocation is not checked, as information,
-  not a warning.
+- The credentials panel says what revocation check was made: c2pa-rs reads
+  an OCSP response stored in the file, offline, and nothing is fetched in
+  any mode. Shown as information, not a warning.
 - The middle band is called "Uncertain" everywhere: the headline, the PDF
   report and the help. It was "Moderate Trust" in some places and
   "Uncertain" in others. The headline now always agrees with the badge; a
@@ -133,7 +345,7 @@ Reverse image search (B3):
   account. Google's terms apply and Google may charge you.
 - Results list the pages where Google found the image or similar ones,
   grouped as full, partial and similar matches, as text links. They show
-  where else the image appears. They do not show whether it is authentic.
+  where else the image appears. They do not show whether it is real.
   No images from the results are loaded.
 - Limits: JPEG, PNG, GIF, WebP, BMP, TIFF and ICO, up to 7 MB, 50 searches
   a day and a 2 second pause between searches. HEIC and AVIF files cannot

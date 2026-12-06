@@ -39,14 +39,14 @@ export const RIS_DAILY_CAP = 50;
 /** Google Cloud Vision's limit (ris.rs GOOGLE_VISION_MAX_IMAGE_BYTES). */
 export const RIS_MAX_IMAGE_MB = 7;
 
-/** Where the Verify page sends people to add a key. */
+/** Where the Check page sends people to add a key. */
 export const RIS_SETTINGS_HREF = '/settings#reverse-image-search';
 
-/** Where the Verify page sends people to change network mode. */
+/** Where the Check page sends people to change network mode. */
 export const NETWORK_SETTINGS_HREF = '/settings#network-access';
 
 export const RIS_STANDARD_MODE_TEXT =
-  'Reverse image search is off in Standard network mode, because it sends the image to Google. To use it, switch to Enhanced mode in Settings, Network Access.';
+  'Reverse image search is off in Standard network mode, because it sends the image to Google. To use it, switch to Enhanced mode in Settings, Network access.';
 
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 
@@ -76,7 +76,7 @@ export const RIS_DIALOG_CANCEL = 'Cancel';
 export const RIS_DIALOG_CONFIRM = 'Send to Google and search';
 
 export const RIS_RESULTS_CAVEAT =
-  'These are pages where Google found this image or similar ones. They show where else it appears. They do not show whether it is authentic or who made it.';
+  'These are pages where Google found this image or similar ones. They show where else it appears. They do not show whether it is real or who made it.';
 
 export const RIS_NO_KEY_TEXT =
   'Reverse image search needs your own Google Cloud Vision API key. Add one in Settings, Reverse image search.';

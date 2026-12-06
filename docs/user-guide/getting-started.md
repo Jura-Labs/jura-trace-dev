@@ -87,14 +87,14 @@ what it shows. Links under the note open the other three:
 | Camera photo | What a clean, camera-original file looks like |
 | Photo signed with Jura Trace | The camera photo, signed in Local Signing mode |
 
-Checks on practice images are left out of the counts on the Dashboard.
+Checks on practice images are left out of the counts on Home.
 
-If you skipped the first screen's sample, the empty **Verify** page has a
+If you skipped the first screen's sample, the empty **Check** page has a
 **Try a practice image** link.
 
 ### With your own file
 
-1. Click **Verify**.
+1. Click **Check**.
 2. Drop a photo onto the panel, or click it to choose a file.
 3. Wait for the result. A Standard check takes about 15 seconds.
 
@@ -152,13 +152,13 @@ The buttons under a result save it in three ways:
 - **Export PDF** saves a readable report of the result.
 - **Export Case** saves the result and its evidence together, for your own
   records.
-- **Verification Record** saves a signed, tamper-evident record of the
+- **Examination Record** saves a signed, tamper-evident record of the
   checks that ran. Someone else can confirm it has not been changed, using
   OpenSSL rather than Jura Trace. See
-  [Verification Record](../VERIFICATION_RECORD.md) for what it contains and
+  [Examination Record](../VERIFICATION_RECORD.md) for what it contains and
   how to check one.
 
-A Verification Record shows which checks ran and what they found. It is not
+An Examination Record shows which checks ran and what they found. It is not
 a finding that the file is authentic or fake.
 
 ## Sign your own photos
@@ -213,7 +213,7 @@ Every installer also includes the `jura` command-line client and
 
 ## Where to go next
 
-- [Verify guide](./verify-guide.md): more on reading results
+- [Check guide](./verify-guide.md): more on reading results
 - [Protect guide](./protect-guide.md): signing in more depth
 - [Troubleshooting](./troubleshooting.md): if something will not run
 - The in-app **Help** pages, which describe this exact version

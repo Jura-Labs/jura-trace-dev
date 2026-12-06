@@ -7,7 +7,7 @@
  * For a PDF the backend sets `verdict.ceilingApplied === 'documentMode'`.
  * The band then comes from Content Credentials only and there is no score
  * to show: the image checks did not run. Everything a PDF result says lives
- * here, as plain strings and pure functions, so the Verify page, the bulk
+ * here, as plain strings and pure functions, so the Check page, the bulk
  * rows, the PDF report and the case ZIP cannot drift apart, and so the rules
  * can be unit tested.
  *

@@ -9,30 +9,54 @@ test.describe('Page smoke tests', () => {
     });
   });
 
-  test.describe('Dashboard (/)', () => {
+  test.describe('Home (/)', () => {
     test('page loads successfully', async ({ page }) => {
       await page.goto('/');
-      await expect(page).toHaveTitle("Jura Trace — Know What's Real");
+      await expect(page).toHaveTitle('Jura Trace');
       // No JS errors
     });
 
-    test('shows four accomplishment statistics', async ({ page }) => {
+    test('start page leads with one "Check a file" action (DES-033, DES-034)', async ({ page }) => {
       await page.goto('/');
-      const statsSection = page.locator('section[aria-label="Summary statistics"]');
-      await expect(statsSection).toBeVisible();
-
-      // Four quiet accomplishments rendered as text-center divs
-      const statItems = statsSection.locator('div.text-center');
-      await expect(statItems).toHaveCount(4);
+      await expect(page.locator('h1')).toHaveText('Home');
+      const check = page.getByRole('link', { name: 'Check a file' });
+      await expect(check).toBeVisible();
+      await expect(check).toHaveAttribute('href', '/verify');
     });
 
-    test('shows narrative chapters for Protect and Verify', async ({ page }) => {
+    test('no counters before any activity (DES-032)', async ({ page }) => {
       await page.goto('/');
-      const chaptersSection = page.locator('section[aria-label="What you can do"]');
-      await expect(chaptersSection).toBeVisible();
+      // Browser dev mode has no backend, so every count is zero.
+      await expect(page.getByTestId('activity-summary')).toHaveCount(0);
+      await expect(page.locator('section[aria-label="Summary statistics"]')).toHaveCount(0);
+    });
 
-      await expect(chaptersSection.getByRole('link', { name: /Sign your work with a C2PA provenance manifest/i })).toBeVisible();
-      await expect(chaptersSection.getByRole('link', { name: /Check what you're looking at/i })).toBeVisible();
+    test('a new user sees three cards and the local-processing line (P11)', async ({ page }) => {
+      await page.goto('/');
+      // Browser dev mode has no backend, so there are no checks yet.
+      const cards = page.getByTestId('home-new-user-cards').locator('li');
+      await expect(cards).toHaveCount(3);
+      await expect(page.getByTestId('home-card-check')).toContainText(
+        "See what a file's Content Credentials, camera details and pixels show.",
+      );
+      await expect(page.getByRole('link', { name: 'Protect a file' })).toHaveAttribute('href', '/protect');
+      await expect(page.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '/monitor');
+      const line = page.getByTestId('local-processing-line');
+      await expect(line).toContainText('Files are checked on this computer. Some optional features connect to the internet.');
+      await expect(line.getByRole('link', { name: 'See what connects' })).toHaveAttribute('href', /\/settings#/);
+    });
+
+    test('the Check page shows the local-processing line by the drop area (P11)', async ({ page }) => {
+      await page.goto('/verify');
+      await expect(page.getByTestId('local-processing-line')).toBeVisible();
+    });
+
+    test('"What else you can do" is one linked line each (DES-035)', async ({ page }) => {
+      await page.goto('/');
+      const more = page.locator('section[aria-labelledby="more-heading"]');
+      await expect(more).toBeVisible();
+      await expect(more.getByRole('link', { name: /See what you have signed and checked/i })).toHaveAttribute('href', '/monitor');
+      await expect(more.getByRole('link', { name: /Read how Jura Trace checks a file/i })).toHaveAttribute('href', '/help');
     });
   });
 
@@ -48,22 +72,19 @@ test.describe('Page smoke tests', () => {
       await expect(dropZone).toBeVisible();
     });
 
-    test('shows filter bar with content type and status selects', async ({ page }) => {
+    test('hides the filter bar while the library is empty', async ({ page }) => {
+      // DES-037/038: an empty library shows only the drop zone; the
+      // filters appear once there are files.
       await page.goto('/protect');
-      const filterBar = page.locator('[role="search"][aria-label="Filter assets"]');
-      await expect(filterBar).toBeVisible();
-
-      // Type filter select
-      await expect(filterBar.locator('#filter-content-type')).toBeVisible();
-      // Status filter select
-      await expect(filterBar.locator('#filter-status')).toBeVisible();
+      await expect(page.getByRole('button', { name: /drop files/i })).toBeVisible();
+      await expect(page.locator('[role="search"][aria-label="Filter assets"]')).toHaveCount(0);
     });
   });
 
   test.describe('Verify (/verify)', () => {
     test('page loads with h1 "Verify"', async ({ page }) => {
       await page.goto('/verify');
-      await expect(page.locator('h1')).toHaveText('Verify');
+      await expect(page.locator('h1')).toHaveText('Check');
     });
 
     test('shows File, Batch, and URL tabs', async ({ page }) => {
@@ -92,24 +113,25 @@ test.describe('Page smoke tests', () => {
   });
 
   test.describe('Monitor (/monitor)', () => {
-    test('page loads with hero heading', async ({ page }) => {
+    test('page loads with h1 "Monitor"', async ({ page }) => {
+      // DES-039: one page header on every route, titled with the page name.
       await page.goto('/monitor');
-      const h1 = page.locator('h1');
-      await expect(h1).toContainText('What this machine knows');
+      await expect(page.locator('h1')).toHaveText('History');
+      await expect(page.getByText('What this machine knows about your content')).toBeVisible();
     });
 
     test('shows Protection Chronicle section', async ({ page }) => {
       await page.goto('/monitor');
       const chronicle = page.locator('#chronicle-heading');
       await expect(chronicle).toBeVisible();
-      await expect(chronicle).toContainText('protected collection');
+      await expect(chronicle).toContainText('Your files');
     });
 
     test('shows Trust Landscape section', async ({ page }) => {
       await page.goto('/monitor');
       const trustHeading = page.locator('#trust-heading');
       await expect(trustHeading).toBeVisible();
-      await expect(trustHeading).toContainText('verified content');
+      await expect(trustHeading).toContainText('Results of your checks');
     });
 
     test('shows Activity Record section', async ({ page }) => {
@@ -127,7 +149,7 @@ test.describe('Page smoke tests', () => {
       // All four filter tabs present
       await expect(filterGroup.getByRole('button', { name: 'All' })).toBeVisible();
       await expect(filterGroup.getByRole('button', { name: 'Import' })).toBeVisible();
-      await expect(filterGroup.getByRole('button', { name: 'Verify' })).toBeVisible();
+      await expect(filterGroup.getByRole('button', { name: 'Check' })).toBeVisible();
       await expect(filterGroup.getByRole('button', { name: 'Sign' })).toBeVisible();
 
       // All is pressed by default
@@ -135,10 +157,10 @@ test.describe('Page smoke tests', () => {
       await expect(allBtn).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('Monitor link appears in dashboard narrative chapters', async ({ page }) => {
+    test('Monitor link appears on the start page', async ({ page }) => {
       await page.goto('/');
-      const chaptersSection = page.locator('section[aria-label="What you can do"]');
-      await expect(chaptersSection.getByRole('link', { name: /See what has happened/i })).toBeVisible();
+      const more = page.locator('section[aria-labelledby="more-heading"]');
+      await expect(more.getByRole('link', { name: /See what you have signed and checked/i })).toHaveAttribute('href', '/monitor');
     });
   });
 
@@ -149,10 +171,10 @@ test.describe('Page smoke tests', () => {
     });
   });
 
-  test.describe('Help: Signing Modes (/help/bedrock-signing)', () => {
+  test.describe('Help: Signing modes (/help/bedrock-signing)', () => {
     test('signing modes help page loads', async ({ page }) => {
       await page.goto('/help/bedrock-signing');
-      await expect(page.locator('h1')).toContainText('Local and Conformant Signing');
+      await expect(page.locator('h1')).toContainText('Signing modes');
     });
   });
 });

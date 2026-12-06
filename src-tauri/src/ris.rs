@@ -719,6 +719,26 @@ pub struct GoogleVisionProvider {
     api_key: reqwest::header::HeaderValue,
 }
 
+/// The network activity row for a search (W48-17 P13): a copy of the
+/// image was sent, under your own key. Host only; never the key.
+fn ris_event(endpoint: &str, outcome: crate::net_log::Outcome) -> crate::net_log::NetEvent {
+    crate::net_log::NetEvent::new(
+        crate::net_log::NetPurpose::ReverseImageSearch,
+        crate::net_log::host_only(endpoint).unwrap_or_default(),
+        crate::net_log::StartedBy::You,
+        crate::net_log::Sent::ImageCopy,
+        outcome,
+    )
+}
+
+fn ris_outcome(sent: &Result<reqwest::Response, reqwest::Error>) -> crate::net_log::Outcome {
+    match sent {
+        Ok(r) if r.status().is_success() => crate::net_log::Outcome::Ok,
+        Err(e) if e.is_timeout() => crate::net_log::Outcome::TimedOut,
+        _ => crate::net_log::Outcome::Failed,
+    }
+}
+
 impl GoogleVisionProvider {
     /// Builds the HTTP client and the (sensitive) key header. Fails before
     /// anything is counted or sent.
@@ -751,8 +771,9 @@ impl RisProvider for GoogleVisionProvider {
             .header("X-goog-api-key", self.api_key.clone())
             .json(&body)
             .send()
-            .await
-            .map_err(map_send_error)?;
+            .await;
+        crate::net_log::record(ris_event(GOOGLE_VISION_URL, ris_outcome(&resp)));
+        let resp = resp.map_err(map_send_error)?;
         let status = resp.status();
         let text = resp.text().await.map_err(map_read_error)?;
         if !status.is_success() {
@@ -848,8 +869,9 @@ impl RisProvider for TineyeProvider {
             .header("x-api-key", self.api_key.clone())
             .multipart(form)
             .send()
-            .await
-            .map_err(map_send_error)?;
+            .await;
+        crate::net_log::record(ris_event(TINEYE_SEARCH_URL, ris_outcome(&resp)));
+        let resp = resp.map_err(map_send_error)?;
         let status = resp.status().as_u16();
         if !(200..300).contains(&status) {
             let kind = match status {
@@ -1026,6 +1048,18 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_row_says_an_image_copy_went_to_the_provider_host() {
+        let ev = ris_event(GOOGLE_VISION_URL, crate::net_log::Outcome::Ok);
+        assert_eq!(ev.host, "vision.googleapis.com");
+        assert_eq!(ev.purpose, crate::net_log::NetPurpose::ReverseImageSearch);
+        assert_eq!(ev.sent, crate::net_log::Sent::ImageCopy);
+        assert_eq!(
+            ris_event(TINEYE_SEARCH_URL, crate::net_log::Outcome::Failed).host,
+            "api.tineye.com"
+        );
+    }
 
     fn kind_of(err: &AppError) -> Option<RisErrorKind> {
         match err {

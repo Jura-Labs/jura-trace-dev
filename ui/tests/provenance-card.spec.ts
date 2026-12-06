@@ -120,9 +120,12 @@ function exifAnalysisFixture(opts: {
 // Page injection helper
 // ──────────────────────────────────────────────────────────────────
 
+// W48-17 P9: the old provenance card is now two cards, Content
+// Credentials and File details. Open the one the test reads.
 async function injectAndOpenProvenanceCard(
   page: Page,
   result: MockVerificationResult,
+  card: 'credentials' | 'file-details' = 'credentials',
 ): Promise<void> {
   await page.goto('/verify');
   await page.waitForSelector('h1');
@@ -134,13 +137,13 @@ async function injectAndOpenProvenanceCard(
     (window as any).__juraSetVerifyResult(r);
   }, result);
 
-  const cardButton = page.locator('button[aria-controls="card-provenance-body"]');
+  const cardButton = page.locator(`button[aria-controls="card-${card}-body"]`);
   await cardButton.waitFor({ state: 'visible', timeout: 8000 });
   const expanded = await cardButton.getAttribute('aria-expanded');
   if (expanded !== 'true') {
     await cardButton.click();
   }
-  await page.waitForSelector('#card-provenance-body', { timeout: 5000 });
+  await page.waitForSelector(`#card-${card}-body`, { timeout: 5000 });
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -183,9 +186,11 @@ test.describe('Actions footer — Verification Record', () => {
     });
     await injectAndOpenProvenanceCard(page, baseResult());
 
-    await page.getByRole('button', { name: 'Export a signed Verification Record as ZIP' }).click();
+    // DES-017: the exports sit under one "Save evidence" button.
+    await page.getByRole('button', { name: 'Save evidence' }).click();
+    await page.getByRole('button', { name: /^Signed record/ }).click();
 
-    const alert = page.getByRole('alert').filter({ hasText: 'The Verification Record was not made.' });
+    const alert = page.getByRole('alert').filter({ hasText: 'The Examination Record was not made.' });
     await expect(alert).toBeVisible();
     await expect(alert).toContainText('only be signed in the desktop application');
     await expect(page.getByText('Verification Record saved.')).toHaveCount(0);
@@ -206,24 +211,55 @@ test.describe('Provenance card — header', () => {
     });
   });
 
-  test('"2 of 2 passed" + Pass when no findings and c2paValid', async ({ page }) => {
+  test('Nothing flagged when camera data is present and c2paValid (DES-004)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95, cameraAuthenticityBonus: 0.85 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'c2pa-trust-list',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+
+    const status = page.getByTestId('file-details-card-status');
+    await expect(status).toHaveText('Nothing flagged');
+    // VER-027: no fixed "of 2" count.
+    const header = page.locator('button[aria-controls="card-file-details-body"]');
+    await expect(header).not.toContainText('of 2');
+  });
+
+  test('Inconclusive, never green, when there is no camera data (DES-001)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
     r.c2paValid = true;
-    await injectAndOpenProvenanceCard(page, r);
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'c2pa-trust-list',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('2 of 2 passed');
-    await expect(header).toContainText('Pass');
+    const status = page.getByTestId('file-details-card-status');
+    await expect(status).toHaveText('Inconclusive');
+    await expect(status).not.toHaveClass(/malachite/);
   });
 
   test('with no credentials, counts one check, not two (A9)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
     r.c2paValid = null;
-    await injectAndOpenProvenanceCard(page, r);
-    const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('1 of 1 passed, no Content Credentials');
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+    const header = page.locator('button[aria-controls="card-file-details-body"]');
+    await expect(page.getByTestId('file-details-card-status')).toHaveText('Inconclusive');
     await expect(header).not.toContainText('2 of 2 passed');
   });
 
@@ -360,7 +396,7 @@ test.describe('Provenance card — header', () => {
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
     (r as any).imageMetadata = null;
     r.inputQuality = { jpegTableQuality: 72 };
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
     await expect(page.getByTestId('jpeg-quality')).toHaveText('about 72 / 100');
   });
 
@@ -371,7 +407,7 @@ test.describe('Provenance card — header', () => {
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
     r.credentials = strippedBlock(false);
     await injectAndOpenProvenanceCard(page, r);
-    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByText('No camera or credential evidence.')).toBeVisible();
     await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
     await expect(page.getByTestId('shared-copy-row-note')).toHaveCount(0);
   });
@@ -382,7 +418,7 @@ test.describe('Provenance card — header', () => {
     r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.95 }), hasExif: true };
     await injectAndOpenProvenanceCard(page, r);
-    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByText('No camera or credential evidence.')).toBeVisible();
     await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
   });
 
@@ -509,7 +545,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
     await expect(page.getByTestId('c2pa-remote')).toContainText('shown but do not count towards the score');
     await expect(page.getByTestId('remote-credentials-warning')).toHaveCount(0);
-    const card = page.locator('#card-provenance');
+    const card = page.locator('#card-credentials');
     await expect(card).not.toContainText('could not be read');
     await expect(card).not.toContainText('Could not be read');
   });
@@ -527,7 +563,7 @@ test.describe('Provenance card — header', () => {
     );
   });
 
-  test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
+  test('Flagged when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
       findings: [
@@ -541,11 +577,10 @@ test.describe('Provenance card — header', () => {
       trustScore: 0.4,
     });
     r.c2paValid = true;
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('1 of 2 passed');
-    await expect(header).toContainText('Concern');
+    const header = page.locator('button[aria-controls="card-file-details-body"]');
+    await expect(page.getByTestId('file-details-card-status')).toHaveText('Flagged');
   });
 });
 
@@ -569,19 +604,19 @@ test.describe('Provenance card — EXIF section', () => {
       fieldsPopulated: 18,
       fieldsTotal: 24,
     });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
+    const cardBody = page.locator('#card-file-details-body');
     await expect(cardBody.getByText('18 / 24 fields')).toBeVisible();
   });
 
   test('"No anomalies detected" when findings list is empty', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [] });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     await expect(
-      page.locator('#card-provenance-body').getByText('No anomalies detected'),
+      page.locator('#card-file-details-body').getByText('No anomalies detected'),
     ).toBeVisible();
   });
 
@@ -591,9 +626,9 @@ test.describe('Provenance card — EXIF section', () => {
       cameraAuthenticityBonus: 0.85,
       findings: [],
     });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
+    const cardBody = page.locator('#card-file-details-body');
     await expect(
       cardBody.getByText("Camera maker's note present and consistent with the camera make"),
     ).toBeVisible();
@@ -610,10 +645,10 @@ test.describe('Provenance card — EXIF section', () => {
       cameraAuthenticityBonus: 0.3,
       findings: [],
     });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     await expect(
-      page.locator('#card-provenance-body').getByText(
+      page.locator('#card-file-details-body').getByText(
         "Camera maker's note present and consistent with the camera make",
       ),
     ).toHaveCount(0);
@@ -637,9 +672,9 @@ test.describe('Provenance card — EXIF section', () => {
         },
       ],
     });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
+    const cardBody = page.locator('#card-file-details-body');
     await expect(cardBody.getByText('[HIGH]')).toBeVisible();
     await expect(cardBody.getByText('Software field present')).toBeVisible();
     await expect(cardBody.getByText('[MEDIUM]')).toBeVisible();
@@ -656,9 +691,9 @@ test.describe('Provenance card — EXIF section', () => {
         severity: 'medium' as const,
       })),
     });
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
+    const cardBody = page.locator('#card-file-details-body');
     // First 5 are visible.
     await expect(cardBody.getByText('Finding 0')).toBeVisible();
     await expect(cardBody.getByText('Finding 4')).toBeVisible();
@@ -677,10 +712,10 @@ test.describe('Provenance card — EXIF section', () => {
   test('"EXIF data not available" when exifAnalysis is null', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = null;
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     await expect(
-      page.locator('#card-provenance-body').getByText(
+      page.locator('#card-file-details-body').getByText(
         /EXIF data not available for this file type/,
       ),
     ).toBeVisible();
@@ -709,10 +744,10 @@ test.describe('Provenance card — Filename Analysis', () => {
       matchedPattern: 'IMG_\\d{4}\\.JPG',
       summary: 'Filename matches camera default naming pattern.',
     };
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
-    await expect(cardBody.getByText('Filename Analysis')).toBeVisible();
+    const cardBody = page.locator('#card-file-details-body');
+    await expect(cardBody.getByText('File name', { exact: true })).toBeVisible();
     // Badge renders the underscore-stripped pattern text.
     const badge = cardBody.getByText('camera', { exact: true });
     await expect(badge).toBeVisible();
@@ -729,9 +764,9 @@ test.describe('Provenance card — Filename Analysis', () => {
       matchedPattern: 'midjourney_.*',
       summary: 'Filename matches a known AI generator naming pattern.',
     };
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const cardBody = page.locator('#card-provenance-body');
+    const cardBody = page.locator('#card-file-details-body');
     const badge = cardBody.getByText('ai generated');
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/text-amber/);
@@ -745,8 +780,8 @@ test.describe('Provenance card — Filename Analysis', () => {
       matchedPattern: 'UUID or hash file name',
       summary: 'The file name is a random or hash string.',
     };
-    await injectAndOpenProvenanceCard(page, r);
-    const badge = page.locator('#card-provenance-body').getByText('random name', { exact: true });
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+    const badge = page.locator('#card-file-details-body').getByText('random name', { exact: true });
     await expect(badge).toBeVisible();
     await expect(badge).not.toHaveClass(/amber/);
   });
@@ -759,10 +794,10 @@ test.describe('Provenance card — Filename Analysis', () => {
       matchedPattern: 'IMG_\\d{4}\\.JPG',
       summary: 'Matches.',
     };
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     const monoText = page
-      .locator('#card-provenance-body')
+      .locator('#card-file-details-body')
       .getByText(/IMG_\\d\{4\}\\.JPG/);
     await expect(monoText).toBeVisible();
     await expect(monoText).toHaveClass(/font-mono/);
@@ -805,9 +840,9 @@ test.describe('Provenance card — visual regression', () => {
       summary: 'Camera-default filename pattern.',
     };
     r.c2paValid = true;
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const card = page.locator('#card-provenance-body');
+    const card = page.locator('#card-file-details-body');
     await expect(card).toHaveScreenshot('provenance-card-clean.png', {
       maxDiffPixelRatio: 0.02,
     });
@@ -839,9 +874,9 @@ test.describe('Provenance card — visual regression', () => {
       summary: 'Filename does not match any known pattern.',
     };
     r.c2paValid = null;
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const card = page.locator('#card-provenance-body');
+    const card = page.locator('#card-file-details-body');
     await expect(card).toHaveScreenshot('provenance-card-high-severity.png', {
       maxDiffPixelRatio: 0.02,
     });
@@ -851,9 +886,9 @@ test.describe('Provenance card — visual regression', () => {
     const r = baseResult();
     r.exifAnalysis = null;
     r.c2paValid = null;
-    await injectAndOpenProvenanceCard(page, r);
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const card = page.locator('#card-provenance-body');
+    const card = page.locator('#card-file-details-body');
     await expect(card).toHaveScreenshot('provenance-card-no-exif.png', {
       maxDiffPixelRatio: 0.02,
     });

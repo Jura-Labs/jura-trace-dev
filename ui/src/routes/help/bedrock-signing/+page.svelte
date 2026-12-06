@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state — static help page.
   // Section IDs are used for deep linking from Settings.
 </script>
@@ -16,30 +17,22 @@
 <article aria-labelledby="bedrock-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="bedrock-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Local and Conformant Signing
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace signs C2PA provenance manifests in one of two modes. The default
-      (<strong>Local Signing</strong>) works entirely offline, on your device,
-      with no account, no data sent to Juralabs, and no dependency on any external service.
-      The optional <strong>Conformant Signing</strong> mode accepts a certificate
-      from a C2PA-approved authority for institutions that need cross-tool
-      interoperability with Adobe, BBC, and other conformant validators.
+  <PageHeader title="Signing modes" id="bedrock-heading" />
+  <p class="-mt-4 mb-8 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+      Jura Trace adds Content Credentials with <strong>Local Signing</strong>. It works
+      offline, on your device, with no account, no data sent to Jura Labs, and no
+      dependency on any external service.
+      <strong>Conformant Signing</strong>, with a certificate from a C2PA-approved
+      authority, is planned for a later release and is not available yet.
     </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Quick answer: "untrusted" callout ────────────────────────────── -->
   <div
     id="untrusted"
     role="note"
     aria-label="Quick answer: the &ldquo;untrusted&rdquo; warning"
-    class="mb-8 rounded-lg border border-amber/40 bg-amber/8 dark:bg-amber/5 px-5 py-4 text-sm text-amber-dark dark:text-amber-light leading-relaxed"
+    class="mb-8 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-5 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
   >
     <p class="mb-1"><strong class="font-semibold text-text-light dark:text-quartz">Quick answer.</strong></p>
     <p>
@@ -53,7 +46,7 @@
     </p>
     <p class="mt-2">
       <strong class="font-semibold text-text-light dark:text-quartz">The name other tools show.</strong>
-      Set your organisation in Settings, Signing Mode, and Jura Trace issues a new local
+      Set your organisation in Settings, Signing mode, and Jura Trace issues a new local
       certificate that names it, so other tools show your organisation as the signer. The name is
       your own statement: nobody has checked it. Until v1.3.0 every install's certificate named
       Jura Labs CIC; an install keeps that certificate until you set a name.
@@ -62,16 +55,14 @@
 
   <!-- ── Table of contents ────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
       <li><a href="#bedrock" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">What Local Signing does</a></li>
-      <li><a href="#conformant" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">When to use Conformant Signing</a></li>
       <li><a href="#untrusted" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">The &ldquo;untrusted&rdquo; warning explained</a></li>
-      <li><a href="#obtaining-cert" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Obtaining a Conformant certificate</a></li>
-      <li><a href="#switching-modes" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Switching modes</a></li>
       <li><a href="#which-should-i-use" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Which mode should I use?</a></li>
+      <li><a href="#conformant" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">When Conformant Signing arrives</a></li>
     </ol>
   </nav>
 
@@ -93,8 +84,7 @@
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Local Signing was designed around four institutional concerns that
-      cloud-based provenance services cannot answer:
+      Local Signing was designed for four needs:
     </p>
 
     <div class="space-y-4 mb-6">
@@ -127,7 +117,7 @@
           Local Signing does not transmit the certificate, the signing events, or any
           metadata about what you are protecting. The cryptographic keys live on
           your device only. There is no account to create, no support portal to
-          register with, and nothing to reach out to Juralabs about unless you
+          register with, and nothing to reach out to Jura Labs about unless you
           choose to.
         </p>
       </div>
@@ -147,68 +137,6 @@
     </div>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
-
-  <!-- ── Conformant overview ──────────────────────────────────────────── -->
-  <section aria-labelledby="conformant-heading" id="conformant" class="mb-12">
-    <h2
-      id="conformant-heading"
-      class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
-    >
-      When to use Conformant Signing
-    </h2>
-
-    <!-- v1.0 gate notice. Conformant signing is feature-flagged off (per
-         memory project_v1_community_only_launch); backend code is in tree
-         and the help text below remains as forward-looking documentation
-         for v1.1+. -->
-    <div
-      role="note"
-      class="mb-6 px-4 py-3 rounded-md border border-amber/40 bg-amber/[0.06] text-sm text-amber-dark dark:text-amber-light leading-relaxed"
-    >
-      <strong>v1.0 status:</strong> Conformant Signing is under evaluation
-      for a future release and is not selectable in the Settings panel
-      shipped in v1.0. v1.0 ships Local Signing only. The detail below
-      describes how Conformant Signing will work when re-enabled.
-    </div>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Conformant Signing is the optional second mode. Instead of using the
-      per-install local certificate authority, Jura Trace signs files with a
-      certificate issued to your institution by a C2PA-approved certification
-      authority on the official trust list. Manifests produced this way validate
-      cleanly, with no warnings, in every C2PA validator worldwide.
-    </p>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Conformant is the right choice when any of the following apply:
-    </p>
-
-    <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      <li>Your institution has a formal procurement process that requires a
-        certificate chain traceable to a named, recognised certificate authority.</li>
-      <li>Your downstream workflow includes Adobe Creative Cloud, BBC Verify
-        tooling, or any enterprise system that will only accept manifests signed
-        by a trust-list certificate.</li>
-      <li>You want the files you sign to carry a verifiable institutional
-        identity (museum name, press masthead, legal firm) in the cross-tool
-        display, not only inside Jura Trace.</li>
-      <li>Your compliance or audit framework requires third-party attestation of
-        the signing identity.</li>
-    </ul>
-
-    <div class="bg-lapis/5 dark:bg-lapis/10 border border-lapis/20 dark:border-lapis/30 rounded-lg p-5 mb-4">
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        <strong>Local and Conformant produce structurally identical manifests.</strong>
-        The only difference is the root of trust: whether the signing certificate
-        chains back to a public trust list or to the per-install local authority.
-        You can switch modes at any time in Settings. Existing signed files retain
-        whichever signature they were signed with; new files use the active mode.
-      </p>
-    </div>
-  </section>
-
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── The "untrusted" warning ──────────────────────────────────────── -->
   <section aria-labelledby="untrusted-heading" id="untrusted-detail" class="mb-12">
@@ -252,104 +180,10 @@
       whose audit trail is separate from the cryptographic signature), Local Signing is
       the right choice. For use cases where the warning is not acceptable
       (cross-vendor interoperability, public-facing provenance display, enterprise
-      procurement gates), switch to Conformant Signing.
+      procurement gates), Conformant Signing is planned but not yet available.
     </p>
   </section>
 
-  <div class="earth-line mb-12" aria-hidden="true"></div>
-
-  <!-- ── Obtaining a certificate ──────────────────────────────────────── -->
-  <section aria-labelledby="obtaining-cert-heading" id="obtaining-cert" class="mb-12">
-    <h2
-      id="obtaining-cert-heading"
-      class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
-    >
-      Obtaining a Conformant certificate
-    </h2>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Conformant Signing requires a certificate issued by a certificate authority
-      on the C2PA trust list. Jura Labs does not issue these certificates; your
-      institution applies for one directly from an approved authority. Typical
-      steps:
-    </p>
-
-    <ol class="list-decimal pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      <li>Confirm the current trust list at the C2PA Conformance Explorer at
-        <span class="font-mono">c2pa-org.github.io/conformance-explorer</span>.
-        The list of approved authorities evolves as the programme matures.</li>
-      <li>Contact an authority offering content-signing certificates for the C2PA
-        programme. Pricing varies by authority and assurance level; typical
-        annual ranges run from a few hundred to a few thousand pounds.</li>
-      <li>Complete the identity verification required by the authority. This
-        usually involves confirming the institution's legal registration,
-        authorised signatories, and use of the certificate.</li>
-      <li>The authority will issue a certificate file (commonly a PEM-formatted
-        chain) and a corresponding private key. Store both securely: the private
-        key should be protected with the same care as any other cryptographic
-        secret.</li>
-      <li>Import both files into Jura Trace via the Signing Mode section of the
-        Settings page. Jura Trace validates the certificate against the C2PA
-        certificate profile and verifies that the key matches the certificate
-        before accepting it.</li>
-    </ol>
-
-    <div class="bg-malachite/5 dark:bg-malachite/10 border border-malachite/30 dark:border-malachite/40 rounded-lg p-5 mb-4">
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        <strong>Jura Trace holds C2PA Validator-Conformant status</strong>
-        (recordId <span class="font-mono text-xs">019d8d83-ed1c-787c-920c-8fad67b55cbe</span>,
-        spec 2.2), awarded 6 May 2026 and listed on the C2PA Conforming Products
-        List from 31 May 2026. Generator-track conformance, which would cover the
-        signing side of the dual-mode architecture under Conformant, is a separate
-        award and is under evaluation for a future release. Verification is already
-        C2PA Validator-Conformant. Neither award is required for
-        Local Signing, which operates entirely outside the conformance programme's
-        trust model by design.
-      </p>
-    </div>
-  </section>
-
-  <div class="earth-line mb-12" aria-hidden="true"></div>
-
-  <!-- ── Switching modes ──────────────────────────────────────────────── -->
-  <section aria-labelledby="switching-heading" id="switching-modes" class="mb-12">
-    <h2
-      id="switching-heading"
-      class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
-    >
-      Switching modes
-    </h2>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      The active signing mode is controlled from the <strong>Signing Mode</strong>
-      section of the Settings page. Switching modes takes effect immediately on
-      the next file you protect, with no restart, no re-onboarding, no migration
-      step.
-    </p>
-
-    <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      <li><strong>Local → Conformant:</strong> import a valid certificate and
-        key via the Import Certificate button. After successful validation, Jura
-        Trace offers to switch the active mode in a single click.</li>
-      <li><strong>Conformant → Local:</strong> click the Switch to Local Signing
-        button in the Local Signing card. Your imported Conformant certificate is
-        retained, so switching back to Conformant later does not require
-        re-importing.</li>
-      <li><strong>Removing the Conformant certificate:</strong> click Remove in
-        the Conformant card. The certificate and key files are deleted from the
-        device and the active mode reverts to Local Signing.</li>
-    </ul>
-
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Files signed in one mode retain their signature if you later switch modes.
-      Changing the active mode only affects files you protect from that point
-      onwards. If you want to re-sign an existing file under a different mode,
-      use the Protect workflow on the original file again. Jura Trace will
-      produce a new signed copy under the currently active mode.
-    </p>
-  </section>
-
-  <div class="earth-line mb-12" aria-hidden="true"></div>
 
   <!-- ── Which should I use ───────────────────────────────────────────── -->
   <section aria-labelledby="which-heading" id="which-should-i-use" class="mb-12">
@@ -370,17 +204,17 @@
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
         <h3 class="font-medium text-base text-text-light dark:text-quartz mb-3">Local Signing fits when</h3>
         <ul class="list-disc pl-4 space-y-1.5 text-sm text-text-light dark:text-quartz leading-relaxed">
-          <li>Your work is catalogued and verified inside your institution</li>
+          <li>Your work is listed and checked inside your institution</li>
           <li>Your files are stored in an air-gapped archive or processed offline</li>
           <li>Your workflow is Jura Trace-to-Jura Trace or uses a self-hosted validator</li>
           <li>You document in hostile or low-connectivity environments</li>
-          <li>You prefer sovereign cryptographic identity with no external dependency</li>
+          <li>You prefer a signing identity of your own, with no external dependency</li>
           <li>Your evidence chain relies on a separate institutional audit trail alongside the manifest</li>
         </ul>
       </div>
 
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
-        <h3 class="font-medium text-base text-text-light dark:text-quartz mb-3">Conformant fits when</h3>
+        <h3 class="font-medium text-base text-text-light dark:text-quartz mb-3">Conformant Signing will fit when (planned)</h3>
         <ul class="list-disc pl-4 space-y-1.5 text-sm text-text-light dark:text-quartz leading-relaxed">
           <li>Your files will be verified by external parties using Adobe or other vendor tools</li>
           <li>Your downstream workflow includes enterprise procurement or compliance gates</li>
@@ -394,11 +228,139 @@
     </div>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      If you are unsure, start with Local Signing. It is the default for a reason,
-      and switching to Conformant later is a single-step import. You do not need
-      to re-protect existing files when you switch modes; the existing signed
-      files remain valid under their original signing mode.
+      Local Signing is the only mode available today. When Conformant Signing arrives,
+      you will not need to re-protect existing files; they keep their original
+      signature.
     </p>
+  </section>
+
+
+  <!-- ── Conformant overview ──────────────────────────────────────────── -->
+  <section aria-labelledby="conformant-heading" id="conformant" class="mb-12">
+    <h2
+      id="conformant-heading"
+      class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
+    >
+      When Conformant Signing arrives
+    </h2>
+
+    <!-- Conformant signing is feature-flagged off (V1_SHOW_CONFORMANT_SIGNING);
+         the text below describes how it will work when it is turned on. -->
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      Conformant Signing, with a certificate from a C2PA-approved authority, is planned
+      for a later release and is not available yet. Instead of the per-install local
+      certificate authority, Jura Trace will sign files with a certificate issued to your
+      institution by an authority on the official trust list. Files signed this way will
+      show without the 'untrusted' warning in validators that use the C2PA trust list.
+    </p>
+
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      Conformant Signing will suit you when any of the following apply:
+    </p>
+
+    <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+      <li>Your institution has a formal procurement process that requires a
+        certificate chain traceable to a named, recognised certificate authority.</li>
+      <li>Your downstream tools accept only manifests signed with a trust-list certificate.</li>
+      <li>You want the files you sign to carry an institutional identity that an
+        authority has checked (museum name, press masthead, legal firm) in the cross-tool
+        display, not only inside Jura Trace.</li>
+      <li>Your compliance or audit framework requires third-party attestation of
+        the signing identity.</li>
+    </ul>
+
+    <div class="bg-lapis/5 dark:bg-lapis/10 border border-lapis/20 dark:border-lapis/30 rounded-lg p-5 mb-4">
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+        <strong>Local and Conformant produce structurally identical manifests.</strong>
+        The only difference is the root of trust: whether the signing certificate
+        chains back to a public trust list or to the per-install local authority.
+        You will be able to switch modes in Settings. Existing signed files will keep
+        whichever signature they were signed with; new files will use the active mode.
+      </p>
+    </div>
+    <!-- ── Obtaining a certificate ──────────────────────────────────────── -->
+    <div id="obtaining-cert" class="mt-8">
+      <h3
+        id="obtaining-cert-heading"
+        class="font-heading text-xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
+      >
+        Obtaining a Conformant certificate
+      </h3>
+
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+        Conformant Signing requires a certificate issued by a certificate authority
+        on the C2PA trust list. Jura Labs does not issue these certificates; your
+        institution applies for one directly from an approved authority. Typical
+        steps:
+      </p>
+
+      <ol class="list-decimal pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+        <li>Confirm the current trust list at the C2PA Conformance Explorer at
+          <span class="font-mono">c2pa-org.github.io/conformance-explorer</span>.
+          The list of approved authorities evolves as the programme matures.</li>
+        <li>Contact an authority offering content-signing certificates for the C2PA
+          programme. Pricing varies by authority and assurance level. Ask each authority for its price.</li>
+        <li>Complete the identity verification required by the authority. This
+          usually involves confirming the institution's legal registration,
+          authorised signatories, and use of the certificate.</li>
+        <li>The authority will issue a certificate file (commonly a PEM-formatted
+          chain) and a corresponding private key. Store both securely: the private
+          key should be protected with the same care as any other cryptographic
+          secret.</li>
+        <li>When Conformant Signing is available, import both files in the Signing mode
+          section of the Settings page. Jura Trace checks the certificate against the C2PA
+          certificate profile and checks that the key matches the certificate
+          before accepting it.</li>
+      </ol>
+
+      <div class="border border-border-light dark:border-border-dark bg-white dark:bg-graphite rounded-lg p-5 mb-4">
+        <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+          <strong>Jura Trace holds C2PA Validator-Conformant status</strong>
+          (recordId <span class="font-mono text-xs">019d8d83-ed1c-787c-920c-8fad67b55cbe</span>,
+          spec 2.2), awarded 6 May 2026 and listed on the C2PA Conforming Products
+          List from 31 May 2026. Generator-track conformance, which would cover Conformant
+          signing, is under evaluation for a future release. Neither award is required for
+          Local Signing, which operates entirely outside the conformance programme's
+          trust model by design.
+        </p>
+      </div>
+    </div>
+
+    <!-- ── Switching modes ──────────────────────────────────────────────── -->
+    <div id="switching-modes" class="mt-8">
+      <h3
+        id="switching-heading"
+        class="font-heading text-xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
+      >
+        Switching modes
+      </h3>
+
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+        These controls are not in the app yet. When Conformant Signing arrives, the active
+        mode will be set in the <strong>Signing mode</strong> section of the Settings page,
+        and a switch will apply to the next file you protect, with no restart.
+      </p>
+
+      <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+        <li><strong>Local to Conformant:</strong> import a valid certificate and
+          key. After it is checked, Jura Trace will offer to switch the active mode.</li>
+        <li><strong>Conformant to Local:</strong> switch back in the same section. Your
+          imported certificate will be kept, so switching back to Conformant later will not
+          need a new import.</li>
+        <li><strong>Removing the Conformant certificate:</strong> the certificate and key
+          files will be deleted from the device and the active mode will go back to Local
+          Signing.</li>
+      </ul>
+
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+        Files signed in one mode retain their signature if you later switch modes.
+        Changing the active mode only affects files you protect from that point
+        onwards. If you want to re-sign an existing file under a different mode,
+        use the Protect workflow on the original file again. Jura Trace will
+        produce a new signed copy under the currently active mode.
+      </p>
+    </div>
+
   </section>
 
   <div class="earth-line mb-12" aria-hidden="true"></div>
@@ -413,9 +375,9 @@
     </h2>
 
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <li><a href="/help/protect" class="text-lapis dark:text-lapis-light underline hover:no-underline">Protect workflow</a>: the full Protect page covering C2PA signing and fingerprinting.</li>
-      <li><a href="/help/settings" class="text-lapis dark:text-lapis-light underline hover:no-underline">Settings</a>: where Jura Trace configuration lives. The Signing Mode toggle is hidden in v1.0 (see the v1.0 notice on this page).</li>
-      <li><a href="/help/continuity" class="text-lapis dark:text-lapis-light underline hover:no-underline">Continuity Promise</a>: what happens to your signed content if Jura Labs CIC ever ceases operations.</li>
+      <li><a href="/help/protect" class="text-lapis dark:text-lapis-light underline hover:no-underline">Protect workflow</a>: the full Protect page covering signing and fingerprinting.</li>
+      <li><a href="/help/settings" class="text-lapis dark:text-lapis-light underline hover:no-underline">Settings</a>: Settings, Signing mode is where you set the organisation name.</li>
+      <li><a href="/help/continuity" class="text-lapis dark:text-lapis-light underline hover:no-underline">Continuity promise</a>: what happens to your signed content if Jura Labs CIC ever ceases operations.</li>
       <li><a href="/help/glossary" class="text-lapis dark:text-lapis-light underline hover:no-underline">Glossary</a>: definitions of C2PA, trust list, certificate authority, and other terms used on this page.</li>
     </ul>
   </section>

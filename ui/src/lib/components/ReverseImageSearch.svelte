@@ -43,9 +43,11 @@
     filePath: string | null;
     /** Set while a bundled practice image is shown (BL-UX-006). */
     sampleName?: string | null;
+    /** Called after a search completed, so reports can say it went online (VER-083). */
+    onSearched?: () => void;
   }
 
-  let { filePath, sampleName = null }: Props = $props();
+  let { filePath, sampleName = null, onSearched }: Props = $props();
 
   let status = $state<RisStatus | null>(null);
   // Hidden until we know this is not a bundled sample.
@@ -129,6 +131,7 @@
         status = { ...status, callsToday: searchResult.callsToday, dailyCap: searchResult.dailyCap };
       }
       phase = 'done';
+      onSearched?.();
     } catch (e) {
       errorText = risErrorTextFrom(e);
       phase = 'idle';
@@ -154,8 +157,8 @@
           <h2 id="ris-heading" class="font-serif text-base text-obsidian dark:text-quartz">
             Reverse image search
           </h2>
-          <p class="text-[11px] text-flint-dark dark:text-flint-light mt-0.5">
-            Informational. Does not affect the trust score.
+          <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
+            Informational. Does not affect the combined signal score.
           </p>
         </div>
         <button
@@ -257,7 +260,7 @@
               </ul>
             {/if}
           {/each}
-          <p class="mt-3 text-[11px] text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
+          <p class="mt-3 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
             Page addresses open in your browser when you choose them. Nothing on these pages is loaded here.
           </p>
         </div>

@@ -1,6 +1,10 @@
 <script lang="ts">
   import type { VerificationResult, SidecarHealth, DeepfakeSignal } from '$lib/types';
   import { isDocumentMode } from '$lib/documentMode';
+  import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
+  import { CHECK_DESCRIPTIONS, DETECTOR_CITATIONS, type Citation } from '$lib/methodText';
+  import { watermarkReaderRan } from '$lib/watermarkExport';
+  import SignalAgreement from '$lib/components/SignalAgreement.svelte';
 
   // ── Props ────────────────────────────────────────────────────────────
   interface Props {
@@ -18,65 +22,149 @@
 
   // ── Derived ──────────────────────────────────────────────────────────
 
-  interface StageCitation {
-    authors: string;
-    year: number;
-    paper: string;
-  }
+  // One citation source for this panel, the PDF and the ZIP (VER-058).
+  type StageCitation = Citation;
 
   // B5: a PDF in document mode runs none of the image stages, and its
-  // backend result carries them as null, which `!== undefined` reads as ran.
+  // backend result carries them as null, so presence is tested with != null.
   const documentMode = $derived(isDocumentMode(result));
 
-  /** Which pipeline stages ran, derived from presence of result sub-objects */
+  /**
+   * Did a check run? Yes if the result carries its output, or the backend's
+   * own list names it.
+   */
+  function ran(id: string, output: unknown): boolean {
+    if (documentMode) return id === 'c2pa';
+    if (id === 'c2pa') return true;
+    if (output != null) return true;
+    const list = result.detectorsRun;
+    return !!list && list.includes(id);
+  }
+
+  /** Every check that can appear on the page, each marked Ran or Skipped (VER-057). */
   const stages = $derived([
     {
-      id: 'exif',
-      label: 'EXIF Analysis',
-      description: 'Reads embedded metadata fields and checks for anomalies, inconsistencies, and signs of editing.',
-      ran: !documentMode, // Always runs on images
-      citation: { authors: 'Kee, E. & Farid, H.', year: 2011, paper: 'Digital Forensics of EXIF Metadata Inconsistencies in Digital Photographs' } as StageCitation,
+      id: 'exif_anomaly',
+      label: DETECTOR_ID_LABELS.exif_anomaly,
+      description: CHECK_DESCRIPTIONS.exif_anomaly,
+      ran: ran('exif_anomaly', result.exifAnalysis),
+      citation: DETECTOR_CITATIONS.exifAnomaly as StageCitation | undefined,
     },
     {
       id: 'c2pa',
-      label: 'C2PA Verification',
-      description: 'Reads and validates C2PA provenance manifests embedded in the file to establish provenance.',
-      ran: true, // Always runs
-      citation: { authors: 'Coalition for Content Provenance and Authenticity', year: 2025, paper: 'C2PA Content Credentials Technical Specification v2.2' } as StageCitation,
+      label: DETECTOR_ID_LABELS.c2pa,
+      description: CHECK_DESCRIPTIONS.c2pa,
+      ran: ran('c2pa', result.c2paManifest),
+      // For a PDF the specification is the reference read, not something
+      // the file conforms to (same override as pdf.ts).
+      citation: (documentMode
+        ? { ...DETECTOR_CITATIONS.c2pa, prefix: 'Specification' }
+        : DETECTOR_CITATIONS.c2pa) as StageCitation | undefined,
+    },
+    {
+      id: 'watermark',
+      label: DETECTOR_ID_LABELS.watermark,
+      description: CHECK_DESCRIPTIONS.watermark,
+      ran: !documentMode && watermarkReaderRan(result.watermarkCheck),
+      citation: DETECTOR_CITATIONS.watermark as StageCitation | undefined,
     },
     {
       id: 'ela',
-      label: 'Error Level Analysis',
-      description: 'Re-compresses the image at a known quality and measures pixel-level differences to detect regions that have been edited at a different compression history.',
-      ran: !documentMode && result.elaResult !== undefined,
-      citation: { authors: 'Krawetz, N.', year: 2007, paper: "A Picture's Worth: Digital Image Analysis and Forensics" } as StageCitation,
+      label: DETECTOR_ID_LABELS.ela,
+      description: CHECK_DESCRIPTIONS.ela,
+      ran: ran('ela', result.elaResult),
+      citation: DETECTOR_CITATIONS.ela as StageCitation | undefined,
     },
     {
       id: 'noise',
-      label: 'Noise Analysis',
-      description: 'Analyses block-wise noise variance across the image. Inconsistent noise patterns between regions can indicate splicing, inpainting, or compositing.',
-      ran: !documentMode && result.noiseResult !== undefined,
-      citation: { authors: 'Mahdian, B. & Saic, S.', year: 2009, paper: 'Noise Inconsistencies in Digital Photographs' } as StageCitation,
+      label: DETECTOR_ID_LABELS.noise,
+      description: CHECK_DESCRIPTIONS.noise,
+      ran: ran('noise', result.noiseResult),
+      citation: DETECTOR_CITATIONS.noise as StageCitation | undefined,
     },
     {
-      id: 'copymove',
-      label: 'Copy-Move Detection',
-      description: 'Searches for duplicated regions within the image by matching SIFT features, keeping pairs that fit a consistent shift, rotation or scaling, and grouping them into regions. Two or more regions covering part of the image may indicate content has been cloned from one area to another.',
-      ran: !documentMode && result.copyMoveResult !== undefined,
-      citation: { authors: 'Lowe, D.G.', year: 2004, paper: 'Distinctive Image Features from Scale-Invariant Keypoints' } as StageCitation,
+      id: 'copy_move',
+      label: DETECTOR_ID_LABELS.copy_move,
+      description: CHECK_DESCRIPTIONS.copy_move,
+      ran: ran('copy_move', result.copyMoveResult),
+      citation: DETECTOR_CITATIONS.copyMove as StageCitation | undefined,
     },
     {
       id: 'deepfake',
-      label: 'AI Generation Detection',
-      description: 'Combines three scores to assess whether the image is likely AI-generated: a trained probe on image features from three encoders (CLIP, PE-Core and Community Forensics), the GBM v4 classifier on 80 forensic features, and a set of weighted statistical signals.',
-      ran: !documentMode && result.deepfakeResult !== undefined,
-      citation: { authors: 'Ojha, U. et al.', year: 2023, paper: 'Towards Universal Fake Image Detectors that Generalise Across Generative Models' } as StageCitation,
+      label: DETECTOR_ID_LABELS.deepfake,
+      // VER-056, split across the two AI rows (VER-057 lists each check).
+      description: CHECK_DESCRIPTIONS.deepfake,
+      ran: ran('deepfake', result.deepfakeResult),
+      citation: DETECTOR_CITATIONS.deepfake as StageCitation | undefined,
+    },
+    {
+      id: 'clip',
+      label: DETECTOR_ID_LABELS.clip,
+      description: CHECK_DESCRIPTIONS.clip,
+      ran: ran('clip', result.clipResult),
+      citation: DETECTOR_CITATIONS.clipDetect as StageCitation | undefined,
+    },
+    {
+      id: 'jpeg_ghost',
+      label: DETECTOR_ID_LABELS.jpeg_ghost,
+      description: CHECK_DESCRIPTIONS.jpeg_ghost,
+      ran: ran('jpeg_ghost', result.jpegGhostResult),
+      citation: DETECTOR_CITATIONS.jpegGhost as StageCitation | undefined,
+    },
+    {
+      id: 'segmented_ela',
+      label: DETECTOR_ID_LABELS.segmented_ela,
+      description: CHECK_DESCRIPTIONS.segmented_ela,
+      ran: ran('segmented_ela', result.segmentedElaResult),
+      citation: DETECTOR_CITATIONS.segmentedEla as StageCitation | undefined,
+    },
+    {
+      id: 'colour_temperature',
+      label: DETECTOR_ID_LABELS.colour_temperature,
+      description: CHECK_DESCRIPTIONS.colour_temperature,
+      ran: ran('colour_temperature', result.colourTemperatureResult),
+      citation: DETECTOR_CITATIONS.colourTemperature as StageCitation | undefined,
+    },
+    {
+      id: 'dct',
+      label: 'DCT analysis',
+      description: CHECK_DESCRIPTIONS.dct,
+      ran: !documentMode && result.dctAnalysisResult != null,
+      citation: undefined as StageCitation | undefined,
+    },
+    {
+      id: 'fourier',
+      label: 'Fourier analysis',
+      description: CHECK_DESCRIPTIONS.fourier,
+      ran: !documentMode && result.fourierAnalysisResult != null,
+      citation: undefined as StageCitation | undefined,
+    },
+    {
+      id: 'npr',
+      label: DETECTOR_ID_LABELS.npr,
+      description: CHECK_DESCRIPTIONS.npr,
+      ran: ran('npr', result.nprResult),
+      citation: DETECTOR_CITATIONS.npr as StageCitation | undefined,
+    },
+    {
+      id: 'shadow_consistency',
+      label: DETECTOR_ID_LABELS.shadow_consistency,
+      description: CHECK_DESCRIPTIONS.shadow_consistency,
+      ran: ran('shadow_consistency', result.shadowConsistencyResult),
+      citation: DETECTOR_CITATIONS.shadowConsistency as StageCitation | undefined,
+    },
+    {
+      id: 'splice_boundary',
+      label: DETECTOR_ID_LABELS.splice_boundary,
+      description: CHECK_DESCRIPTIONS.splice_boundary,
+      ran: ran('splice_boundary', result.spliceBoundaryResult),
+      citation: DETECTOR_CITATIONS.spliceBoundary as StageCitation | undefined,
     },
   ]);
 
   const triggeredSignalCount = $derived(
     result.deepfakeResult
-      ? result.deepfakeResult.signals.filter((s: DeepfakeSignal) => s.triggered).length
+      ? (result.deepfakeResult.signals ?? []).filter((s: DeepfakeSignal) => s.triggered).length
       : 0
   );
 
@@ -99,7 +187,7 @@
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
            focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
            hover:bg-gray-50 dark:hover:bg-graphite/40 transition-colors duration-150"
-    aria-label="How was this analysed? — toggle methodology details"
+    aria-label="How was this analysed? Show or hide the details"
   >
     <span class="text-sm font-medium text-text-light dark:text-flint-light">How was this analysed?</span>
 
@@ -118,10 +206,19 @@
   <!-- ── Panel body ──────────────────────────────────────────────────── -->
   <div class="border-t border-border-light dark:border-graphite divide-y divide-border-light dark:divide-graphite/60">
 
+    <!-- ── Section: Signal agreement (DES-018) ─────────────────────────
+         The full cross-check table. A one-line summary sits above the
+         three cards on the Verify page. Image checks only. -->
+    {#if !documentMode}
+      <section class="px-4 py-4" aria-label="Signal agreement across all checks">
+        <SignalAgreement {result} />
+      </section>
+    {/if}
+
     <!-- ── Section: Pipeline Stages ─────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-stages-heading">
-      <h3 id="methodology-stages-heading" class="text-xs section-label uppercase tracking-wide mb-3">
-        Pipeline Stages
+      <h3 id="methodology-stages-heading" class="text-xs section-label mb-3">
+        Checks
       </h3>
 
       <div class="space-y-2">
@@ -166,7 +263,7 @@
               <p class="text-xs muted-help mt-0.5 leading-relaxed">{stage.description}</p>
               {#if stage.citation}
                 <p class="text-xs muted-help mt-0.5 leading-snug italic">
-                  {stage.citation.authors} ({stage.citation.year}). {stage.citation.paper}.
+                  {stage.citation.prefix ? `${stage.citation.prefix} ` : ''}{stage.citation.authors} ({stage.citation.year}). {stage.citation.paper}.
                 </p>
               {/if}
             </div>
@@ -176,14 +273,14 @@
     </section>
 
     <!-- ── Section: Deepfake Signals (conditional) ───────────────────── -->
-    {#if result.deepfakeResult && result.deepfakeResult.signals.length > 0}
+    {#if result.deepfakeResult && (result.deepfakeResult.signals?.length ?? 0) > 0}
       <section class="px-4 py-4" aria-labelledby="methodology-signals-heading">
-        <h3 id="methodology-signals-heading" class="text-xs section-label uppercase tracking-wide mb-1">
-          AI Generation Signals
+        <h3 id="methodology-signals-heading" class="text-xs section-label mb-1">
+          AI classifier signals
         </h3>
         <p class="text-xs muted-help mb-3">
           {triggeredSignalCount} of {result.deepfakeResult.signals.length} signals triggered in this analysis.
-          Each signal contributes a weighted score to the overall AI Generation Detection result.
+          Each signal adds a weighted part to the AI classifier's score.
         </p>
 
         <div class="space-y-1.5">
@@ -215,7 +312,7 @@
                              ? 'bg-amber/15 text-amber-dark dark:text-amber-light'
                              : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light'}"
                   >
-                    {signal.triggered ? 'Triggered' : 'Clear'}
+                    {signal.triggered ? 'Flagged' : 'Nothing flagged'}
                   </span>
                 </div>
               </div>
@@ -228,7 +325,7 @@
 
     <!-- ── Section: Version ──────────────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-version-heading">
-      <h3 id="methodology-version-heading" class="text-xs section-label uppercase tracking-wide mb-2">
+      <h3 id="methodology-version-heading" class="text-xs section-label mb-2">
         Version
       </h3>
 
@@ -253,15 +350,12 @@
 
     <!-- ── Section: Disclaimer ───────────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-disclaimer-heading">
-      <h3 id="methodology-disclaimer-heading" class="text-xs section-label uppercase tracking-wide mb-2">
-        What This Does and Does Not Prove
+      <h3 id="methodology-disclaimer-heading" class="text-xs section-label mb-2">
+        What this does and does not prove
       </h3>
       <p class="text-xs muted-help leading-relaxed">
-        This analysis uses statistical and structural methods to assess content integrity. It does not
-        constitute definitive proof of authenticity or manipulation. Individual signals may produce
-        false positives or false negatives depending on the content type, compression history, and
-        processing applied to the file. Results should be considered alongside other evidence and
-        professional judgement.
+        These checks give signs, not proof. Any of them can be wrong, depending on the file and what
+        was done to it. Weigh them with other evidence and your own judgement.
       </p>
     </section>
 

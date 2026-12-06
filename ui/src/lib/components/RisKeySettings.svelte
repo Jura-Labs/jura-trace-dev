@@ -12,6 +12,8 @@
   import { risDeleteKey, risGetStatus, risSetKey } from '$lib/api';
   import type { NetworkMode, RisStatus } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
+  import Card from '$lib/components/ui/Card.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
   import { RIS_KEYSTORE_TEXT, RIS_COST_TEXT, RIS_COST_LINK_TEXT, RIS_COST_HELP_HREF, risErrorTextFrom } from '$lib/ris';
 
   interface Props {
@@ -82,26 +84,22 @@
     }
   }
 
-  const btnPrimary =
-    'px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite disabled:opacity-50 disabled:cursor-not-allowed';
   const btnDanger =
     'px-4 py-2 min-h-[44px] text-sm font-medium rounded border border-cinnabar/50 text-cinnabar-dark dark:text-cinnabar-light hover:bg-cinnabar/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar disabled:opacity-50 disabled:cursor-not-allowed';
-  const btnQuiet =
-    'px-4 py-2 min-h-[44px] text-sm rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis';
 </script>
 
-<section
+<Card
   id="reverse-image-search"
-  class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6"
+  class="scroll-mt-24"
   aria-labelledby="ris-settings-heading"
   data-testid="ris-settings"
 >
   <div class="flex items-center gap-1.5 mb-1">
-    <h2 id="ris-settings-heading" class="text-lg font-heading text-text-light dark:text-quartz">Reverse image search</h2>
+    <h3 id="ris-settings-heading" class="font-heading text-xl text-text-light dark:text-quartz">Reverse image search</h3>
     <ContextualHelpLink href="/help/settings#reverse-image-search" label="Learn about reverse image search" />
   </div>
   <p class="text-xs muted-help mb-4 leading-relaxed">
-    On the Verify page, you can look for other pages on the web that show an image, using Google Cloud Vision
+    On the Check page, you can look for other pages on the web that show an image, using Google Cloud Vision
     with your own API key. It works only in Enhanced mode, and asks you before each search. Each search sends
     the image to Google under your account. Your key is kept in your operating system's key store, not in
     Jura Trace's files, and is never shown again after you save it.
@@ -119,7 +117,7 @@
       <span>
         <span class="font-medium text-text-light dark:text-quartz">Google Cloud Vision key:</span>
         <span
-          class={status.configured ? 'text-malachite-dark dark:text-malachite-light' : 'text-flint-dark dark:text-flint-light'}
+          class={status.configured ? 'text-text-light dark:text-quartz' : 'text-flint-dark dark:text-flint-light'}
           data-testid="ris-key-state"
         >{status.configured ? 'Key saved' : 'No key'}</span>
       </span>
@@ -130,7 +128,7 @@
 
     {#if !status.enhanced}
       <p class="text-xs muted-help mb-4">
-        Searching also needs Enhanced mode, in Network Access below. You can save a key in either mode.
+        Searching also needs Enhanced mode (<a href="#network-access" class="text-lapis dark:text-lapis-light underline hover:no-underline">Network access</a>). You can save a key in either mode.
       </p>
     {/if}
 
@@ -141,7 +139,7 @@
     {:else}
       <form class="flex flex-wrap items-end gap-2 mb-3" onsubmit={handleSave}>
         <div class="flex-1 min-w-[16rem]">
-          <label for="ris-key-input" class="block text-xs muted-help mb-1">
+          <label for="ris-key-input" class="block text-[13px] font-medium text-text-light dark:text-quartz mb-1">
             {status.configured ? 'New Google Cloud Vision API key' : 'Google Cloud Vision API key'}
           </label>
           <input
@@ -155,9 +153,9 @@
             class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 min-h-[44px] text-sm font-mono text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           />
         </div>
-        <button type="submit" class={btnPrimary} disabled={saving || !keyInput.trim()} aria-busy={saving}>
+        <Button variant="primary" type="submit" disabled={saving || !keyInput.trim()} aria-busy={saving}>
           {saving ? 'Saving...' : status.configured ? 'Replace key' : 'Save key'}
-        </button>
+        </Button>
       </form>
 
       {#if status.configured}
@@ -169,7 +167,7 @@
             <button type="button" class={btnDanger} onclick={handleRemove} disabled={removing}>
               {removing ? 'Removing...' : 'Remove key'}
             </button>
-            <button type="button" class={btnQuiet} onclick={() => { confirmRemove = false; }}>Cancel</button>
+            <Button onclick={() => { confirmRemove = false; }}>Cancel</Button>
           </div>
         {:else}
           <button type="button" class="{btnDanger} mb-3" onclick={() => { confirmRemove = true; feedback = null; }}>
@@ -183,7 +181,7 @@
       <p
         class="mb-3 text-sm px-3 py-2 rounded border
                {feedback.ok
-                 ? 'text-malachite-dark dark:text-malachite-light border-malachite/20 bg-malachite/5'
+                 ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
                  : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
         role="status"
         aria-live="polite"
@@ -207,4 +205,4 @@
       </p>
     </details>
   {/if}
-</section>
+</Card>

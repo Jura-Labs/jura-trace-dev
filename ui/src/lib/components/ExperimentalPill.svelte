@@ -12,16 +12,16 @@
     continues to run exactly as before.
 
   Variant system:
-    • informational   → "EXPERIMENTAL — informational only"
+    • informational   → "Experimental, for information only"
                         For features that run but whose output should not be
                         quoted in isolation (e.g. CLIP zero-shot classification).
-    • not-in-scoring  → "EXPERIMENTAL — not in scoring"
+    • not-in-scoring  → "Experimental, not in the score"
                         For features visible in Expert View that do not
-                        contribute to the numeric trust score.
-    • layout          → "EXPERIMENTAL layout"
+                        contribute to the numeric combined signal score.
+    • layout          → "Experimental layout"
                         For whole-page or whole-section layout variants
                         (e.g. the verify v2 route when it ships).
-    • uncalibrated    → "EXPERIMENTAL — weight uncalibrated"
+    • uncalibrated    → "Experimental, not calibrated"
                         For detectors wired into trust scoring at a
                         consensus weight pending empirical calibration
                         (e.g. JPEG Ghost at 0.5×, S28-FU9).
@@ -32,8 +32,10 @@
     (adds a title attribute). If neither is supplied the pill renders
     without a companion — a console warning fires in development.
 
-  Visual tokens: bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30
-  Why lapis: advisory / informational (not amber=caution, not cinnabar=error).
+  Visual tokens (DES-015): small sentence-case flint text with a dotted
+  underline that carries the tooltip. It used to be an all-caps lapis pill,
+  but lapis is the link and action colour, and the pill pulled focus from
+  the detector name it sits beside.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -67,21 +69,21 @@
     ariaLabel,
   }: Props = $props();
 
-  const SUFFIX_MAP: Record<NonNullable<Props['variant']>, string> = {
-    'informational':  '— informational only',
-    'not-in-scoring': '— not in scoring',
-    'layout':         'layout',
-    'uncalibrated':   '— weight uncalibrated',
+  const LABEL_MAP: Record<NonNullable<Props['variant']>, string> = {
+    'informational':  'Experimental, for information only',
+    'not-in-scoring': 'Experimental, not in the score',
+    'layout':         'Experimental layout',
+    'uncalibrated':   'Experimental, not calibrated',
   };
 
   const ARIA_MAP: Record<NonNullable<Props['variant']>, string> = {
-    'informational':  'Experimental feature: informational only, not validated for evidentiary use in isolation',
-    'not-in-scoring': 'Experimental feature: not included in the numeric trust score',
-    'layout':         'Experimental layout: parallel view under evaluation',
-    'uncalibrated':   'Experimental feature: trust score weight is empirically uncalibrated',
+    'informational':  'Experimental: for information only. Do not rely on it alone',
+    'not-in-scoring': 'Experimental: not included in the combined signal score',
+    'layout':         'Experimental layout, still being tested',
+    'uncalibrated':   'Experimental: counts for half in the combined signal score until it is tested further',
   };
 
-  const suffix = $derived(SUFFIX_MAP[variant ?? 'informational']);
+  const label = $derived(LABEL_MAP[variant ?? 'informational']);
   const resolvedAriaLabel = $derived(ariaLabel ?? ARIA_MAP[variant ?? 'informational']);
   const resolvedTitle = $derived(tooltip ?? resolvedAriaLabel);
 
@@ -102,14 +104,14 @@
   });
 
   const pillClasses =
-    'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider ' +
-    'bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 ' +
+    'inline-flex items-center text-xs text-flint-dark dark:text-flint-light ' +
+    'underline decoration-dotted underline-offset-2 cursor-help ' +
     'whitespace-nowrap select-none';
 
   const linkClasses =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis ' +
     'focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian ' +
-    'rounded-full';
+    'rounded';
 </script>
 
 {#if helpHref}
@@ -123,9 +125,7 @@
     aria-label={resolvedAriaLabel}
     title={resolvedTitle}
   >
-    <span class={pillClasses} aria-hidden="true">
-      <span class="uppercase">Experimental</span>&nbsp;<span class="normal-case font-medium">{suffix}</span>
-    </span>
+    <span class={pillClasses} aria-hidden="true">{label}</span>
   </a>
 {:else}
   <!--
@@ -137,7 +137,5 @@
     role="note"
     aria-label={resolvedAriaLabel}
     title={resolvedTitle}
-  >
-    <span class="uppercase">Experimental</span>&nbsp;<span class="normal-case font-medium">{suffix}</span>
-  </span>
+  >{label}</span>
 {/if}

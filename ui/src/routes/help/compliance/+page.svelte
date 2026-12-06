@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static compliance reference page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -19,50 +20,39 @@
 <article aria-labelledby="compliance-heading">
 
   <!-- ── Page header ──────────────────────────────────────────────────── -->
-  <header class="mb-8">
-    <h1
-      id="compliance-heading"
-      class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
-    >
-      IT and Compliance
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Resources for IT administrators, data protection officers, and procurement
-      teams evaluating Jura Trace for institutional deployment.
-    </p>
-  </header>
+  <PageHeader title="IT and compliance" id="compliance-heading" description="Resources for IT administrators, data protection officers, and procurement teams evaluating Jura Trace for institutional deployment." />
 
   <!-- Earth-line divider -->
   <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm">
       <li>
         <a href="#security"
            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-          1. Information Security Summary
+          1. Information security summary
         </a>
       </li>
       <li>
         <a href="#dpia"
            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-          2. Data Protection Impact Assessment
+          2. Data protection impact assessment
         </a>
       </li>
       <li>
         <a href="#regulatory"
            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-          3. Regulatory Compliance Overview
+          3. Regulatory compliance overview
         </a>
       </li>
       <li>
         <a href="#audit-status"
            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-          4. Security Audit Status
+          4. Security review status
         </a>
       </li>
     </ol>
@@ -74,12 +64,12 @@
       id="security-heading"
       class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
     >
-      Information Security Summary
+      Information security summary
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       This section summarises the key security properties of Jura Trace for institutional
       procurement review. A detailed Information Security Summary document (v1.0, 25 March 2026)
-      is available for download from your Jura Trace account manager or at
+      is available at
       <a
         href="https://juralabs.org/compliance"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -142,15 +132,15 @@
         <tbody class="muted-help">
           <tr class="border-b border-border-light dark:border-border-dark">
             <td class="py-2 pr-4">macOS</td>
-            <td class="py-2 font-mono text-xs">~/Library/Application Support/Jura Trace/jura_trace.db</td>
+            <td class="py-2 font-mono text-xs">~/Library/Application Support/org.juralabs.trace/jura_trace.db</td>
           </tr>
           <tr class="border-b border-border-light dark:border-border-dark">
             <td class="py-2 pr-4">Windows</td>
-            <td class="py-2 font-mono text-xs">%APPDATA%\Jura Trace\jura_trace.db</td>
+            <td class="py-2 font-mono text-xs">%APPDATA%\org.juralabs.trace\jura_trace.db</td>
           </tr>
           <tr>
             <td class="py-2 pr-4">Linux</td>
-            <td class="py-2 font-mono text-xs">~/.local/share/jura-trace/jura_trace.db</td>
+            <td class="py-2 font-mono text-xs">~/.local/share/org.juralabs.trace/jura_trace.db</td>
           </tr>
         </tbody>
       </table>
@@ -163,7 +153,7 @@
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       The database location can be overridden via the <code class="font-mono text-xs bg-gray-100 dark:bg-graphite-light px-1 py-0.5 rounded">JURA_DB_PATH</code> environment variable
-      or the Change Location button in Settings, allowing placement on a network share,
+      or the Change location button in Settings, allowing placement on a network share,
       managed drive, or encrypted volume.
     </p>
 
@@ -190,7 +180,7 @@
         your operating system, processor, install type and the version you are running, so
         the service can answer with the right installer; it carries no identifier, no user
         data and no file content. This automatic check only reports that an update exists.
-        Choosing Check for Updates makes the same request in either mode, and if an update
+        Choosing Check for updates makes the same request in either mode, and if an update
         is found it downloads and installs it.
       </li>
       <li>
@@ -199,12 +189,12 @@
         file's metadata are sent to the Open-Meteo archive to retrieve historical weather.
       </li>
       <li>
-        <strong class="font-semibold text-text-light dark:text-text-dark">Verifying a URL:</strong>
+        <strong class="font-semibold text-text-light dark:text-text-dark">Checking a URL:</strong>
         when you verify a web address, the app downloads the content at that address.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Watched Locations:</strong>
-        in Enhanced mode, while Jura Trace is open, each image address on your Monitor list
+        in Enhanced mode, while Jura Trace is open, each image address on your Watched Locations list
         is downloaded hourly, daily or weekly, as you choose, up to 50 MB, and read on this
         computer. Check now downloads one address in either mode. Nothing is sent anywhere
         else.
@@ -225,7 +215,7 @@
         service. No file content is sent. The request is unencrypted (plain HTTP), so the network
         can see that a signing happened, and when, but not what. In Enhanced mode this always happens. In Standard
         mode Jura Trace asks the first time you sign, remembers your answer, and signs without
-        a timestamp if you say no; you can change the answer in Settings, Network Access.
+        a timestamp if you say no; you can change the answer in Settings, Network access.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Reverse image search:</strong>
@@ -255,7 +245,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-10" role="separator" aria-hidden="true"></div>
 
   <!-- ── Section 2: DPIA ───────────────────────────────────────────────── -->
   <section id="dpia" aria-labelledby="dpia-heading" class="mb-12">
@@ -263,7 +252,7 @@
       id="dpia-heading"
       class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
     >
-      Data Protection Impact Assessment
+      Data protection impact assessment
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       A Data Protection Impact Assessment (DPIA) is required under UK GDPR Article 35 when
@@ -288,42 +277,42 @@
     <ul class="space-y-3 text-sm muted-help mb-6">
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
           <strong class="font-semibold text-text-light dark:text-text-dark">Local-first architecture significantly reduces data protection risk.</strong>
-          No personal data is transmitted to Juralabs or any third party during core operation.
-          Juralabs holds no record of who is using the software or what content is being
+          No personal data is sent to Jura Labs or anyone else during core operation.
+          Jura Labs CIC holds no record of who is using the software or what content is being
           processed.
         </span>
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
-          <strong class="font-semibold text-text-light dark:text-text-dark">No external data transfers.</strong>
-          All forensic analysis, C2PA signing, and report generation occur on-device.
-          No content crosses the network boundary during normal operation.
+          <strong class="font-semibold text-text-light dark:text-text-dark">Few, optional external connections.</strong>
+          Analysis, signing and reports are made on this computer. The only data that leaves it
+          is listed under Data in transit, and each of those connections is optional.
         </span>
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-malachite"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
           <strong class="font-semibold text-text-light dark:text-text-dark">File contents are not stored in the database.</strong>
           Only metadata, perceptual hashes, and analysis results are persisted. The original
-          image, video, or audio file is read from disk and analysed in memory; it is not
+          image or PDF is read from disk and analysed in memory; it is not
           copied or retained.
         </span>
       </li>
       <li class="flex gap-3">
         <span
-          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-amber"
+          class="mt-0.5 flex-none w-2 h-2 rounded-full bg-flint-dark dark:bg-flint-light"
           aria-hidden="true"
         ></span>
         <span>
@@ -342,7 +331,7 @@
           <strong class="font-semibold text-text-light dark:text-text-dark">Data controller responsibility.</strong>
           Where the content processed through Jura Trace includes images of identifiable
           individuals, the processing organisation is the data controller for that activity.
-          Jura Trace acts as a local processing tool; Juralabs is not a data processor.
+          Jura Trace acts as a local processing tool; Jura Labs CIC is not a data processor.
         </span>
       </li>
     </ul>
@@ -351,9 +340,9 @@
       When is a DPIA required?
     </h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      Most use cases for Jura Trace (including archival cataloguing, press photo verification,
-      and content provenance tagging) do not require a formal DPIA. A DPIA is more likely
-      to be required when:
+      Whether you need a DPIA depends on what you process and how. Archival cataloguing,
+      press photo checks and provenance tagging may not need one, but your data protection
+      officer decides. A DPIA is more likely to be needed when:
     </p>
     <ul class="space-y-1 text-sm muted-help ml-4 list-disc mb-3">
       <li>Processing images of identifiable individuals at scale (e.g. systematic monitoring of public content).</li>
@@ -366,7 +355,6 @@
     </p>
   </section>
 
-  <div class="earth-line mb-10" role="separator" aria-hidden="true"></div>
 
   <!-- ── Section 3: Regulatory Compliance Overview ────────────────────── -->
   <section id="regulatory" aria-labelledby="regulatory-heading" class="mb-12">
@@ -374,7 +362,7 @@
       id="regulatory-heading"
       class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
     >
-      Regulatory Compliance Overview
+      Regulatory compliance overview
     </h2>
 
     <!-- UK GDPR / DPA 2018 -->
@@ -383,9 +371,9 @@
     </h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
       Jura Trace's local-first architecture substantially reduces the data protection risk
-      profile for institutional deployments. No personal data is transmitted to Juralabs or
-      any third party as part of core functionality. The application does not create user
-      accounts and Juralabs holds no record of who is using the software or what content is
+      profile for institutional deployments. No personal data is sent to Jura Labs or
+      anyone else as part of core functionality. The application does not create user
+      accounts and Jura Labs CIC holds no record of who is using the software or what content is
       being processed. Local processing does not trigger the international transfer restrictions
       of UK GDPR Chapter V.
     </p>
@@ -395,15 +383,14 @@
       EU AI Act
     </h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      Jura Trace <em>detects</em> AI-generated content but does not itself generate AI content.
-      The application is not subject to the provider obligations under the EU AI Act applicable
-      to general-purpose AI models or high-risk AI systems.
+      Jura Trace looks for signs of AI generation; it does not make AI content. Whether the
+      Act applies to your use depends on what you use it for. Take advice if you use it to
+      assess evidence.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      Organisations using verification reports in automated decision-making should assess their
-      obligations under Article 14 (human oversight). Jura Trace supports human oversight
-      through the visual inspection checklist and signal agreement dashboard on the Verify page.
-      An EU AI Act Article 50 audit-log export is under evaluation for a future release. Article 50 began to bind on 2 August 2026, and Jura Trace does not provide that export today.
+      If you use reports in decisions about people, check your duties under the EU AI Act.
+      Jura Trace shows its signals and checklist so a person can review each result.
+      An audit-log export is under evaluation. Jura Trace does not provide one today.
     </p>
 
     <!-- Online Safety Act 2023 -->
@@ -413,10 +400,8 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       The Online Safety Act 2023 places duties on regulated services to prevent harmful content.
       Jura Trace is a local desktop tool, not a regulated service. However, organisations subject
-      to the Act (including news publishers, online platforms, and content archives) may find
-      Jura Trace's forensic verification capabilities useful as part of their content moderation
-      and authenticity verification workflows, helping to demonstrate that appropriate steps
-      have been taken to assess the provenance of content before publication.
+      to the Act may use Jura Trace to check where content comes from before publication.
+      Using it does not by itself meet any duty under the Act.
     </p>
 
     <!-- AGPL Licence -->
@@ -428,7 +413,7 @@
       You may use, study, modify, and redistribute the software for any purpose, provided
       you comply with the AGPL's terms. The two requirements that
       typically matter are: source disclosure if you operate a modified version as a hosted
-      network service, and copyleft on any larger product that incorporates Jura Trace.
+      network service, and releasing your source if you distribute a product built on Jura Trace.
     </p>
   </section>
 
@@ -440,19 +425,19 @@
       id="audit-heading"
       class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
     >
-      Security Audit Status
+      Security review status
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      A full OWASP-aligned security penetration test was conducted on 25 March 2026,
+      An internal security review, carried out with an AI coding agent, was done on 25 March 2026,
       covering the Tauri IPC boundary, Analysis Engine API, Content Security Policy, capability
-      configuration, data at rest, and dependency surfaces. A follow-up audit was performed in
-      May 2026; all findings from both audits have been resolved.
+      configuration, data at rest, and dependency surfaces. A second review was done on
+      16 May 2026. The tables below give the findings of each.
     </p>
 
     <!-- Summary table -->
     <div class="overflow-x-auto mb-6">
       <table class="w-full text-sm border-collapse">
-        <caption class="sr-only">Security audit findings by severity, 25 March 2026</caption>
+        <caption class="text-left text-sm font-semibold text-text-light dark:text-text-dark mb-2">Review of 25 March 2026: findings by severity</caption>
         <thead>
           <tr class="border-b border-border-light dark:border-border-dark">
             <th class="text-left py-2 pr-4 font-semibold text-text-light dark:text-text-dark">Severity</th>
@@ -466,7 +451,7 @@
             <td class="py-2 pr-4">Critical</td>
             <td class="py-2 pr-4">0</td>
             <td class="py-2 pr-4">0</td>
-            <td class="py-2">—</td>
+            <td class="py-2">0</td>
           </tr>
           <tr class="border-b border-border-light dark:border-border-dark">
             <td class="py-2 pr-4">High</td>
@@ -496,20 +481,55 @@
       </table>
     </div>
 
+    <!-- May 2026 review table -->
+    <div class="overflow-x-auto mb-6">
+      <table class="w-full text-sm border-collapse">
+        <caption class="text-left text-sm font-semibold text-text-light dark:text-text-dark mb-2">Review of 16 May 2026: findings by severity</caption>
+        <thead>
+          <tr class="border-b border-border-light dark:border-border-dark">
+            <th class="text-left py-2 pr-4 font-semibold text-text-light dark:text-text-dark">Severity</th>
+            <th class="text-left py-2 font-semibold text-text-light dark:text-text-dark">Findings</th>
+          </tr>
+        </thead>
+        <tbody class="muted-help">
+          <tr class="border-b border-border-light dark:border-border-dark">
+            <td class="py-2 pr-4">Critical</td>
+            <td class="py-2">0</td>
+          </tr>
+          <tr class="border-b border-border-light dark:border-border-dark">
+            <td class="py-2 pr-4">High</td>
+            <td class="py-2">3</td>
+          </tr>
+          <tr class="border-b border-border-light dark:border-border-dark">
+            <td class="py-2 pr-4">Medium</td>
+            <td class="py-2">5</td>
+          </tr>
+          <tr class="border-b border-border-light dark:border-border-dark">
+            <td class="py-2 pr-4">Low</td>
+            <td class="py-2">8</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-4">Informational</td>
+            <td class="py-2">4</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <!-- Status callout -->
     <div
-      class="rounded-lg border border-malachite/30 bg-malachite/5 dark:bg-malachite/10 p-4 mb-6"
+      class="rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4 mb-6"
       role="status"
-      aria-label="Security audit status"
+      aria-label="Security review status"
     >
-      <p class="text-sm font-semibold text-malachite-dark dark:text-malachite-light">
-        All findings from the most recent audit (May 2026) have been resolved. There are 0 open items.
+      <p class="text-sm font-semibold text-text-light dark:text-quartz">
+        The report of the 16 May 2026 review gives the current status of each of its findings.
       </p>
     </div>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      The 25 March 2026 audit confirmed that all findings from the previous audit cycle remain
-      remediated with no regression. The full audit reports are available on request via <a
+      The 25 March 2026 review found that all findings from the previous review were still
+      fixed. Both reports are available on request from <a
         href="mailto:security@juralabs.org"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
       >security@juralabs.org</a>.
@@ -520,7 +540,7 @@
       <a
         href="/help/methodology"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >How Analysis Works</a> page.
+      >How analysis works</a> page.
     </p>
   </section>
 

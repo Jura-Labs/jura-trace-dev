@@ -96,6 +96,9 @@ impl SidecarSupervisor {
         let mut cmd = Command::new(binary);
         cmd.args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .env("JURA_SIDECAR_KEY", key)
+            // The sidecar exits when this process goes, even on SIGKILL
+            // (sidecar/app/parent_watch.py).
+            .env("JURA_PARENT_PID", std::process::id().to_string())
             // Line-buffered output, so startup progress reaches the log as it
             // happens (JTV-142 fix 2).
             .env("PYTHONUNBUFFERED", "1")
@@ -695,6 +698,33 @@ mod tests {
                 "{bin_dir}"
             );
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_sidecar_is_told_which_pid_to_watch() {
+        // The sidecar stops itself when this pid goes (parent_watch.py).
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("pid.txt");
+        let script = dir.path().join("fake-sidecar");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\necho \"$JURA_PARENT_PID\" > '{}'\nsleep 30\n",
+                out.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let sup = SidecarSupervisor::spawn(&script, None, 1, "k").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !out.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        sup.shutdown();
+        let written = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(written.trim(), std::process::id().to_string());
     }
 
     #[test]

@@ -8,10 +8,18 @@ have to reverse-engineer the rationale from grep output.
 Pair with `default.json`. Update both files in the same commit when adding
 or removing permissions.
 
-## `core:default` + `updater:default`
+## `core:default`
 
-Tauri-baseline event / window / path / app permissions and the Tauri
-updater plugin. Required for the application to function.
+Tauri-baseline event / window / path / app permissions. Required for the
+application to function.
+
+## No `updater:*` permission (W48-17 P13)
+
+The web view cannot call the updater plugin. The update check and install
+run in Rust (`check_for_update`, `install_update` in `lib.rs`), so each
+connection is listed in network activity and the Standard-mode rule for
+the check at start is enforced in Rust. The completeness guard in
+`net_log_guard` fails if an `updater:` permission comes back.
 
 ## `shell:allow-open`
 

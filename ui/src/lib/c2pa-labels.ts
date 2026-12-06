@@ -98,7 +98,7 @@ export type DataIntegrityState =
   | 'not-checked';
 
 export const DATA_INTEGRITY_TEXT: Record<DataIntegrityState, string> = {
-  'confirmed': 'Data integrity confirmed: file has not been modified',
+  'confirmed': 'Data integrity confirmed: the signed content has not changed since signing',
   'failed': 'Data integrity failed: file has been modified since signing',
   'not-covered': 'Data integrity failed: the signature does not cover the image',
   'partly-not-covered': 'Data integrity failed: part of the image is not covered by the signature',

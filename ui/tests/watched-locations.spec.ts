@@ -224,7 +224,7 @@ for (const mode of ['enhanced', 'standard'] as const) {
       const note = page.getByTestId('watched-locations-standard');
       if (mode === 'standard') {
         await expect(note).toBeVisible();
-        await expect(note).toContainText('Watched Locations is off because Network Access is set to Standard.');
+        await expect(note).toContainText('Watched Locations is off because Network access is set to Standard.');
         await expect(note).toContainText('Your list is kept.');
       } else {
         await expect(note).toHaveCount(0);
@@ -284,7 +284,7 @@ for (const mode of ['enhanced', 'standard'] as const) {
       );
       await expect(events.nth(1)).toContainText('No change since the last check.');
       await expect(page.getByTestId('watched-locations-watermark-note')).toHaveText(
-        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing.",
+        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark tells you nothing.",
       );
       const html = await page.content();
       expect(html).not.toContain(MARK_ID);

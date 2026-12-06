@@ -392,7 +392,7 @@ export async function openBatchFileDialog(): Promise<{ filePath: string; fileNam
   const { open } = await import('@tauri-apps/plugin-dialog');
   const selected = await open({
     multiple: true,
-    title: 'Select Files to Verify',
+    title: 'Select Files to Check',
     filters: VERIFY_FILE_FILTERS,
   });
 
@@ -590,6 +590,8 @@ export async function getMonitorOverview(): Promise<MonitorOverview> {
         highCount: 0,
         mediumCount: 0,
         lowCount: 0,
+        inconclusiveCount: 0,
+        unbandedCount: 0,
         averageTrust: 0,
       },
       recentActivity: [],
@@ -968,7 +970,7 @@ export async function importAssetsCsv(csvPath: string): Promise<CsvImportResult>
   return invoke<CsvImportResult>('import_assets_csv', { csvPath });
 }
 
-// ── Setup Wizard Flag ───────────────────────────────────────────────
+// ── Setup wizard Flag ───────────────────────────────────────────────
 
 /**
  * Return whether the first-run setup wizard should be suppressed.
@@ -1272,7 +1274,7 @@ export async function deleteAnnotationApi(annotationId: string): Promise<void> {
   // Browser mock — no-op
 }
 
-// ── BYOC Signing Mode ──────────────────────────────────────────────────────
+// ── BYOC Signing mode ──────────────────────────────────────────────────────
 
 /**
  * Returns the active C2PA signing mode for this installation.
@@ -1342,7 +1344,7 @@ export async function exportVerificationRecord(
   fileName: string | null,
 ): Promise<VerificationRecordExport> {
   if (!isTauri) {
-    throw new Error('A Verification Record can only be signed in the desktop application.');
+    throw new Error('An Examination Record can only be signed in the desktop application.');
   }
   return invoke<VerificationRecordExport>('export_verification_record', { result, fileName });
 }
@@ -1400,7 +1402,7 @@ export async function clearConformantCert(): Promise<void> {
   // Browser mock — no-op
 }
 
-// ── Network Access Mode ────────────────────────────────────────────
+// ── Network access Mode ────────────────────────────────────────────
 
 /**
  * Returns the current network access mode for this installation.
@@ -1690,4 +1692,36 @@ export async function risSearch(
       { domain: 'example.edu', pageUrl: 'https://example.edu/archive/1998', pageTitle: 'Archive, 1998', imageUrl: null, matchKind: 'similar' },
     ],
   };
+}
+
+// ── Network activity (W48-17 P13/P14) ──────────────────────────────────
+
+/** One connection the app made to the internet. Host names and codes only. */
+export interface NetworkEvent {
+  id: number;
+  at: string;
+  purpose: string;
+  host: string;
+  hops: string[];
+  startedBy: string;
+  sent: string;
+  outcome: string;
+  bytesIn: number | null;
+  mode: string;
+}
+
+/** Newest first. Outside the desktop app there is no list. */
+export async function listNetworkEvents(
+  limit: number,
+  offset: number,
+  purpose: string | null = null,
+): Promise<NetworkEvent[]> {
+  if (!isTauri) return [];
+  return await invoke<NetworkEvent[]>('list_network_events', { limit, offset, purpose });
+}
+
+/** "Clear this list". Returns the number of rows removed. */
+export async function clearNetworkEvents(): Promise<number> {
+  if (!isTauri) return 0;
+  return await invoke<number>('clear_network_events');
 }

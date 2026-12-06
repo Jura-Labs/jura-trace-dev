@@ -1,120 +1,111 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Verifying Content Authenticity
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    The Verify section examines a file through multiple independent analysis signals and
-    returns a verdict alongside a detailed breakdown. Every layer of the investigation,
-    from EXIF anomalies to deep-learning AI detection, runs entirely on your device. No
-    file data leaves Jura Trace.
-  </p>
-</header>
+<PageHeader title="Checking a file" description="The Check page looks at a file and gives a combined signal score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ───────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
     <li>
       <a href="#what-verify-does"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. What Verify Does
+        1. What the Check page does
       </a>
     </li>
     <li>
       <a href="#input-methods"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        2. Input Methods
+        2. Input methods
       </a>
     </li>
     <li>
       <a href="#investigation-modes"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        3. Investigation Modes
+        3. Investigation modes
       </a>
     </li>
     <li>
       <a href="#trust-score"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        4. Understanding the Trust Score
+        4. Understanding the combined signal score
       </a>
     </li>
     <li>
       <a href="#verdicts"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        5. Understanding Verdicts
+        5. Understanding the result
       </a>
     </li>
     <li>
       <a href="#reading-results"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        6. Reading the Results
+        6. Reading the results
       </a>
     </li>
     <li>
       <a href="#video-and-audio"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        7. File Scope
+        7. File scope
       </a>
     </li>
     <li>
       <a href="#investigate-further"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        8. Investigate Further
+        8. Investigate further
       </a>
     </li>
     <li>
       <a href="#exporting-results"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        9. Exporting Results
+        9. Exporting results
       </a>
     </li>
     <li>
       <a href="#document-analysis"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        10. Weather Context Lookup
+        10. Weather context lookup
       </a>
     </li>
   </ol>
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. What Verify Does
+     1. What the Check page does
      ══════════════════════════════════════════════════════════════════ -->
 <section id="what-verify-does" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. What Verify Does
+    1. What the Check page does
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    When you submit a file for verification, Jura Trace runs it through several distinct
+    When you submit a file to check, Jura Trace runs it through several distinct
     analysis layers, each looking for different types of evidence. The results are combined
-    into a single trust score and a three-way verdict.
+    into a combined signal score and one of four bands: High Trust, Uncertain, Low Trust or Inconclusive.
   </p>
 
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
     <li class="flex gap-3">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">C2PA credential checking</strong>:
-        reads any embedded C2PA provenance manifest and verifies the content hash against
-        the current file data.
+        <strong class="text-text-light dark:text-text-dark">Content Credentials</strong>
+        (the C2PA standard): reads any signed record in the file and checks that it still
+        matches the file.
       </span>
     </li>
     <li class="flex gap-3">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">EXIF metadata analysis</strong>:
+        <strong class="text-text-light dark:text-text-dark">Camera metadata</strong>:
         checks the metadata embedded in the file for internal inconsistencies and anomalies
         that may indicate manipulation.
       </span>
@@ -123,18 +114,18 @@
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Image forensic analysis</strong>:
-        a suite of detectors (ELA, segmented ELA, noise analysis, copy-move detection,
-        JPEG Ghost, and colour temperature) that look for traces of
+        a set of checks (ELA, regional ELA, noise analysis, copy-move check,
+        JPEG ghost and colour temperature) that look for traces of
         compositing, re-touching, or format manipulation at the pixel level. Three further
-        detectors (NPR, shadow consistency, splice boundary) are available on demand.
+        checks (neighbouring pixels, shadow consistency, splice boundary) are available on demand.
       </span>
     </li>
     <li class="flex gap-3">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold mt-0.5">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">AI-generation detection</strong>:
-        a trained ensemble classifier that distinguishes characteristics common to
-        AI-generated images from those of camera-captured photographs.
+        two trained models (the AI classifier and the AI image comparison) that look
+        for characteristics common to AI-generated images rather than camera photographs.
       </span>
     </li>
   </ul>
@@ -142,24 +133,23 @@
   <!-- Callout: local-first -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">All analysis is local.</strong>
-      No file data, no metadata, and no analysis results are sent to any external server.
-      The forensic pipeline runs on your device using the Analysis Engine and the Rust
-      core engine.
+      <strong class="text-text-light dark:text-text-dark">The checks run on your computer.</strong>
+      Your files and results stay on your computer. Only reverse image search sends an
+      image out, and only after you confirm.
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     2. Input Methods
+     2. Input methods
      ══════════════════════════════════════════════════════════════════ -->
 <section id="input-methods" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    2. Input Methods
+    2. Input methods
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Verify page offers three ways to submit content for analysis. Select an input method
+    The Check page offers three ways to submit content for analysis. Select an input method
     using the tabs at the top of the page.
   </p>
 
@@ -172,9 +162,9 @@
         Drag a file onto the drop area, or click <strong class="text-text-light dark:text-text-dark">Browse</strong>
         to open the file picker. Jura Trace detects the format from the file's magic bytes,
         not the extension, so a JPEG saved as <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">.png</span>
-        will still be handled correctly. Verify accepts JPEG, PNG, TIFF, WebP, HEIC and
+        will still be handled correctly. Jura Trace accepts JPEG, PNG, TIFF, WebP, HEIC and
         AVIF images, and PDF files in a read only document mode (see
-        <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File Scope</a>
+        <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
         below). Video and audio files are not supported in this release.
       </p>
     </div>
@@ -184,7 +174,7 @@
         Batch
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-        Drag multiple files or a folder onto the Verify drop zone, or use the file picker to
+        Drag multiple files or a folder onto the Check drop zone, or use the file picker to
         select several files at once. Each file is queued and analysed sequentially using
         the investigation mode you have selected.
       </p>
@@ -195,7 +185,7 @@
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-          <span>Results appear in a summary table showing the verdict, trust score, and key findings for each file. A PDF shows its band and no score.</span>
+          <span>Results appear in a summary table showing the band, combined signal score, and key findings for each file. A PDF shows its band and no score.</span>
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
@@ -235,11 +225,11 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     3. Investigation Modes
+     3. Investigation modes
      ══════════════════════════════════════════════════════════════════ -->
 <section id="investigation-modes" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    3. Investigation Modes
+    3. Investigation modes
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -258,24 +248,23 @@
       </thead>
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-3 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Standard</td>
+          <td class="py-3 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Quick</td>
           <td class="py-3 pr-4 align-top whitespace-nowrap">~15 s</td>
           <td class="py-3">
-            EXIF anomaly analysis, C2PA credential check, ELA (Error Level Analysis),
-            AI-generation detection (GBM v4 + AI image probe ensemble), and CLIP
-            detection, which shows the probe&#8217;s score
+            Camera metadata, Content Credentials, error level analysis (ELA), the AI
+            classifier and the AI image comparison
           </td>
         </tr>
         <tr>
           <td class="py-3 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Deep</td>
           <td class="py-3 pr-4 align-top whitespace-nowrap">~60 s</td>
           <td class="py-3">
-            All Standard detectors, plus: noise analysis, copy-move detection,
-            JPEG ghost, segmented ELA (8 × 8 regional grid), and colour temperature
-            analysis. The three on-demand investigation tools (NPR, shadow consistency,
-            splice boundary) can also be run manually in Deep mode. Recommended for
-            suspected composites, digitised archive material, or any content where
-            Standard returns an inconclusive result.
+            All Quick checks, plus: noise analysis, copy-move check, JPEG ghost,
+            regional ELA (8 × 8 grid) and colour temperature. The three on-demand
+            tools (neighbouring pixels, shadow consistency, splice boundary) can be
+            run by hand in either mode. Deep mode is recommended for suspected
+            composites, digitised archive material, or any file where Quick gives
+            an Uncertain or Inconclusive result.
           </td>
         </tr>
       </tbody>
@@ -286,25 +275,24 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Not sure which to choose?</strong>
-      Start with Standard. If the result is inconclusive and the content is high-stakes,
-      re-run in Deep mode. This is the mode to use for legal evidence handling,
-      institutional acquisition, or digitised archive material.
+      Start with Quick. If the result is Uncertain or Inconclusive and the file matters,
+      re-run in Deep mode. Use Deep mode for any file you plan to rely on, such as archive
+      material or a file in dispute.
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     4. Understanding the Trust Score
+     4. Understanding the combined signal score
      ══════════════════════════════════════════════════════════════════ -->
 <section id="trust-score" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    4. Understanding the Trust Score
+    4. Understanding the combined signal score
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The trust score is a percentage (0–100%) that expresses how much provenance evidence
-    Jura Trace found in favour of the content being authentic. It is displayed as a
-    coloured bar and a number at the top of the results panel.
+    The combined signal score, from 0 to 100, shows how well the evidence fits an unedited photo
+    from a camera. It is shown as a number in a small labelled ring at the top of the results.
   </p>
 
   <div class="overflow-x-auto mb-6">
@@ -319,18 +307,23 @@
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4 font-semibold text-malachite-dark dark:text-malachite-light">High Trust</td>
-          <td class="py-2 pr-4">71–100%</td>
-          <td class="py-2">Strong provenance evidence. Multiple signals are consistent with authenticity.</td>
+                    <td class="py-2 pr-4">70% to 100%</td>
+          <td class="py-2">The checks found nothing that suggests editing or AI generation.</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Moderate</td>
-          <td class="py-2 pr-4">40–70%</td>
-          <td class="py-2">Mixed or limited evidence. Some signals are normal; others are flagged. Use with caution.</td>
+          <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Uncertain</td>
+          <td class="py-2 pr-4">40% to 69%</td>
+          <td class="py-2">Mixed or limited evidence. Some checks are normal; others flag something. Look closer.</td>
+        </tr>
+        <tr class="border-b border-border-light/50 dark:border-border-dark/50">
+          <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Low Trust</td>
+          <td class="py-2 pr-4">0% to 39%</td>
+          <td class="py-2">Several checks found signs of editing or AI generation.</td>
         </tr>
         <tr>
-          <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Low Trust</td>
-          <td class="py-2 pr-4">0–39%</td>
-          <td class="py-2">Significant anomalies detected. Multiple signals suggest manipulation or synthetic origin.</td>
+          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark">Inconclusive</td>
+          <td class="py-2 pr-4">Any score</td>
+          <td class="py-2">The main checks could not run, so the score says little.</td>
         </tr>
       </tbody>
     </table>
@@ -341,9 +334,8 @@
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-    The trust score combines five components in a defined order. No single
-    component can override the others when it strongly disagrees with the
-    evidence. The full walkthrough lives on the
+    The combined signal score is built in seven steps. The five that matter most are below.
+    The full walkthrough lives on the
     <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis">methodology page</a>;
     the summary below is what you need to read a result quickly.
   </p>
@@ -351,84 +343,80 @@
   <ol class="space-y-2 mb-4 text-sm text-text-light dark:text-quartz leading-relaxed list-decimal list-inside pl-2">
     <li>
       <strong class="text-text-light dark:text-text-dark">Forensic signal analysis (primary):</strong>
-      worst-case across pixel-level detectors (ELA, noise, copy-move, JPEG ghost,
-      deepfake ensemble, segmented ELA, colour temperature). Worst-case prevents a
+      worst case across the pixel checks (ELA, noise, copy-move, JPEG ghost,
+      the AI checks, regional ELA, colour temperature). Worst-case prevents a
       single strong negative signal from being averaged away.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">EXIF metadata consistency (corroborating, capped at 20%):</strong>
-      camera make and model, GPS, software, timestamps, plus injection-detection
-      rules. Capped at 20% because EXIF is trivially editable and frequently
-      stripped by social platforms.
+      <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20% of the weight):</strong>
+      camera make and model, GPS, software and timestamps, plus checks for metadata
+      that looks typed in. Capped at 20% of the weight because metadata is easy to edit and social
+      platforms often remove it.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">C2PA provenance adjustment:</strong>
-      +0.10 for a valid manifest from a signer on a C2PA trust list, -0.25 when the manifest itself declares AI
+      <strong class="text-text-light dark:text-text-dark">Content Credentials adjustment:</strong>
+      +0.10 (10 points) for valid Content Credentials from a signer on a C2PA trust list, -0.25 (25 points) when the credentials or XMP metadata declare AI
       generation.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Composite-evidence cap (0.55):</strong>
-      when two regional detectors agree, total trust is capped at 55% regardless
-      of the weighted sum.
+      <strong class="text-text-light dark:text-text-dark">Regional cap (55):</strong>
+      when regional ELA and colour temperature both flag the image, the score is
+      capped at 55, whatever the earlier steps give.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Deepfake verdict ceiling:</strong>
-      synthetic-high caps at 25%, synthetic-medium at 35%, synthetic-low at 45%,
-      inconclusive at 55%. Screenshots and documents bypass this ceiling.
+      <strong class="text-text-light dark:text-text-dark">AI-detection cap:</strong>
+      when the AI check says synthetic, the score is capped at 25 for high confidence,
+      35 for medium or 45 for low. An inconclusive AI result caps it at 55. It does
+      not apply to screenshots and documents.
     </li>
   </ol>
 
-  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    When two or more regional detectors fire together (for example, segmented ELA and shadow
-    inconsistency in the same image), the forensic contribution is amplified to reflect the
-    compounding evidence, up to a maximum cap. This prevents a single marginal signal from
-    dominating the score whilst still surfacing genuine multi-signal anomalies.
-  </p>
+      
 
   <!-- Important caveat -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">The trust score is not a guarantee.</strong>
-      A score of 85% does not mean the content is definitely authentic. A score of 20% does
-      not mean it is definitely synthetic. The score reflects the weight of available
+      <strong class="text-text-light dark:text-text-dark">The combined signal score does not decide for you.</strong>
+      A score of 85 does not mean the content is real. A score of 20 does
+      not mean it was made with AI. The score reflects the weight of available
       evidence, which is always incomplete. Use it alongside your own professional judgement
       and additional investigation where appropriate.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
       For a full explanation of every detector and its weighting, see
       <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">
-        How Analysis Works
+              How analysis works
       </a>.
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     5. Understanding Verdicts
+     5. Understanding the result
      ══════════════════════════════════════════════════════════════════ -->
 <section id="verdicts" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    5. Understanding Verdicts
+    5. Understanding the result
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Jura Trace returns one of three verdicts, shown in the verdict badge at the top of the
-    results panel. The verdict is determined by the AI-detection ensemble (specifically by
-    the deepfake score), not by the trust score. The two figures are related but independent.
+    The headline shows the band name (High Trust, Uncertain, Low Trust or Inconclusive)
+    and a plain next step. The band comes from the combined signal score. The AI check also gives
+    its own reading: looks like a camera photo, inconclusive (could not tell)
+    or synthetic (found patterns often seen in AI images). That reading comes from the
+    AI score (0 to 1), not from the combined signal score.
   </p>
 
   <div class="space-y-4 mb-6">
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
       <div class="flex items-center gap-3 mb-2">
         <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-malachite text-white dark:bg-malachite-light dark:text-obsidian">
-          Authentic
+          Looks like a camera photo
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI-detection ensemble found no significant indicators of synthetic generation.
-        The deepfake score is below 0.30. This verdict means the detectors are consistent
-        with a camera-captured or otherwise non-AI-generated image. It does not rule out
-        human editing or compositing.
+        The AI check found no strong sign of AI generation: the AI score is below 0.25.
+        It does not rule out human editing or compositing.
       </p>
     </div>
 
@@ -439,12 +427,11 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The deepfake score falls between 0.30 and 0.65. Evidence is present but not
-        sufficient to make a confident determination. <strong class="text-text-light dark:text-text-dark">Inconclusive
-        is the most common and expected outcome for real-world content.</strong> Many authentic
-        photographs (particularly those that have been edited, cropped, or heavily
-        compressed) will return an inconclusive result. Treat it as a signal to investigate
-        further, not as evidence of manipulation.
+        The AI score is between 0.25 and 0.58. Evidence is present but not
+        sufficient to decide. This holds the combined signal score to 55 at most, so the band is
+        Uncertain or lower. <strong class="text-text-light dark:text-text-dark">Uncertain is
+        a common result for real photographs</strong>, especially edited, cropped or
+        compressed ones. Treat it as a reason to look closer, not as a sign of editing.
       </p>
     </div>
 
@@ -455,31 +442,29 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The deepfake score exceeds 0.65 in the
-        file metadata. The detectors found strong indicators consistent with AI-generated
-        content. This verdict warrants careful review and corroboration before acting on it.
+        The AI check scored the image as likely AI-generated (an AI score above 0.58,
+        or an invisible AI watermark was found). Review it carefully and look for other
+        evidence before acting on it.
       </p>
     </div>
   </div>
 
-  <!-- Tip: verdicts vs trust score -->
+  <!-- Tip: verdicts vs combined signal score -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">Verdict and trust score can diverge.</strong>
-      An image may return an <em>Authentic</em> verdict (low deepfake score) but a low trust
-      score (many EXIF anomalies). Conversely, a <em>Synthetic</em> verdict with a moderate
-      trust score may indicate AI-assisted editing rather than full AI generation. Read both
-      together for the most complete picture.
+      <strong class="text-text-light dark:text-text-dark">The AI reading and the band can differ.</strong>
+      An image may get a <em>Looks like a camera photo</em> AI reading but a low combined signal score (for example,
+      many metadata problems). Read both together.
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     6. Reading the Results
+     6. Reading the results
      ══════════════════════════════════════════════════════════════════ -->
 <section id="reading-results" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    6. Reading the Results
+    6. Reading the results
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
@@ -491,13 +476,14 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Verdict badge and trust score bar
+                Headline, score and the four rows
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The verdict badge (Authentic / Inconclusive / Synthetic) and the trust score bar
-        appear at the very top of the results. A confidence indicator shows how many
-        detectors contributed to the verdict. A higher count means more evidence was
-        available.
+        The headline shows the band name and a plain next step, with the combined signal
+        score in a small labelled ring beside it. Below them are four rows: Content
+        Credentials, Signs of editing, Signs of AI and File details. Each row gives one
+        status word and one line saying what was found. Select a row to open its card
+        with the detail. The Signs of editing row also says how many checks ran.
       </p>
     </div>
 
@@ -506,25 +492,27 @@
         Metadata section
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Shows the file's EXIF data and any anomalies detected. Each anomaly is listed with a
+        Shows the file's camera metadata (EXIF) and any problems found. Each anomaly is listed with a
         brief explanation of why it is considered unusual. A higher number of anomalies
-        contributes to a lower EXIF trust contribution.
+        contributes to a lower metadata contribution to the score.
       </p>
     </div>
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        C2PA credential panel
+                Content Credentials panel
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        If a C2PA manifest is present, this panel shows the claim generator, signing
-        timestamp, and whether the content hash is valid. A hash mismatch is shown in red
-        and means the file has been modified after signing.
+        If the file has Content Credentials, this panel shows the tool that made them, the
+        signing time, and whether they still match the file. A mismatch is shown in red
+        and means the file was changed after signing.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         If the panel says no Content Credentials are attached, that is normal. Most images
         have none, real or AI-made. Credentials are often removed when an image is shared,
-        so their absence tells you nothing either way.
+        so their absence tells you nothing either way. When the row reads Not found, a
+        panel lists other clues about where the file came from, each on its own with
+        what it can and cannot show.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         Jura Trace never contacts certificate authorities, in either network mode. Some
@@ -541,7 +529,7 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         Jura Trace looks for an invisible TrustMark watermark of the kind the Protect page adds.
-        The watermark is a random ID that carries no name. Verify reports it only when it
+        The watermark is a random ID that carries no name. Jura Trace reports it only when it
         matches the file's own Content Credentials or this computer's watermark register.
         It never shows the ID itself.
       </p>
@@ -555,13 +543,13 @@
           so Jura Trace says nothing more about it.</li>
         <li><strong class="text-text-light dark:text-text-dark">No watermark found:</strong>
           watermarks can be lost through heavy cropping, editing or deliberate removal, so a
-          missing watermark proves nothing.</li>
+          missing watermark tells you nothing.</li>
         <li><strong class="text-text-light dark:text-text-dark">Not run:</strong>
           the reader is not installed, the Analysis Engine was not running, or the picture could
           not be read.</li>
       </ul>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The watermark never changes the trust score or the verdict.
+        The watermark never changes the combined signal score or the band.
       </p>
     </div>
 
@@ -575,9 +563,10 @@
         clone regions for copy-move detection, and the feature breakdown for AI detection.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The Signal Agreement panel summarises which detectors agree and which disagree.
-        When multiple independent detectors flag the same concern, the agreement is stronger
-        evidence than any single signal alone.
+        A one-line summary above the cards says whether the checks agree. The full Signal
+        Agreement table, check by check, is in "How was this analysed?" at the bottom of the
+        result. When several independent checks flag the same concern, that is stronger
+        evidence than any one check alone.
       </p>
     </div>
 
@@ -597,23 +586,36 @@
 
   </div>
 
-  <div class="text-xs muted-help italic my-2" role="note">
-    Visual guide: Results panel with an Inconclusive verdict badge, a 61% trust score bar, EXIF anomalies highlighted, and an expanded ELA forensic row with heatmap.
-  </div>
+  <!-- HLP1-066 (W48-17): made from test data, not a real check. The photo
+       is the shipped practice image resaved-uncertain.jpg; its ELA image
+       was computed from that file. -->
+  <figure class="my-6">
+    <img
+      src="/help/verify-uncertain-ela.png"
+      width="860"
+      height="1533"
+      loading="lazy"
+      class="w-full max-w-2xl h-auto rounded-lg border border-border-light dark:border-border-dark"
+      alt="A result for a re-saved JPEG: the band reads Uncertain, with a combined signal score of 61 out of 100 in a small ring. Under it, four rows: Content Credentials, Not found; Signs of editing, Nothing flagged; Signs of AI, Nothing flagged; File details, Inconclusive. Below are the next steps and the cards. The Signs of editing card is open at Error level analysis, which shows a dark ELA heatmap with no bright patches."
+    />
+    <figcaption class="mt-2 text-xs muted-help">
+      Example: a photo that scored 61 (Uncertain), with the ELA row open. Made from example data.
+    </figcaption>
+  </figure>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     7. File Scope
+     7. File scope
      ══════════════════════════════════════════════════════════════════ -->
 <section id="video-and-audio" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    7. File Scope
+    7. File scope
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Jura Trace analyses still images: JPEG, PNG, TIFF, WebP, HEIC, and AVIF.
-    The full forensic pipeline (ELA, noise, copy-move, deepfake detection, JPEG Ghost,
-    segmented ELA, colour temperature, CLIP) applies to these formats.
+    All the image checks (ELA, noise, copy-move, the AI classifier, JPEG ghost,
+    regional ELA, colour temperature, the AI image comparison) apply to these formats.
   </p>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
@@ -629,11 +631,11 @@
     images inside the PDF are not examined.
   </p>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    A PDF gets no score. Its band comes from its Content Credentials alone: credentials
-    that declare AI generation, or that fail validation, give Low Trust; valid
+    A PDF gets no score. Its band comes from its Content Credentials and from whether the file names an AI tool as the software that made it: credentials
+    that declare AI generation, or that fail validation, or a file that names an AI tool, give Low Trust; valid
     credentials from a signer on a C2PA trust list give Uncertain; anything else gives
     Inconclusive. A signer on no trust list adds nothing. See
-    <a href="/help/methodology#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How Analysis Works</a>
+    <a href="/help/methodology#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a>
     for the full rule.
   </p>
   <ul class="space-y-2 mb-6">
@@ -669,15 +671,15 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     8. Investigate Further
+     8. Investigate further
      ══════════════════════════════════════════════════════════════════ -->
 <section id="investigate-further" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    8. Investigate Further
+    8. Investigate further
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    An inconclusive result is not the end of the investigation. Jura Trace provides tools
+    An Uncertain or Inconclusive result is not the end of the investigation. Jura Trace provides tools
     and guidance to help you dig deeper.
   </p>
 
@@ -704,8 +706,7 @@
         The results list the pages Google found, grouped as the same image, part of it, or
         similar images. Each shows the site, the page title and its address as text. Nothing
         from those pages is loaded in Jura Trace; a page opens in your browser only when you
-        choose it. The results show where else an image appears. They do not show whether it
-        is authentic or who made it, and they do not change the trust score.
+        choose it. The results show where else an image appears. They do not show whether it is real or who made it, and they do not change the combined signal score.
       </p>
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -723,8 +724,8 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
         Automated detectors can miss artefacts that a careful human reviewer will spot.
-        Run through these eight checks for any image where the verdict is inconclusive
-        or where the case is high-stakes. The checks are designed for trained reviewers
+        Run through these eight checks for any image where the result is Uncertain or
+        Inconclusive, or where the case is high-stakes. The checks are designed for trained reviewers
         but are accessible to any careful observer.
       </p>
       <ol class="space-y-3 text-sm text-text-light dark:text-quartz leading-relaxed list-decimal pl-5">
@@ -736,9 +737,10 @@
         </li>
         <li>
           <strong class="text-text-light dark:text-text-dark">Hand and finger anatomy.</strong>
-          Do hands have the correct number of fingers with natural proportions? AI image
-          generators commonly produce hands with extra, fused, or missing fingers, and
-          joints that bend at implausible angles.
+          Do hands have the right number of fingers? Older AI tools often got this wrong;
+          recent ones rarely do, so a correct hand proves nothing. AI image generators
+          have produced hands with extra, fused, or missing fingers, and joints that bend
+          at implausible angles.
         </li>
         <li>
           <strong class="text-text-light dark:text-text-dark">Skin texture.</strong>
@@ -777,11 +779,7 @@
           contextually coherent.
         </li>
       </ol>
-      <p class="text-xs muted-help leading-relaxed mt-3 italic">
-        These checks were previously available as an interactive in-app component. They were
-        moved to the help docs in April 2026 because forensic visual inspection is reference
-        material that benefits from being browseable and printable, not a fillable form.
-      </p>
+      
     </div>
 
     <div>
@@ -789,8 +787,8 @@
         Re-run in a deeper mode
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        If Standard mode returned inconclusive and you want the full set of regional
-        detectors, use the mode selector to switch to Deep and run the analysis again. You
+        If Quick mode gave an Uncertain or Inconclusive result and you want the full set of
+        regional checks, use the mode selector to switch to Deep and run the analysis again. You
         do not need to re-import the file.
       </p>
     </div>
@@ -800,10 +798,10 @@
         Report a false positive
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        If you believe a result is incorrect (for example, a known authentic photograph
-        returned a Synthetic verdict), use the "Report False Positive" button. This records
-        the case locally (no data is shared externally) and contributes to improving the
-        classifier over time.
+        If you think a result is wrong, choose Report False Positive under the result. Jura
+        Trace saves the case on your computer and opens an email to Jura Labs with the
+        reason, file type, app version, platform and time. The file and your notes are not
+        sent. You decide whether to send the email.
       </p>
     </div>
 
@@ -813,13 +811,13 @@
   <div class="mt-8">
 
     <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-      On-demand Investigation Tools
+            On-demand investigation tools
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Three forensic detectors do not run automatically. They are triggered by
       clicking the corresponding button in the results panel. Running them
-      <strong class="text-text-light dark:text-text-dark">does not change the trust score</strong>
+      <strong class="text-text-light dark:text-text-dark">does not change the combined signal score</strong>
       already shown: they are for cross-examination only, excluded from automatic
       scoring because they produce higher false-positive rates on everyday photographs.
     </p>
@@ -828,7 +826,7 @@
 
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
         <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-          Neighbouring Pixel Relationships (NPR)
+                    Neighbouring pixels (NPR)
         </p>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           Analyses local pixel correlations for signatures characteristic of
@@ -841,7 +839,7 @@
 
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
         <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-          Shadow Consistency
+                    Shadow consistency
         </p>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           Checks whether shadows across the image originate from a consistent light
@@ -854,7 +852,7 @@
 
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
         <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-          Splice Boundary
+                    Splice boundary
         </p>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           Looks for the cut edges that appear when regions from different source images
@@ -872,7 +870,7 @@
   <div class="mt-8">
 
     <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-      Image Viewing
+            Image viewing
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -911,28 +909,27 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     9. Exporting Results
+     9. Exporting results
      ══════════════════════════════════════════════════════════════════ -->
 <section id="exporting-results" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    9. Exporting Results
+    9. Exporting results
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    Once analysis is complete, you can export the results in two formats. The export buttons
-    appear at the bottom of the results panel.
+    Once analysis is complete, use <strong class="text-text-light dark:text-text-dark">Save evidence</strong>
+    at the bottom of the result. It offers the PDF report (Short or Full), the case files as
+    a ZIP, and a signed record of the result.
   </p>
 
   <!-- ── Analyst Declaration ──────────────────────────────────────── -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5 mb-6">
     <p class="text-sm font-semibold text-text-light dark:text-text-dark mb-2">
-      Analyst Declaration
+            Analyst declaration
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      Before exporting, an analyst declaration modal allows you to record your name,
-      organisation, case reference, and the date of analysis. This information appears in the
-      header block of the PDF trust report, establishing a clear chain of custody for the
-      document.
+      Before you export, you can add your name, organisation, case reference and date. They
+      appear at the top of the PDF report, so readers know who did the check.
     </p>
     <ul class="space-y-2 mb-3">
       <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -941,7 +938,7 @@
       </li>
       <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
         <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-        <span>For legal evidence work, select the <strong class="text-text-light dark:text-text-dark">Berkeley Protocol</strong> report format. This produces a structured PDF with seven evidence sections aligned with the Berkeley Protocol on Digital Open Source Investigations, designed for use in legal proceedings.</span>
+        <span>The PDF comes in two lengths, Short and Full. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What this does not prove on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
       </li>
     </ul>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -961,8 +958,8 @@
         PDF trust report
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-        A formatted document containing the verdict, trust score, investigation mode, a
-        summary of each detector's findings, EXIF metadata, and C2PA manifest details where
+        A formatted document containing the band, combined signal score, investigation mode, a
+        summary of each detector's findings, camera metadata, and Content Credentials details where
         present. The PDF also records the Jura Trace version and the date and time of
         analysis.
       </p>
@@ -982,7 +979,7 @@
         result data. This gives a complete, self-contained evidence bundle.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Use the ZIP export when you are archiving a case, passing evidence to a legal team,
+        Use the ZIP export when you are archiving a case, passing a case to a colleague or adviser,
         or sharing a full investigation record with another analyst.
       </p>
     </div>
@@ -1000,18 +997,13 @@
       </thead>
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report</td>
+          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report (Short or Full)</td>
           <td class="py-2 pr-4 align-top">Sharing with non-technical colleagues, editorial review</td>
-          <td class="py-2 align-top">Verdict, score, detector summaries, metadata, C2PA details</td>
-        </tr>
-        <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Berkeley Protocol report</td>
-          <td class="py-2 pr-4 align-top">Legal proceedings, formal evidence submission</td>
-          <td class="py-2 align-top">7 structured evidence sections + analyst declaration + raw signal scores</td>
+          <td class="py-2 align-top">Band, score, detector summaries, metadata, Content Credentials</td>
         </tr>
         <tr>
           <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">ZIP export</td>
-          <td class="py-2 pr-4 align-top">Legal evidence, archival, full investigation handover</td>
+          <td class="py-2 pr-4 align-top">Archiving, full investigation handover</td>
           <td class="py-2 align-top">Original file + PDF + heatmaps + full JSON data</td>
         </tr>
       </tbody>
@@ -1024,15 +1016,15 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="document-analysis" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    10. Weather Context Lookup
+    10. Weather context lookup
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     When an image carries both GPS coordinates and a capture timestamp in its EXIF data,
-    a <strong class="text-text-light dark:text-text-dark">Weather Context</strong> lookup
+    a <strong class="text-text-light dark:text-text-dark">Weather context</strong> lookup
     is available in the Geolocation &amp; Temporal panel of the results view. This is a
     manual corroboration aid, not an automatic detector. It does not contribute to the
-    trust score.
+    combined signal score.
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -1047,7 +1039,7 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-text-dark">Requirements.</strong>
-      Weather Context requires three conditions to be met:
+      Weather context needs all three of these:
     </p>
     <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed pl-4">
       <li class="flex gap-2">
@@ -1060,9 +1052,8 @@
       </li>
       <li class="flex gap-2">
         <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>
-        <span>Enhanced network mode enabled in Settings. The lookup makes a single outbound
-        request to the Open-Meteo public API. It is disabled in Standard (local-first) mode
-        to preserve the offline-first default.</span>
+        <span>Enhanced network mode on in Settings (it is on by default). The lookup sends the
+        image's GPS position and date in one request to the Open-Meteo public service.</span>
       </li>
     </ul>
   </div>
@@ -1071,7 +1062,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">This is a corroboration tool, not evidence.</strong>
       Historical weather data is accurate to broad regional conditions. Microclimatic
-      variation, indoor scenes, and studio photography are not captured. Use Weather Context
+      variation, indoor scenes, and studio photography are not captured. Use weather context
       as a supplementary cross-reference alongside the forensic signals, not as a
       standalone finding.
     </p>
@@ -1089,9 +1080,9 @@
     <li>
       <a href="/help/methodology"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        How Analysis Works
+                How analysis works
       </a>
-      <span class="muted-help">: the full technical methodology behind every detector and trust score component</span>
+      <span class="muted-help">: the full technical methodology behind every detector and combined signal score component</span>
     </li>
     <li>
       <a href="/help/glossary"
@@ -1103,16 +1094,16 @@
     <li>
       <a href="/help/personas"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        Usage Guides
+                Usage guides
       </a>
       <span class="muted-help">: practical workflows for museum curators, journalists, and fact-checkers</span>
     </li>
     <li>
       <a href="/help/protect"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        Protecting Your Content
+                Protecting your content
       </a>
-      <span class="muted-help">: apply C2PA credentials to your own assets</span>
+      <span class="muted-help">: add Content Credentials to your own images</span>
     </li>
   </ul>
 </section>

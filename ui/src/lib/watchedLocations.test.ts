@@ -54,7 +54,7 @@ describe('event type labels', () => {
     );
     expect(eventTypeSentence('check_ok')).toBe('No change since the last check.');
     expect(eventTypeSentence('error')).toBe(
-      'Could not check this address. Jura Trace will try again at the next scheduled time.'
+      'Could not check this address. Jura Trace tries again at the next scheduled check, in Enhanced mode.'
     );
   });
 

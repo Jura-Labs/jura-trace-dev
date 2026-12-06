@@ -391,6 +391,12 @@ fn serve(args: ServeArgs) -> i32 {
         Ok(v) => v,
         Err(code) => return code,
     };
+    // Network activity log (W48-17 P13): REST calls that connect out
+    // (URL check, signing time-stamp, online credentials) are listed too.
+    crate::net_log::set_sink(std::sync::Arc::new(crate::net_log::DbNetLog::new(
+        db_path.clone(),
+        data_dir.clone(),
+    )));
     if let Some(d) = &ephemeral {
         match mint_key(&database, "ephemeral", 600) {
             Ok((key, _)) => println!("jura-trace-api: ephemeral key {key}"),

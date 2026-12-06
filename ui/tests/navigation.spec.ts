@@ -12,11 +12,11 @@ test.describe('Navigation and layout', () => {
   });
 
   test('page loads with title "Jura Trace"', async ({ page }) => {
-    await expect(page).toHaveTitle("Jura Trace — Know What's Real");
+    await expect(page).toHaveTitle('Jura Trace');
   });
 
   test('logo mark SVG is visible in header', async ({ page }) => {
-    const headerBrand = page.locator('header a[aria-label="Jura Trace — home"]');
+    const headerBrand = page.locator('header a[aria-label="Jura Trace home"]');
     await expect(headerBrand).toBeVisible();
 
     const logoSvg = headerBrand.locator('svg');
@@ -73,45 +73,69 @@ test.describe('Navigation and layout — desktop only', () => {
     await page.goto('/');
   });
 
-  test('all four nav links present in desktop nav', async ({ page }) => {
+  // Paul's decision of 6 Dec: Home, Check, Protect, History, Settings,
+  // Help, from the one NAV_ITEMS constant (P15).
+  test('nav lists NAV_ITEMS in order, Settings and Help apart at the right', async ({ page }) => {
     const desktopNav = page.locator('nav[aria-label="Main navigation"]');
-    await expect(desktopNav.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-    await expect(desktopNav.getByRole('link', { name: 'Protect' })).toBeVisible();
-    await expect(desktopNav.getByRole('link', { name: 'Verify' })).toBeVisible();
     await expect(desktopNav.getByRole('link', { name: 'Settings' })).toBeVisible();
+    const names = (await desktopNav.getByRole('link').allTextContents()).map((t) => t.trim());
+    expect(names).toEqual(['Home', 'Check', 'Protect', 'History', 'Settings', 'Help']);
   });
 
   test('dark mode toggle changes class on html element', async ({ page }) => {
-    // Desktop toggle lives inside nav[aria-label="Main navigation"]
+    // The theme toggle is a sun or moon icon inside the main nav (DES-029).
     const toggle = page
       .locator('nav[aria-label="Main navigation"]')
       .getByRole('button', { name: /Switch to (light|dark) mode/ });
 
     const html = page.locator('html');
+    const startsDark = /\bdark\b/.test((await html.getAttribute('class')) ?? '');
 
-    // Default is dark
-    await expect(html).toHaveClass(/dark/);
-
-    // Toggle to light
     await toggle.click();
-    await expect(html).not.toHaveClass(/dark/);
+    if (startsDark) await expect(html).not.toHaveClass(/dark/);
+    else await expect(html).toHaveClass(/dark/);
 
-    // Toggle back to dark
     await toggle.click();
-    await expect(html).toHaveClass(/dark/);
+    if (startsDark) await expect(html).toHaveClass(/dark/);
+    else await expect(html).not.toHaveClass(/dark/);
   });
 
   test('active nav link has aria-current="page"', async ({ page }) => {
-    // Dashboard is active on '/'
-    const dashLink = page
-      .locator('nav[aria-label="Main navigation"]')
-      .getByRole('link', { name: 'Dashboard' });
-    await expect(dashLink).toHaveAttribute('aria-current', 'page');
+    // On '/' the wordmark link and the Home item are current, and no
+    // other nav item is.
+    await expect(page.locator('header a[aria-label="Jura Trace home"]')).toHaveAttribute('aria-current', 'page');
+    const desktopNav = page.locator('nav[aria-label="Main navigation"]');
+    await expect(desktopNav.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(desktopNav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
-    // Other links should NOT have aria-current
-    const protectLink = page
-      .locator('nav[aria-label="Main navigation"]')
-      .getByRole('link', { name: 'Protect' });
-    await expect(protectLink).not.toHaveAttribute('aria-current', 'page');
+    await page.goto('/verify');
+    await expect(desktopNav.getByRole('link', { name: 'Check' })).toHaveAttribute('aria-current', 'page');
+    await expect(desktopNav.getByRole('link', { name: 'Protect' })).not.toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// DES-030: with no saved choice the theme follows the OS.
+test.describe('Theme default follows the OS', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`first launch in ${scheme} OS mode`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.addInitScript(() => {
+        localStorage.setItem('jura-onboarded', 'true'); localStorage.setItem('jura-setup-complete', 'true');
+      });
+      await page.goto('/');
+      const html = page.locator('html');
+      if (scheme === 'dark') await expect(html).toHaveClass(/dark/);
+      else await expect(html).not.toHaveClass(/dark/);
+    });
+  }
+
+  test('a saved choice wins over the OS', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.addInitScript(() => {
+      localStorage.setItem('jura-dark-mode', 'false');
+      localStorage.setItem('jura-onboarded', 'true'); localStorage.setItem('jura-setup-complete', 'true');
+    });
+    await page.goto('/');
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
   });
 });

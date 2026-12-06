@@ -188,7 +188,11 @@ pub(crate) fn check_now(state: &Mutex<AppState>, url_id: &str) -> Result<Monitor
             .find(|u| u.url_id == url_id)
     }
     .ok_or_else(|| AppError::Validation("This watched address is no longer on the list.".into()))?;
-    let mut event = check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)?;
+    let fetcher = Fetcher {
+        by_you: true,
+        ..Fetcher::http()
+    };
+    let mut event = check_and_record(state, &fetcher, &monitor_url, CHECK_MODE)?;
     fill_error_message(&mut event);
     Ok(event)
 }
@@ -424,6 +428,24 @@ impl FetchPurpose {
         }
     }
 
+    /// The network activity log's purpose code (W48-17 P13).
+    fn net_purpose(self) -> crate::net_log::NetPurpose {
+        match self {
+            Self::WatchedLocation => crate::net_log::NetPurpose::WatchedLocation,
+            Self::UrlCheck => crate::net_log::NetPurpose::UrlCheck,
+            Self::RemoteManifest => crate::net_log::NetPurpose::RemoteCredentials,
+        }
+    }
+
+    /// Who starts it: a URL check is yours; Watched Locations run on their
+    /// schedule and online credentials are fetched during a check.
+    fn started_by(self) -> crate::net_log::StartedBy {
+        match self {
+            Self::UrlCheck => crate::net_log::StartedBy::You,
+            Self::WatchedLocation | Self::RemoteManifest => crate::net_log::StartedBy::Automatic,
+        }
+    }
+
     /// Wall-clock limit for reading a whole body.
     fn deadline_secs(self) -> u64 {
         match self {
@@ -442,6 +464,9 @@ pub(crate) struct Fetcher {
     host_check: fn(&str) -> HostCheck,
     max_bytes: u64,
     purpose: FetchPurpose,
+    /// The person asked for this fetch (Watched Locations "Check now").
+    /// Listed as theirs in network activity, not as automatic.
+    by_you: bool,
 }
 
 impl Fetcher {
@@ -455,6 +480,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         }
     }
 
@@ -473,6 +499,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: URL_CHECK_MAX_BYTES,
             purpose: FetchPurpose::UrlCheck,
+            by_you: false,
         }
     }
 
@@ -493,6 +520,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: REMOTE_MANIFEST_MAX_BYTES,
             purpose: FetchPurpose::RemoteManifest,
+            by_you: false,
         }
     }
 
@@ -509,10 +537,48 @@ impl Fetcher {
             host_check,
             max_bytes,
             purpose,
+            by_you: false,
         }
     }
 
     pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
+        // Network activity log (W48-17 P13): one row per fetch, with every
+        // host it reached, on every way out. Host names only.
+        let mut hosts: Vec<String> = Vec::new();
+        let result = self.fetch_hops(url, &mut hosts);
+        if let Some((first, rest)) = hosts.split_first() {
+            let outcome = match &result {
+                Ok(_) => crate::net_log::Outcome::Ok,
+                Err(e) if e == self.purpose.private_address() => {
+                    crate::net_log::Outcome::RefusedPrivateAddress
+                }
+                Err(e) if e == self.purpose.too_large() => crate::net_log::Outcome::TooLarge,
+                Err(e) if e.contains("took too long") => crate::net_log::Outcome::TimedOut,
+                Err(_) => crate::net_log::Outcome::Failed,
+            };
+            let mut ev = crate::net_log::NetEvent::new(
+                self.purpose.net_purpose(),
+                first.clone(),
+                if self.by_you {
+                    crate::net_log::StartedBy::You
+                } else {
+                    self.purpose.started_by()
+                },
+                crate::net_log::Sent::RequestOnly,
+                outcome,
+            );
+            ev.hops = rest.to_vec();
+            ev.bytes_in = result
+                .as_ref()
+                .ok()
+                .and_then(|f| std::fs::metadata(&f.path).ok())
+                .map(|m| m.len());
+            crate::net_log::record(ev);
+        }
+        result
+    }
+
+    fn fetch_hops(&self, url: &str, hosts: &mut Vec<String>) -> Result<Fetched, String> {
         let mut current = url::Url::parse(url).map_err(|_| NOT_A_WEB_ADDRESS.to_string())?;
         let max_redirects = self.purpose.max_redirects();
         for hop in 0..=max_redirects {
@@ -522,6 +588,9 @@ impl Fetcher {
             let host = current
                 .host_str()
                 .ok_or_else(|| NOT_A_WEB_ADDRESS.to_string())?;
+            if let Some(h) = crate::net_log::host_only(current.as_str()) {
+                hosts.push(h);
+            }
             let pin = match (self.host_check)(host) {
                 HostCheck::Blocked => return Err(self.purpose.private_address().to_string()),
                 HostCheck::Public(addrs) => addrs,
@@ -728,7 +797,7 @@ pub(crate) fn check_and_record(
     let url_id = monitor_url.url_id.as_str();
     let outcome = fetcher.fetch(&monitor_url.url).and_then(|fetched| {
         let path = fetched.path.to_string_lossy().to_string();
-        verify_content_inner_with(&path, "url", Some(mode), state, Record::MonitorOnly)
+        verify_content_inner_with(&path, "url", Some(mode), state, Record::MonitorOnly, None)
             .map(|result| (result, fetched.http_status))
             .map_err(|e| {
                 log::warn!("Watched Locations: could not read the file for {url_id}: {e:?}");
@@ -1800,6 +1869,7 @@ mod tests {
             host_check: public,
             max_bytes,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         }
     }
 
@@ -1816,6 +1886,94 @@ mod tests {
             location: None,
             body: Box::new(std::io::Cursor::new(body)),
         }
+    }
+
+    // ── Network activity log (W48-17 P13) ────────────────────────────────
+
+    #[test]
+    fn a_fetch_records_one_row_with_every_host_it_reached() {
+        let sink = crate::net_log::capture();
+        let fetcher = fake_fetcher(
+            |u: &url::Url| {
+                if u.host_str() == Some("first.example") {
+                    Ok(RawResponse {
+                        status: 302,
+                        content_type: None,
+                        content_length: None,
+                        location: Some("https://cdn.example.net/b.png?sig=abc".into()),
+                        body: Box::new(std::io::empty()),
+                    })
+                } else {
+                    Ok(response(200, "image/png", png(1), None))
+                }
+            },
+            MAX_BODY_BYTES,
+        );
+        fetcher
+            .fetch("https://user:pw@First.Example/a.png?token=secret#x")
+            .unwrap();
+        let rows = sink.rows.lock().unwrap();
+        assert_eq!(rows.len(), 1);
+        let ev = &rows[0];
+        assert_eq!(ev.purpose, crate::net_log::NetPurpose::WatchedLocation);
+        assert_eq!(ev.host, "first.example");
+        assert_eq!(ev.hops, vec!["cdn.example.net".to_string()]);
+        assert_eq!(ev.outcome, crate::net_log::Outcome::Ok);
+        assert!(ev.bytes_in.unwrap() > 0);
+        let all = format!("{ev:?}");
+        assert!(!all.contains("secret") && !all.contains("pw") && !all.contains("sig=abc"));
+    }
+
+    #[test]
+    fn a_refused_or_failed_fetch_is_recorded_too() {
+        let sink = crate::net_log::capture();
+        let mut blocked = fake_fetcher(|_: &url::Url| unreachable!(), MAX_BODY_BYTES);
+        blocked.host_check = |_| HostCheck::Blocked;
+        blocked.purpose = FetchPurpose::UrlCheck;
+        assert!(blocked.fetch("http://intranet.example/a.png").is_err());
+
+        let failing = fake_fetcher(
+            |_: &url::Url| Err("Could not reach this address.".into()),
+            MAX_BODY_BYTES,
+        );
+        assert!(failing.fetch("https://down.example/a.png").is_err());
+
+        let big = fake_fetcher(
+            |_: &url::Url| Ok(response(200, "image/png", vec![0; 10], Some(10_000))),
+            100,
+        );
+        assert!(big.fetch("https://big.example/a.png").is_err());
+
+        // Check now is the person's own fetch, not an automatic one.
+        let mut asked = fake_fetcher(
+            |_: &url::Url| Err("Could not reach this address.".into()),
+            MAX_BODY_BYTES,
+        );
+        asked.by_you = true;
+        assert!(asked.fetch("https://asked.example/a.png").is_err());
+
+        // Not a web address: nothing was reached, so no row.
+        assert!(failing.fetch("not a url").is_err());
+
+        let rows = sink.rows.lock().unwrap();
+        let got: Vec<_> = rows
+            .iter()
+            .map(|e| (e.host.as_str(), e.outcome, e.started_by))
+            .collect();
+        use crate::net_log::{Outcome, StartedBy};
+        assert_eq!(
+            got,
+            vec![
+                (
+                    "intranet.example",
+                    Outcome::RefusedPrivateAddress,
+                    StartedBy::You
+                ),
+                ("down.example", Outcome::Failed, StartedBy::Automatic),
+                ("big.example", Outcome::TooLarge, StartedBy::Automatic),
+                ("asked.example", Outcome::Failed, StartedBy::You),
+            ]
+        );
     }
 
     fn png(shade: u8) -> Vec<u8> {
@@ -2179,6 +2337,7 @@ mod tests {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         };
         // The first host is a literal public address, so no lookup is made.
         assert_eq!(

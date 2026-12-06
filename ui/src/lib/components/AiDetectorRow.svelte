@@ -1,7 +1,7 @@
 <!--
   AiDetectorRow.svelte
   ─────────────────────────────────────────────────────────────────────
-  Row chrome for the "Is this AI-generated?" card on the verify page.
+  Row chrome for the "Signs of AI" card on the verify page.
 
   Sibling of `DetectorRow.svelte` for the integrity card — separated
   rather than parameterised because the AI card's row layout is
@@ -40,7 +40,9 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { forensicScoreClass } from '$lib/scoring';
+  import { forensicScoreClass, type CheckState } from '$lib/scoring';
+  import FindingDetail from './FindingDetail.svelte';
+  import type { CheckId } from '$lib/methodText';
 
   interface Props {
     /** Detector display name (e.g. "AI Generation (GBM Deepfake)"). */
@@ -66,9 +68,13 @@
     /** Body content — summary text, verdict line, signals accordion,
         zero-shot bars, raw-score blocks. */
     children?: Snippet;
+    /** W48-17 P10: the check this row shows, and its state, for the detail. */
+    checkId?: CheckId;
+    state?: CheckState;
+    extraLimits?: string[];
   }
 
-  const { name, score, suspicious, confidence, badges, children }: Props = $props();
+  const { name, score, suspicious, confidence, badges, children, checkId, state, extraLimits = [] }: Props = $props();
 </script>
 
 <li class="px-5 py-4 {suspicious ? 'bg-amber/[0.04]' : ''}">
@@ -96,6 +102,11 @@
         {@render badges?.()}
       </div>
       {@render children?.()}
+      {#if checkId}
+        <div class="-ml-6">
+          <FindingDetail {checkId} state={state ?? (suspicious ? 'concern' : 'clear')} {extraLimits} />
+        </div>
+      {/if}
     </div>
 
     <span class="text-sm font-medium tabular-nums flex-shrink-0 {forensicScoreClass(score)}">{Math.round(score * 100)}%</span>

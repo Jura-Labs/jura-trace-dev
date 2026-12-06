@@ -300,8 +300,8 @@ pub fn instructions(
 ) -> String {
     let name = file_name.unwrap_or("the file");
     format!(
-        "Jura Trace Verification Record: how to check it\n\
-         ===============================================\n\
+        "Jura Trace Examination Record: how to check it\n\
+         ==============================================\n\
          \n\
          {NOTICE}\n\
          \n\

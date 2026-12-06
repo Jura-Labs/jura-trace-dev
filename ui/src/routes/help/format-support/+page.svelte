@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // Static reference page — no reactive state.
   //
   // Source: 2026-04-28 four-agent format-support audit (JTV-105 truth-grid).
@@ -25,7 +26,7 @@
       protect:
         'Content Credentials, perceptual fingerprint, full metadata',
       verify:
-        'Full forensic stack. Standard mode: EXIF anomaly, Content Credentials, ELA, AI detection (GBM v4 + AI image probe) and CLIP. Deep mode adds noise analysis, copy-move, JPEG Ghost, segmented ELA and colour temperature.',
+        'All image checks. Quick mode: camera metadata, Content Credentials, ELA, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, JPEG ghost, regional ELA and colour temperature.',
       coverage: 'full',
     },
     {
@@ -52,7 +53,7 @@
       formats: 'PDF',
       protect: 'Not supported. Jura Trace does not sign or watermark PDF files.',
       verify:
-        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document Mode on the How Analysis Works page).",
+        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
       coverage: 'provenance-only',
       note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
     },
@@ -63,7 +64,7 @@
       family: 'Camera video',
       formats: 'MP4, MOV',
       protect: 'Not supported',
-      verify: 'Not supported. Video files are left out of the Verify file picker. The image checks run on still images only, and video analysis is not in the app.',
+      verify: 'Not supported. Video files are left out of the Check file picker. The image checks run on still images only, and video analysis is not in the app.',
       coverage: 'none',
     },
     {
@@ -85,7 +86,7 @@
       family: 'Office and text documents',
       formats: 'DOCX, DOC, ODT, RTF, EPUB, TXT, CSV, spreadsheets and presentations',
       protect: 'Not supported',
-      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What This Does Not Prove on the How Analysis Works page).',
+      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What this does not prove on the How analysis works page).',
       coverage: 'none',
     },
     {
@@ -105,16 +106,18 @@
     },
   ];
 
+  // Neutral for every level (principle 1): green and amber describe results
+  // only. The label carries the meaning.
   const badgeClass = (c: Coverage): string => {
     switch (c) {
       case 'full':
-        return 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'partial':
-        return 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'provenance-only':
-        return 'bg-lapis/15 text-lapis-dark dark:text-lapis-light border-lapis/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'none':
-        return 'bg-flint/15 text-flint-dark dark:text-flint-light border-flint/30';
+        return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
     }
   };
 
@@ -133,27 +136,8 @@
 </script>
 
 <article aria-labelledby="format-support-heading">
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Reference
-    </p>
-    <h1
-      id="format-support-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Format Support
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace is honest about what it can and cannot meaningfully
-      analyse. The grid below describes this release, drawn from the
-      28 April 2026 audit that compared marketed format support against what
-      the pipeline actually does, and checked against the current code. If
-      your file type isn&rsquo;t listed under supported formats, the app
-      refuses it rather than giving a score with no analysis behind it. The
-      Protect file picker signs JPEG, PNG, TIFF and WebP only.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Format support" id="format-support-heading" description="This page lists the files Jura Trace can check, what each type gets, and what it refuses. If your file type isn’t listed under supported formats, the app refuses it rather than giving a score with no analysis behind it. The Protect file picker signs JPEG, PNG, TIFF and WebP only." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <section aria-labelledby="supported-heading" class="mb-12">
     <h2
@@ -169,7 +153,7 @@
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Format family</th>
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Coverage</th>
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Protect</th>
-            <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Verify</th>
+            <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Check</th>
           </tr>
         </thead>
         <tbody>
@@ -180,7 +164,7 @@
                 <p class="text-xs muted-help mt-0.5">{row.formats}</p>
               </td>
               <td class="px-4 py-4 whitespace-nowrap">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
+                <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
                   {badgeLabel(row.coverage)}
                 </span>
               </td>
@@ -190,7 +174,7 @@
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-[11px] italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
                 {/if}
               </td>
             </tr>
@@ -208,10 +192,9 @@
       Not supported in this release
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-4">
-      These formats are left out of the app&rsquo;s file pickers because they
-      have no working detector path in this release. We would rather refuse the file than
-      return a 0.50 trust score with no underlying signal. User-testing on
-      28 April 2026 confirmed this is the more honest design.
+      These formats are left out of the file pickers because no check works on
+      them yet. We would rather refuse a file than give it a score of 50 out of 100 with
+      nothing behind it.
     </p>
     <div class="overflow-x-auto -mx-4 sm:mx-0">
       <table class="w-full text-sm border-collapse">
@@ -230,14 +213,14 @@
                 <p class="text-xs muted-help mt-0.5">{row.formats}</p>
               </td>
               <td class="px-4 py-4 whitespace-nowrap">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
+                <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
                   {badgeLabel(row.coverage)}
                 </span>
               </td>
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-[11px] italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
                 {/if}
               </td>
             </tr>
@@ -257,10 +240,9 @@
       Why we exclude formats rather than report &ldquo;unknown&rdquo;
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-3">
-      A trust score that does not reflect a working detector is a worse
+      A combined signal score that does not reflect a working detector is a worse
       outcome than no score at all. For example, a DOCX file dropped onto
-      the pipeline previously returned 0.50 trust with zero underlying
-      analysis. Users interpreted that as &ldquo;clean&rdquo; when
+      the pipeline once returned a score of 50 out of 100 with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
       the system had not actually checked anything. The same principle
       applies to audio and video: the existing models trained on
       narrow corpora cannot defensibly assess voice notes or video clips

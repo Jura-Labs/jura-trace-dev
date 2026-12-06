@@ -5,14 +5,22 @@
   // Designed to give analysts a quick cross-signal overview.
 
   import type { VerificationResult } from '$lib/types';
+  import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
+  import { forensicScoreClass } from '$lib/scoring';
 
   // ── Props ───────────────────────────────────────────────────────────────
 
   interface Props {
     result: VerificationResult;
+    /**
+     * 'table' (default): the full per-check table, shown in "How was this
+     * analysed?". 'summary': one neutral line above the three cards
+     * (DES-018, W48-17).
+     */
+    variant?: 'table' | 'summary';
   }
 
-  const { result }: Props = $props();
+  const { result, variant = 'table' }: Props = $props();
 
   // ── Types ───────────────────────────────────────────────────────────────
 
@@ -22,8 +30,8 @@
     id: string;
     detector: string;
     outcome: SignalOutcome;
-    /** 0–1, or null when not run */
-    confidence: number | null;
+    /** The check's own 0 to 1 score, as on its card; null when it has none or did not run */
+    score: number | null;
   }
 
   // ── Derived rows ────────────────────────────────────────────────────────
@@ -32,19 +40,19 @@
     // C2PA Provenance
     {
       id: 'c2pa',
-      detector: 'C2PA Provenance',
+      detector: DETECTOR_ID_LABELS.c2pa,
       outcome: result.c2paManifest == null
         ? 'not_present'
         : result.c2paManifest.isValid
           ? 'valid'
           : 'invalid',
-      confidence: result.c2paManifest != null ? 1.0 : null,
+      score: null,
     },
 
     // EXIF Metadata — map trustScore to three buckets
     {
       id: 'exif',
-      detector: 'EXIF Metadata',
+      detector: DETECTOR_ID_LABELS.exif_anomaly,
       outcome: result.exifAnalysis == null
         ? 'not_run'
         : result.exifAnalysis.trustScore > 0.8
@@ -52,49 +60,49 @@
           : result.exifAnalysis.trustScore >= 0.4
             ? 'concerns'
             : 'suspicious',
-      confidence: result.exifAnalysis?.trustScore ?? null,
+      score: null,
     },
 
     // ELA
     {
       id: 'ela',
-      detector: 'Error Level Analysis',
+      detector: DETECTOR_ID_LABELS.ela,
       outcome: result.elaResult == null
         ? 'not_run'
         : result.elaResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.elaResult != null ? 1 - result.elaResult.score : null,
+      score: result.elaResult?.score ?? null,
     },
 
     // Noise Analysis
     {
       id: 'noise',
-      detector: 'Noise Analysis',
+      detector: DETECTOR_ID_LABELS.noise,
       outcome: result.noiseResult == null
         ? 'not_run'
         : result.noiseResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.noiseResult != null ? 1 - result.noiseResult.score : null,
+      score: result.noiseResult?.score ?? null,
     },
 
     // Copy-Move Detection
     {
       id: 'copymove',
-      detector: 'Copy-Move Detection',
+      detector: DETECTOR_ID_LABELS.copy_move,
       outcome: result.copyMoveResult == null
         ? 'not_run'
         : result.copyMoveResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.copyMoveResult != null ? 1 - result.copyMoveResult.score : null,
+      score: result.copyMoveResult?.score ?? null,
     },
 
     // AI Generation Detection — use verdictLevel when present
     {
       id: 'deepfake',
-      detector: 'AI Generation Detection',
+      detector: DETECTOR_ID_LABELS.deepfake,
       outcome: result.deepfakeResult == null
         ? 'not_run'
         : result.deepfakeResult.verdictLevel === 'authentic'
@@ -106,35 +114,31 @@
               : result.deepfakeResult.suspicious
                 ? 'suspicious'
                 : 'clean',
-      confidence: result.deepfakeResult != null
-        ? result.deepfakeResult.confidence === 'high' ? 0.9
-          : result.deepfakeResult.confidence === 'medium' ? 0.6
-          : 0.3
-        : null,
+      score: result.deepfakeResult?.score ?? null,
     },
 
     // NPR (Neighbouring Pixel Relationships) — deep mode only
     {
       id: 'npr',
-      detector: 'Pixel Relationships (NPR)',
+      detector: DETECTOR_ID_LABELS.npr,
       outcome: result.nprResult == null
         ? 'not_run'
         : result.nprResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.nprResult != null ? 1 - result.nprResult.score : null,
+      score: result.nprResult?.score ?? null,
     },
 
     // JPEG Ghost Detection — deep mode only
     {
       id: 'jpegGhost',
-      detector: 'JPEG Ghost',
+      detector: DETECTOR_ID_LABELS.jpeg_ghost,
       outcome: result.jpegGhostResult == null
         ? 'not_run'
         : result.jpegGhostResult.suspicious
           ? 'suspicious'
           : 'clean',
-      confidence: result.jpegGhostResult != null ? 1 - result.jpegGhostResult.score : null,
+      score: result.jpegGhostResult?.score ?? null,
     },
   ]);
 
@@ -170,6 +174,16 @@
    */
   const hasMixed = $derived(!hasDisagreement && hasConcernSignal && hasCleanSignal);
 
+  /** One neutral line for the summary variant (DES-018). */
+  const summaryLine = $derived.by(() => {
+    if (runRows.length === 0) return 'No checks ran, so there is nothing to compare.';
+    if (hasDisagreement) return 'The checks disagree: some found nothing wrong and others raised a concern. Read each card before you decide.';
+    if (hasMixed) return 'Some checks found nothing wrong and others were inconclusive.';
+    if (hasSuspiciousSignal) return 'The checks agree: those that ran raised a concern.';
+    if (hasCleanSignal && !hasConcernSignal) return 'The checks agree: none of those that ran raised a concern.';
+    return 'None of the checks gave a clear answer.';
+  });
+
   // ── Colour helpers ───────────────────────────────────────────────────────
 
   function outcomeTextClass(outcome: SignalOutcome): string {
@@ -179,12 +193,12 @@
       case 'valid':
         return 'text-malachite-dark dark:text-malachite-light';
       case 'concerns':
-      case 'inconclusive':
         return 'text-amber-dark dark:text-amber-light';
       case 'suspicious':
       case 'synthetic':
       case 'invalid':
         return 'text-cinnabar-dark dark:text-cinnabar-light';
+      case 'inconclusive':
       case 'not_run':
       case 'not_present':
       default:
@@ -199,12 +213,12 @@
       case 'valid':
         return 'bg-malachite/10 border-malachite/20';
       case 'concerns':
-      case 'inconclusive':
         return 'bg-amber/10 border-amber/20';
       case 'suspicious':
       case 'synthetic':
       case 'invalid':
         return 'bg-cinnabar/10 border-cinnabar/20';
+      case 'inconclusive':
       case 'not_run':
       case 'not_present':
       default:
@@ -214,17 +228,18 @@
 
   function outcomeLabel(outcome: SignalOutcome): string {
     switch (outcome) {
-      case 'clean':       return 'Clean';
-      case 'authentic':   return 'Authentic';
-      case 'valid':       return 'Valid';
-      case 'concerns':    return 'Concerns';
+      // Status words from decision 4 (docs/design/copy-vocabulary.md).
+      case 'clean':       return 'Nothing flagged';
+      case 'authentic':   return 'Looks like a camera photo';
+      case 'valid':       return 'Signature valid';
+      case 'concerns':    return 'Flagged';
       case 'inconclusive': return 'Inconclusive';
-      case 'suspicious':  return 'Suspicious';
-      case 'synthetic':   return 'Synthetic';
-      case 'invalid':     return 'Invalid';
-      case 'not_present': return 'Not present';
+      case 'suspicious':  return 'Flagged';
+      case 'synthetic':   return 'Flagged';
+      case 'invalid':     return 'Signature failed';
+      case 'not_present': return 'Not found';
       case 'not_run':
-      default:            return 'Not run';
+      default:            return 'Not checked';
     }
   }
 
@@ -237,8 +252,8 @@
     return 'border-border-light dark:border-graphite/60';
   }
 
-  /** Confidence bar width — clamped to 0–100% */
-  function confidencePercent(value: number): number {
+  /** Score as a whole percentage, clamped to 0 to 100 */
+  function scorePercent(value: number): number {
     return Math.round(Math.min(Math.max(value, 0), 1) * 100);
   }
 </script>
@@ -246,11 +261,14 @@
 <!--
   SignalAgreement — per-detector result summary table.
 
-  Columns: Detector | Result | Confidence
+  Columns: Detector | Result | Score
   Rows: C2PA, EXIF, ELA, Noise, Copy-Move, AI Detection
 
   Agreement / disagreement summary banner shown at top.
 -->
+{#if variant === 'summary'}
+<p class="mt-1 text-sm text-flint-dark dark:text-flint-light" data-testid="signal-agreement-summary">{summaryLine}</p>
+{:else}
 <div
   class="bg-white dark:bg-obsidian/50 border border-border-light dark:border-graphite rounded-lg overflow-hidden"
   aria-label="Signal agreement summary"
@@ -258,20 +276,20 @@
 
   <!-- ── Section header ─────────────────────────────────────────────── -->
   <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-border-light dark:border-graphite">
-    <h3 class="text-sm font-medium muted-help">Signal Agreement</h3>
+    <h3 class="text-sm font-medium muted-help">Signal agreement</h3>
 
     <!-- Agreement indicator badge -->
     {#if hasDisagreement}
       <span
         class="text-xs px-2 py-0.5 rounded border bg-amber/10 text-amber-dark dark:text-amber-light border-amber/30 font-medium"
         role="status"
-        aria-label="Detectors disagree — mixed signals present"
+        aria-label="Detectors disagree. Mixed signals present"
       >
         Mixed signals
       </span>
     {:else if hasMixed}
       <span
-        class="text-xs px-2 py-0.5 rounded border bg-amber/10 text-amber-dark dark:text-amber-light border-amber/20"
+        class="text-xs px-2 py-0.5 rounded border bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
         role="status"
         aria-label="Some inconclusive signals present"
       >
@@ -280,8 +298,9 @@
     {:else if runRows.length === 0}
       <span class="text-xs muted-help">No detectors ran</span>
     {:else}
+      <!-- Neutral: agreement is not evidence of authenticity (DES-018). -->
       <span
-        class="text-xs px-2 py-0.5 rounded border bg-malachite/10 text-malachite-dark dark:text-malachite-light border-malachite/20"
+        class="text-xs px-2 py-0.5 rounded border bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
         role="status"
         aria-label="Detectors agree"
       >
@@ -306,12 +325,12 @@
 
   <!-- ── Table header ────────────────────────────────────────────────── -->
   <div
-    class="grid grid-cols-[1fr_120px_80px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label uppercase tracking-wide"
+    class="grid grid-cols-[1fr_120px_80px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label"
     aria-hidden="true"
   >
     <span>Detector</span>
     <span>Result</span>
-    <span class="text-right">Confidence</span>
+    <span class="text-right">Score</span>
   </div>
 
   <!-- ── Rows ────────────────────────────────────────────────────────── -->
@@ -326,7 +345,7 @@
                border-l-2 transition-colors duration-150
                {rowBorderClass(row)}"
         role="listitem"
-        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.confidence != null ? ', confidence ' + confidencePercent(row.confidence) + ' per cent' : ''}"
+        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.score != null ? ', score ' + scorePercent(row.score) + ' per cent' : ''}"
       >
 
         <!-- Detector name -->
@@ -343,11 +362,11 @@
           </span>
         </span>
 
-        <!-- Confidence indicator -->
+        <!-- Score: the check's own score, coloured as on its card -->
         <div class="flex flex-col items-end gap-1" aria-hidden="true">
-          {#if row.confidence != null}
-            <span class="text-xs tabular-nums {outcomeTextClass(row.outcome)}">
-              {confidencePercent(row.confidence)}%
+          {#if row.score != null}
+            <span class="text-xs tabular-nums {forensicScoreClass(row.score)}">
+              {scorePercent(row.score)}%
             </span>
             <!-- Mini progress bar -->
             <div
@@ -358,12 +377,14 @@
                 class="h-full rounded-full transition-all duration-300 ease-out
                        {row.outcome === 'clean' || row.outcome === 'authentic' || row.outcome === 'valid'
                          ? 'bg-malachite'
-                         : row.outcome === 'concerns' || row.outcome === 'inconclusive'
+                         : row.outcome === 'concerns'
                            ? 'bg-amber'
-                           : row.outcome === 'not_run' || row.outcome === 'not_present'
-                             ? 'bg-flint/20'
-                             : 'bg-cinnabar'}"
-                style="width: {confidencePercent(row.confidence)}%"
+                           : row.outcome === 'inconclusive'
+                             ? 'bg-flint'
+                             : row.outcome === 'not_run' || row.outcome === 'not_present'
+                               ? 'bg-flint/20'
+                               : 'bg-cinnabar'}"
+                style="width: {scorePercent(row.score)}%"
               ></div>
             </div>
           {:else}
@@ -376,3 +397,4 @@
   </ul>
 
 </div>
+{/if}

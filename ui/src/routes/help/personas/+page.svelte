@@ -1,34 +1,27 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // On-page navigation anchors for the eight persona sections.
   const sections = [
-    { id: 'museums',     label: 'Museum and Archive Staff' },
-    { id: 'journalists', label: 'Journalists and Fact-Checkers' },
-    { id: 'creators',    label: 'Content Creators' },
-    { id: 'researchers', label: 'Researchers and Analysts' },
-    { id: 'legal',       label: 'Legal and Compliance Professionals' },
-    { id: 'insurance',   label: 'Insurance and Claims Investigation' },
-    { id: 'corporate',   label: 'Corporate Communications and Security' },
-    { id: 'human-rights', label: 'Human Rights Documentation' },
+    { id: 'museums',     label: 'Museum and archive staff' },
+    { id: 'journalists', label: 'Journalists and fact-checkers' },
+    { id: 'creators',    label: 'Content creators' },
+    { id: 'researchers', label: 'Researchers and analysts' },
+    { id: 'legal',       label: 'Legal and compliance professionals' },
+    { id: 'insurance',   label: 'Insurance and claims investigation' },
+    { id: 'corporate',   label: 'Corporate communications and security' },
+    { id: 'human-rights', label: 'Human rights documentation' },
   ] as const;
 </script>
 
 <!-- Page header -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Usage Guides
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace serves different communities with different needs. These guides provide
-    practical workflows tailored to your role.
-  </p>
-</header>
+<PageHeader title="Usage guides" description="Jura Trace serves different communities with different needs. These guides provide practical workflows tailored to your role." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- On-page navigation -->
 <nav aria-label="On this page" class="mb-8">
-  <p class="text-xs section-label uppercase tracking-wider mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ul role="list" class="space-y-1">
@@ -38,7 +31,7 @@
           href="#{section.id}"
           class="
             text-sm text-flint-dark dark:text-flint-light
-            hover:text-lapis dark:hover:text-lapis dark:text-lapis-light
+            hover:text-lapis dark:hover:text-lapis-light
             motion-safe:transition-colors motion-safe:duration-150
             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
             focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
@@ -61,13 +54,13 @@
     id="heading-museums"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Museum and Archive Staff
+    Museum and archive staff
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     You manage collections of cultural heritage material (photographs, manuscripts,
-    artworks) and need to protect them from unauthorised reproduction while maintaining
-    provenance records. Jura Trace gives you a bedrock of cryptographic evidence that travels with each asset across its life in your collection.
+    artworks) and need provenance records for them. Content Credentials record who signed
+    each file and when; they do not stop copying, and many platforms remove them.
   </p>
 
   <!-- Recommended workflow -->
@@ -80,9 +73,8 @@
       <strong class="text-text-light dark:text-text-dark">Protect</strong> page.
     </li>
     <li>
-      Sign each asset with C2PA provenance. This creates a cryptographic
-      record of your institution's ownership, including a timestamp and the signing
-      authority.
+      Add Content Credentials to each asset. This creates a cryptographic
+      record of who signed the file and when. It does not prove ownership.
     </li>
     <li>
       Use batch C2PA signing for large collections: select multiple assets and apply
@@ -90,7 +82,7 @@
     </li>
     <li>
       Consider configuring the database location
-      (<strong class="text-text-light dark:text-text-dark">Settings → Database Location</strong>)
+      (<strong class="text-text-light dark:text-text-dark">Settings → Database location</strong>)
       to a shared network drive so multiple workstations can access the same catalogue.
     </li>
   </ol>
@@ -101,8 +93,7 @@
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <strong class="text-text-light dark:text-text-dark">Deep</strong>: runs the full
-    detector suite, including the four regional detectors needed for composite-image
-    analysis (Segmented ELA, Shadow Consistency, Colour Temperature, Splice Boundary).
+    detector suite, including the regional detectors for composite images (regional ELA, colour temperature). Shadow consistency and splice boundary run on demand from the result.
   </p>
 
   <!-- Key features -->
@@ -117,7 +108,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -128,7 +119,7 @@
       <li>
         Back up your database regularly: it holds all perceptual fingerprints and
         verification history. The default location is shown under
-        <strong class="text-text-light dark:text-text-dark">Settings → Database Location</strong>.
+        <strong class="text-text-light dark:text-text-dark">Settings → Database location</strong>.
       </li>
     </ul>
   </div>
@@ -144,14 +135,12 @@
     id="heading-journalists"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Journalists and Fact-Checkers
+    Journalists and fact-checkers
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You verify images received from sources or found online.
-    You need to assess authenticity quickly and document your findings clearly. Each
-    analysis builds another layer of verifiable evidence: a provenance chain you can
-    cite in your records.
+    You check images received from sources or found online. You need to judge quickly where they came from and whether they were changed, and record what you found. Each
+    analysis is saved so you can cite it in your records.
   </p>
 
   <!-- Recommended workflow -->
@@ -164,12 +153,12 @@
     </li>
     <li>
       Drop the file on the
-      <strong class="text-text-light dark:text-text-dark">Verify</strong> page, or
+      <strong class="text-text-light dark:text-text-dark">Check</strong> page, or
       paste the URL in the URL tab.
     </li>
     <li>
-      Start with <strong class="text-text-light dark:text-text-dark">Standard</strong>
-      mode for a quick initial assessment (approximately 15 seconds for images).
+      Start with <strong class="text-text-light dark:text-text-dark">Quick</strong>
+      mode for a first assessment (approximately 15 seconds for images).
     </li>
     <li>
       If results are inconclusive, re-run in
@@ -177,13 +166,14 @@
       forensic analysis across all detectors.
     </li>
     <li>
-      Review the verdict, trust score, and individual detector findings. Pay particular
-      attention to the Signal Agreement dashboard: it shows which detectors agree and
+      Review the verdict, combined signal score, and individual detector findings. Pay particular
+      attention to the Signal Agreement panel: it shows which detectors agree and
       which diverge.
     </li>
     <li>
       Check C2PA credentials: if present, verify the claim generator and signing
-      authority. A valid C2PA manifest is strong evidence of provenance.
+      authority. A valid manifest shows the file has not changed since it was signed. It
+      tells you more when the signer is on a trust list.
     </li>
     <li>
       Use reverse image search to find where else an image appears. It sends the image
@@ -201,7 +191,7 @@
     Recommended investigation mode
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <strong class="text-text-light dark:text-text-dark">Standard</strong> for initial
+    <strong class="text-text-light dark:text-text-dark">Quick</strong> for initial
     triage.
     <strong class="text-text-light dark:text-text-dark">Deep</strong> for stories
     requiring full analysis before publication.
@@ -213,21 +203,21 @@
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <li>URL verification: paste a link without downloading the file first</li>
-    <li>Three-way verdict classification: Authentic, Inconclusive, or Synthetic</li>
-    <li>Signal Agreement dashboard: per-detector consensus at a glance</li>
+    <li>Result levels: High Trust, Uncertain, Low Trust, Inconclusive</li>
+    <li>Signal Agreement panel: per-detector consensus at a glance</li>
     <li>PDF trust reports and ZIP case export for editorial records</li>
     <li>Reverse image search with your own Google key, confirmed before every search</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        <strong class="text-text-light dark:text-text-dark">"Inconclusive" is the most
-        common verdict</strong>. It does not mean fake. It means the automated analysis
+        <strong class="text-text-light dark:text-text-dark">"Uncertain" is a common
+        result</strong>. It does not mean fake. It means the automated analysis
         cannot make a confident determination. Always apply editorial judgement alongside
         the forensic result.
       </li>
@@ -236,8 +226,7 @@
         in legitimate web-distributed content. Treat it as a signal, not a conclusion.
       </li>
       <li>
-        The trust score is a forensic indicator. It is not proof of fabrication or
-        authenticity. Use it to prioritise further investigation, not to end it.
+        The combined signal score is a forensic indicator. It does not show that a file is real or that it was made up. Use it to prioritise further investigation, not to end it.
       </li>
       <li>
         Be aware of source protection when using reverse image search. The confirmation
@@ -257,12 +246,12 @@
     id="heading-creators"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Content Creators
+    Content creators
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You create original photographs or illustrations and want to prove your
-    authorship before publishing. C2PA provenance records your creative origin inside
+    You create original photographs or illustrations and want to record your
+    authorship before publishing. Content Credentials record your claim inside
     the file. Many platforms remove that record when they compress an upload; an optional
     invisible watermark adds a random ID that can stay in the picture when it does.
   </p>
@@ -283,8 +272,8 @@
       traceable to you or to a source.
     </li>
     <li>
-      Sign with C2PA provenance. This embeds your creator information and a
-      verifiable timestamp into the file.
+      Add Content Credentials. This records your name as signer and a timestamp
+      in the file.
     </li>
     <li>
       Publish the signed version.
@@ -303,7 +292,7 @@
     Not applicable. This workflow is centred on the
     <strong class="text-text-light dark:text-text-dark">Protect</strong> section.
     If you want to confirm your credentials are intact after publishing, run a
-    <strong class="text-text-light dark:text-text-dark">Standard</strong> verification
+    <strong class="text-text-light dark:text-text-dark">Quick</strong> check
     on the published version.
   </p>
 
@@ -313,13 +302,13 @@
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <li>C2PA signing with creator name and timestamp</li>
-    <li>Asset catalogue with perceptual fingerprints for near-duplicate detection</li>
-    <li>PDF trust reports as portable proof of provenance</li>
+    <li>A library with perceptual fingerprints for near-duplicate detection</li>
+    <li>PDF reports of what was checked, to keep with your files</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -328,9 +317,8 @@
         credential captures the exact state of the file at the moment of signing.
       </li>
       <li>
-        Perceptual hashing survives social media compression on platforms such
-        as Instagram and X while maintaining visual quality that is indistinguishable
-        to the naked eye.
+        Your perceptual fingerprints often still match after a picture is resized or
+        recompressed, so you can compare a copy you find with your original.
       </li>
       <li>
         Your perceptual hashes are stored locally and can be used to find near-duplicates.
@@ -338,7 +326,7 @@
         provides a basis for a similarity comparison.
       </li>
       <li>
-        Consider running a Standard verification on your published work periodically
+        Consider running a Quick check on your published work periodically
         to confirm that C2PA credentials remain intact across the platforms where you
         distribute it.
       </li>
@@ -356,12 +344,12 @@
     id="heading-researchers"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Researchers and Analysts
+    Researchers and analysts
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     You conduct systematic analysis of media content: misinformation research, digital
-    forensics, or content authenticity studies. You need detailed, reproducible results
+    forensics, or content provenance studies. You need detailed, reproducible results
     with full visibility into each detector's methodology. Jura Trace exposes every layer
     of the analysis pipeline, giving you the strata of evidence needed to support
     rigorous academic or professional work.
@@ -384,14 +372,13 @@
       composite analysis.
     </li>
     <li>
-      Review the Signal Agreement dashboard to understand detector consensus. It shows
+      Review the Signal Agreement panel to understand detector consensus. It shows
       which detectors flag an item and how they compare.
     </li>
     <li>
-      Examine individual detector outputs. For composite detection, pay particular
-      attention to the Regional Analysis section: Segmented ELA, Shadow Consistency,
-      Colour Temperature, and Splice Boundary each analyse spatial inconsistencies
-      independently.
+      Examine individual detector outputs. For composite images, look at regional ELA
+      and colour temperature, and run shadow consistency and splice boundary on demand
+      from the result. Each looks for differences between parts of the image.
     </li>
     <li>
       Use the Inspection Checklist for structured visual review alongside the automated
@@ -399,7 +386,7 @@
     </li>
     <li>
       Export a ZIP case file for each analysed item. This bundles all forensic maps,
-      metadata, the full verdict, and the trust score together in a single portable
+      metadata, the full verdict, and the combined signal score together in a single portable
       archive.
     </li>
     <li>
@@ -414,9 +401,7 @@
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <strong class="text-text-light dark:text-text-dark">Deep</strong>: runs the full
-    detector suite including the four regional detectors (Segmented ELA, Shadow
-    Consistency, Colour Temperature, Splice Boundary) needed for composite-image
-    analysis.
+    detector suite, including the regional detectors for composite images (regional ELA, colour temperature). Shadow consistency and splice boundary run on demand from the result.
   </p>
 
   <!-- Key features -->
@@ -424,17 +409,17 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>Signal Agreement dashboard: per-detector agreement and disagreement at a glance</li>
+    <li>Signal Agreement panel: per-detector agreement and disagreement at a glance</li>
     <li>Methodology transparency page: detector approaches, weightings, and known limitations</li>
     <li>ZIP case export: complete evidence bundle per item</li>
     <li>Per-detector detail panels including forensic heatmaps</li>
-    <li>Regional analysis section: Segmented ELA, Shadow Consistency, Colour Temperature, Splice Boundary</li>
+    <li>Regional checks: regional ELA and colour temperature, plus shadow consistency and splice boundary on demand</li>
     <li>False positive reporting to improve classifier performance over time</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -442,16 +427,16 @@
         The
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
-        >How Analysis Works</a> page documents every detector's approach, limitations, and
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+        >How analysis works</a> page documents every detector's approach, limitations, and
         known false positive triggers. Cite it in your research methodology when
         describing the analysis pipeline.
       </li>
       <li>
         The current GBM (Gradient Boosting Machine) classifier is v4, trained on a
-        corpus of over 10,000 images (balanced authentic and AI-generated, from 14
-        generator families) with a cross-validation AUC-ROC of 0.9868 and authentic
-        false-positive rate of 4.54%. It is combined with the AI image probe
+        corpus of over 10,000 images (balanced camera photos and AI-generated, from 14
+        generator families) with a cross-validation AUC-ROC of 0.9868 and a
+        false-positive rate on camera photos of 4.54%. It is combined with the AI image comparison
         (CLIP, PE-Core and Community Forensics features; results will be published
         with v1.3.0) into an ensemble score. Be aware of
         the training-data scope when drawing conclusions about content types or
@@ -459,8 +444,8 @@
       </li>
       <li>
         Use the false positive report button on verification results to flag
-        incorrectly-classified items. Reports are stored locally in the database and
-        can help inform future model calibration.
+        incorrectly-classified items. Reports are saved on this computer. To help improve
+        the model, send one by email from the report window.
       </li>
     </ul>
   </div>
@@ -476,14 +461,12 @@
     id="heading-legal"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Legal and Compliance Professionals
+    Legal and compliance professionals
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You authenticate digital evidence for litigation, regulatory submissions, or compliance
-    investigations. You need methodology-disclosed analysis that can withstand legal challenge.
-    Jura Trace produces a traceable stratum of forensic evidence: every detector version,
-    every signal score, and every action recorded in a hash-chained audit trail.
+    You assess digital evidence for litigation, regulatory submissions or compliance
+    investigations, and need analysis whose methods are documented.
   </p>
 
   <!-- Recommended workflow -->
@@ -500,7 +483,7 @@
     <li>
       Run verification in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode for full
-      detector coverage including the four regional detectors.
+      detector coverage, including the regional detectors (regional ELA, colour temperature).
     </li>
     <li>
       Review the verdict and per-detector signal scores.
@@ -522,9 +505,8 @@
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <strong class="text-text-light dark:text-text-dark">Deep</strong>: runs the full
-    detector suite including the four regional detectors needed for composite-image
-    analysis. Use Standard only for initial triage where regional coverage is not yet
-    required.
+    detector suite, including the regional detectors for composite images (regional ELA, colour temperature). Shadow consistency and splice boundary run on demand from the result. Use Quick only for initial triage where regional
+    coverage is not yet required.
   </p>
 
   <!-- Key features -->
@@ -535,18 +517,18 @@
     <li>Analyst declaration in PDF exports (name, firm, case reference)</li>
     <li>Methodology versioning: detector versions recorded with every report</li>
     <li>Raw signal scores for all detectors</li>
-    <li>Audit trail with SHA-256 hash chain integrity</li>
+    <li>Activity log with each entry linked to the one before by a SHA-256 hash</li>
     <li>C2PA credential verification</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        The trust score is a forensic indicator, not legal proof. Frame it accordingly
+        The combined signal score is a forensic indicator, not legal proof. Frame it accordingly
         in submissions and expert statements.
       </li>
       <li>
@@ -560,8 +542,8 @@
         The
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
-        >How Analysis Works</a> page documents every detector. Cite it in your methodology
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+        >How analysis works</a> page documents every detector. Cite it in your methodology
         statement when describing the analysis pipeline used.
       </li>
     </ul>
@@ -578,7 +560,7 @@
     id="heading-insurance"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Insurance and Claims Investigation
+    Insurance and claims investigation
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -602,7 +584,7 @@
     </li>
     <li>
       Switch to
-      <strong class="text-text-light dark:text-text-dark">Verify → Batch</strong> tab for
+      <strong class="text-text-light dark:text-text-dark">Check → Batch</strong> tab for
       multi-image analysis.
     </li>
     <li>
@@ -646,7 +628,7 @@
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -685,14 +667,13 @@
     id="heading-corporate"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Corporate Communications and Security
+    Corporate communications and security
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You need to verify whether content purporting to show company executives or official
-    communications is authentic, and respond rapidly to potential deepfake incidents.
-    Jura Trace provides a three-way classification verdict (Authentic, Inconclusive, or
-    Synthetic), giving you an immediate action framework during crisis response.
+    You need to check whether content said to show company executives or official communications is what it claims to be, and respond rapidly to potential deepfake incidents.
+    Jura Trace gives a result level and the signals behind it, to help you decide what to
+    check next.
   </p>
 
   <!-- Recommended workflow -->
@@ -705,17 +686,17 @@
     </li>
     <li>
       Drop the file on the
-      <strong class="text-text-light dark:text-text-dark">Verify</strong> page.
+      <strong class="text-text-light dark:text-text-dark">Check</strong> page.
     </li>
     <li>
-      Use <strong class="text-text-light dark:text-text-dark">Standard</strong> mode for
+      Use <strong class="text-text-light dark:text-text-dark">Quick</strong> mode for
       rapid triage (approximately 15 seconds). Switch to
       <strong class="text-text-light dark:text-text-dark">Deep</strong> for full analysis
       once triage indicates a concern.
     </li>
     <li>
-      Review the verdict. The three-way classification gives you an immediate basis for
-      your incident response decision.
+      Review the result level and the signals behind it before you decide how to
+      respond.
     </li>
     <li>
       Check C2PA credentials. Legitimate corporate content from modern production tools
@@ -731,7 +712,7 @@
     Recommended investigation mode
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <strong class="text-text-light dark:text-text-dark">Standard</strong> for rapid triage
+    <strong class="text-text-light dark:text-text-dark">Quick</strong> for rapid triage
     during active incidents.
     <strong class="text-text-light dark:text-text-dark">Deep</strong> for thorough
     investigation before escalation or external disclosure.
@@ -742,21 +723,20 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>AI generation detection ensemble (GBM v4 + AI image probe) across the full image</li>
+    <li>AI check (the AI classifier and AI image comparison) across the full image</li>
     <li>C2PA AI declaration detection: flags content declared as AI-generated by its creator tool</li>
-    <li>Three-way verdict classification for clear incident response framing</li>
-    <li>Rapid Standard mode for crisis triage</li>
+    <li>Result levels (High Trust, Uncertain, Low Trust, Inconclusive) to frame your response</li>
+    <li>Quick mode for crisis triage</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        "Inconclusive" means automated analysis could not confirm authenticity. Do not
-        treat it as clearance to declare the content genuine.
+        "Inconclusive" means the checks could not tell either way. Do not treat it as a sign that the content is real.
       </li>
       <li>
         If C2PA credentials declare AI generation (for example, content originating
@@ -781,16 +761,15 @@
     id="heading-human-rights"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3"
   >
-    Human Rights Documentation
+    Human rights documentation
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     You document human rights abuses using photographs from conflict zones and crisis
     environments. Your evidence must be tamper-evident and its analysis
     methodology transparent for international accountability mechanisms. Jura Trace
-    processes everything locally. No content leaves your device, and the SHA-256 hash
-    chain creates a verifiable record of every action taken on your evidence from the
-    moment of intake.
+    analyses files on this computer. Content leaves it only if you use reverse image
+    search or verify a URL, so avoid both for sensitive material.
   </p>
 
   <!-- Recommended workflow -->
@@ -802,14 +781,14 @@
       Import field evidence into Jura Trace immediately upon receipt.
     </li>
     <li>
-      Sign with C2PA provenance to establish a provenance record from the point
-      of intake. The timestamp attests to when you first received the evidence.
+      Add Content Credentials to record the file's state from the point of intake.
+      The timestamp records when you signed it.
     </li>
       <li>
       Run verification in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode for full
-      detector coverage including the four regional detectors needed for composite
-      analysis.
+      detector coverage, including the regional detectors for composite images (regional
+      ELA, colour temperature).
     </li>
     <li>
       Review the full signal breakdown. For evidence destined for legal proceedings,
@@ -819,11 +798,6 @@
       Export ZIP case files bundling all analysis outputs for submission or secure
       long-term storage.
     </li>
-    <li>
-      Verify the audit chain integrity via
-      <strong class="text-text-light dark:text-text-dark">Settings → Audit Log</strong>
-      before submitting evidence to a mechanism or tribunal.
-    </li>
   </ol>
 
   <!-- Recommended mode -->
@@ -832,8 +806,7 @@
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     <strong class="text-text-light dark:text-text-dark">Deep</strong>: full detector
-    suite including the four regional detectors (Segmented ELA, Shadow Consistency,
-    Colour Temperature, Splice Boundary) needed for composite analysis. Field-captured
+    suite, including the regional detectors for composite images (regional ELA, colour temperature). Shadow consistency and splice boundary run on demand from the result. Field-captured
     material with chain-of-custody requirements should always run in Deep mode.
   </p>
 
@@ -842,30 +815,28 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>C2PA provenance chain: cryptographic attestation from point of intake</li>
-    <li>Audit trail with SHA-256 hash chain: tamper-evident record of every action</li>
+    <li>Content Credentials: a signed record of the file and time from the point of intake</li>
+    <li>Activity log with each entry linked by a SHA-256 hash, so careless edits show</li>
     <li>Batch processing for large evidence sets</li>
-    <li>Local-first architecture: no content is transmitted externally under any circumstances</li>
+    <li>Local-first: analysis needs no network. Reverse image search, if you use it, sends the image to Google</li>
     <li>ZIP case export bundling all forensic outputs</li>
-    <li>Full offline operation: FFmpeg is an optional enhancement only</li>
   </ul>
 
   <!-- Tips callout -->
   <div class="bg-obsidian/5 dark:bg-obsidian/50 rounded border border-border-light dark:border-border-dark p-4 mt-4">
-    <p class="text-xs section-label uppercase tracking-wider mb-2">
+    <p class="text-xs section-label mb-2">
       Tips
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        All processing runs on your device. No content is transmitted to any external
-        service. This is critical when handling evidence from hostile or restricted
-        environments.
+        Analysis runs on your device. Content leaves it only if you use reverse image
+        search or verify a URL. Avoid both when handling evidence from hostile or
+        restricted environments.
       </li>
       <li>
-        The SHA-256 hash chain audit log creates a tamper-evident record of every
-        action taken on your evidence. Verify its integrity in
-        <strong class="text-text-light dark:text-text-dark">Settings → Audit Log</strong>
-        before any submission.
+        The activity log links each entry to the one before with a SHA-256 hash, so a
+        careless edit breaks the chain. Someone with access to the database could rebuild
+        it, so keep copies of your exports elsewhere.
       </li>
       <li>
         For field deployment without internet connectivity: Jura Trace operates fully
@@ -880,8 +851,8 @@
         See
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
-        >Help → How Analysis Works</a> for how Jura Trace's methodology aligns with the
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+        >Help → How analysis works</a> for how Jura Trace's methodology aligns with the
         Berkeley Protocol on Digital Open Source Investigations.
       </li>
     </ul>
@@ -893,14 +864,14 @@
 <nav aria-label="Help section navigation" class="flex flex-wrap gap-4 text-sm">
   <a
     href="/help"
-    class="text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+    class="text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
   >
     ← Help home
   </a>
   <a
     href="/help/methodology"
-    class="text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
+    class="text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light motion-safe:transition-colors motion-safe:duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
   >
-    How Analysis Works →
+    How analysis works →
   </a>
 </nav>

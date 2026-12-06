@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static compliance reference page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -17,25 +18,14 @@
 -->
 
 <!-- ── Page header ──────────────────────────────────────────────────── -->
-<header class="mb-8">
-  <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    International Evidence Standards
-  </h1>
-  <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace's forensic analysis pipeline and evidence management features align with
-    established international standards for digital open source investigations, including
-    the Berkeley Protocol on Digital Open Source Investigations (2022). This page maps
-    those features to the Protocol's requirements to help legal teams and compliance
-    officers assess the tool's suitability for human rights documentation work.
-  </p>
-</header>
+<PageHeader title="International evidence standards" description="This page compares Jura Trace's features with the Berkeley Protocol on Digital Open Source Investigations, to help legal teams judge whether it suits their work. It is not a certification." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
 
 <!-- ── Table of contents ─────────────────────────────────────────────── -->
 <nav aria-label="Page contents" class="mb-10">
-  <p class="text-xs section-label uppercase tracking-widest mb-3">
+  <p class="text-xs section-label mb-3">
     On this page
   </p>
   <ol class="space-y-1 text-sm">
@@ -48,55 +38,55 @@
     <li>
       <a href="#alignment-overview"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        2. Alignment Overview
+        2. Overview
       </a>
     </li>
     <li>
       <a href="#chain-of-custody"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        3. Chain of Custody (§5.3)
+        3. Chain of custody
       </a>
     </li>
     <li>
       <a href="#content-integrity"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        4. Content Integrity (§5.4)
+        4. Content integrity
       </a>
     </li>
     <li>
       <a href="#methodology-documentation"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        5. Methodology Documentation (§6.2)
+        5. Methodology documentation
       </a>
     </li>
     <li>
       <a href="#analyst-accountability"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        6. Analyst Accountability (§6.3)
+        6. Analyst accountability
       </a>
     </li>
     <li>
       <a href="#privacy-and-security"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        7. Privacy and Security (§4)
+        7. Privacy and security
       </a>
     </li>
     <li>
       <a href="#preservation-of-evidence"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        8. Preservation of Original Evidence (§5.2)
+        8. Preservation of original evidence
       </a>
     </li>
     <li>
       <a href="#recommended-workflow"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        9. Recommended Workflow for Human Rights Documentation
+        9. Recommended workflow for human rights documentation
       </a>
     </li>
     <li>
       <a href="#disclaimer"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        10. Important Disclaimer
+        10. Important disclaimer
       </a>
     </li>
   </ol>
@@ -134,10 +124,9 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Four areas of the Protocol are directly relevant to how Jura Trace is designed:
-    chain of custody (§5.3), content integrity (§5.4), methodology documentation (§6.2),
-    and analyst accountability (§6.3). The Protocol's provisions on privacy, security
-    (§4), and evidence preservation (§5.2) are also material for organisations working
-    in sensitive contexts.
+    chain of custody, content integrity, methodology documentation and analyst
+    accountability. The Protocol's provisions on privacy, security and evidence
+    preservation also matter for organisations working in sensitive contexts.
   </p>
 
   <!-- Callout: external resource -->
@@ -163,53 +152,54 @@
     id="alignment-overview-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    2. Alignment Overview
+    2. Overview
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    The table below gives a summary of how Jura Trace maps to the Protocol's key
-    requirements. Detailed explanations for each area follow in subsequent sections.
+    The table below summarises how Jura Trace's features relate to the Protocol's key
+    areas. Detailed explanations for each area follow in subsequent sections.
+    References are to the numbered paragraphs of the 2022 edition (HR/PUB/20/2).
   </p>
 
   <div class="overflow-x-auto mb-6">
     <table class="w-full text-sm border-collapse" aria-label="Berkeley Protocol alignment summary">
       <thead>
         <tr class="border-b border-border-light dark:border-border-dark">
-          <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Protocol requirement</th>
-          <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Section</th>
+          <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Protocol area</th>
+          <th class="text-left py-2 pr-6 font-semibold text-text-light dark:text-text-dark">Where in the Protocol</th>
           <th class="text-left py-2 font-semibold text-text-light dark:text-text-dark">Jura Trace capability</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-border-light dark:divide-border-dark">
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Chain of custody</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§5.3</td>
-          <td class="py-2.5 muted-help">SHA-256 hash chain audit log with tamper-evident integrity verification</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">VI.D, para. 167</td>
+          <td class="py-2.5 muted-help">Activity log with each entry linked to the one before by a SHA-256 hash</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Content integrity</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§5.4</td>
-          <td class="py-2.5 muted-help">C2PA provenance, perceptual hashing</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 155(h), 160</td>
+          <td class="py-2.5 muted-help">Content Credentials, perceptual hashing</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Methodology documentation</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§6.2</td>
-          <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); trust score formula fully disclosed</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 210(b)</td>
+          <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); combined signal score formula fully disclosed</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Analyst accountability</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§6.3</td>
-          <td class="py-2.5 muted-help">Analyst declaration in PDF export; deterministic, reproducible pipeline</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 30, 210(e)</td>
+          <td class="py-2.5 muted-help">Analyst declaration in PDF export; a pipeline designed to give the same result for the same file</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Privacy and security</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§4</td>
-          <td class="py-2.5 muted-help">Local-first architecture; no cloud dependency; no telemetry</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Chapter IV; paras 61 to 63</td>
+          <td class="py-2.5 muted-help">Analysis on this computer; no telemetry; optional online features listed in section 7</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Preservation of original evidence</td>
-          <td class="py-2.5 pr-6 tabular-nums muted-help">§5.2</td>
-          <td class="py-2.5 muted-help">Original files never modified; C2PA signing creates a new file; metadata preserved</td>
+          <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 168, 169</td>
+          <td class="py-2.5 muted-help">Original files never modified; signing creates a new file; metadata preserved</td>
         </tr>
       </tbody>
     </table>
@@ -224,19 +214,19 @@
     id="chain-of-custody-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    3. Chain of Custody <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §5.3</span>
+    3. Chain of custody <span class="text-base font-normal muted-help ml-2">chapter VI.D, para. 167</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Berkeley Protocol requires that organisations maintain a reliable record of who
-    accessed, processed, or transferred evidence, and when. Every action must be
-    logged so that the integrity of the evidentiary chain can be demonstrated to a
-    tribunal or reviewing body.
+    The Protocol describes chain of custody as a record, in date order, of everyone who
+    has held an item, and of its control, transfer, analysis and disposal, with dates and
+    times. It says that once an item is collected, its chain of custody should be kept
+    through a proper digital preservation system.
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    Jura Trace addresses this requirement through a tamper-evident audit log stored in
-    the local SQLite database. Every consequential action (file import, C2PA signing,
+    Jura Trace keeps an activity log in the local SQLite database. Every consequential
+    action (file import, signing,
     verification, and export) writes an entry to the log. Each
     entry records:
   </p>
@@ -252,20 +242,17 @@
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span><strong class="text-text-light dark:text-text-dark">Operator context:</strong> the analyst or institution identifier associated with the session.</span>
+      <span><strong class="text-text-light dark:text-text-dark">Operator:</strong> not recorded. Jura Trace has no user accounts, so note who did the work in your own records.</span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span><strong class="text-text-light dark:text-text-dark">SHA-256 hash chain link:</strong> each entry includes a hash that incorporates the previous entry's hash, forming an unbroken chain. Altering any past entry invalidates all subsequent hashes.</span>
+      <span><strong class="text-text-light dark:text-text-dark">SHA-256 hash chain link:</strong> each entry includes a hash that incorporates the previous entry's hash. A careless edit to a past entry breaks the chain. Someone with access to the database could rebuild it, so keep copies of your exports elsewhere.</span>
     </li>
   </ul>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You can verify the integrity of the entire audit chain at any time using the
-    <strong class="text-text-light dark:text-text-dark">Verify Audit Chain</strong> function
-    in Settings. If the chain is intact, every entry is confirmed as unmodified. If any
-    entry has been altered or deleted, the check reports the point of failure. This gives
-    you a bedrock of verifiable provenance that you can present alongside your evidence.
+    The chain is checked when you restore a backup in Settings. A separate check is not
+    yet in the app.
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -278,9 +265,8 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Before any legal submission.</strong>
-      Run the audit chain integrity check from Settings &#8594; Audit Log &#8594; Verify
-      Chain Integrity. Keep a screenshot or printed record of the result alongside your
-      evidence bundle.
+      Export the PDF report and ZIP for each file, and keep copies outside this computer
+      alongside your evidence bundle.
     </p>
   </div>
 </section>
@@ -293,35 +279,32 @@
     id="content-integrity-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    4. Content Integrity <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §5.4</span>
+    4. Content integrity <span class="text-base font-normal muted-help ml-2">paras 155(h) and 160</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that organisations be able to demonstrate a file has not been
-    altered since it was first collected. This means creating an integrity record at the
-    moment of acquisition and verifying it remains consistent through the evidence
-    lifecycle.
+    The Protocol says a hash value should be added to an item when it is collected
+    (para. 155(h)). It calls the ability to show that an item is unchanged since
+    collection "authenticity": the item stays unaltered, or any change to it is
+    documented (para. 160).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    Jura Trace provides three complementary mechanisms for content integrity assurance.
-    Together these layers form a strata of cryptographic and perceptual evidence that
-    can withstand scrutiny from legal and technical reviewers.
+    Jura Trace gives you complementary ways to record a file's state when you collect it.
   </p>
 
   <div class="space-y-5 mb-6">
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        C2PA Provenance
+        Content Credentials
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The Coalition for Content Provenance and Authenticity (C2PA) standard embeds a
-        cryptographically signed manifest directly into the file. The manifest records the
-        signing identity, the time of signing, and a hash of the content at the moment of
-        signing. Any subsequent modification to the file (even a single byte) invalidates
-        the manifest hash, which Jura Trace detects and reports during verification. C2PA
-        is an open, ISO-aligned standard used by camera manufacturers, news agencies, and
+        Content Credentials (the C2PA standard) are a signed record inside the file. They
+        record the signer name, the time of signing, and a hash of the content at the
+        moment of signing. Any later change to the file (even a single byte) breaks the
+        hash, which Jura Trace reports when you check the file. C2PA
+        is an open standard used by camera makers, news agencies, and
         content platforms worldwide.
       </p>
     </div>
@@ -332,7 +315,7 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         In addition to cryptographic hashing, Jura Trace generates three perceptual hash
-        values for each image or video frame: aHash (average hash), dHash (difference
+        values for each image: aHash (average hash), dHash (difference
         hash), and pHash (discrete cosine transform hash). Perceptual hashes remain
         stable under minor format changes (such as recompression or metadata stripping)
         that would break a cryptographic hash. They enable near-duplicate detection: if
@@ -347,7 +330,7 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Best practice.</strong>
-      For the strongest integrity record, use both mechanisms together: sign with C2PA at
+      For the strongest integrity record, use both together: add Content Credentials at
       acquisition and register the file's fingerprint in the local database. Each works
       independently, so if one is stripped the other remains.
     </p>
@@ -362,13 +345,14 @@
     id="methodology-documentation-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    5. Methodology Documentation <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §6.2</span>
+    5. Methodology documentation <span class="text-base font-normal muted-help ml-2">paras 25 and 210(b)</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that analysts document the tools and methods used in their
-    investigation so that findings can be independently assessed, challenged, and reproduced.
-    A finding that cannot be explained or replicated carries limited evidentiary weight.
+    The Protocol says every step of an investigation, from finding material to
+    reporting, should be documented consistently and clearly (para. 25). Reports should
+    describe the research methods, so that others can repeat the work and judge how
+    credible the findings are (para. 210(b)).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
@@ -383,39 +367,39 @@
         <strong class="text-text-light dark:text-text-dark">Detector reference.</strong>
         The
         <a href="/help/methodology"
-           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
-          How Analysis Works
+           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+          How analysis works
         </a>
         page documents all 13 forensic detectors: what each one measures, how it
         works, its known false-positive triggers, and the investigation modes in
-        which it runs. Of the 13, three (NPR, shadow consistency, splice boundary)
+        which it runs. Of the 13, three (neighbouring pixels, shadow consistency, splice boundary)
         run on demand and inform the investigator's judgement but do not contribute
-        to the numeric trust score.
+        to the numeric combined signal score.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span>
-        <strong class="text-text-light dark:text-text-dark">Trust score formula.</strong>
-        The scoring algorithm combines five components, documented in full on
-        the <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline">methodology page</a>:
-        forensic signal analysis (primary, worst-case across pixel-level
-        detectors), EXIF metadata consistency (corroborating, capped at 20%
-        weight because EXIF is trivially editable), a C2PA provenance
-        adjustment (+0.10 for a valid manifest from a signer on a C2PA trust list, -0.25 for a self-declared
-        AI manifest), a composite-evidence cap at 0.55 when two regional
-        detectors agree, and a deepfake verdict ceiling (0.25 / 0.35 /
-        0.45 / 0.55 depending on verdict and confidence). The full algorithm
-        is published under AGPL-3.0 and reproducible from source. Nothing
-        in the scoring is hidden.
-      </span>
+      <div>
+        <strong class="text-text-light dark:text-text-dark">Combined signal score formula.</strong>
+        The score has five parts, set out on the
+        <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline">methodology page</a>:
+        <ul class="list-disc pl-5 mt-2 space-y-1">
+          <li>Forensic signals: the main part, taken from the worst result across the pixel-level detectors.</li>
+          <li>Camera metadata (EXIF): supporting evidence only, at no more than 20% weight, because EXIF is easy to edit.</li>
+          <li>Content Credentials adjustment: +0.10 for valid credentials from a signer on a C2PA trust list, and -0.25 for credentials that declare AI.</li>
+          <li>Composite cap: the score is capped at 0.55 when the two regional detectors agree.</li>
+          <li>AI ceiling: the score is capped at 0.25, 0.35, 0.45 or 0.55, depending on the AI check's reading and confidence.</li>
+        </ul>
+        <span class="block mt-2">The full algorithm is published under AGPL-3.0, so anyone can
+        read it in the source. Nothing in the scoring is hidden.</span>
+      </div>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Threshold transparency.</strong>
-        Verdict thresholds are published: a deepfake score above 0.65 returns Synthetic;
-        0.30–0.65 returns Inconclusive; below 0.30 returns Authentic. Analysts can quote
+        The AI classifier's thresholds are published: a score above 0.58 gives Synthetic;
+        0.25 to 0.58 gives Inconclusive; below 0.25 gives Looks like a camera photo. Analysts can quote
         these thresholds when explaining findings to a legal team.
       </span>
     </li>
@@ -435,8 +419,8 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       When submitting findings to legal proceedings, include a printed copy of the
       <a href="/help/methodology"
-         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
-        How Analysis Works
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+        How analysis works
       </a>
       page alongside the PDF trust report. This gives reviewers a plain-language
       explanation of every signal that contributed to the verdict.
@@ -452,14 +436,15 @@
     id="analyst-accountability-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    6. Analyst Accountability <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §6.3</span>
+    6. Analyst accountability <span class="text-base font-normal muted-help ml-2">paras 25, 30 and 210(e)</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that individuals conducting investigations be identifiable,
-    and that their findings not overstate the strength of the evidence. This protects
-    the integrity of proceedings and establishes a clear line of professional
-    responsibility for the analysis.
+    Accountability is the Protocol's first professional principle. Investigators should
+    keep records of their activities and expect their methods to be questioned, including
+    as a witness at trial (para. 25). Conclusions should not be exaggerated or overstated
+    (para. 30), and reports should set out any gaps or uncertainties in the data or the
+    analysis (para. 210(e)).
   </p>
 
   <div class="space-y-5 mb-6">
@@ -478,28 +463,24 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Deterministic and reproducible pipeline
+        A pipeline designed to be repeatable
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Given the same file, the same investigation mode, and the same version of Jura
-        Trace, the analysis pipeline produces the same result. There is no probabilistic
-        variation between runs. This means a legal reviewer or opposing counsel can
-        independently reproduce the analysis and verify that the reported findings are
-        accurate.
+        Given the same file, mode and version of Jura Trace, the pipeline is designed to
+        give the same result, so a reviewer can re-run it and compare.
       </p>
     </div>
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Three-way verdict design
+        Result levels, not a yes or no
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Jura Trace deliberately avoids binary authentic/fake verdicts. The three-way
-        verdict (Authentic, Inconclusive, or Synthetic) reflects the Protocol's
-        principle that findings should not overstate what the evidence supports.
-        Inconclusive is the expected and correct verdict for the majority of real-world
-        content. Analysts are encouraged to treat it as a signal for further investigation,
-        not as a determination.
+        Jura Trace deliberately avoids a binary real or fake answer. The result levels
+        (High Trust, Uncertain, Low Trust, Inconclusive) reflect the Protocol's principle
+        that findings should not overstate what the evidence supports. An inconclusive AI
+        result is common for real-world photos. Treat it as a signal for further
+        investigation, not as a determination.
       </p>
     </div>
 
@@ -514,30 +495,30 @@
     id="privacy-and-security-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    7. Privacy and Security <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §4</span>
+    7. Privacy and security <span class="text-base font-normal muted-help ml-2">chapter IV; paras 61 to 63</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that organisations consider the security of their investigation
-    infrastructure and take reasonable steps to protect evidence, sources, and analysts,
-    particularly when working in contexts where state surveillance or hostile actors
-    present a realistic threat.
+    The Protocol gives a whole chapter to security (chapter IV). Investigators should
+    understand the basics of cybersecurity and risk management, identify what needs
+    protecting, and assess threats, risks and weak points (para. 69). They should also
+    respect the right to privacy and the protection of personal data (paras 61 to 63).
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    Jura Trace's local-first architecture was designed with exactly these contexts in mind.
-    It is a desktop application that requires no internet connection, no user account,
-    and no cloud infrastructure to function.
+    Jura Trace's local-first design was made with these contexts in mind. It is a desktop
+    application that needs no internet connection, no user account and no cloud service
+    to analyse files.
   </p>
 
   <ul class="space-y-3 mb-6">
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">No content leaves the device.</strong>
-        All forensic analysis (including the ML pipeline and AI-generation detection)
-        runs entirely on the analyst's machine. No file data, no metadata, and no results
-        are transmitted to any external server at any point during analysis.
+        <strong class="text-text-light dark:text-text-dark">Analysis stays on the device.</strong>
+        All forensic analysis (including the AI check) runs on the analyst's machine. No
+        file data, metadata or results are sent anywhere during analysis. The optional
+        online features are listed in the note below.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -545,7 +526,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">No user accounts or telemetry.</strong>
         Jura Trace does not require registration, does not collect usage analytics, and
-        does not report any operational data to Juralabs or any third party.
+        does not report any operational data to Jura Labs or anyone else.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -561,24 +542,20 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Analysis Engine authentication.</strong>
         The Analysis Engine binds exclusively to the 127.0.0.1 loopback interface (on a
-        local port chosen at startup) and requires an API key for all requests. Network
-        traffic from the Analysis Engine is
-        blocked by the application's Content Security Policy from reaching any external
-        address.
+        local port chosen at startup) and requires an API key for all requests.
       </span>
     </li>
   </ul>
 
   <!-- Callout: URL verification caution -->
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
-    <span class="font-medium text-text-light dark:text-quartz">Note on URL verification: </span>
-    The URL verification feature fetches a remote file for analysis. This requires an
-    outbound network request from the device. If your operational security policy
-    prohibits outbound requests from investigation infrastructure, use the file or
-    batch input methods instead and transfer files via a separate, air-gapped process.
+    <span class="font-medium text-text-light dark:text-quartz">Note on online features: </span>
+    URL checks download a remote file, and reverse image search sends the image to Google.
+    If your security policy forbids outbound requests, use neither and set Network access
+    to Standard.
   </div>
 </section>
 
@@ -590,40 +567,40 @@
     id="preservation-of-evidence-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    8. Preservation of Original Evidence <span class="text-base font-normal muted-help ml-2">Berkeley Protocol §5.2</span>
+    8. Preservation of original evidence <span class="text-base font-normal muted-help ml-2">paras 168 and 169</span>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protocol requires that original evidence be preserved unaltered. Any analysis
-    or processing should operate on a copy, never on the source file. This allows the
-    original to be re-examined independently and ensures the chain of custody is not
-    compromised by the investigation process itself.
+    The Protocol says a collected item should be kept in its original form as an
+    evidentiary copy that is not altered (para. 168). Analysis should be done on a
+    separate working copy, so the original is handled as little as possible, and any
+    change to the item, including making copies, should be documented (para. 169).
   </p>
 
   <ul class="space-y-3 mb-6">
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
-        <strong class="text-text-light dark:text-text-dark">Verification never modifies the source file.</strong>
+        <strong class="text-text-light dark:text-text-dark">Checking never modifies the source file.</strong>
         When you submit a file for analysis, Jura Trace reads it into memory. The
         forensic pipeline operates on the in-memory copy. The file on disk is not
         touched, renamed, or moved.
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
-        <strong class="text-text-light dark:text-text-dark">C2PA signing creates a new file.</strong>
-        When you sign a file with C2PA provenance, Jura Trace writes a new file
+        <strong class="text-text-light dark:text-text-dark">Signing creates a new file.</strong>
+        When you add Content Credentials to a file, Jura Trace writes a new file
         alongside the original, appending <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">_c2pa</span>
         to the filename. The original remains unmodified.
       </span>
     </li>
     <li class="flex gap-2 text-sm">
-      <span class="text-malachite-dark dark:text-malachite-light flex-none mt-0.5">✓</span>
+      <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Existing metadata is preserved during signing.</strong>
-        The C2PA signing process preserves all existing IPTC, XMP, and EXIF metadata
+        Signing preserves all existing IPTC, XMP, and EXIF metadata
         fields in the signed copy. No pre-existing provenance information is stripped
         or overwritten.
       </span>
@@ -635,8 +612,8 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Storage recommendation.</strong>
       Store original evidence files in a write-protected location (a read-only volume or
-      a locked folder) before importing them into Jura Trace. This provides a physical
-      guarantee that originals cannot be modified, independent of Jura Trace's own
+      a locked folder) before importing them into Jura Trace. This protects originals
+      from changes, independent of Jura Trace's own
       non-destructive design.
     </p>
   </div>
@@ -670,13 +647,13 @@
     id="recommended-workflow-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    9. Recommended Workflow for Human Rights Documentation
+    9. Recommended workflow for human rights documentation
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     The following workflow applies the Berkeley Protocol's principles to a typical Jura
-    Trace investigation. Following these steps in sequence creates a complete, legally
-    defensible evidence record.
+    Trace investigation. These steps help you keep a consistent record; your legal team
+    decides whether it meets the court's rules.
   </p>
 
   <ol class="space-y-4 mb-8">
@@ -688,7 +665,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Import evidence files into Jura Trace.</strong>
         Use the Protect page to import files. Importing registers each file in the local
-        database, generates a perceptual fingerprint, and creates the first audit log
+        database, generates a perceptual fingerprint, and creates the first activity log
         entry, establishing the start of the chain of custody.
       </span>
     </li>
@@ -698,9 +675,9 @@
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">2</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">Sign with C2PA provenance.</strong>
-        Apply a C2PA signature to each file. This creates a cryptographic provenance
-        record that binds your institution's identity to the file at this moment. The
+        <strong class="text-text-light dark:text-text-dark">Add Content Credentials.</strong>
+        Sign each file. This creates a cryptographic
+        record of the signer name you set and the time of signing. The
         signed copy is written alongside the original.
       </span>
     </li>
@@ -712,11 +689,9 @@
                    flex items-center justify-center mt-0.5">3</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Run verification in Deep mode.</strong>
-        Submit each file for verification using Deep mode: 20 frames for video, the
-        full detector suite for images, including the four regional detectors (segmented
-        ELA, shadow consistency, colour temperature, splice boundary). Standard mode is
-        suitable for initial triage but does not include the regional detectors needed
-        for composite-image analysis. The results are recorded in the audit log.
+        Check each file in Deep mode, which adds the regional detectors (regional ELA,
+        colour temperature). Quick mode suits first triage. The results are recorded in
+        the activity log.
       </span>
     </li>
 
@@ -728,7 +703,7 @@
         <strong class="text-text-light dark:text-text-dark">Export a PDF trust report with analyst declaration.</strong>
         Generate a PDF from the results panel. Optionally complete the analyst declaration
         fields (name, organisation, case reference, and date). The PDF includes the full
-        analysis record: verdict, trust score, all detector findings, metadata, and
+        analysis record: verdict, combined signal score, all detector findings, metadata, and
         pipeline version.
       </span>
     </li>
@@ -739,23 +714,11 @@
                    flex items-center justify-center mt-0.5">5</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Export a ZIP case file.</strong>
-        Use the ZIP export to bundle the original file, the PDF trust report, all
-        forensic heatmap visualisations, and the full machine-readable JSON result. This
-        self-contained archive is the primary deliverable for legal handover.
+        Use the ZIP export to bundle the heatmaps, the machine-readable result and the
+        method notes. Keep the original file and PDF beside it.
       </span>
     </li>
 
-    <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
-                   text-lapis dark:text-lapis-light text-xs font-semibold
-                   flex items-center justify-center mt-0.5">6</span>
-      <span>
-        <strong class="text-text-light dark:text-text-dark">Verify audit chain integrity before submission.</strong>
-        Navigate to Settings &#8594; Audit Log &#8594; Verify Chain Integrity immediately
-        before handing over the evidence package. Confirm the chain is intact and include
-        a record of this check with your submission.
-      </span>
-    </li>
 
   </ol>
 
@@ -764,8 +727,8 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       Include a printed copy of the
       <a href="/help/methodology"
-         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis dark:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
-        How Analysis Works
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+        How analysis works
       </a>
       page with every legal submission. It gives the reviewing authority a complete,
       plain-language account of the tools and methods used, directly addressing the
@@ -782,11 +745,11 @@
     id="disclaimer-heading"
     class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4"
   >
-    10. Important Disclaimer
+    10. Important disclaimer
   </h2>
 
   <div
-    class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
+    class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-4 text-sm text-text-light dark:text-quartz leading-relaxed"
     role="note"
   >
     <p class="mb-3">
@@ -798,7 +761,7 @@
     <p class="mb-3">
       The Berkeley Protocol is a methodological framework, not a certification scheme.
       Alignment with its principles is assessed by the organisations and legal bodies
-      that use it, not by the developers of tools referenced in that work. Juralabs
+      that use it, not by the developers of tools referenced in that work. Jura Labs CIC
       makes no legal representation that use of Jura Trace is sufficient, in itself, to
       satisfy any court, tribunal, or UN mechanism's evidentiary requirements.
     </p>
@@ -822,23 +785,23 @@
     <li>
       <a href="/help/methodology"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        How Analysis Works
+        How analysis works
       </a>
-      <span class="muted-help">: full documentation of all 13 forensic detectors, the trust score formula, and known limitations</span>
+      <span class="muted-help">: full documentation of all 13 forensic detectors, the combined signal score formula, and known limitations</span>
     </li>
     <li>
       <a href="/help/verify"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        Verifying Content Authenticity
+        Checking a file
       </a>
       <span class="muted-help">: step-by-step guide to submitting files for verification and reading the results</span>
     </li>
     <li>
       <a href="/help/protect"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        Protecting Your Content
+        Protecting your content
       </a>
-      <span class="muted-help">: C2PA signing and batch protection workflows</span>
+      <span class="muted-help">: signing and batch protection workflows</span>
     </li>
   </ul>
 </section>

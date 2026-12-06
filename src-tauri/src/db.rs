@@ -20,6 +20,40 @@ use crate::{
     VerificationSummary,
 };
 
+/// The network activity log (schema v12). Host names and codes only; see
+/// `net_log.rs` for what a row never holds.
+pub(crate) const NETWORK_EVENTS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS network_events (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        at          TEXT NOT NULL,
+        purpose     TEXT NOT NULL,
+        host        TEXT NOT NULL,
+        hops        TEXT,
+        started_by  TEXT NOT NULL,
+        sent        TEXT NOT NULL,
+        outcome     TEXT NOT NULL,
+        bytes_in    INTEGER,
+        mode        TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_network_events_at ON network_events(at);
+";
+
+/// One network activity row, for Settings.
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkEventRow {
+    pub id: i64,
+    pub at: String,
+    pub purpose: String,
+    pub host: String,
+    pub hops: Vec<String>,
+    pub started_by: String,
+    pub sent: String,
+    pub outcome: String,
+    pub bytes_in: Option<i64>,
+    pub mode: String,
+}
+
 /// Thread-safe database wrapper for SQLite operations.
 pub struct Database {
     conn: Mutex<Connection>,
@@ -48,7 +82,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 10;
+    const SCHEMA_VERSION: i32 = 12;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -261,6 +295,36 @@ impl Database {
             )?;
             conn.pragma_update(None, "user_version", 10)?;
             log::info!("Database migrated to schema version 10 (reverse image search count)");
+        }
+
+        // v11: each history row keeps the file name and the verdict band
+        // (W48-17, Paul's answers 2, 12 and 13, 3 December 2026). Home and
+        // Monitor show the band the result showed, never one worked out
+        // from the score. NULL on older rows: their band was not stored and
+        // is not guessed. A fresh install reaches here too (the initial
+        // schema has no such columns), so the ALTERs ignore "duplicate
+        // column" like v5 and v6.
+        if current_version < 11 {
+            let _ = conn.execute("ALTER TABLE verifications ADD COLUMN file_name TEXT", []);
+            let _ = conn.execute("ALTER TABLE verifications ADD COLUMN verdict_band TEXT", []);
+            conn.pragma_update(None, "user_version", 11)?;
+            log::info!(
+                "Database migrated to schema version 11 (file name and verdict band in history)"
+            );
+        }
+
+        // v12: the network activity log (W48-17 P13, BL-NET-001). Its own
+        // table, not the hash-chained audit log, because it is pruned. A
+        // fresh install runs this block too, so IF NOT EXISTS.
+        if current_version < 12 {
+            conn.execute_batch(NETWORK_EVENTS_SCHEMA)?;
+            conn.pragma_update(None, "user_version", 12)?;
+            log::info!("Database migrated to schema version 12 (network activity log)");
+        }
+
+        // Prune the network activity log at every start (90 days, 5,000 rows).
+        if let Err(e) = crate::net_log::prune(&conn, chrono::Utc::now()) {
+            log::warn!("Network activity: prune at start failed: {e}");
         }
 
         Ok(())
@@ -914,6 +978,8 @@ impl Database {
         classifier_model_hash: Option<&str>,
         analysis_mode: Option<&str>,
         detectors_run: Option<&str>,
+        file_name: Option<&str>,
+        verdict_band: Option<&str>,
     ) -> SqliteResult<()> {
         let conn = self
             .conn
@@ -925,8 +991,8 @@ impl Database {
             "INSERT INTO verifications (verification_id, source_type, content_type,
              ela_score, deepfake_score, c2pa_valid, metadata_flags, overall_trust,
              pipeline_version, sidecar_version, classifier_model_hash, analysis_mode,
-             detectors_run, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+             detectors_run, file_name, verdict_band, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 verification_id,
                 source_type,
@@ -941,6 +1007,8 @@ impl Database {
                 classifier_model_hash,
                 analysis_mode,
                 detectors_run,
+                file_name,
+                verdict_band,
                 now
             ],
         )?;
@@ -980,9 +1048,81 @@ impl Database {
         let count: u64 = conn.query_row("SELECT COUNT(*) FROM assets", [], |r| r.get(0))?;
         conn.execute("DELETE FROM annotations", [])?;
         conn.execute("DELETE FROM verifications", [])?;
+        // The network activity list goes with the rest (W48-17 P13).
+        conn.execute("DELETE FROM network_events", [])?;
         conn.execute("DELETE FROM fingerprints", [])?;
         conn.execute("DELETE FROM assets", [])?;
         Ok(count)
+    }
+
+    /// Network activity rows, newest first (W48-17 P13). `purpose` filters
+    /// by one purpose code.
+    pub fn list_network_events(
+        &self,
+        limit: u32,
+        offset: u32,
+        purpose: Option<&str>,
+    ) -> SqliteResult<Vec<NetworkEventRow>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare(
+            "SELECT id, at, purpose, host, hops, started_by, sent, outcome, bytes_in, mode
+             FROM network_events
+             WHERE (?1 IS NULL OR purpose = ?1)
+             ORDER BY id DESC LIMIT ?2 OFFSET ?3",
+        )?;
+        let rows = stmt
+            .query_map(params![purpose, limit.min(1000), offset], |r| {
+                let hops: Option<String> = r.get(4)?;
+                Ok(NetworkEventRow {
+                    id: r.get(0)?,
+                    at: r.get(1)?,
+                    purpose: r.get(2)?,
+                    host: r.get(3)?,
+                    hops: hops
+                        .and_then(|h| serde_json::from_str(&h).ok())
+                        .unwrap_or_default(),
+                    started_by: r.get(5)?,
+                    sent: r.get(6)?,
+                    outcome: r.get(7)?,
+                    bytes_in: r.get(8)?,
+                    mode: r.get(9)?,
+                })
+            })?
+            .collect::<SqliteResult<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Delete every network activity row ("Clear this list").
+    /// When the last automatic update check got an answer, if any. The
+    /// check at start waits a day after that (lib.rs, update_check_at_start).
+    pub fn last_automatic_update_check(&self) -> SqliteResult<Option<String>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT at FROM network_events
+             WHERE purpose = 'update_check' AND started_by = 'automatic' AND outcome = 'ok'
+             ORDER BY id DESC LIMIT 1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(other),
+        })
+    }
+
+    pub fn clear_network_events(&self) -> SqliteResult<u64> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(conn.execute("DELETE FROM network_events", [])? as u64)
     }
 
     /// Get assets matching optional filters, ordered by created_at DESC.
@@ -1299,7 +1439,8 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT verification_id, source_type, content_type,
                     ela_score, deepfake_score, c2pa_valid,
-                    overall_trust, created_at, detectors_run
+                    overall_trust, created_at, detectors_run,
+                    file_name, verdict_band
              FROM verifications
              ORDER BY created_at DESC
              LIMIT ?1 OFFSET ?2",
@@ -1323,56 +1464,65 @@ impl Database {
                 overall_trust: row.get(6)?,
                 created_at: row.get(7)?,
                 detectors_run,
+                file_name: row.get(9)?,
+                verdict_band: row.get(10)?,
             })
         })?;
 
         rows.collect()
     }
 
-    /// Compute the trust-score distribution across all stored verifications.
+    /// Count stored verifications by the band each result showed.
     ///
-    /// Thresholds: high >= 0.7, medium 0.4–0.7 (exclusive), low < 0.4.
+    /// The band is read from the `verdict_band` column (schema v11), never
+    /// worked out from the score: caps and Inconclusive mean the two can
+    /// differ (W48-17, Paul's answer 2). Rows from before v11 have no band
+    /// and are counted in `unbanded_count`, not guessed.
     pub fn get_trust_distribution(&self) -> SqliteResult<TrustDistribution> {
         let conn = self
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        let total: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample'",
+        let (
+            total,
+            high_count,
+            medium_count,
+            low_count,
+            inconclusive_count,
+            average_trust,
+            latest_at,
+        ): (u64, u64, u64, u64, u64, f64, Option<String>) = conn.query_row(
+            "SELECT COUNT(*),
+                    COALESCE(SUM(verdict_band = 'trusted'), 0),
+                    COALESCE(SUM(verdict_band = 'uncertain'), 0),
+                    COALESCE(SUM(verdict_band = 'untrusted'), 0),
+                    COALESCE(SUM(verdict_band = 'inconclusive'), 0),
+                    COALESCE(AVG(overall_trust), 0.0),
+                    MAX(created_at)
+             FROM verifications WHERE source_type != 'sample'",
             [],
-            |r| r.get(0),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )?;
-
-        let high_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.7",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let medium_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust >= 0.4 AND overall_trust < 0.7",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let low_count: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM verifications WHERE source_type != 'sample' AND overall_trust < 0.4",
-            [],
-            |r| r.get(0),
-        )?;
-
-        let (average_trust, latest_at): (f64, Option<String>) = conn.query_row(
-            "SELECT COALESCE(AVG(overall_trust), 0.0), MAX(created_at) FROM verifications WHERE source_type != 'sample'",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        let banded = high_count + medium_count + low_count + inconclusive_count;
 
         Ok(TrustDistribution {
             total,
             high_count,
             medium_count,
             low_count,
+            inconclusive_count,
+            unbanded_count: total.saturating_sub(banded),
             average_trust,
             latest_at,
         })
@@ -3213,6 +3363,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
     }
@@ -3234,6 +3386,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
         db.insert_verification(
@@ -3245,6 +3399,8 @@ mod tests {
             None,
             &[],
             0.3,
+            None,
+            None,
             None,
             None,
             None,
@@ -3886,6 +4042,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
         )
         .unwrap();
         db.insert_verification(
@@ -3897,6 +4055,8 @@ mod tests {
             None,
             &[],
             0.35,
+            None,
+            None,
             None,
             None,
             None,
@@ -3935,6 +4095,8 @@ mod tests {
                 None,
                 &[],
                 0.5,
+                None,
+                None,
                 None,
                 None,
                 None,
@@ -3986,6 +4148,8 @@ mod tests {
             None,
             None,
             Some(detectors_json.as_str()),
+            None,
+            None,
         )
         .unwrap();
 
@@ -3999,6 +4163,8 @@ mod tests {
             None,
             &[],
             0.50,
+            None,
+            None,
             None,
             None,
             None,
@@ -4063,17 +4229,22 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
+                None,
             )
             .unwrap();
         }
         let dist = db.get_trust_distribution().unwrap();
         assert_eq!(dist.total, 1);
-        assert_eq!(dist.low_count, 1);
+        // Inserted with no band, so it is counted as "band not stored".
+        assert_eq!(dist.unbanded_count, 1);
         assert_eq!(db.get_stats().unwrap().total_verifications, 1);
     }
 
     #[test]
-    fn get_trust_distribution_bucketing() {
+    fn get_trust_distribution_counts_the_stored_band_not_the_score() {
+        // W48-17 (Paul's answer 2): a capped 0.9 counts as Uncertain, a row
+        // with no stored band is not guessed from its score.
         let db = open_temp_db();
 
         // High: >= 0.7
@@ -4091,6 +4262,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("uncertain"),
         )
         .unwrap();
         db.insert_verification(
@@ -4107,6 +4280,8 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("trusted"),
         )
         .unwrap();
         // Medium: >= 0.4 and < 0.7
@@ -4119,6 +4294,8 @@ mod tests {
             None,
             &[],
             0.5,
+            None,
+            None,
             None,
             None,
             None,
@@ -4141,14 +4318,18 @@ mod tests {
             None,
             None,
             None,
+            None,
+            Some("inconclusive"),
         )
         .unwrap();
 
         let dist = db.get_trust_distribution().unwrap();
         assert_eq!(dist.total, 4);
-        assert_eq!(dist.high_count, 2);
+        assert_eq!(dist.high_count, 1);
         assert_eq!(dist.medium_count, 1);
-        assert_eq!(dist.low_count, 1);
+        assert_eq!(dist.low_count, 0);
+        assert_eq!(dist.inconclusive_count, 1);
+        assert_eq!(dist.unbanded_count, 1);
         assert!(dist.average_trust > 0.0);
         assert!(dist.latest_at.is_some());
     }
@@ -4848,7 +5029,7 @@ mod tests {
         conn.pragma_update(None, "user_version", 8).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
     }
 
     #[test]
@@ -4862,7 +5043,7 @@ mod tests {
         conn.pragma_update(None, "user_version", 9).unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 10);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 0);
         let (n, _day) = db
             .record_ris_search("google_vision", 50, "ab", "{}")
@@ -4873,6 +5054,182 @@ mod tests {
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(db.ris_calls_today("google_vision").unwrap(), 1);
+    }
+
+    #[test]
+    fn v12_migration_adds_the_network_log_to_a_v11_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("DROP TABLE network_events; PRAGMA user_version = 11;")
+            .unwrap();
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 12);
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+        // A second start at v12 changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 12);
+    }
+
+    #[test]
+    fn the_last_automatic_update_check_counts_only_answers_at_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        let sink = crate::net_log::DbNetLog::new(path.clone(), None);
+        use crate::net_log::*;
+        assert_eq!(db.last_automatic_update_check().unwrap(), None);
+        // A check you asked for, and an automatic one that failed, do not count.
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::You,
+            Sent::VersionAndPlatform,
+            Outcome::Ok,
+        ));
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::Automatic,
+            Sent::VersionAndPlatform,
+            Outcome::Failed,
+        ));
+        assert_eq!(db.last_automatic_update_check().unwrap(), None);
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::Automatic,
+            Sent::VersionAndPlatform,
+            Outcome::Ok,
+        ));
+        assert!(db.last_automatic_update_check().unwrap().is_some());
+    }
+
+    #[test]
+    fn network_events_filter_by_purpose_and_clear_with_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        let sink = crate::net_log::DbNetLog::new(path.clone(), None);
+        use crate::net_log::*;
+        sink.record(&NetEvent::new(
+            NetPurpose::Weather,
+            "a.example",
+            StartedBy::You,
+            Sent::LocationAndDate,
+            Outcome::Ok,
+        ));
+        sink.record(&NetEvent::new(
+            NetPurpose::UrlCheck,
+            "b.example",
+            StartedBy::You,
+            Sent::RequestOnly,
+            Outcome::Failed,
+        ));
+        let rows = db.list_network_events(10, 0, None).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].host, "b.example"); // newest first
+        assert_eq!(rows[0].mode, "unknown");
+        assert_eq!(
+            db.list_network_events(10, 0, Some("weather"))
+                .unwrap()
+                .len(),
+            1
+        );
+        db.clear_asset_library().unwrap();
+        assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn v11_migration_adds_history_name_and_band_to_a_v10_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        // Wind back to v10: an older install has neither column and a row.
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE verifications DROP COLUMN file_name;
+             ALTER TABLE verifications DROP COLUMN verdict_band;
+             INSERT INTO verifications (verification_id, source_type, content_type, overall_trust, created_at)
+             VALUES ('old', 'file', 'image/jpeg', 0.9, '2026-11-01T10:00:00Z');",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 10).unwrap();
+        drop(conn);
+
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
+        db.insert_verification(
+            "new",
+            "file",
+            "image/jpeg",
+            None,
+            None,
+            None,
+            &[],
+            0.61,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("harbour.jpg"),
+            Some("uncertain"),
+        )
+        .unwrap();
+        let history = db.get_verification_history(10, 0).unwrap();
+        let new = history.iter().find(|h| h.verification_id == "new").unwrap();
+        assert_eq!(new.file_name.as_deref(), Some("harbour.jpg"));
+        assert_eq!(new.verdict_band.as_deref(), Some("uncertain"));
+        // The older row keeps no band: it is not worked out from 0.9.
+        let old = history.iter().find(|h| h.verification_id == "old").unwrap();
+        assert_eq!(old.file_name, None);
+        assert_eq!(old.verdict_band, None);
+        let dist = db.get_trust_distribution().unwrap();
+        assert_eq!(
+            (
+                dist.total,
+                dist.high_count,
+                dist.medium_count,
+                dist.unbanded_count
+            ),
+            (2, 0, 1, 1)
+        );
+
+        // A second start at v11 changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.get_verification_history(10, 0).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn fresh_database_has_history_name_and_band_columns() {
+        let db = open_temp_db();
+        db.insert_verification(
+            "v",
+            "url",
+            "image/png",
+            None,
+            None,
+            None,
+            &[],
+            0.3,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("photo.png"),
+            Some("untrusted"),
+        )
+        .unwrap();
+        let h = &db.get_verification_history(1, 0).unwrap()[0];
+        assert_eq!(h.file_name.as_deref(), Some("photo.png"));
+        assert_eq!(h.verdict_band.as_deref(), Some("untrusted"));
+        assert_eq!(db.get_trust_distribution().unwrap().low_count, 1);
     }
 
     #[test]

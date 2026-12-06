@@ -58,6 +58,7 @@ mod menu;
 mod metadata;
 mod monitor_scheduler;
 mod net_guard;
+mod net_log;
 mod network_mode;
 mod pdf_provenance;
 mod ris;
@@ -172,6 +173,14 @@ pub struct VerificationSummary {
     /// `None` for rows written before schema v6; empty vec vs None is preserved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detectors_run: Option<Vec<String>>,
+    /// The checked file's name (schema v11). For a web address, the last
+    /// part of its path, without any query. `None` on older rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    /// The band the result showed: `trusted`, `uncertain`, `untrusted` or
+    /// `inconclusive` (schema v11). `None` on older rows: not guessed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict_band: Option<String>,
 }
 
 /// Bucketed distribution of trust scores across all verifications.
@@ -179,9 +188,16 @@ pub struct VerificationSummary {
 #[serde(rename_all = "camelCase")]
 pub struct TrustDistribution {
     pub total: u64,
+    /// Rows whose stored band is `trusted`.
     pub high_count: u64,
+    /// Rows whose stored band is `uncertain`.
     pub medium_count: u64,
+    /// Rows whose stored band is `untrusted`.
     pub low_count: u64,
+    /// Rows whose stored band is `inconclusive`.
+    pub inconclusive_count: u64,
+    /// Rows from before schema v11, whose band was not stored.
+    pub unbanded_count: u64,
     pub average_trust: f64,
     pub latest_at: Option<String>,
 }
@@ -1319,6 +1335,17 @@ pub struct WeatherContext {
     pub wind_speed: f64,
 }
 
+/// The network activity row for a weather lookup (W48-17 P13).
+fn weather_event(outcome: net_log::Outcome) -> net_log::NetEvent {
+    net_log::NetEvent::new(
+        net_log::NetPurpose::Weather,
+        "archive-api.open-meteo.com",
+        net_log::StartedBy::You,
+        net_log::Sent::LocationAndDate,
+        outcome,
+    )
+}
+
 /// Fetch historical weather conditions for a single GPS coordinate, date,
 /// and hour-of-day from the Open-Meteo archive API.
 ///
@@ -1394,11 +1421,16 @@ async fn fetch_weather_context(
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client build failed: {e}")))?;
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
+    let sent = client.get(&url).send().await;
+    // Network activity log (W48-17 P13): the row says a location and date
+    // were sent, never the values.
+    net_log::record(weather_event(match &sent {
+        Ok(r) if r.status().is_success() => net_log::Outcome::Ok,
+        Err(e) if e.is_timeout() => net_log::Outcome::TimedOut,
+        _ => net_log::Outcome::Failed,
+    }));
+    let resp =
+        sent.map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
     if !resp.status().is_success() {
         return Err(AppError::Internal(format!(
             "Weather API returned {}",
@@ -1907,7 +1939,15 @@ fn verify_url_blocking(
     let temp_str = download.path.to_string_lossy().to_string();
 
     // Run through verify pipeline
-    let mut result = verify_content_inner(&temp_str, "url", mode.as_deref(), state.as_ref())?;
+    let name = verify::pipeline::url_display_name(&url);
+    let mut result = verify::pipeline::verify_content_inner_with(
+        &temp_str,
+        "url",
+        mode.as_deref(),
+        state.as_ref(),
+        verify::pipeline::Record::History,
+        name.as_deref(),
+    )?;
     result.source_type = "url".to_string();
     apply_heatmaps_to_result(&mut result, &app, state);
 
@@ -3449,6 +3489,256 @@ async fn backup_database(
     })
 }
 
+// ===== Updater (W48-17 P13) =====
+//
+// The update check and download run here rather than in the web view, so
+// each connection is listed in network activity with the host that
+// answered, and the Standard-mode rule for the check at start is enforced
+// in Rust. The web view has no updater permission (capabilities/default.json).
+
+/// The update found by the last check, kept until it is installed.
+#[derive(Default)]
+struct PendingUpdate(std::sync::Mutex<Option<tauri_plugin_updater::Update>>);
+
+/// What the web view learns about an update.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    version: String,
+}
+
+/// The update endpoints from tauri.conf.json, in order.
+fn updater_endpoints(app: &tauri::AppHandle) -> Vec<url::Url> {
+    app.config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|u| u.get("endpoints"))
+        .and_then(|e| e.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str())
+                .filter_map(|s| url::Url::parse(s).ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether a check at start may connect: Enhanced mode only. A check you
+/// ask for runs in either mode.
+fn update_check_allowed(automatic: bool, enhanced: bool) -> bool {
+    !automatic || enhanced
+}
+
+/// Take the sidecar out of the state and stop it. Used on SIGTERM and
+/// SIGINT, which skip RunEvent::Exit.
+#[cfg_attr(not(all(unix, feature = "api")), allow(dead_code))]
+fn stop_sidecar_on_signal(state: &Arc<Mutex<AppState>>) {
+    let child = state.lock().ok().and_then(|mut g| g.sidecar_process.take());
+    if let Some(child) = child {
+        child.shutdown();
+        log::info!("Sidecar process terminated on signal");
+    }
+}
+
+/// The automatic check waits this long after the last one that got an answer.
+const AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS: i64 = 24;
+
+/// Whether the automatic check is due, from the time of the last automatic
+/// check that got an answer (RFC 3339, from network_events). A missing,
+/// unreadable or future time means due: an extra check costs one small
+/// request, a wrongly skipped one leaves someone on an old version.
+fn automatic_update_check_due(last_ok: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    let Some(last) = last_ok.and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()) else {
+        return true;
+    };
+    let last = last.with_timezone(&chrono::Utc);
+    last > now || now - last >= chrono::Duration::hours(AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS)
+}
+
+/// What the check at start did. Every outcome is written to the app log,
+/// so a check that did not run says why (the staging test of 6 Dec 2026
+/// found no request and no log line: the old throttle lived in the web
+/// view's localStorage, was shared with an earlier install, and skipped
+/// silently).
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum StartupUpdateOutcome {
+    Skipped { reason: String },
+    UpToDate,
+    Available { version: String },
+    Failed { message: String },
+}
+
+/// The automatic update check: Enhanced mode only, at most once a day,
+/// never installs. The day is counted from the network activity list, so
+/// what decides it is visible in Settings.
+#[tauri::command]
+async fn update_check_at_start(
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+    pending: State<'_, PendingUpdate>,
+) -> Result<StartupUpdateOutcome, String> {
+    let data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+    if !network_mode::is_enhanced(&data_dir) {
+        log::info!("Update check at start: skipped, Standard mode");
+        return Ok(StartupUpdateOutcome::Skipped {
+            reason: "standard-mode".into(),
+        });
+    }
+    let last = {
+        let app = state.lock().map_err(|_| "State lock failed".to_string())?;
+        app.db.last_automatic_update_check().unwrap_or_else(|e| {
+            log::warn!("Update check at start: could not read the last check ({e}); checking");
+            None
+        })
+    };
+    if !automatic_update_check_due(last.as_deref(), chrono::Utc::now()) {
+        log::info!(
+            "Update check at start: skipped, last automatic check {} (less than {AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS} hours ago)",
+            last.as_deref().unwrap_or("?")
+        );
+        return Ok(StartupUpdateOutcome::Skipped {
+            reason: "checked-recently".into(),
+        });
+    }
+    log::info!("Update check at start: checking");
+    let outcome = match check_for_update(app_handle, pending, true).await {
+        Ok(Some(info)) => StartupUpdateOutcome::Available {
+            version: info.version,
+        },
+        Ok(None) => StartupUpdateOutcome::UpToDate,
+        Err(message) => StartupUpdateOutcome::Failed { message },
+    };
+    log::info!("Update check at start: {outcome:?}");
+    Ok(outcome)
+}
+
+/// Check for an update, one endpoint at a time like the plugin's own loop:
+/// any answer (an update, or none) stops; an error moves on to the next.
+/// Every endpoint tried gets a network activity row.
+#[tauri::command]
+async fn check_for_update(
+    app_handle: tauri::AppHandle,
+    pending: State<'_, PendingUpdate>,
+    automatic: bool,
+) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+    if !update_check_allowed(automatic, network_mode::is_enhanced(&data_dir)) {
+        // Refused before any connection, so no row.
+        return Err("Update checks at start are off in Standard mode.".into());
+    }
+    let started_by = if automatic {
+        net_log::StartedBy::Automatic
+    } else {
+        net_log::StartedBy::You
+    };
+    let mut last_err: Option<String> = None;
+    for endpoint in updater_endpoints(&app_handle) {
+        let host = net_log::host_only(endpoint.as_str()).unwrap_or_default();
+        let checked = match app_handle.updater_builder().endpoints(vec![endpoint]) {
+            Ok(b) => match b.build() {
+                Ok(u) => u.check().await.map_err(|e| e.to_string()),
+                Err(e) => Err(e.to_string()),
+            },
+            Err(e) => Err(e.to_string()),
+        };
+        net_log::record(net_log::NetEvent::new(
+            net_log::NetPurpose::UpdateCheck,
+            host,
+            started_by,
+            net_log::Sent::VersionAndPlatform,
+            if checked.is_ok() {
+                net_log::Outcome::Ok
+            } else {
+                net_log::Outcome::Failed
+            },
+        ));
+        match checked {
+            Ok(found) => {
+                let info = found.as_ref().map(|u| UpdateInfo {
+                    version: u.version.clone(),
+                });
+                *pending.0.lock().unwrap_or_else(|p| p.into_inner()) = found;
+                return Ok(info);
+            }
+            Err(e) => last_err = Some(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| "Could not fetch a valid release JSON from the remote".into()))
+}
+
+/// Download and install the update found by the last check. The download
+/// is listed before installing, because on Windows installing ends this
+/// process. Relaunch is the web view's job, as before.
+#[tauri::command]
+async fn install_update(pending: State<'_, PendingUpdate>) -> Result<(), String> {
+    let update = pending
+        .0
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take()
+        .ok_or_else(|| "No update to install. Check for updates first.".to_string())?;
+    let mut received: u64 = 0;
+    let bytes = update
+        .download(|chunk, _| received += chunk as u64, || {})
+        .await;
+    let mut ev = net_log::NetEvent::new(
+        net_log::NetPurpose::UpdateDownload,
+        net_log::host_only(update.download_url.as_str()).unwrap_or_default(),
+        net_log::StartedBy::You,
+        net_log::Sent::RequestOnly,
+        if bytes.is_ok() {
+            net_log::Outcome::Ok
+        } else {
+            net_log::Outcome::Failed
+        },
+    );
+    ev.bytes_in = Some(received);
+    net_log::record(ev);
+    let bytes = bytes.map_err(|e| e.to_string())?;
+    update.install(bytes).map_err(|e| e.to_string())
+}
+
+// ===== Network activity (W48-17 P13) =====
+
+/// The network activity list for Settings, newest first.
+#[tauri::command]
+fn list_network_events(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    limit: u32,
+    offset: u32,
+    purpose: Option<String>,
+) -> Result<Vec<db::NetworkEventRow>, AppError> {
+    if let Some(p) = &purpose {
+        if !net_log::NetPurpose::ALL.iter().any(|x| x.as_str() == p) {
+            return Err(AppError::Validation("Unknown purpose".into()));
+        }
+    }
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    Ok(app
+        .db
+        .list_network_events(limit, offset, purpose.as_deref())?)
+}
+
+/// "Clear this list": delete every network activity row.
+#[tauri::command]
+fn clear_network_events(state: State<'_, Arc<Mutex<AppState>>>) -> Result<u64, AppError> {
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    Ok(app.db.clear_network_events()?)
+}
+
 /// Auto-backup the database before applying an updater-driven install.
 ///
 /// Resolves a stable per-user auto-backup directory (`{app_data_dir}/auto-backups/`),
@@ -4545,6 +4835,12 @@ pub fn run() {
                 .as_secs();
             let last_sidecar_request_ts = Arc::new(AtomicU64::new(initial_ts));
 
+            // Network activity log (W48-17 P13): rows go to this database.
+            net_log::set_sink(Arc::new(net_log::DbNetLog::new(
+                db_path.clone(),
+                Some(data_dir.clone()),
+            )));
+
             let shared_state = Arc::new(Mutex::new(AppState {
                 db: database,
                 sidecar: sidecar_client,
@@ -4594,9 +4890,38 @@ pub fn run() {
             //
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
+
+            // SIGTERM or SIGINT (pkill, a logout, Ctrl+C in a terminal) ends
+            // the process without RunEvent::Exit, so the sidecar used to be
+            // left running (staging test, 6 Dec 2026). Stop it, then exit.
+            // The sidecar also watches this pid (parent_watch.py), which
+            // covers SIGKILL and crashes.
+            #[cfg(all(unix, feature = "api"))]
+            {
+                let on_signal_state = shared_state.clone();
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    use tokio::signal::unix::{signal, SignalKind};
+                    let (Ok(mut term), Ok(mut int)) = (
+                        signal(SignalKind::terminate()),
+                        signal(SignalKind::interrupt()),
+                    ) else {
+                        log::warn!("Could not listen for SIGTERM and SIGINT");
+                        return;
+                    };
+                    let name = tokio::select! {
+                        _ = term.recv() => "SIGTERM",
+                        _ = int.recv() => "SIGINT",
+                    };
+                    log::info!("{name} received: stopping the sidecar and exiting");
+                    stop_sidecar_on_signal(&on_signal_state);
+                    handle.exit(0);
+                });
+            }
             // Reverse image search pause between searches (B3). Its own
             // state, so a search never takes the AppState lock to check it.
             app.manage(ris::RisCooldowns::default());
+            app.manage(PendingUpdate::default());
 
             // ── Watched Locations scheduler (Monitor tab) ────────────────────
             // Spawns a background task that wakes every 60 s and checks any
@@ -4822,6 +5147,11 @@ pub fn run() {
             run_splice_boundary_on_demand,
             get_db_path,
             set_db_path,
+            check_for_update,
+            update_check_at_start,
+            install_update,
+            list_network_events,
+            clear_network_events,
             backup_database,
             auto_backup_before_update,
             restore_database,
@@ -4897,6 +5227,82 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── Network activity (W48-17 P13) ──────────────────────────────────
+
+    #[test]
+    fn the_update_check_at_start_needs_enhanced_mode() {
+        assert!(
+            update_check_allowed(false, false),
+            "a check you ask for runs in Standard"
+        );
+        assert!(update_check_allowed(false, true));
+        assert!(update_check_allowed(true, true));
+        assert!(
+            !update_check_allowed(true, false),
+            "no check at start in Standard"
+        );
+    }
+
+    #[test]
+    fn sigterm_and_sigint_stop_the_sidecar_before_exit() {
+        let src = include_str!("lib.rs");
+        let setup = src
+            .find("SignalKind::terminate()")
+            .expect("SIGTERM handler");
+        assert!(src[setup..].contains("SignalKind::interrupt()"));
+        let stop = src[setup..]
+            .find("stop_sidecar_on_signal(&on_signal_state)")
+            .unwrap();
+        let exit = src[setup..].find("handle.exit(0)").unwrap();
+        assert!(stop < exit, "the sidecar is stopped before the app exits");
+    }
+
+    #[test]
+    fn the_automatic_update_check_waits_a_day_after_an_answer() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-06T22:20:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert!(automatic_update_check_due(None, now), "never checked");
+        assert!(automatic_update_check_due(Some("not a time"), now));
+        assert!(
+            !automatic_update_check_due(Some("2026-12-06T11:53:05Z"), now),
+            "an answer ten hours ago"
+        );
+        assert!(automatic_update_check_due(
+            Some("2026-12-05T22:20:00Z"),
+            now
+        ));
+        assert!(
+            automatic_update_check_due(Some("2026-12-07T08:00:00Z"), now),
+            "a time in the future is a clock change"
+        );
+    }
+
+    #[test]
+    fn the_check_at_start_is_registered_and_logs_every_outcome() {
+        let src = include_str!("lib.rs");
+        assert!(src.contains("            update_check_at_start,\n"));
+        for line in [
+            "Update check at start: skipped, Standard mode",
+            "Update check at start: skipped, last automatic check",
+            "Update check at start: checking",
+            "Update check at start: {outcome:?}",
+        ] {
+            assert!(src.contains(line), "missing log line: {line}");
+        }
+    }
+
+    #[test]
+    fn the_weather_row_names_the_host_and_never_the_values() {
+        let ev = weather_event(net_log::Outcome::Ok);
+        assert_eq!(ev.host, "archive-api.open-meteo.com");
+        assert_eq!(ev.sent, net_log::Sent::LocationAndDate);
+        assert_eq!(ev.started_by, net_log::StartedBy::You);
+        // The host matches the address the lookup uses.
+        let src = include_str!("lib.rs");
+        assert!(src.contains("\"https://archive-api.open-meteo.com/v1/archive?"));
+    }
 
     // ── Watermark thumbnail (B1 phase 4b) ─────────────────────────
 

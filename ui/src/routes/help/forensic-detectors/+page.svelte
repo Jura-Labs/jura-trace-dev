@@ -1,7 +1,9 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import Badge from '$lib/components/ui/Badge.svelte';
   // No reactive state required — this is a static reference page.
-  // Section IDs are deep-link targets from the Verify page's
-  // "Is the content intact?" card; per-row `?` icons in `verify/+page.svelte`
+  // Section IDs are deep-link targets from the Check page's
+  // "Signs of editing" card; per-row `?` icons in `verify/+page.svelte`
   // navigate here with the relevant fragment.
 </script>
 
@@ -9,7 +11,7 @@
   Help — Forensic Detectors (Detector Reference)
   ===============================================
   Plain-English explanation of every detector that appears on the
-  "Is the content intact?" card in the Verify page.  Authored from the
+  "Signs of editing" card in the Check page.  Authored from the
   three-agent review session 2026-04-28 (persona-testing for the copy,
   content-authenticity-expert for the technical caveats, ux-frontend-designer
   for the IA pattern).
@@ -35,25 +37,8 @@
 <article aria-labelledby="forensic-detectors-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <p class="text-xs section-label uppercase tracking-widest mb-2">
-      Reference
-    </p>
-    <h1
-      id="forensic-detectors-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      Detector Reference
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Every detector that appears on the &quot;Is the content intact?&quot; card,
-      explained in plain English. Each entry tells you what the algorithm looks
-      for, what a high score actually means, and the most common reason a
-      legitimate image might trigger a false alarm. Use the in-app help icons
-      to jump straight to the relevant section.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check in the Signs of editing card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the combined signal score, where high is good." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── How to read this page ───────────────────────────────────────────── -->
   <section aria-labelledby="how-to-read-heading" class="mb-10">
@@ -64,41 +49,39 @@
       How to read this page
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      Each detector has the same three-line structure: what it does, what a
-      high score means, and a known limitation. When you see this lapis-tinted
-      block under a detector, treat it as a methodology caveat: the signal is
-      useful as part of a wider picture but should not be quoted on its own in
-      a formal report.
+      Each detector has three lines: what it does, what a high reading means,
+      and a known limitation. Some also have a box headed Standalone caveat: do
+      not quote that check on its own in a formal report.
     </p>
     <div
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
       aria-label="Standalone caveat example"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
       <p>This detector should not be the sole basis for a forensic conclusion. Quote it only alongside corroborating signals.</p>
     </div>
   </section>
 
   <!-- ── Table of contents ────────────────────────────────────────────────── -->
   <nav aria-label="Detectors on this page" class="mb-12">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">
+    <p class="text-xs section-label mb-3">
       On this page
     </p>
     <ol class="space-y-1 text-sm columns-1 sm:columns-2 gap-x-8">
       {#each [
-        { href: '#ela',                  label: 'Error Level Analysis (ELA)' },
-        { href: '#noise-pattern',        label: 'Noise Pattern Analysis' },
-        { href: '#prnu',                 label: 'PRNU Sensor Pattern Analysis' },
-        { href: '#copy-move',            label: 'Copy-Move Detection' },
-        { href: '#jpeg-ghost',           label: 'JPEG Ghost' },
-        { href: '#segmented-ela',        label: 'Segmented ELA' },
-        { href: '#colour-temperature',   label: 'Colour Temperature' },
-        { href: '#shadow-consistency',   label: 'Shadow Consistency' },
-        { href: '#splice-boundary',      label: 'Splice Boundary' },
-        { href: '#npr',                  label: 'Neighbouring Pixel Relationships (NPR)' },
-        { href: '#dct-analysis',         label: 'DCT Analysis' },
-        { href: '#fourier-analysis',     label: 'Fourier Analysis' },
+        { href: '#ela',                  label: 'Error level analysis (ELA)' },
+        { href: '#noise-pattern',        label: 'Noise analysis' },
+        { href: '#prnu',                 label: 'PRNU sensor pattern analysis' },
+        { href: '#copy-move',            label: 'Copy-move check' },
+        { href: '#jpeg-ghost',           label: 'JPEG ghost' },
+        { href: '#segmented-ela',        label: 'Regional ELA' },
+        { href: '#colour-temperature',   label: 'Colour temperature' },
+        { href: '#shadow-consistency',   label: 'Shadow consistency' },
+        { href: '#splice-boundary',      label: 'Splice boundary' },
+        { href: '#npr',                  label: 'Neighbouring pixels (NPR)' },
+        { href: '#dct-analysis',         label: 'DCT analysis' },
+        { href: '#fourier-analysis',     label: 'Fourier analysis' },
       ] as item}
         <li class="break-inside-avoid">
           <a
@@ -118,7 +101,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="ela" aria-labelledby="ela-heading" class="mb-12 scroll-mt-24">
     <h2 id="ela-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Error Level Analysis (ELA)
+      Error level analysis (ELA)
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -127,7 +110,7 @@
       differently and show up brighter in the resulting map.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       One or more regions were edited, pasted in, or saved separately before
       the final file was assembled.
     </p>
@@ -141,8 +124,8 @@
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>Single-pass ELA at Q=90 measures global compression homogeneity; on its own it cannot distinguish an edited image from one that has been re-saved or contains contrasty content (Krawetz, Black Hat 2007).</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>On its own, ELA cannot tell an edited image from one that was simply saved again or has strong contrast (Krawetz, 2007).</p>
     </div>
   </section>
 
@@ -151,7 +134,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="noise-pattern" aria-labelledby="noise-pattern-heading" class="mb-12 scroll-mt-24">
     <h2 id="noise-pattern-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Noise Pattern Analysis
+      Noise analysis
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -160,7 +143,7 @@
       too uniform or too erratic compared with the rest of the image.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       Portions of the image have a different noise fingerprint from the rest,
       which can indicate regions were composited from another source or
       generated synthetically.
@@ -168,8 +151,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
       Heavy JPEG compression, portrait-mode software blur, or high-ISO
-      correction applied in-camera can produce noise irregularities that are
-      entirely authentic.
+      correction applied in-camera can produce uneven noise in a photo nobody has edited.
     </p>
   </section>
 
@@ -178,7 +160,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="prnu" aria-labelledby="prnu-heading" class="mb-12 scroll-mt-24">
     <h2 id="prnu-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      PRNU Sensor Pattern Analysis
+      PRNU sensor pattern analysis
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -189,23 +171,23 @@
       and other AI-generated outputs typically produce strongly
       <em>asymmetric</em> patterns because they lack the underlying physical
       sensor. Jura Trace computes the spatial autocorrelation of the wavelet
-      noise residual and tests for that symmetry as part of its AI-detection
-      ensemble (Lukáš, Fridrich &amp; Goljan 2006 framework).
+      noise residual and tests for that symmetry as part of its AI check
+      (Lukáš, Fridrich &amp; Goljan 2006 framework).
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">Where it surfaces:</strong>
-      The "PRNU sensor pattern symmetry" named indicator inside the AI
-      Generation panel's detector list. Contributes to the GBM v4 classifier's
-      80-feature vector alongside noise, frequency, LBP/GLCM texture, and
-      demosaic features. Not displayed as a standalone score. The signal
-      feeds into the ensemble.
+      One input to the AI classifier, shown as "PRNU sensor pattern symmetry" in
+      the AI check's list of indicators. The noise correlation values behind it
+      are among the 80 features the AI classifier uses, alongside noise,
+      frequency, texture and demosaic features. It is not shown as a score of
+      its own.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       Asymmetric noise correlation between horizontal and vertical axes,
       inconsistent with how a real camera sensor would record an image.
-      This is one of multiple AI-generation signals; agreement across the
-      ensemble matters more than any single indicator.
+      This is one of several AI-generation signals; agreement across the
+      AI check matters more than any single indicator.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
@@ -213,8 +195,7 @@
       (Pixel Night Sight, iPhone Deep Fusion), drones (DJI Mavic-class), and
       compact cameras (Sony RX-class). This attenuates the underlying PRNU
       signal. The symmetry test is more reliable on raw-pipeline JPEGs than
-      on computational-photography output. A future release will add a PRNU
-      residual energy feature to extend the analysis. A full
+      on computational-photography output. A full
       reference-fingerprint approach (Lukáš/Fridrich/Goljan 2006 §3) where
       individual camera sensors are pre-enrolled is appropriate for
       institutional workflows (museum collections, news-agency staff
@@ -227,7 +208,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="copy-move" aria-labelledby="copy-move-heading" class="mb-12 scroll-mt-24">
     <h2 id="copy-move-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Copy-Move Detection
+      Copy-move check
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -236,7 +217,7 @@
       conceal or repeat content within an otherwise genuine image.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The detector found two or more regions of matching features, in a
       consistent arrangement, that appear to have been cloned from within the
       same image, suggesting internal duplication rather than external
@@ -250,7 +231,7 @@
     </p>
     <p class="text-xs muted-help italic mt-2">
       Visualisation: when the detector flags duplicates, the in-app preview shows
-      matched coloured pairs joining the cloned regions. A 0% score means no
+      matched coloured pairs joining the cloned regions. A score of 0 means no
       cloned regions were found, and the preview is just the original image.
     </p>
   </section>
@@ -260,7 +241,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="jpeg-ghost" aria-labelledby="jpeg-ghost-heading" class="mb-12 scroll-mt-24">
     <h2 id="jpeg-ghost-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      JPEG Ghost
+      JPEG ghost
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -270,22 +251,22 @@
       of pasted content.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       One or more areas carry a different JPEG compression history from the
       surrounding image, consistent with a region cut from a different photo.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
-      The analysis applies only to JPEG files; PNG images score zero by
-      design, and heavy post-processing workflows that involve multiple save
+      It runs on JPEG files only. Other formats get no JPEG ghost reading,
+      and heavy post-processing workflows that involve multiple save
       cycles can produce ghost patterns on legitimate images.
     </p>
     <div
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>Farid&apos;s JPEG-ghost residual at multiple quality factors (IEEE TIFS 2009) is suggestive but not dispositive; on this build it is weighted at 0.5 in the trust score and calibration on a commercially-licensed splice corpus is outstanding.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>A JPEG ghost reading (Farid, 2009) is a hint, not a finding. It counts at half weight in the combined signal score and has not yet been tested on a set of real spliced images.</p>
     </div>
   </section>
 
@@ -294,7 +275,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="segmented-ela" aria-labelledby="segmented-ela-heading" class="mb-12 scroll-mt-24">
     <h2 id="segmented-ela-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Segmented ELA
+      Regional ELA
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -303,7 +284,7 @@
       behaves significantly differently from its neighbours.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       A cluster of three or more adjacent flagged cells suggests a localised
       region that was edited, replaced, or composited at a different time or
       quality setting.
@@ -321,7 +302,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="colour-temperature" aria-labelledby="colour-temperature-heading" class="mb-12 scroll-mt-24">
     <h2 id="colour-temperature-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Colour Temperature
+      Colour temperature
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -330,7 +311,7 @@
       balance from the rest of the scene.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The image may be a composite where different source photographs were
       taken under different lighting conditions, producing a visible
       colour-temperature mismatch at the join.
@@ -348,8 +329,8 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="shadow-consistency" aria-labelledby="shadow-consistency-heading" class="mb-12 scroll-mt-24">
     <h2 id="shadow-consistency-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Shadow Consistency
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      Shadow consistency
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -358,7 +339,7 @@
       with a single light source.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       Two or more regions have shadow directions that differ by more than
       80 degrees, suggesting subjects or objects were photographed under
       different lighting and combined.
@@ -373,8 +354,8 @@
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>This is a gradient-orientation heterogeneity heuristic, not a cast-shadow geometry analysis (Kee &amp; Farid 2010); it should not be cited as evidence of inconsistent illumination in a forensic report.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>This check is a rough guide to light direction, not a measurement of real shadows (Kee &amp; Farid, 2010). Do not cite it in a report as proof that the lighting does not match.</p>
     </div>
   </section>
 
@@ -383,8 +364,8 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="splice-boundary" aria-labelledby="splice-boundary-heading" class="mb-12 scroll-mt-24">
     <h2 id="splice-boundary-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Splice Boundary
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      Splice boundary
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -394,7 +375,7 @@
       gradient feathering.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The detector found edges where all three signals coincide, which is
       consistent with a boundary where one image fragment was pasted onto
       another and blended.
@@ -409,8 +390,8 @@
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>Three-signal contour analysis surfaces candidate splice boundaries for analyst review; it is an investigative pointer, not a finding.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>This check points to possible joins for you to look at. It is a pointer, not a finding.</p>
     </div>
   </section>
 
@@ -419,8 +400,8 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="npr" aria-labelledby="npr-heading" class="mb-12 scroll-mt-24">
     <h2 id="npr-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Neighbouring Pixel Relationships (NPR)
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      Neighbouring pixels (NPR)
+      <Badge class="ml-2 align-middle">On demand</Badge>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -430,7 +411,7 @@
       replicate accurately.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The pixel-level statistics of the image more closely resemble output
       from a diffusion model or GAN than a photograph taken with a camera.
     </p>
@@ -444,8 +425,8 @@
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>NPR (Tan et al., AAAI 2024) is an AI-synthesis indicator, not a manipulation indicator; thresholds are research-paper defaults and have not been recalibrated for this corpus.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>NPR (Tan et al., 2024) looks for signs of AI generation, not editing. Its thresholds come from the research paper and have not been tuned for Jura Trace.</p>
     </div>
   </section>
 
@@ -454,8 +435,11 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="dct-analysis" aria-labelledby="dct-analysis-heading" class="mb-12 scroll-mt-24">
     <h2 id="dct-analysis-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      DCT Analysis
+      DCT analysis
     </h2>
+    <p class="text-sm font-medium text-text-light dark:text-quartz leading-relaxed mb-2">
+      Shown for information only. It does not change the combined signal score.
+    </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
       Divides the image into 8&times;8 pixel blocks (the same unit JPEG
@@ -464,7 +448,7 @@
       noticeably different compression fingerprint.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The variation in compression energy across blocks is unusually high,
       consistent with blocks that originated from JPEG files saved at
       different quality settings and were then combined.
@@ -479,8 +463,8 @@
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>Per-block 8&times;8 DCT AC-energy variance is suggestive of mixed compression; the operative threshold is heuristic and uncalibrated against a labelled splice corpus.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>A high reading hints at mixed compression. Its threshold is a rule of thumb and has not been tested on a set of real spliced images.</p>
     </div>
   </section>
 
@@ -489,8 +473,11 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <section id="fourier-analysis" aria-labelledby="fourier-analysis-heading" class="mb-12 scroll-mt-24">
     <h2 id="fourier-analysis-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
-      Fourier Analysis
+      Fourier analysis
     </h2>
+    <p class="text-sm font-medium text-text-light dark:text-quartz leading-relaxed mb-2">
+      Shown for information only. It does not change the combined signal score.
+    </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
       Applies a mathematical frequency transform to the whole image and looks
@@ -499,7 +486,7 @@
       some compositing tools leave distinctive repeating marks.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-      <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
+      <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       The detector found more than the expected number of sharp frequency
       peaks, suggesting the image contains periodic patterns that are more
       consistent with algorithmic generation or upscaling than with a camera.
@@ -508,14 +495,14 @@
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
       Scanned images, images captured through patterned glass or fabric, and
       screenshots of content with regular grid layouts (tables, tile
-      interfaces) can all produce elevated peak counts on authentic content.
+      interfaces) can all produce raised peak counts on unedited content.
     </p>
     <div
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
-      <p class="text-xs uppercase tracking-widest text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>FFT peak counting (Frank et al., ICML 2020 motif) flags periodic spectral structure; it cannot attribute the periodicity to synthesis without corroboration.</p>
+      <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
+      <p>This check finds repeating patterns (Frank et al., 2020). On its own it cannot say they come from AI generation.</p>
     </div>
   </section>
 

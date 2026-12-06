@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  * AI card regression suite.
  *
  * Counterpart to integrity-card.spec.ts.  Exercises the
- * "Is this AI-generated?" card on /verify, covering:
+ * "Signs of AI" card on /verify, covering:
  *   - panel-level state-label and Pass/Concern derivation across
  *     verdict combinations
  *   - the plain-English aiVerdictSentence (JTV-89) for each state
@@ -203,7 +203,7 @@ test.describe('AI card — header', () => {
     });
   });
 
-  test('"Both detectors flagged AI" + Concern when both verdicts synthetic', async ({ page }) => {
+  test('"Both detectors flagged AI" + Flagged when both verdicts synthetic', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({
       score: 0.78,
@@ -220,10 +220,10 @@ test.describe('AI card — header', () => {
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
     await expect(header).toContainText('Both detectors flagged AI');
-    await expect(header).toContainText('Concern');
+    await expect(page.locator('[data-testid="ai-card-status"]')).toHaveText('Flagged');
   });
 
-  test('"Both detectors clear" + Pass when both verdicts authentic', async ({ page }) => {
+  test('"Neither check found AI patterns" + Nothing flagged when both verdicts authentic', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({
       score: 0.05,
@@ -237,8 +237,19 @@ test.describe('AI card — header', () => {
     await injectAndOpenAiCard(page, r);
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
-    await expect(header).toContainText('Both detectors clear');
-    await expect(header).toContainText('Pass');
+    await expect(header).toContainText('Neither check found AI patterns');
+    await expect(page.locator('[data-testid="ai-card-status"]')).toHaveText('Nothing flagged');
+  });
+
+  test('Inconclusive, not Nothing flagged, when both verdicts inconclusive (DES-001)', async ({ page }) => {
+    const r = baseResult();
+    r.deepfakeResult = gbmFixture({ score: 0.45, suspicious: false, verdictLevel: 'inconclusive' });
+    r.clipResult = clipFixture({ score: 0.45, verdictLevel: 'inconclusive' });
+    await injectAndOpenAiCard(page, r);
+
+    const status = page.locator('[data-testid="ai-card-status"]');
+    await expect(status).toHaveText('Inconclusive');
+    await expect(status).not.toHaveClass(/malachite/);
   });
 
   test('"Detectors disagree" when GBM clear but CLIP synthetic', async ({ page }) => {
@@ -258,7 +269,7 @@ test.describe('AI card — header', () => {
     await expect(header).toContainText('Detectors disagree');
   });
 
-  test('"Suppressed" badge replaces state-label when content type unsuitable', async ({ page }) => {
+  test('"Not used" label replaces state-label when content type unsuitable', async ({ page }) => {
     const r = baseResult();
     r.contentTypeResult = {
       category: 'screenshot',
@@ -272,8 +283,8 @@ test.describe('AI card — header', () => {
     await injectAndOpenAiCard(page, r);
 
     const header = page.locator('button[aria-controls="card-ai-body"]');
-    await expect(header).toContainText('Suppressed');
-    // The state-label and Pass/Concern badges should NOT appear.
+    await expect(header).toContainText('Not used for this kind of image');
+    // The state-label and status badges should NOT appear.
     await expect(header).not.toContainText('Both detectors');
     await expect(header).not.toContainText('Detectors disagree');
   });
@@ -319,7 +330,7 @@ test.describe('AI card — verdict sentence', () => {
     );
   });
 
-  test('renders "consistent with a real photograph" when both authentic', async ({ page }) => {
+  test('renders "looks like a camera photo" when both authentic', async ({ page }) => {
     const r = baseResult();
     r.deepfakeResult = gbmFixture({ score: 0.05, suspicious: false, verdictLevel: 'authentic' });
     r.clipResult = clipFixture({ score: 0.05, verdictLevel: 'authentic' });
@@ -327,7 +338,7 @@ test.describe('AI card — verdict sentence', () => {
 
     const sentence = page.locator('[data-testid="ai-verdict-sentence"]');
     await expect(sentence).toContainText(
-      /Both AI checks indicate this is consistent with a real photograph/,
+      /Both AI checks found it looks like a camera photo\. They do not check for editing\./,
     );
   });
 
@@ -373,7 +384,7 @@ test.describe('AI card — verdict sentence', () => {
     // Instead the suppression message should be shown.
     await expect(
       page.locator('#card-ai-body').getByText(
-        /AI detection signals have been suppressed/,
+        /The AI checks were not used for this file/,
       ),
     ).toBeVisible();
   });
@@ -399,10 +410,10 @@ test.describe('AI card — GBM Deepfake row', () => {
     await injectAndOpenAiCard(page, r);
 
     const cardBody = page.locator('#card-ai-body');
-    await expect(cardBody.getByText('Machine learning classifier')).toBeVisible();
+    await expect(cardBody.getByText('AI classifier', { exact: true })).toBeVisible();
     await expect(cardBody.getByText('high confidence')).toBeVisible();
     // Threshold from verdictThresholds.syntheticMin (0.55 → 55%).
-    await expect(cardBody.getByText('threshold 55%')).toBeVisible();
+    await expect(cardBody.getByText('flagged above 55%')).toBeVisible();
   });
 
   test('bridging sentence appears when score>threshold but no signals triggered', async ({ page }) => {
@@ -419,11 +430,11 @@ test.describe('AI card — GBM Deepfake row', () => {
     const cardBody = page.locator('#card-ai-body');
     await expect(
       cardBody.getByText(
-        /Score reflects statistical patterns across the model's whole feature vector/,
+        /The score comes from all the measurements together/,
       ),
     ).toBeVisible();
     await expect(
-      cardBody.getByText(/None of the 19 named indicators triggered individually/),
+      cardBody.getByText(/None of the 19 named measurements was high enough on its own/),
     ).toBeVisible();
   });
 
@@ -457,7 +468,7 @@ test.describe('AI card — GBM Deepfake row', () => {
     await injectAndOpenAiCard(page, r0);
     await expect(
       page.locator('#card-ai-body').getByText(
-        /19 named indicators \(none triggered\)/,
+        /19 named measurements \(none flagged\)/,
       ),
     ).toBeVisible();
   });
@@ -474,7 +485,7 @@ test.describe('AI card — GBM Deepfake row', () => {
     await injectAndOpenAiCard(page, r);
 
     await expect(
-      page.locator('#card-ai-body').getByText(/3 of 19 indicators triggered/),
+      page.locator('#card-ai-body').getByText(/3 of 19 measurements flagged/),
     ).toBeVisible();
   });
 
@@ -541,92 +552,23 @@ test.describe('AI card — CLIP / UnivFD row', () => {
     await expect(cardBody.getByText(/EXPERIMENTAL/)).toHaveCount(0);
   });
 
-  test('zero-shot bars hidden by default when UnivFD probe is available', async ({ page }) => {
-    const r = baseResult();
-    r.clipResult = clipFixture({
-      score: 0.87,
-      verdictLevel: 'synthetic',
-      univfdAvailable: true,
+  // HLP1-045 (Paul, W48-17): the per-class bars are not reliable (about 20%
+  // for every class whatever the image), so they are hidden in every case
+  // until a fix ships. The AI image comparison score still shows.
+  for (const univfdAvailable of [true, false]) {
+    test(`class bars are hidden (univfdAvailable=${univfdAvailable})`, async ({ page }) => {
+      const r = baseResult();
+      r.clipResult = clipFixture({ score: 0.87, verdictLevel: 'synthetic', univfdAvailable });
+      await injectAndOpenAiCard(page, r);
+
+      const cardBody = page.locator('#card-ai-body');
+      await expect(
+        cardBody.locator('[aria-label="CLIP class probability distribution"]'),
+      ).toHaveCount(0);
+      await expect(cardBody.getByRole('button', { name: /Show the label scores/ })).toHaveCount(0);
+      await expect(cardBody.getByText('AI image comparison', { exact: true })).toBeVisible();
     });
-    await injectAndOpenAiCard(page, r);
-
-    const cardBody = page.locator('#card-ai-body');
-    // The 5 zero-shot bar labels should NOT be visible by default.
-    await expect(
-      cardBody.locator('[aria-label="CLIP class probability distribution"]'),
-    ).toHaveCount(0);
-    // The toggle link should be present.
-    await expect(
-      cardBody.getByRole('button', {
-        name: /Show zero-shot label distribution/,
-      }),
-    ).toBeVisible();
-  });
-
-  test('clicking the zero-shot toggle reveals the bars', async ({ page }) => {
-    const r = baseResult();
-    r.clipResult = clipFixture({
-      score: 0.87,
-      verdictLevel: 'synthetic',
-      univfdAvailable: true,
-    });
-    await injectAndOpenAiCard(page, r);
-
-    const cardBody = page.locator('#card-ai-body');
-    await cardBody
-      .getByRole('button', { name: /Show zero-shot label distribution/ })
-      .click();
-
-    // After click, the bars container appears.
-    await expect(
-      cardBody.locator('[aria-label="CLIP class probability distribution"]'),
-    ).toBeVisible();
-    // The Hide button replaces the Show toggle.
-    await expect(
-      cardBody.getByRole('button', { name: /Hide zero-shot label distribution/ }),
-    ).toBeVisible();
-  });
-
-  test('zero-shot bars visible by default when UnivFD probe is NOT available', async ({ page }) => {
-    const r = baseResult();
-    r.clipResult = clipFixture({
-      score: 0.4,
-      verdictLevel: 'inconclusive',
-      univfdAvailable: false,
-    });
-    await injectAndOpenAiCard(page, r);
-
-    const cardBody = page.locator('#card-ai-body');
-    // No probe → zero-shot is the headline signal → bars visible by default.
-    await expect(
-      cardBody.locator('[aria-label="CLIP class probability distribution"]'),
-    ).toBeVisible();
-    // The "Show zero-shot" toggle should NOT appear in this case.
-    await expect(
-      cardBody.getByRole('button', {
-        name: /Show zero-shot label distribution/,
-      }),
-    ).toHaveCount(0);
-  });
-
-  test('zero-shot bars header copy adapts to UnivFD availability', async ({ page }) => {
-    // With UnivFD: bars labelled "auxiliary, not used for score"
-    const r = baseResult();
-    r.clipResult = clipFixture({
-      score: 0.87,
-      verdictLevel: 'synthetic',
-      univfdAvailable: true,
-    });
-    await injectAndOpenAiCard(page, r);
-
-    const cardBody = page.locator('#card-ai-body');
-    await cardBody
-      .getByRole('button', { name: /Show zero-shot label distribution/ })
-      .click();
-    await expect(
-      cardBody.getByText(/Zero-shot CLIP labels \(auxiliary, not used for score\)/),
-    ).toBeVisible();
-  });
+  }
 });
 
 // ──────────────────────────────────────────────────────────────────
@@ -654,7 +596,7 @@ test.describe('AI card — AiDetectorRow chrome', () => {
 
     const title = page
       .locator('#card-ai-body')
-      .getByText('Machine learning classifier')
+      .getByText('AI classifier', { exact: true })
       .first();
     await expect(title).toHaveClass(/text-amber-dark/);
   });
@@ -666,7 +608,7 @@ test.describe('AI card — AiDetectorRow chrome', () => {
 
     const title = page
       .locator('#card-ai-body')
-      .getByText('Visual embedding probe')
+      .getByText('AI image comparison', { exact: true })
       .first();
     await expect(title).toHaveClass(/text-amber-dark/);
   });
@@ -678,7 +620,7 @@ test.describe('AI card — AiDetectorRow chrome', () => {
 
     const title = page
       .locator('#card-ai-body')
-      .getByText('Visual embedding probe')
+      .getByText('AI image comparison', { exact: true })
       .first();
     // Inconclusive maps to suspicious=false in the AI card's
     // current convention (the verdict text is the differentiator).
@@ -803,19 +745,19 @@ test.describe('Headline verdict — AI detection suppressed', () => {
   }
 
   const headline = (page: Page) =>
-    page.locator('[role="img"][aria-label^="Trust score"]');
+    page.locator('[role="img"][aria-label^="Combined signal score"]');
 
   test('follows the band, not the suppressed deepfake verdict', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(false));
-    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Uncertain\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /out of 100\. Uncertain\./);
   });
 
   // v1.3.0 A5: the headline follows the band even when the AI checks say
-  // synthetic, so it agrees with the "Review" badge. It used to read
+  // synthetic, so it agrees with the ring. It used to read
   // "Low Trust" here.
   test('a synthetic deepfake verdict in the uncertain band reads Uncertain', async ({ page }) => {
     await injectAndOpenAiCard(page, suppressedScreenshot(true));
-    await expect(headline(page)).toHaveAttribute('aria-label', /Verdict: Uncertain\./);
+    await expect(headline(page)).toHaveAttribute('aria-label', /out of 100\. Uncertain\./);
   });
 });
 

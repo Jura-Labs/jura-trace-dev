@@ -1,7 +1,20 @@
 <script lang="ts">
+  // The start page (DES-033, W48-17): a working page, not a landing page.
+  // The main action is to check a file; below it, recent checks and any
+  // Watched Locations alerts. The product explanation lives in Help.
   import { onMount } from 'svelte';
-  import { getStats, checkSidecarHealth } from '$lib/api';
-  import type { AppStats, SidecarHealth } from '$lib/types';
+  import { getStats, checkSidecarHealth, getVerificationHistory } from '$lib/api';
+  import type { AppStats, SidecarHealth, VerdictBand, VerificationSummary } from '$lib/types';
+  import { VERDICT_BAND_LABEL } from '$lib/types';
+  import Badge from '$lib/components/ui/Badge.svelte';
+  import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
+  import { monitorAlertCounts, totalAlertCount, navBadgeLabel } from '$lib/watchedLocations';
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import Card from '$lib/components/ui/Card.svelte';
+  import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
+  import { NEW_USER_CARDS } from '$lib/localProcessing';
+  import { scoreOutOf } from '$lib/evidenceRows';
   import {
     NEWSLETTER_HEADING,
     NEWSLETTER_BODY,
@@ -11,10 +24,6 @@
     dismissNewsletterCard,
     openNewsletterSignup,
   } from '$lib/newsletter';
-  // EnhancedModeBanner removed 2026-04-25 — Enhanced is now the
-  // default NetworkMode, so the banner only ever fired for users
-  // who actively switched to Standard.  That's not first-run
-  // nudge territory.
 
   let stats: AppStats = $state({
     totalAssets: 0,
@@ -24,10 +33,16 @@
   });
 
   let sidecarHealth = $state<SidecarHealth | null>(null);
+  let recentChecks = $state<VerificationSummary[]>([]);
 
   // One-time newsletter card (W38-3). Starts hidden and is only shown once
   // onMount has read the dismissal flag, so a dismissed card never flashes.
   let showNewsletterCard = $state(false);
+  let loaded = $state(false);
+
+  // W48-17 P11: no checks of their own yet (practice checks do not count,
+  // BL-UX-006; get_stats leaves them out), so show the three cards.
+  const isNewUser = $derived(loaded && stats.totalVerifications === 0);
 
   function closeNewsletterCard() {
     showNewsletterCard = false;
@@ -40,277 +55,217 @@
   }
 
   const sidecarAvailable = $derived(sidecarHealth?.status === 'ok');
-  const hasAssets = $derived(stats.totalAssets > 0);
-  const isFirstRun = $derived(stats.totalAssets === 0 && stats.totalVerifications === 0);
+
+  // Watched Locations alerts: the layout refreshes this store on every
+  // navigation and once a minute, so the start page reads the same count
+  // as the Monitor nav item.
+  const alertTotal = $derived(V1_SHOW_WATCHED_LOCATIONS ? totalAlertCount($monitorAlertCounts) : 0);
+
+  function plural(n: number, one: string, many: string): string {
+    return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  }
+
+  // DES-032: the counters are one sentence, shown only once there is
+  // activity. Parts with a zero count are left out.
+  const activitySentence = $derived.by(() => {
+    const parts: string[] = [];
+    if (stats.totalVerifications > 0) parts.push(plural(stats.totalVerifications, 'check', 'checks'));
+    if (stats.c2paSignedCount > 0) parts.push(plural(stats.c2paSignedCount, 'signed file', 'signed files'));
+    if (stats.totalAssets > 0) parts.push(plural(stats.totalAssets, 'file in your library', 'files in your library'));
+    return parts.length > 0 ? `${parts.join(', ')}.` : null;
+  });
+
+  // Each row shows the band its result showed, read from history (schema
+  // v11, W48-17 answers 12 and 13). Checks from before v11 kept no band:
+  // they show the neutral score only, never a band worked out from it
+  // (same rule as batch rows, VER-021). A PDF has no score.
+  const BAND_TONE: Record<VerdictBand, 'clear' | 'review' | 'concern' | 'neutral'> = {
+    trusted: 'clear',
+    uncertain: 'review',
+    untrusted: 'concern',
+    inconclusive: 'neutral',
+  };
+
+  function isDocument(check: VerificationSummary): boolean {
+    return check.contentType === 'document' || check.contentType === 'application/pdf';
+  }
+
+  // History stores the kind of content (`image`, `document`, `video`,
+  // `audio`), not a MIME type; older test data used MIME types, so both
+  // are read.
+  function describeCheck(check: VerificationSummary): string {
+    const ct = check.contentType.toLowerCase();
+    const kind =
+      ct === 'document' || ct === 'application/pdf' ? 'PDF document'
+      : ct === 'image' || ct.startsWith('image/') ? 'Image'
+      : ct === 'video' || ct.startsWith('video/') ? 'Video'
+      : ct === 'audio' || ct.startsWith('audio/') ? 'Audio'
+      : 'File';
+    return check.sourceType === 'url' ? `${kind} from a web address` : kind;
+  }
+
+
+  function formatWhen(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
 
   onMount(async () => {
     showNewsletterCard = !isNewsletterCardDismissed(
       typeof localStorage !== 'undefined' ? localStorage : null,
     );
-    [stats, sidecarHealth] = await Promise.all([
+    [stats, sidecarHealth, recentChecks] = await Promise.all([
       getStats(),
       checkSidecarHealth(),
+      getVerificationHistory(5),
     ]);
+    loaded = true;
   });
 </script>
 
-<div class="space-y-0">
+<PageHeader
+  title="Home"
+  description="Check a photo or other file. Jura Trace reads its Content Credentials and looks for signs of editing and AI generation, on this computer."
+>
+  {#snippet meta()}
+    <span class="inline-flex items-center gap-2 text-xs" aria-live="polite" aria-atomic="true" data-testid="engine-status">
+      <span
+        class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-flint' : 'bg-amber'}"
+        aria-hidden="true"
+      ></span>
+      {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
+    </span>
+  {/snippet}
+</PageHeader>
 
-  <!-- Hero -->
-  <section class="text-center py-16 pb-12">
-    <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] uppercase tracking-widest mb-5">Ten forensic detectors plus three on-demand investigation tools. Your files stay on your device unless you choose to send one.</p>
-    <h1
-      class="text-4xl font-heading text-text-light dark:text-quartz mb-5 font-normal"
-      style="letter-spacing: -0.01em; line-height: 1.3;"
-    >
-      Know What's Real
-    </h1>
-    <p class="text-base text-flint-dark dark:text-flint-light dark:text-[#9B9890] max-w-md mx-auto mb-3 leading-relaxed">
-      AI-generated content has made verification essential. Jura Trace gives you a forensic-detector ensemble and C2PA Validator-Conformant provenance verification, all running locally, with no cloud and no accounts.
-    </p>
-  </section>
-
-  <!-- Earth line -->
-  <div class="earth-line" aria-hidden="true"></div>
-
-  <!-- Quiet accomplishments -->
-  <section
-    class="py-14 flex justify-center gap-16 flex-wrap"
-    aria-label="Summary statistics"
-  >
-    <div class="text-center">
-      <p
-        class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
-        style="letter-spacing: -0.02em;"
-        aria-label="{stats.totalAssets.toLocaleString()} assets protected"
-      >
-        {stats.totalAssets.toLocaleString()}
-      </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">assets protected</p>
-    </div>
-
-    <div class="text-center">
-      <p
-        class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
-        style="letter-spacing: -0.02em;"
-        aria-label="{stats.c2paSignedCount.toLocaleString()} C2PA-signed files"
-      >
-        {stats.c2paSignedCount.toLocaleString()}
-      </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">C2PA-signed files</p>
-    </div>
-
-    <div class="text-center">
-      <p
-        class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
-        style="letter-spacing: -0.02em;"
-        aria-label="{stats.totalFingerprints.toLocaleString()} fingerprints"
-      >
-        {stats.totalFingerprints.toLocaleString()}
-      </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">fingerprints</p>
-    </div>
-
-    <div class="text-center">
-      <p
-        class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
-        style="letter-spacing: -0.02em;"
-        aria-label="{stats.totalVerifications.toLocaleString()} verifications"
-      >
-        {stats.totalVerifications.toLocaleString()}
-      </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">verifications</p>
-    </div>
-  </section>
-
-  <!-- Earth line -->
-  <div class="earth-line" aria-hidden="true"></div>
-
-  <!-- First-run welcome state -->
-  {#if isFirstRun}
-    <section
-      class="py-14 flex justify-center"
-      aria-label="Getting started"
-    >
-      <div
-        class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-10 text-center max-w-md w-full"
-      >
-        <h2
-          class="font-heading text-2xl font-normal text-text-light dark:text-quartz mb-3"
-          style="letter-spacing: -0.01em;"
-        >
-          Welcome to Jura Trace
-        </h2>
-        <div class="earth-line mb-6" aria-hidden="true"></div>
-        <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed mb-2">
-          Start by verifying an image or protecting your content.
-        </p>
-        <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed mb-8">
-          Your activity will appear here as you use the tool.
-        </p>
-        <div class="flex flex-col sm:flex-row gap-3 justify-center">
-          <a
-            href="/verify"
-            class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded border border-lapis text-lapis dark:text-lapis-light dark:border-lapis-light text-sm font-medium
-                   hover:bg-lapis hover:text-white dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            Verify Content
-          </a>
-          <a
-            href="/protect"
-            class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded border border-lapis text-lapis dark:text-lapis-light dark:border-lapis-light text-sm font-medium
-                   hover:bg-lapis hover:text-white dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            Protect Content
-          </a>
-        </div>
-      </div>
+<div class="space-y-10">
+  {#if isNewUser}
+    <!-- W48-17 P11 (item 5): three cards until the first check of your own. -->
+    <section aria-label="Get started" class="space-y-3">
+      <ul class="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="home-new-user-cards">
+        {#each NEW_USER_CARDS as card (card.id)}
+          <li>
+            <Card class="h-full flex flex-col" data-testid="home-card-{card.id}">
+              <h2 class="font-heading text-lg text-text-light dark:text-quartz">{card.title}</h2>
+              <p class="mt-1 mb-4 text-sm text-flint-dark dark:text-flint-light leading-relaxed flex-1">{card.line}</p>
+              <div>
+                <Button variant={card.primary ? 'primary' : 'secondary'} href={card.href}>{card.button}</Button>
+              </div>
+            </Card>
+          </li>
+        {/each}
+      </ul>
+      <LocalProcessingLine />
     </section>
+  {:else}
+  <!-- The main action (DES-034): one primary button, one text link. -->
+  <section aria-label="Check a file" class="space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+      <Button variant="primary" href="/verify" class="px-6">Check a file</Button>
+      <a
+        href="/protect"
+        class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+      >
+        Or sign your own work with Content Credentials
+      </a>
+    </div>
+    <LocalProcessingLine />
+  </section>
   {/if}
 
-  <!-- Analysis services status -->
-  <div class="py-8 text-center" aria-live="polite" aria-atomic="true">
-    {#if sidecarAvailable}
-      <span
-        class="inline-flex items-center gap-2 text-xs px-5 py-2 rounded-full border
-               text-malachite-dark dark:text-malachite-light
-               bg-malachite/5 dark:bg-malachite/10 border-malachite/20"
-      >
-        <span class="w-1.5 h-1.5 rounded-full bg-malachite" aria-hidden="true"></span>
-        Analysis services connected
-      </span>
-    {:else}
-      <span
-        class="inline-flex items-center gap-2 text-xs px-5 py-2 rounded-full border text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
-      >
-        <span class="w-1.5 h-1.5 rounded-full bg-flint/40" aria-hidden="true"></span>
-        Analysis services offline
-      </span>
-    {/if}
-  </div>
+  {#if activitySentence}
+    <p class="text-sm text-flint-dark dark:text-flint-light tabular-nums lining-nums" data-testid="activity-summary">
+      {activitySentence}
+    </p>
+  {/if}
+
+  <!-- Watched Locations alerts -->
+  {#if alertTotal > 0}
+    <Card as="section" aria-labelledby="alerts-heading" data-testid="home-alerts">
+      <h2 id="alerts-heading" class="text-sm font-medium text-text-light dark:text-quartz">Watched Locations</h2>
+      <p class="mt-1 text-sm text-flint-dark dark:text-flint-light tabular-nums lining-nums">
+        {navBadgeLabel(alertTotal)}.
+        <a
+          href="/monitor"
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+        >Review in History</a>
+      </p>
+    </Card>
+  {/if}
+
+  <!-- Last five checks -->
+  {#if recentChecks.length > 0}
+    <section aria-labelledby="recent-heading" data-testid="recent-checks">
+      <div class="flex items-baseline justify-between gap-4 mb-3">
+        <h2 id="recent-heading" class="font-heading text-xl text-text-light dark:text-quartz">Recent checks</h2>
+        <a
+          href="/monitor"
+          class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+        >See all in History</a>
+      </div>
+      <Card padded={false}>
+        <ul class="divide-y divide-border-light dark:divide-border-dark">
+          {#each recentChecks as check (check.verificationId)}
+            <li class="flex items-center justify-between gap-4 px-5 py-3">
+              <div class="min-w-0">
+                <p class="text-sm text-text-light dark:text-quartz truncate" title={check.fileName ?? undefined}>{check.fileName ?? describeCheck(check)}</p>
+                <p class="text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">
+                  {#if check.fileName}{describeCheck(check)}{' · '}{/if}<time datetime={check.createdAt}>{formatWhen(check.createdAt)}</time>
+                </p>
+              </div>
+              <span class="flex-shrink-0 flex items-center gap-2 text-xs text-flint-dark dark:text-flint-light tabular-nums lining-nums">
+                {#if check.verdictBand}
+                  <Badge tone={BAND_TONE[check.verdictBand]} data-testid="recent-band">{VERDICT_BAND_LABEL[check.verdictBand]}</Badge>
+                {/if}
+                {#if !isDocument(check)}<span>{scoreOutOf(Math.round(check.overallTrust * 100))}</span>{/if}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      </Card>
+    </section>
+  {/if}
 
   <!-- Newsletter opt-in (W38-3). Shown until either button is pressed, then
        never again. Opens juralabs.org in the default browser; the app never
-       handles an email address. The permanent link lives in Settings. -->
-  <!-- BL-UX-006 step 5: the release-news card waits until the user has
-       checked a file of their own (practice checks are not counted). -->
+       handles an email address. The permanent link lives in Settings.
+       BL-UX-006 step 5: it waits until the user has checked a file of their
+       own (practice checks are not counted). -->
   {#if showNewsletterCard && stats.totalVerifications > 0}
-    <section class="pb-8 flex justify-center" aria-labelledby="newsletter-card-heading">
-      <div
-        class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 max-w-md w-full"
+    <Card aria-labelledby="newsletter-card-heading" class="max-w-md">
+      <h2
+        id="newsletter-card-heading"
+        class="text-sm font-medium text-text-light dark:text-quartz mb-2"
       >
-        <h2
-          id="newsletter-card-heading"
-          class="text-sm font-medium text-text-light dark:text-quartz mb-2"
-        >
-          {NEWSLETTER_HEADING}
-        </h2>
-        <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed mb-5">
-          {NEWSLETTER_BODY}
-        </p>
-        <div class="flex flex-col sm:flex-row gap-3">
-          <button
-            type="button"
-            onclick={signUpForNewsletter}
-            class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded border border-lapis text-lapis dark:text-lapis-light dark:border-lapis-light text-sm font-medium
-                   hover:bg-lapis hover:text-white dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            {NEWSLETTER_BUTTON_LABEL}
-            <span class="sr-only">(opens in your browser)</span>
-          </button>
-          <button
-            type="button"
-            onclick={closeNewsletterCard}
-            aria-label="No thanks, hide this newsletter note"
-            class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded text-sm text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
-          >
-            {NEWSLETTER_DISMISS_LABEL}
-          </button>
-        </div>
+        {NEWSLETTER_HEADING}
+      </h2>
+      <p class="text-sm text-flint-dark dark:text-flint-light leading-relaxed mb-5">
+        {NEWSLETTER_BODY}
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <Button variant="secondary" onclick={signUpForNewsletter}>
+          {NEWSLETTER_BUTTON_LABEL}
+          <span class="sr-only">(opens in your browser)</span>
+        </Button>
+        <Button variant="quiet" onclick={closeNewsletterCard} aria-label="No thanks, hide this newsletter note">
+          {NEWSLETTER_DISMISS_LABEL}
+        </Button>
       </div>
-    </section>
+    </Card>
   {/if}
 
-  <!-- Earth line -->
-  <div class="earth-line" aria-hidden="true"></div>
-
-  <!-- Narrative chapters -->
-  <section class="pt-2 pb-12" aria-label="What you can do">
-
-    <!-- Protect -->
-    <div class="py-12 border-t border-border-light dark:border-[rgba(122,119,112,0.15)]">
-      <div class="flex items-baseline gap-4 mb-4">
-        <span class="text-xs uppercase tracking-widest text-flint-dark dark:text-flint-light dark:text-[#A09D95] flex-shrink-0 w-20">Protect</span>
-        <h2
-          class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
-          style="letter-spacing: -0.01em;"
-        >
-          <a
-            href="/protect"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >
-            Sign your work with a C2PA provenance manifest
-          </a>
-        </h2>
-      </div>
-      <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Embed a cryptographically signed C2PA provenance manifest in your image,
-        signed with a per-install local certificate (Local Signing). The provenance
-        follows the file wherever it goes. Verification is C2PA Validator-Conformant.
-      </p>
-    </div>
-
-    <!-- Verify -->
-    <div class="py-12 border-t border-border-light dark:border-[rgba(122,119,112,0.15)]">
-      <div class="flex items-baseline gap-4 mb-4">
-        <span class="text-xs uppercase tracking-widest text-flint-dark dark:text-flint-light dark:text-[#A09D95] flex-shrink-0 w-20">Verify</span>
-        <h2
-          class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
-          style="letter-spacing: -0.01em;"
-        >
-          <a
-            href="/verify"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >
-            Check what you're looking at
-          </a>
-        </h2>
-      </div>
-      <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Drop an image or paste a URL. Jura Trace examines the evidence layer by layer
-        — forensic analysis, metadata inspection, region-based composite detection — and
-        tells you what it finds. Honestly. No certainty where none exists.
-      </p>
-    </div>
-
-    <!-- Monitor -->
-    <div class="py-12 border-t border-border-light dark:border-[rgba(122,119,112,0.15)]">
-      <div class="flex items-baseline gap-4 mb-4">
-        <span class="text-xs uppercase tracking-widest text-flint-dark dark:text-flint-light dark:text-[#A09D95] flex-shrink-0 w-20">Monitor</span>
-        <h2
-          class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
-          style="letter-spacing: -0.01em;"
-        >
-          <a
-            href="/monitor"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >
-            See what has happened to your work
-          </a>
-        </h2>
-      </div>
-      <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Review your content's protection history, track verification outcomes, and follow
-        the complete audit trail of every action taken. A narrative record of your archive,
-        kept entirely on your machine.
-      </p>
-    </div>
-
-
+  <!-- DES-035: one linked line each, no landing-page chapters. Signing is
+       linked once, beside "Check a file" above. -->
+  <section aria-labelledby="more-heading">
+    <h2 id="more-heading" class="text-sm font-medium text-text-light dark:text-quartz mb-2">What else you can do</h2>
+    <ul class="space-y-1.5 text-sm">
+      <li>
+        <a href="/monitor" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">See what you have signed and checked</a>
+      </li>
+      <li>
+        <a href="/help" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Read how Jura Trace checks a file</a>
+      </li>
+    </ul>
   </section>
-
 </div>

@@ -14,8 +14,6 @@ import {
   classifyError,
   makeStartupCheckDeps,
   runStartupUpdateCheck,
-  shouldCheckNow,
-  STARTUP_CHECK_INTERVAL_MS,
   type StartupCheckDeps,
   type UpdateStatus,
   type UpdaterDeps,
@@ -416,143 +414,84 @@ describe('checkForUpdate — copy contract', () => {
 function makeStartupDeps(over: Partial<StartupCheckDeps> = {}): StartupCheckDeps {
   return {
     isTauri: () => true,
-    getNetworkMode: async () => 'enhanced',
-    checkPlugin: async () => null,
-    now: () => 1_000_000_000,
-    readLastCheck: () => null,
-    writeLastCheck: () => {},
+    atStart: async () => ({ kind: 'upToDate' }),
     ...over,
   };
 }
 
-describe('shouldCheckNow', () => {
-  it('allows a check when there is no recorded previous check', () => {
-    expect(shouldCheckNow(1000, null)).toBe(true);
-  });
-
-  it('allows a check when the recorded value is not a finite number', () => {
-    expect(shouldCheckNow(1000, NaN)).toBe(true);
-  });
-
-  it('blocks a check inside the interval', () => {
-    const now = 1_000_000_000;
-    expect(shouldCheckNow(now, now - 60_000)).toBe(false);
-  });
-
-  it('allows a check exactly on the interval boundary', () => {
-    const now = 1_000_000_000;
-    expect(shouldCheckNow(now, now - STARTUP_CHECK_INTERVAL_MS)).toBe(true);
-  });
-
-  it('treats a future timestamp as stale rather than blocking indefinitely', () => {
-    const now = 1_000_000_000;
-    // A clock change must not lock the user out of update checks until the
-    // real time catches up with the bogus stored value.
-    expect(shouldCheckNow(now, now + STARTUP_CHECK_INTERVAL_MS * 10)).toBe(true);
-  });
-});
-
 describe('runStartupUpdateCheck', () => {
   it('skips outside the desktop app', async () => {
-    const checkPlugin = vi.fn();
-    const r = await runStartupUpdateCheck(makeStartupDeps({ isTauri: () => false, checkPlugin }));
+    const atStart = vi.fn();
+    const r = await runStartupUpdateCheck(makeStartupDeps({ isTauri: () => false, atStart }));
     expect(r).toEqual({ kind: 'skipped', reason: 'not-desktop' });
-    expect(checkPlugin).not.toHaveBeenCalled();
+    expect(atStart).not.toHaveBeenCalled();
   });
 
-  it('makes NO outbound call in Standard (offline) mode', async () => {
-    const checkPlugin = vi.fn();
+  // Rust decides and logs; these map its answers.
+  it('reports a Standard mode skip from Rust as offline-mode', async () => {
     const r = await runStartupUpdateCheck(
-      makeStartupDeps({ getNetworkMode: async () => 'standard', checkPlugin }),
+      makeStartupDeps({ atStart: async () => ({ kind: 'skipped', reason: 'standard-mode' }) }),
     );
     expect(r).toEqual({ kind: 'skipped', reason: 'offline-mode' });
-    // The point of the gate: a user who chose local-only operation gets no
-    // silent network traffic at launch.
-    expect(checkPlugin).not.toHaveBeenCalled();
   });
 
-  it('skips when a check already ran inside the interval', async () => {
-    const checkPlugin = vi.fn();
-    const now = 1_000_000_000;
+  it('reports a checked-recently skip from Rust as throttled', async () => {
     const r = await runStartupUpdateCheck(
-      makeStartupDeps({ now: () => now, readLastCheck: () => now - 1000, checkPlugin }),
+      makeStartupDeps({ atStart: async () => ({ kind: 'skipped', reason: 'checked-recently' }) }),
     );
     expect(r).toEqual({ kind: 'skipped', reason: 'throttled' });
-    expect(checkPlugin).not.toHaveBeenCalled();
   });
 
   it('reports an available update with its version', async () => {
     const r = await runStartupUpdateCheck(
-      makeStartupDeps({ checkPlugin: async () => ({ version: '1.1.0' }) }),
+      makeStartupDeps({ atStart: async () => ({ kind: 'available', version: '1.1.0' }) }),
     );
     expect(r).toEqual({ kind: 'available', version: '1.1.0' });
   });
 
-  it('reports up-to-date when the plugin returns no update', async () => {
-    const r = await runStartupUpdateCheck(makeStartupDeps({ checkPlugin: async () => null }));
-    expect(r).toEqual({ kind: 'up-to-date' });
-  });
-
-  it('records the check timestamp only after the request completes', async () => {
-    const writeLastCheck = vi.fn();
-    const now = 42;
-    await runStartupUpdateCheck(
-      makeStartupDeps({ now: () => now, writeLastCheck, checkPlugin: async () => null }),
-    );
-    expect(writeLastCheck).toHaveBeenCalledWith(now);
-  });
-
-  it('does NOT record a timestamp when the check fails, so it retries next launch', async () => {
-    const writeLastCheck = vi.fn();
-    const r = await runStartupUpdateCheck(
-      makeStartupDeps({
-        writeLastCheck,
-        checkPlugin: async () => {
-          throw new Error('Network request failed');
-        },
-      }),
-    );
-    expect(r.kind).toBe('failed');
-    expect(writeLastCheck).not.toHaveBeenCalled();
+  it('reports up-to-date', async () => {
+    expect(await runStartupUpdateCheck(makeStartupDeps())).toEqual({ kind: 'up-to-date' });
   });
 
   it('reports a 404 as a failure, never as up-to-date', async () => {
     const r = await runStartupUpdateCheck(
-      makeStartupDeps({
-        checkPlugin: async () => {
-          throw new Error('Request failed with status 404');
-        },
-      }),
+      makeStartupDeps({ atStart: async () => ({ kind: 'failed', message: 'Request failed with status 404' }) }),
     );
     // The whole point of BL-REL-002's fourth fault: a missing manifest is not
     // evidence that the user is current.
     expect(r.kind).toBe('failed');
   });
 
-  it('treats the plugin’s explicit no-update error as up-to-date', async () => {
+  it('treats the explicit no-update error as up-to-date', async () => {
     const r = await runStartupUpdateCheck(
-      makeStartupDeps({
-        checkPlugin: async () => {
-          throw new Error('No updates available');
-        },
-      }),
+      makeStartupDeps({ atStart: async () => ({ kind: 'failed', message: 'No updates available' }) }),
     );
     expect(r).toEqual({ kind: 'up-to-date' });
   });
 
-  it('cannot install: the dependency interface exposes no way to do so', async () => {
-    // Structural guarantee rather than a behavioural one. StartupCheckDeps
-    // has no `backup` and the object returned by checkPlugin carries only a
-    // version, so there is no downloadAndInstall to call even by mistake.
-    const update = await makeStartupDeps({
-      checkPlugin: async () => ({ version: '1.1.0' }),
-    }).checkPlugin();
-    expect(update).not.toBeNull();
-    expect(Object.keys(update ?? {})).toEqual(['version']);
-    expect('downloadAndInstall' in (update ?? {})).toBe(false);
+  it('reports a command that could not run as failed', async () => {
+    const r = await runStartupUpdateCheck(
+      makeStartupDeps({
+        atStart: async () => {
+          throw new Error('command update_check_at_start not found');
+        },
+      }),
+    );
+    expect(r.kind).toBe('failed');
+  });
 
+  it('cannot install: the dependency interface exposes no way to do so', () => {
+    // StartupCheckDeps has no `backup` and no install path.
     const deps = makeStartupDeps();
-    expect('backup' in deps).toBe(false);
+    expect(Object.keys(deps).sort()).toEqual(['atStart', 'isTauri']);
+  });
+
+  it('keeps no throttle in the web view (6 Dec 2026 staging test)', async () => {
+    // The old localStorage throttle, shared with an earlier install, skipped
+    // the check at start silently. Rust keeps the day now.
+    const src = (await import('./updater.ts?raw')).default;
+    expect(src).not.toMatch(/localStorage\.(get|set)Item/);
+    expect(src).toContain("invoke<RustStartupOutcome>('update_check_at_start')");
   });
 
   it('exports a real dependency factory', () => {

@@ -26,28 +26,26 @@
 
 <div class="space-y-2 text-xs muted-help leading-relaxed" data-testid={testid}>
   <p>
-    <span class="font-semibold text-text-light dark:text-quartz">What it adds:</span>
-    an invisible ID. The ID is a random number that carries no name. Anyone
-    with the open TrustMark reader can read it, and every copy of this file
-    will carry the same one. It stays in the picture when other information
+    It adds an invisible ID to the picture. The ID is a random number that
+    carries no name. Anyone can read it with TrustMark, the open watermark
+    tool Jura Trace uses. Every copy of this file will carry the same ID. It stays in the picture when other information
     is removed. This computer's watermark register links the ID to the file
     and keeps a small thumbnail of the copy.
   </p>
   <p>
-    <span class="font-semibold text-text-light dark:text-quartz">Order:</span>
-    add the watermark first, then sign. The Content Credentials then record
+    Add the watermark first, then sign. The Content Credentials then record
     the watermark, and the register keeps a copy of them. A file that already
     has Content Credentials cannot be watermarked, because new pixels would
     remove them.
   </p>
-  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light space-y-2">
+  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light space-y-2">
     <p>
       <strong class="font-semibold">Limits.</strong>
       In our tests the watermark usually survived saving again as a JPEG,
       resizing, flipping left to right and trimming about a tenth off each
-      edge. It was often lost when a picture was cropped further, rotated or
-      captured in a screenshot, and AI editing or deliberate removal can take
-      it out, so a missing watermark proves nothing. Someone could also copy
+      edge. It was often lost after a bigger crop, a rotation or a screenshot.
+      AI editing or deliberate removal can also take it out. A missing
+      watermark tells you nothing. Someone could also copy
       the ID onto a different picture.
     </p>
     <p>
@@ -63,14 +61,12 @@
         data-testid="{testid}-confirm"
       />
       <span>
-        {plural ? 'None of these pictures needs' : 'This picture does not need'}
-        to stay untraceable to me or to a source.
+        {plural ? 'These pictures are' : 'This picture is'} safe to trace back to me and to my sources.
       </span>
     </label>
   </div>
   <p>
-    <span class="font-semibold text-text-light dark:text-quartz">Output:</span>
-    a new copy beside the original, which is not changed. JPEG stays JPEG;
+    Jura Trace saves a new copy beside the original. The original is not changed. JPEG stays JPEG;
     other formats are saved as PNG, which may be larger.
   </p>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static transparency page.
   // All content is authored directly; no Tauri IPC calls are made.
 </script>
@@ -18,33 +19,19 @@
 <article aria-labelledby="methodology-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <header class="mb-10">
-    <h1
-      id="methodology-heading"
-      class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
-    >
-      How Analysis Works
-    </h1>
-    <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace uses multiple independent forensic detectors to assess content
-      authenticity. No single detector is conclusive: the trust score reflects
-      the combined weight of all available signals. This page explains each
-      detector, how scores are computed, and the known limitations of automated
-      analysis.
-    </p>
-    <div class="earth-line mt-6" aria-hidden="true"></div>
-  </header>
+  <PageHeader title="How analysis works" id="methodology-heading" description="Jura Trace runs several checks on an image and turns them into a combined signal score and a band. No single check decides the result: the weakest group of checks sets the score, and caps can hold it down. This page explains each detector, how scores are computed, and the known limitations of automated analysis." />
+  <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
   <nav aria-label="Page contents" class="mb-10">
-    <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
+    <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
-        { href: '#trust-score',         label: 'Trust Score' },
-        { href: '#investigation-modes', label: 'Investigation Modes' },
-        { href: '#detector-reference',  label: 'Detector Reference' },
-        { href: '#limitations',         label: 'What This Does Not Prove' },
-        { href: '#signal-weighting',    label: 'Signal Weighting' },
+        { href: '#trust-score',         label: 'Combined signal score' },
+        { href: '#investigation-modes', label: 'Investigation modes' },
+        { href: '#detector-reference',  label: 'Detector reference' },
+        { href: '#limitations',         label: 'What this does not prove' },
+        { href: '#signal-weighting',    label: 'Signal weighting' },
       ] as item}
         <li>
           <a
@@ -59,27 +46,24 @@
     </ol>
   </nav>
 
-  <!-- ── 1. Trust Score ────────────────────────────────────────────────── -->
+  <!-- ── 1. Combined signal score ────────────────────────────────────────────────── -->
   <section aria-labelledby="trust-score-heading" class="mb-12" id="trust-score">
 
     <h2
       id="trust-score-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Trust Score
+            Combined signal score
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      Every analysis produces a trust score between 0% and 100%. The score
-      summarises how consistent the available evidence is with an unmanipulated,
-      authentically captured piece of content. Think of it as the bedrock reading
-      from all detection layers combined: the stronger and more consistent the
+      Every analysis produces a combined signal score between 0 and 100. The score sums up how far the checks found signs of editing or AI. Higher means fewer signs were found. The stronger and more consistent the
       signals, the higher the score.
     </p>
 
     <!-- Trust levels -->
     <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight">
-      Trust Levels and Verdicts
+            Trust levels
     </h3>
 
     <div class="overflow-x-auto mb-6">
@@ -88,7 +72,7 @@
           <tr class="border-b border-border-light dark:border-border-dark">
             <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Level</th>
             <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Score range</th>
-            <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Verdict</th>
+            
             <th class="text-left py-2 font-medium text-text-light dark:text-quartz">Meaning</th>
           </tr>
         </thead>
@@ -101,8 +85,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">70% to 100%</td>
-            <td class="py-2.5 pr-6 text-malachite-dark dark:text-malachite-light font-medium">No concerns found</td>
-            <td class="py-2.5 muted-help">No detectors flagged anomalies, and at least one positive sign of authenticity was found (see below).</td>
+            <td class="py-2.5 muted-help">No check flagged anything, and at least one positive sign was found, such as camera details or valid credentials (see below).</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6">
@@ -112,8 +95,8 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">40% to 69%</td>
-            <td class="py-2.5 pr-6 text-amber-dark dark:text-amber-light font-medium">Review</td>
-            <td class="py-2.5 muted-help">Some signals raised concerns, or nothing positive supports authenticity. Human review is recommended.</td>
+            
+            <td class="py-2.5 muted-help">Some signals raised concerns, or no positive sign was found. Human review is recommended.</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6">
@@ -123,7 +106,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">0% to 39%</td>
-            <td class="py-2.5 pr-6 text-cinnabar-dark dark:text-cinnabar-light font-medium">Suspicious</td>
+            
             <td class="py-2.5 muted-help">Strong signals point to manipulation or AI generation.</td>
           </tr>
           <tr>
@@ -134,7 +117,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">Any score</td>
-            <td class="py-2.5 pr-6 text-flint-dark dark:text-flint-light font-medium">Insufficient signal</td>
+            
             <td class="py-2.5 muted-help">Neither ELA nor AI detection ran on the image (for example, the analysis engine was not available), so the score says little.</td>
           </tr>
         </tbody>
@@ -143,37 +126,34 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       The band, not the raw number, is what the app shows, what the PDF report
-      prints and what the REST API returns. It is worked out once, in
-      <code class="font-mono text-xs">src-tauri/src/verify/verdict.rs</code>, so the
+      prints and what the REST API returns. It is worked out in one place, so the
       screen, the report, the API and the <code class="font-mono text-xs">jura</code>
-      command line always agree. The headline in the app reads High Trust,
-      Uncertain, Low Trust or Inconclusive; the small badge beside it reads
-      Authentic, Review, Suspicious or Insufficient signal.
+      command line always agree. The headline in the app shows the band name
+      (High Trust, Uncertain, Low Trust or Inconclusive) and a plain next step.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <span class="font-medium">When a high score is still shown as Uncertain.</span>
-      A score of 70% or more is moved down to Uncertain, and the result says why,
+      A score of 70 or more is moved down to Uncertain, and the result says why,
       in any of these cases (checked in this order):
     </p>
     <ul class="space-y-1.5 text-sm muted-help mb-6 pl-4 list-disc list-inside">
-      <li>the file's own Content Credentials failed validation (a broken hash or signature), new in v1.3.0. A signer that is simply not on the trust list does not count as a failure;</li>
-      <li>the file's own Content Credentials leave part of the file outside their signature, so that part could have been changed without the credentials noticing, new in v1.3.0;</li>
-      <li>nothing positive supports authenticity: no camera maker's note (MakerNote) in the metadata, no valid Content Credentials, and no recognised camera make and model with clean metadata. Valid Content Credentials count as positive only if they declare no source type, or declare a camera capture;</li>
+      <li>the file's Content Credentials failed their check (the file or the signature no longer matches). A signer who is not on a trust list does not count as a failure;</li>
+      <li>the file's own Content Credentials leave part of the file outside their signature, so that part could have been changed without the credentials noticing;</li>
+      <li>nothing positive was found. Positive means one of: a camera maker's note (MakerNote) in the metadata, valid Content Credentials that do not declare AI, or a known camera make and model with clean metadata;</li>
       <li>AI detection returned "inconclusive"; or</li>
       <li>AI detection returned "synthetic".</li>
     </ul>
 
     <!-- Scoring formula -->
     <h3 id="scoring-formula" class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight scroll-mt-20">
-      Scoring Formula
+            Scoring formula
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      The trust score is built from the steps below, applied in order. No single
-      step can override the others when the evidence strongly disagrees. The
-      full algorithm is open-source under AGPL-3.0-or-later at
-      <code class="font-mono text-xs">src-tauri/src/verify/trust.rs::compute_trust</code>.
+      The combined signal score is built from the steps below, in order. Steps 4 to 7 are
+      caps: each one can hold the score down whatever the earlier steps give.
+      The full algorithm is open source under AGPL-3.0-or-later.
     </p>
 
     <ol class="space-y-3 text-sm muted-help mb-6 pl-4 list-decimal list-inside">
@@ -184,36 +164,34 @@
         results elsewhere. The groups are: manipulation signals (ELA, noise
         analysis, copy-move detection and JPEG Ghost, combined as a weighted
         average, see
-        <a href="#signal-weighting" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Signal Weighting</a>);
-        AI detection (GBM v4 and the AI image probe combined, kept separate so
+        <a href="#signal-weighting" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Signal weighting</a>);
+        AI detection (the AI classifier and the AI image comparison, kept separate so
         clean manipulation results cannot dilute it); and regional signals
         (segmented ELA and colour temperature, Deep mode only). This is the
         dominant contributor to the score.
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">EXIF metadata consistency (corroborating, capped at 20% weight).</span>
-        Derived from the EXIF anomaly check (twelve base rules plus a five-check
-        injection-detection suite for templated timestamps, integer-degree GPS,
-        programmatic pipeline software, missing MakerNote on mandatory-vendor
-        cameras, and iPhone sRGB mismatch, plus a two-check XMP AI-provenance
-        suite for DigitalSourceType and AI-tooling CreatorTool values).
+        Comes from the metadata check: 12 basic rules, 5 checks for metadata that
+        looks typed in or made by software, and 2 checks for metadata that
+        declares an AI tool. See Camera metadata below.
         Weighted at 20% because EXIF is trivially edited by any free tool and
         is stripped by most social-media platforms. A clean EXIF block cannot
-        rescue a low forensic-trust score.
+        rescue a low forensic-combined signal score.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">C2PA provenance adjustment.</span>
-        When a cryptographically valid C2PA manifest is present and its signer
-        is on a C2PA trust list, the score receives a +0.10 uplift (capped at
-        100%). A valid manifest from a self-signed certificate, including
-        Local Signing, adds nothing: it does not say who signed. When the manifest or the
+        <span class="font-medium text-text-light dark:text-quartz">Content Credentials adjustment.</span>
+        When valid Content Credentials are present and their signer
+        is on a C2PA trust list, the score receives a +0.10 uplift (10 percentage points, capped at
+        100%). Valid credentials from a self-signed certificate, including
+        Local Signing, add nothing: they do not say who signed. When the credentials or the
         file's XMP metadata declares AI generation (IPTC <code class="font-mono text-xs">trainedAlgorithmicMedia</code>),
         the score is reduced by 0.25 instead. A self-declared origin is the
         strongest provenance signal we recognise.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">Composite-evidence cap (maximum 55%).</span>
-        When both regional detectors (segmented ELA and colour temperature) flag anomalies in the same image, the score is capped at 55%.
+        <span class="font-medium text-text-light dark:text-quartz">Composite-evidence cap (maximum 55).</span>
+        When both regional detectors (segmented ELA and colour temperature) flag anomalies in the same image, the score is capped at 55.
         Two independent regional detectors agreeing is a strong indicator of
         compositing that overrides clean whole-image analysis. (Shadow
         consistency and splice boundary are available as on-demand
@@ -221,29 +199,29 @@
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">AI-detection cap.</span>
-        When the AI-detection ensemble returns a "synthetic" verdict, the score is capped at 25% for high confidence, 35% for medium and 45% for low.
-        An "inconclusive" verdict caps the score at 55%.
-        This stops a clean EXIF block or an unrelated C2PA manifest from
+        When the AI-detection ensemble returns a "synthetic" verdict, the score is capped at 25 for high confidence, 35 for medium and 45 for low.
+        An "inconclusive" verdict caps the score at 55.
+        This stops a clean EXIF block or unrelated Content Credentials from
         lifting the score when AI detection has already flagged the content.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">Low-resolution cap (maximum 55%).</span>
-        When an image's shorter edge is under 768 pixels, or it has fewer than 1 million pixels in total, the score is capped at 55%.
+        <span class="font-medium text-text-light dark:text-quartz">Low-resolution cap (maximum 55).</span>
+        When an image's shorter edge is under 768 pixels, or it has fewer than 1 million pixels in total, the score is capped at 55.
         Below that size the AI-detection models and the regional checks work
         outside the range they were tested on, so a high score would claim
         more confidence than the analysis can support.
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">Self-declared AI caps.</span>
-        When Content Credentials or XMP metadata declare the file to be AI-generated (<code class="font-mono text-xs">trainedAlgorithmicMedia</code>), the score is capped at 25%.
-        When they declare a real photograph with AI-generated parts (<code class="font-mono text-xs">compositeWithTrainedAlgorithmicMedia</code>, as written by tools such as generative fill), the score is capped at 55%.
+        When Content Credentials or XMP metadata declare the file to be AI-generated (<code class="font-mono text-xs">trainedAlgorithmicMedia</code>), the score is capped at 25.
+        When they declare a real photograph with AI-generated parts (<code class="font-mono text-xs">compositeWithTrainedAlgorithmicMedia</code>, as written by tools such as generative fill), the score is capped at 55.
         This is disclosure, not condemnation.
       </li>
     </ol>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       <span class="font-medium">The result says which cap set the score.</span>
-      Since v1.3.0, when a cap holds the score down, the result names it in a
+      When a cap holds the score down, the result names it in a
       plain sentence, for example &ldquo;Capped at 55 because this image is
       small&rdquo;. The same line appears in the PDF report, in the REST API
       (<code class="font-mono text-xs">scoreCaps</code>) and in the
@@ -257,17 +235,15 @@
       A content-type check runs first. When it classes an image as a screenshot
       or a document, the AI-detection result is set to neutral (no opinion) in
       the score, and the AI-detection cap (step 5) does not apply, because both
-      AI models were trained on photographs only. This took effect in v1.2.0,
-      when a fault that classed every image as a photograph was fixed. From
-      v1.3.0 the AI-detection result does not move the band either: a
-      screenshot scoring 70% or more is no longer held to Uncertain because
-      the AI check was inconclusive.
+      AI models were trained on photographs only. The AI-detection
+      result does not move the band either: a screenshot scoring 70 or more is
+      not held to Uncertain because the AI check was inconclusive.
     </p>
 
     <p class="text-xs muted-help mb-6 italic">
       No single weighting ratio captures the full calculation. The
       headline 20% EXIF / 80% forensic ratio describes only step 2 above.
-      The caps in steps 4 to 7 can each hold the score between 25% and 55%,
+      The caps in steps 4 to 7 can each hold the score between 25 and 55,
       whatever the weighted sum. An image whose Content Credentials declare
       it AI-generated, for example, lands at or below 25% however clean its
       EXIF is.
@@ -275,14 +251,14 @@
 
     <!-- Document mode (B5): the band rule is pinned by helpNumbers.test.ts -->
     <h3 id="document-mode" class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight scroll-mt-20">
-      Document Mode (PDF)
+            Document mode (PDF)
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       A PDF is analysed read only, in single and bulk verify, the
       <code class="font-mono text-xs">jura</code> command line and the REST API
       (see
-      <a href="/help/format-support" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Format Support</a>).
+      <a href="/help/format-support" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Format support</a>).
       Jura Trace checks the file's structure and its recorded history, and reads
       its Content Credentials if it has any. The image checks above do not run,
       and images inside the PDF are not examined. Other document types, such as
@@ -346,20 +322,17 @@
 
     <!-- Not legal proof callout -->
     <div
-      class="rounded border border-amber/25 bg-amber/5 dark:border-amber/20 dark:bg-amber/5 px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
+      class="rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite px-4 py-3 text-sm text-text-light dark:text-quartz leading-relaxed"
       role="note"
     >
       <span class="font-medium text-text-light dark:text-quartz">Important: </span>
-      The trust score is a confidence indicator, not legal proof. A score of 100%
-      means no detectors found anomalies. It does not mean the content is
-      definitively authentic. See
-      <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What This Does Not Prove</a>
+      The combined signal score is a confidence indicator, not legal proof. A score of 100 means no check found anything to flag. It does not mean the content is real. See
+      <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What this does not prove</a>
       below.
     </div>
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 2. Investigation Modes ─────────────────────────────────────────── -->
   <section aria-labelledby="investigation-modes-heading" class="mb-12" id="investigation-modes">
@@ -368,13 +341,13 @@
       id="investigation-modes-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Investigation Modes
+            Investigation modes
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      Choose a mode before running analysis. Faster modes are suitable for routine
-      triage; deeper modes are appropriate when you need the fullest possible
-      picture of a file's provenance strata.
+      Choose a mode before you start. Quick is faster and suits routine checks.
+      Deep adds five more checks and suits a file you have a specific concern
+      about.
     </p>
 
     <div class="overflow-x-auto mb-4">
@@ -389,15 +362,15 @@
         </thead>
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
-            <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Standard</td>
+            <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Quick</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">~15 s</td>
-            <td class="py-2.5 pr-6 muted-help">EXIF anomaly, C2PA, ELA (JPEG only), AI detection, CLIP Detection</td>
-            <td class="py-2.5 muted-help">Routine triage and quick authenticity checks</td>
+            <td class="py-2.5 pr-6 muted-help">Camera metadata, Content Credentials, ELA (JPEG only), AI classifier, AI image comparison</td>
+            <td class="py-2.5 muted-help">Routine triage and quick first checks</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Deep</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">~60 s</td>
-            <td class="py-2.5 pr-6 muted-help">Everything in Standard, plus noise analysis, copy-move detection, JPEG Ghost (JPEG only), segmented ELA (JPEG only) and colour temperature</td>
+            <td class="py-2.5 pr-6 muted-help">Everything in Quick, plus noise analysis, copy-move check, JPEG ghost (JPEG only), regional ELA (JPEG only) and colour temperature</td>
             <td class="py-2.5 muted-help">Investigating specific concerns or disputed content</td>
           </tr>
         </tbody>
@@ -405,25 +378,26 @@
     </div>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Noise analysis, copy-move detection, JPEG Ghost and the regional detectors
-      (segmented ELA and colour temperature) run in Deep mode only. Standard
-      mode leaves those sections blank. ELA, segmented ELA and JPEG Ghost rely on
+      Noise analysis, copy-move check, JPEG ghost and the regional checks
+      (regional ELA and colour temperature) run in Deep mode only. Quick
+      mode leaves those sections blank. ELA, regional ELA and JPEG ghost rely on
       JPEG compression blocks, so they run on JPEG files only, in either mode.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       The REST API and the <code class="font-mono text-xs">jura</code> command
-      line also accept a <code class="font-mono text-xs">quick</code> mode, which
+      line call these two modes <code class="font-mono text-xs">standard</code> and
+      <code class="font-mono text-xs">deep</code>. They also accept a
+      <code class="font-mono text-xs">quick</code> mode, which
       reads only the EXIF metadata and Content Credentials and does not call the
       analysis engine, and <code class="font-mono text-xs">archival</code>, which
-      runs exactly what Deep runs. The on-demand investigation tools (NPR, shadow
-      consistency, splice boundary) are available separately in Expert View in
+      runs exactly what Deep runs. The on-demand tools (neighbouring pixels, shadow
+      consistency, splice boundary) can be started from the results in
       either mode.
     </p>
 
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 3. Detector Reference ──────────────────────────────────────────── -->
   <section aria-labelledby="detector-reference-heading" class="mb-12" id="detector-reference">
@@ -432,7 +406,7 @@
       id="detector-reference-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-2 leading-tight tracking-heading"
     >
-      Detector Reference
+            Detector reference
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -442,19 +416,22 @@
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The reference is divided into two groups. The ten <strong class="text-text-light dark:text-quartz font-medium">automatic detectors</strong>
-      run on every verification at the mode indicated in each entry's
-      <em>Active in modes</em> line. Their findings feed into the numeric trust
-      score. A twelfth entry (Video Deepfake) is included for reference only: it is
-      <strong class="text-text-light dark:text-quartz font-medium">not available in this release</strong>.
-      These detectors run on still images only. Video files are not supported in
-      the Verify pipeline, and PDFs take document mode (see
-      <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document Mode</a>). Below the automatic detectors, an amber-tinted panel
+      The ten <strong class="text-text-light dark:text-quartz font-medium">automatic detectors</strong>
+      run on every check, in the modes shown in each entry's
+      <em>Active in modes</em> line, and feed the combined signal score. Video deepfake analysis is
+      listed last for reference only: it is
+      <strong class="text-text-light dark:text-quartz font-medium">not in this release</strong>.
+      DCT Analysis and Fourier Analysis are shown in the results for information
+      only and are explained on the
+      <a href="/help/forensic-detectors" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Detector reference</a> page.
+      These detectors run on still images only. Video files are not checked on
+      the Check page, and PDFs take document mode (see
+      <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document mode</a>). Below the automatic detectors, a separate panel
       lists the three
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:
-      these are available in Expert View and can be triggered manually when the
+      you can start them from the results when the
       automatic signals are ambiguous or when a specific question needs a targeted
-      probe. The on-demand tools do not contribute to the numeric trust score.
+      probe. The on-demand tools do not contribute to the numeric combined signal score.
     </p>
 
     <!--
@@ -472,18 +449,18 @@
         3. ELA
         4. Noise Analysis
         5. Copy-Move
-        6. AI Generation (GBM v4 + UnivFD v10onnx ensemble)
+        6. AI Generation (AI classifier + AI image comparison)
         7. JPEG Ghost (0.5× weight — S28-4)
         8. Segmented ELA
         9. Colour Temperature
-        10. CLIP Detection (blends into the AI ensemble)
+        10. AI image comparison (blends into the AI score)
 
       Watermark Extraction was the 11th automatic detector through rc.x
       (DWT-DCT-SVD), deferred on 2026-05-21 and later removed. From v1.3.0
       (B1 phase 5, V1_SHOW_WATERMARK=true) the TrustMark-Q watermark check
       runs on images as a provenance lookup, not a detector: it is listed
       in detectors_run as `watermark` but is not counted here and never
-      changes the trust score. See /help/verify#watermark.
+      changes the combined signal score. See /help/verify#watermark.
 
       Under evaluation (NOT in v1.0 trust scoring):
         Video Deepfake — dropped from v1.0 on 2 May 2026 pending Global
@@ -504,8 +481,8 @@
         Seasonal indicators — Sprint 27 April 2026, pseudoscience
         Weather scoring detector — Sprint 27 April 2026, was browser-mock only
           (NOTE: a manual Weather Context lookup IS live in Enhanced mode via
-           fetch_weather_context / Open-Meteo; it does not feed the trust score.
-           Documented on the Verify help page §10.)
+           fetch_weather_context / Open-Meteo; it does not feed the combined signal score.
+           Documented on the Check help page §10.)
     -->
 
     <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-2 tracking-heading">
@@ -522,7 +499,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">01</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">EXIF Anomaly Detection</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Camera metadata</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -552,17 +529,17 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known false positive triggers</dt>
               <dd class="muted-help leading-relaxed">
-                Intentional EXIF stripping for privacy (common before sharing images online), CMS or social media platforms that remove or rewrite metadata, and screenshots (which lack camera data by design). The injection sub-checks can also fire on legitimate scientific or archival workflows that re-encode images through Pillow or ImageMagick, on timer-triggered or time-lapse rigs that produce round-second timestamps, on third-party iPhone camera apps that write sRGB intentionally, and on images that have been through Google Photos, WhatsApp or similar platforms which strip MakerNote data. XMP provenance is a self-declaration: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in its XMP even if the pixels were in fact generated, and an AI-generated file whose XMP packet has been stripped will never trigger the XMP checks. Treat the absence of an AI-provenance declaration as inconclusive, never as confirmation of authenticity. The multi-save history compound check only triggers on phone-vendor captures with three or more save actions from a desktop editor. Multiple saves from Photoshop on a DSLR capture is a normal RAW workflow and does not trigger.
+                Intentional EXIF stripping for privacy (common before sharing images online), CMS or social media platforms that remove or rewrite metadata, and screenshots (which lack camera data by design). The injection sub-checks can also fire on legitimate scientific or archival workflows that re-encode images through Pillow or ImageMagick, on timer-triggered or time-lapse rigs that produce round-second timestamps, on third-party iPhone camera apps that write sRGB intentionally, and on images that have been through Google Photos, WhatsApp or similar platforms which strip MakerNote data. XMP provenance is a self-declaration: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in its XMP even if the pixels were in fact generated, and an AI-generated file whose XMP packet has been stripped will never trigger the XMP checks. A file that does not say it was made with AI tells you nothing either way. The multi-save history compound check only triggers on phone-vendor captures with three or more save actions from a desktop editor. Multiple saves from Photoshop on a DSLR capture is a normal RAW workflow and does not trigger.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep</dd>
+              <dd class="muted-help">Quick &#183; Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. A file with no EXIF metadata still lowers the metadata part of the trust score, although the finding says this is common for shared copies; PNG, WebP, AVIF and HEIC files lose less, because those formats rarely carry it. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
+                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. A file with no EXIF metadata still lowers the metadata part of the combined signal score, although the finding says this is common for shared copies; PNG, WebP, AVIF and HEIC files lose less, because those formats rarely carry it. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
               </dd>
             </div>
           </dl>
@@ -577,7 +554,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">02</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">C2PA Provenance</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Content Credentials</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -595,29 +572,29 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Reads and cryptographically verifies the embedded C2PA manifest. If valid, extracts the claim generator field to detect whether a known AI creation tool signed the credentials. An AI-generated image signed by its creator will carry valid credentials. Those credentials are then treated as evidence of AI origin rather than evidence of authenticity.
+                Reads the embedded Content Credentials and checks their signature. If valid, extracts the claim generator field to detect whether a known AI creation tool signed the credentials. An AI-generated image signed by its creator will carry valid credentials. Those credentials are then read as saying AI was used, not as a sign of where a camera photo came from.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                A valid manifest means the file's provenance chain is intact and has not been broken since signing. An invalid or absent manifest means the file cannot be verified via this standard. It does not mean the content is inauthentic.
+                Valid credentials mean the file has not changed since signing. Invalid or absent credentials mean this standard tells you nothing about the file. It does not mean the content is false.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known false positive triggers</dt>
               <dd class="muted-help leading-relaxed">
-                Most existing images and documents do not carry C2PA credentials. Absence of credentials is not a negative finding: it simply means verification via this standard is not possible.
+                Most existing images and documents do not carry C2PA credentials. Absence of credentials is not a negative finding: it simply means this standard tells you nothing about the file.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep</dd>
+              <dd class="muted-help">Quick &#183; Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Jura Trace uses a self-signed certificate. Manifests signed by Jura Trace are valid but not trusted by third-party C2PA verifiers such as Adobe's Content Authenticity web tool. Institutional trust requires a certificate from a C2PA Trust List authority. The trust lists ship with the app and are read on your computer; the credentials panel says when they were fetched, so a signer added after that date shows as not trusted. It also says whether a trusted signer is on the C2PA trust list or the older Interim Trust List, which closed in January 2026. Jura Trace never contacts certificate authorities to check whether a signing certificate has been revoked, in either network mode. When a credential carries a certificate status response stored at signing, it is checked on your computer; otherwise the result says revocation was not checked.
+                When you sign with Jura Trace (Local Signing), the certificate is made on your computer. Other C2PA tools, such as Adobe's Content Authenticity site, will find the credentials valid but will not show the signer as trusted. Institutional trust requires a certificate from a C2PA Trust List authority. The trust lists ship with the app and are read on your computer; the credentials panel says when they were fetched, so a signer added after that date shows as not trusted. It also says whether a trusted signer is on the C2PA trust list or the older Interim Trust List, which closed in January 2026. Jura Trace does not contact certificate authorities to check whether a signing certificate has been revoked, in either network mode. When a credential carries a certificate status response stored at signing, it is checked on your computer; otherwise the result says revocation was not checked.
               </dd>
             </div>
           </dl>
@@ -632,7 +609,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">03</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Error Level Analysis (ELA)</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Error level analysis (ELA)</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -667,10 +644,10 @@
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep (JPEG files only)</dd>
+              <dd class="muted-help">Quick &#183; Deep (JPEG files only)</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
                 Unreliable on multiply-compressed JPEG images. Social media platforms compress images multiple times, creating ELA artefacts indistinguishable from manipulation. ELA's effective contribution is tempered in trust scoring to reflect this limitation; see the Signal Weighting table below for the current weight in `compute_trust`.
               </dd>
@@ -687,7 +664,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">04</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Noise Analysis</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Noise analysis</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -725,9 +702,9 @@
               <dd class="muted-help">Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                May flag authentic images with intentional grain (film scans, night photography, high-ISO captures) as anomalous. Cannot distinguish artistic noise from manipulation-related noise inconsistency.
+                May flag unedited images with deliberate grain (film scans, night photography, high-ISO captures) Cannot distinguish artistic noise from manipulation-related noise inconsistency.
               </dd>
             </div>
           </dl>
@@ -742,7 +719,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">05</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Copy-Move Detection</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Copy-move check</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -780,7 +757,7 @@
               <dd class="muted-help">Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
                 Detection requires that the cloned region contains enough gradient structure for SIFT keypoints. Flat, low-texture regions (plain skies, smooth walls) may not yield enough keypoints to detect copying even when a forgery is present. Performance also degrades on heavily compressed images where keypoints are destroyed. Clones in images below approximately 128&times;128 pixels are not attempted.
               </dd>
@@ -797,7 +774,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">06</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">AI Generation Detection</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">AI classifier</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -815,7 +792,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the verify-page detector list when it triggers. GBM v4 was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A GradientBoosting classifier (GBM v4, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, authentic false-positive rate 4.54%, calibrated threshold 0.49) assigns a probability score. This is combined with the AI image probe into an ensemble score. The probe is a LogisticRegression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its results will be published with v1.3.0.
+                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the verify-page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, false-positive rate on real photographs 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison into one AI score. The AI image comparison is a logistic regression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its results will be published with v1.3.0. A combined AI score above 0.58 counts as a synthetic verdict, and one below 0.25 as looking like a camera photo.
               </dd>
             </div>
             <div>
@@ -827,17 +804,17 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known false positive triggers</dt>
               <dd class="muted-help leading-relaxed">
-                Heavily processed photographs, CGI renders, composite illustrations, and images that have undergone multiple rounds of compression may exhibit AI-like statistical properties. GBM v4 flagged 4.54% of real photographs in a check run on its own training images; results for the AI image probe will be published with v1.3.0. Human review is always warranted.
+                Heavily processed photographs, CGI renders, composite illustrations, and images that have undergone multiple rounds of compression may exhibit AI-like statistical properties. Real photographs wrongly flagged as AI: 4.54% for the AI classifier, measured on its training images, so likely optimistic. Results for the AI image comparison will be published with v1.3.0. Review every result.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep</dd>
+              <dd class="muted-help">Quick &#183; Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                GBM v4 trained on over 10,000 images across 14 generator families; it shipped in v1.0.0 (June 2026) and is unchanged since. The AI image probe is new in v1.3.0 and replaces the v10onnx probe used from v1.0.0 to v1.2.0. Either may underperform on outputs from generators not represented in its training data, and generators released after their training may be missed. Minimum image size: 128&#215;128 pixels. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>. See also the <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline hover:no-underline">GBM model card</a> for full training data documentation. The GBM classifier&#8217;s confidence is calibrated for JPEG inputs; on other formats (PNG, TIFF, WebP, AVIF) its contribution is floored to a wider uncertainty band and the AI image probe carries the primary signal, so AI images in those formats may report an &#8220;Uncertain&#8221; verdict rather than a confident one. On screenshots and documents AI detection is set to neutral. From v1.3.0 a small trained check on the CLIP features can also mark an image that the other checks call a photograph, and that has no camera metadata, as a scan or a screenshot; the app then says so (see <a href="#scoring-formula" class="text-lapis dark:text-lapis-light underline hover:no-underline">Scoring Formula</a>).
+                The AI classifier was trained on over 10,000 images across 14 generator families; it shipped in v1.0.0 (June 2026) and is unchanged since. The AI image comparison is new in v1.3.0 and replaces the v10onnx probe used from v1.0.0 to v1.2.0. Either may underperform on outputs from generators not represented in its training data, and generators released after their training may be missed. Minimum image size: 128&#215;128 pixels. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>. See also the <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline hover:no-underline">AI classifier model card</a> for full training data documentation. The AI classifier&#8217;s confidence is calibrated for JPEG inputs; on other formats (PNG, TIFF, WebP, AVIF) its contribution is floored to a wider uncertainty band and the AI image comparison carries the primary signal, so AI images in those formats may get an &#8220;Uncertain&#8221; result rather than a confident one. On screenshots and documents AI detection is set to neutral. From v1.3.0 a small trained check on the CLIP features can also mark an image that the other checks call a photograph, and that has no camera metadata, as a scan or a screenshot; the app then says so (see <a href="#scoring-formula" class="text-lapis dark:text-lapis-light underline hover:no-underline">Scoring formula</a>).
               </dd>
             </div>
           </dl>
@@ -852,7 +829,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">07</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">JPEG Ghost</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">JPEG ghost</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -890,15 +867,15 @@
               <dd class="muted-help">Deep (JPEG files only)</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with a rough quality band worked out from file size per pixel (<code class="text-xs">effective_weight = 0.5 × max(band / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, making the signal indistinguishable from authentic content at those quality levels).
+                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with a rough quality band worked out from file size per pixel (<code class="text-xs">effective_weight = 0.5 × max(band / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, so at those quality levels the signal looks the same as an unedited file).
               </dd>
             </div>
             <div id="jpeg-ghost-calibration">
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Weight calibration status</dt>
               <dd class="muted-help leading-relaxed">
-                JPEG Ghost contributes to the trust score at a base weight of 0.5, half the weight of 1.0 given to each of ELA, noise analysis and copy-move detection. This weight is a carefully considered estimate. It has not been formally tested against real-world splice forgeries, because the current test images do not include the type of double-compression examples needed for that test. For the technical detail, see
+                JPEG Ghost contributes to the combined signal score at a base weight of 0.5, half the weight of 1.0 given to each of ELA, noise analysis and copy-move detection. This weight is a carefully considered estimate. It has not been formally tested against real-world splice forgeries, because the current test images do not include the type of double-compression examples needed for that test. For the technical detail, see
                 <code class="font-mono text-xs bg-gray-100 dark:bg-graphite-light px-1 py-0.5 rounded">docs/calibration/s28-jpeg-ghost-weight.md</code> in the source repository.
               </dd>
             </div>
@@ -914,7 +891,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">08</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Segmented ELA</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Regional ELA</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -952,7 +929,7 @@
               <dd class="muted-help">Deep (JPEG files only)</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
                 Grid-based analysis divides images into 8&#215;8 cells. Artefacts in a single cell may indicate localised compression differences rather than deliberate manipulation. Consider alongside other regional detectors.
               </dd>
@@ -969,7 +946,7 @@
         >
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">09</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Colour Temperature</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Colour temperature</span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
             <span class="hidden group-open:inline">Close</span>
@@ -1007,7 +984,7 @@
               <dd class="muted-help">Deep</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
                 Assumes single-illuminant scenes. Mixed lighting conditions (e.g. tungsten + daylight, indoor/outdoor transitions) produce false positives. Results are most meaningful for outdoor scenes with consistent natural light.
               </dd>
@@ -1025,7 +1002,7 @@
           <span class="flex items-center gap-3">
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">10</span>
             <span class="font-medium text-sm text-text-light dark:text-quartz">
-              CLIP Detection
+              AI image comparison
             </span>
           </span>
           <span class="flex-shrink-0 text-xs muted-help select-none">
@@ -1038,19 +1015,19 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What it measures</dt>
               <dd class="muted-help leading-relaxed">
-                How closely the image resembles AI-generated images, judged from what three trained image encoders see in it rather than from low-level pixel statistics. The score shown is the AI image probe&#8217;s, the same score that feeds the AI detection ensemble.
+                How closely the image resembles AI-generated images, judged from what three trained image encoders see in it rather than from low-level pixel statistics. The score shown is the AI image comparison&#8217;s, the same score that feeds the AI check.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Passes the image through three image encoders, OpenCLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, joins their features (1,664 numbers) and scores them with a trained logistic regression, the AI image probe. It is trained, not zero-shot. Above 0.60 reads as likely AI-generated and below 0.35 as likely a camera photograph. The encoders ship with every installer and load on first use. Separately, the CLIP encoder&#8217;s image features are compared with five fixed text descriptions (zero-shot); that comparison only draws the experimental label bars, and becomes the score only if the probe cannot load. Since v1.2.0 the CLIP text encoder is no longer shipped: it only ever encoded a fixed set of text descriptions, whose results now ship precomputed, and scores are unchanged.
+                Passes the image through three image encoders, OpenCLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, joins their features (1,664 numbers) and scores them with a trained logistic regression, the AI image comparison. It is trained, not zero-shot. Above 0.60 reads as likely AI-generated and below 0.35 as likely a camera photograph. The encoders ship with every installer and load on first use. Separately, the CLIP encoder&#8217;s image features are compared with five fixed text descriptions (zero-shot); that comparison only draws the experimental label bars, and becomes the score only if the probe cannot load. Since v1.2.0 the CLIP text encoder is no longer shipped: it only ever encoded a fixed set of text descriptions, whose results now ship precomputed, and scores are unchanged.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                The image's visual semantics are more consistent with AI-generated content than with authentic photography. This is a complementary signal that operates at a different level of abstraction to the statistical detectors.
+                What the image shows is closer to AI images than to camera photos. This is a complementary signal that operates at a different level of abstraction to the statistical detectors.
               </dd>
             </div>
             <div>
@@ -1061,18 +1038,18 @@
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep (skipped if the model is missing)</dd>
+              <dd class="muted-help">Quick &#183; Deep (skipped if the model is missing)</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Results for the AI image probe will be published with v1.3.0. Non-photographic content (paintings, digital illustrations) may still trigger false positives. Requires the CLIP ViT&#8209;B/32 vision encoder, which ships with the installer; the detector is skipped if it is missing. If either of the other two encoders is missing or damaged, the probe reports itself unavailable rather than falling back to an older model. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a> for full documentation.
+                Results for the AI image comparison will be published with v1.3.0. Non-photographic content (paintings, digital illustrations) may still trigger false positives. Requires the CLIP ViT&#8209;B/32 vision encoder, which ships with the installer; the detector is skipped if it is missing. If either of the other two encoders is missing or damaged, the probe reports itself unavailable rather than falling back to an older model. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a> for full documentation.
               </dd>
             </div>
             <div id="clip-detection">
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Note: class probabilities are currently experimental</dt>
               <dd class="muted-help leading-relaxed">
-                The class probability bars shown in the verify results are produced by feeding raw cosine similarity scores directly into a softmax function without applying the CLIP logit scale multiplier. This causes near-uniform distributions (~20% per class) regardless of the image content; the values do not reliably discriminate between authentic and AI-generated images. The AI image probe (a trained logistic regression on CLIP ViT&#8209;B/32, PE&#8209;Core and Community Forensics features) gives the score that counts, and contributes to the trust score through the AI detection ensemble. The class probability display is retained as an exploratory signal pending a fix to the softmax temperature and is marked <em>Experimental, informational only</em> in the verify interface.
+                The class probability bars in the results are not reliable yet: they show about 20% for every class, whatever the image. Ignore them. The AI image comparison score is the one that counts.
               </dd>
             </div>
           </dl>
@@ -1086,10 +1063,10 @@
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded"
         >
           <span class="flex items-center gap-3">
-            <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">12</span>
-            <span class="font-medium text-sm text-text-light dark:text-quartz">Video Deepfake Analysis</span>
+            <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">11</span>
+            <span class="font-medium text-sm text-text-light dark:text-quartz">Video deepfake analysis</span>
             <span
-              class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20"
+              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20"
             >
               Under evaluation
             </span>
@@ -1114,13 +1091,13 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Extracts evenly-spaced frames (6 in Standard mode, 20 in Deep) and runs the full AI Generation Detection pipeline on each frame. Three temporal consistency signals are then computed across the frame sequence: noise drift, spectral drift, and LBP texture drift. The overall score aggregates as: 50% mean frame score + 30% worst-case frame score + 20% temporal drift score.
+                Extracts evenly-spaced frames (6 in Quick mode, 20 in Deep) and runs the full AI classifier on each frame. Three temporal consistency signals are then computed across the frame sequence: noise drift, spectral drift, and LBP texture drift. The overall score aggregates as: 50% mean frame score + 30% worst-case frame score + 20% temporal drift score.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                Either individual frames exhibit AI-generation patterns, or the statistical properties of the video change over time in ways inconsistent with natural camera footage. High temporal drift alongside clean individual frames can indicate face-swap manipulation applied to otherwise authentic footage.
+                Either individual frames exhibit AI-generation patterns, or the statistical properties of the video change over time in ways inconsistent with natural camera footage. High temporal drift alongside clean individual frames can indicate a face swap added to footage that was otherwise unedited.
               </dd>
             </div>
             <div>
@@ -1131,12 +1108,12 @@
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Standard &#183; Deep (video files only)</dd>
+              <dd class="muted-help">Quick &#183; Deep (video files only)</dd>
             </div>
             <div>
-              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+              <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Analyses a sample of frames (6 in Standard, 20 in Deep), not every frame. Manipulation confined to un-sampled frames may be missed. Temporal consistency signals (noise drift, spectral drift, LBP drift) require sufficient frame count for meaningful measurement. Requires FFmpeg for frame extraction.
+                Analyses a sample of frames (6 in Quick, 20 in Deep), not every frame. Manipulation confined to un-sampled frames may be missed. Temporal consistency signals (noise drift, spectral drift, LBP drift) require sufficient frame count for meaningful measurement. Requires FFmpeg for frame extraction.
               </dd>
             </div>
           </dl>
@@ -1146,7 +1123,7 @@
 
       <!-- On-demand investigation tools — visually distinct block -->
       <div
-        class="mt-8 rounded-lg border border-amber/30 dark:border-amber/20 bg-amber/5 dark:bg-amber/[0.04] p-4"
+        class="mt-8 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-graphite p-4"
         aria-labelledby="on-demand-heading"
       >
         <h3
@@ -1157,10 +1134,10 @@
         </h3>
 
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-          These tools are available in Expert View and can be triggered manually when
+          You can start these tools from the results when
           the automatic signals are ambiguous or a specific question needs a targeted
           probe. They are <strong class="font-medium text-text-light dark:text-quartz">not</strong>
-          part of the automatic pipeline and do not contribute to the numeric trust score.
+          part of the automatic pipeline and do not contribute to the numeric combined signal score.
         </p>
 
         <div class="space-y-2">
@@ -1172,7 +1149,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded"
           >
             <span class="flex items-center gap-3">
-                <span class="font-medium text-sm text-text-light dark:text-quartz">Neighbouring Pixel Relationships (NPR)</span>
+                <span class="font-medium text-sm text-text-light dark:text-quartz">Neighbouring pixels (NPR)</span>
             </span>
             <span class="flex-shrink-0 text-xs muted-help select-none">
               <span class="hidden group-open:inline">Close</span>
@@ -1190,7 +1167,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
                 <dd class="muted-help leading-relaxed">
-                  Computes horizontal and vertical pixel correlation coefficients, the variance of pixel differences, and high-frequency energy ratios. These values are compared against empirical distributions from authentic photographs.
+                  Computes horizontal and vertical pixel correlation coefficients, the variance of pixel differences, and high-frequency energy ratios. These values are compared with the same measurements from camera photos.
                 </dd>
               </div>
               <div>
@@ -1210,9 +1187,9 @@
                 <dd class="muted-help">On-demand investigation tool (not part of the automatic pipeline)</dd>
               </div>
               <div>
-                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
                 <dd class="muted-help leading-relaxed">
-                  Moved to on-demand in April 2026. The Tan et al. (AAAI 2024) framework uses NPR features as input to a trained classifier rather than as a standalone threshold; a hand-tuned NPR statistic is partially redundant with the AI generation ensemble, which encodes upsampling artefacts at a higher level of abstraction via CLIP features. The endpoint remains available for manual investigation when targeted analysis of pixel-relationship patterns is needed. Also computationally intensive and less effective on highly compressed content where pixel neighbour relationships are already disrupted by quantisation.
+                  The Tan et al. (AAAI 2024) framework uses NPR features as input to a trained classifier rather than as a standalone threshold; a hand-tuned NPR statistic is partly redundant with the AI checks, which encodes upsampling artefacts at a higher level of abstraction via CLIP features. It stays available for manual investigation of pixel-relationship patterns. Also computationally intensive and less effective on highly compressed content where pixel neighbour relationships are already disrupted by quantisation.
                 </dd>
               </div>
             </dl>
@@ -1226,7 +1203,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded"
           >
             <span class="flex items-center gap-3">
-              <span class="font-medium text-sm text-text-light dark:text-quartz">Shadow Consistency</span>
+              <span class="font-medium text-sm text-text-light dark:text-quartz">Shadow consistency</span>
             </span>
             <span class="flex-shrink-0 text-xs muted-help select-none">
               <span class="hidden group-open:inline">Close</span>
@@ -1238,7 +1215,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What it measures</dt>
                 <dd class="muted-help leading-relaxed">
-                  Whether the implied direction of light is consistent across different regions of the image. In an authentic photograph, shadows and highlights all point away from the same light source. Composite images (where elements were photographed under different lighting conditions) frequently fail this check.
+                  Whether the implied direction of light is consistent across different regions of the image. In a single unedited photograph, shadows and highlights all point away from the same light source. Composite images (where elements were photographed under different lighting conditions) frequently fail this check.
                 </dd>
               </div>
               <div>
@@ -1264,9 +1241,9 @@
                 <dd class="muted-help">On-demand investigation tool (not part of the automatic pipeline)</dd>
               </div>
               <div>
-                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
                 <dd class="muted-help leading-relaxed">
-                  Demoted to on-demand in April 2026. The gradient-weighted light direction estimate is noisy on textured scenes and cluttered backgrounds, and the forensic audit concluded it adds scoring noise without reliable discrimination. The canonical shadow-constraint technique (Kee, O'Brien &amp; Farid 2013) requires user-placed shadow/object point pairs and is a better fit as a manual ROI tool, not an automatic detector. Available in Expert View for manual inspection of light direction.
+                  The gradient-weighted light direction estimate is noisy on textured scenes and cluttered backgrounds, and in testing it added noise to the score without telling real and edited images apart reliably. The canonical shadow-constraint technique (Kee, O'Brien &amp; Farid 2013) requires user-placed shadow/object point pairs and is a better fit as a manual tool than an automatic detector. You can start it from the results to inspect light direction.
                 </dd>
               </div>
             </dl>
@@ -1280,7 +1257,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded"
           >
             <span class="flex items-center gap-3">
-              <span class="font-medium text-sm text-text-light dark:text-quartz">Splice Boundary</span>
+              <span class="font-medium text-sm text-text-light dark:text-quartz">Splice boundary</span>
             </span>
             <span class="flex-shrink-0 text-xs muted-help select-none">
               <span class="hidden group-open:inline">Close</span>
@@ -1304,7 +1281,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
                 <dd class="muted-help leading-relaxed">
-                  One or more signals detected an anomalous edge inconsistent with natural image content. When corroborated by Segmented ELA flagging the same region, this is the highest-confidence composite manipulation signal Jura Trace can produce.
+                  One or more signals detected an anomalous edge inconsistent with natural image content. When regional ELA flags the same region, this is the highest-confidence composite manipulation signal Jura Trace can produce.
                 </dd>
               </div>
               <div>
@@ -1318,9 +1295,9 @@
                 <dd class="muted-help">On-demand investigation tool (not part of the automatic pipeline)</dd>
               </div>
               <div>
-                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known Limitations</dt>
+                <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
                 <dd class="muted-help leading-relaxed">
-                  Demoted to on-demand in April 2026. The three-signal fusion (JPEG grid alignment, noise asymmetry, feathering) is heuristic stacking without published validation, and the forensic audit found the detector never set suspicious=true in production, contributing noise without adding discriminative value. Available in Expert View for manual inspection. A future replacement using learned splice localisation (TruFor / MVSS-Net) is backlog work.
+                  The three-signal fusion (JPEG grid alignment, noise asymmetry, feathering) has no published validation, and in testing the detector never flagged an image, so it added noise to the score without adding value. You can start it from the results for manual inspection.
                 </dd>
               </div>
             </dl>
@@ -1333,7 +1310,6 @@
     </div><!-- /detector list -->
   </section>
 
-  <div class="earth-line mb-10" aria-hidden="true"></div>
 
   <!-- ── 4. What This Does Not Prove ──────────────────────────────────────── -->
   <section aria-labelledby="limitations-heading" class="mb-12" id="limitations">
@@ -1342,7 +1318,7 @@
       id="limitations-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      What This Does Not Prove
+            What this does not prove
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
@@ -1354,31 +1330,29 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
-          <p class="font-medium text-text-light dark:text-quartz mb-1">Automated analysis cannot prove authenticity.</p>
+          <p class="font-medium text-text-light dark:text-quartz mb-1">Automated checks cannot tell you a file is real.</p>
           <p class="muted-help leading-relaxed">
-            A high trust score means no detectors found anomalies. It does not mean the
-            content is definitively authentic. It means analysis found nothing to indicate
-            otherwise.
+            A high combined signal score means no detectors found anomalies. It does not mean the content is real. It means the checks found nothing to flag.
           </p>
         </div>
       </li>
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
-          <p class="font-medium text-text-light dark:text-quartz mb-1">A low trust score may reflect legitimate processing.</p>
+          <p class="font-medium text-text-light dark:text-quartz mb-1">A low combined signal score may reflect legitimate processing.</p>
           <p class="muted-help leading-relaxed">
             Social media platforms, content management systems, and publishing workflows
             routinely recompress, resize, and strip metadata from images. These processes
             produce forensic artefacts that are indistinguishable from some manipulation
-            signals. A low trust score on a file with a documented processing history is
+            signals. A low combined signal score on a file with a documented processing history is
             not necessarily evidence of tampering.
           </p>
         </div>
@@ -1386,7 +1360,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1394,15 +1368,13 @@
           <p class="muted-help leading-relaxed">
             No forensic detector has a zero false positive or false negative rate. Results
             must be interpreted by a human, in context, alongside other available evidence.
-            The "Know What's Real" tagline reflects an aspiration, not a guarantee that
-            analysis will always reach the correct conclusion.
           </p>
         </div>
       </li>
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1419,7 +1391,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1436,7 +1408,7 @@
 
       <li class="flex gap-3 text-sm">
         <span
-          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-cinnabar-dark dark:text-cinnabar-light"
+          class="flex-shrink-0 mt-0.5 w-4 text-center font-bold text-flint-dark dark:text-flint-light"
           aria-hidden="true"
         >&#215;</span>
         <div>
@@ -1465,19 +1437,17 @@
       id="signal-weighting-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Signal Weighting
+            Signal weighting
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       When multiple detectors run simultaneously, their results are combined using
       a weighted ensemble. The weights reflect each detector's reliability as a
       manipulation indicator. Manipulation signals (ELA, noise analysis, copy-move
-      detection, JPEG Ghost) are averaged together, regional signals (segmented ELA,
-      colour temperature) are averaged together, and the lower of the two group
-      scores and the AI-detection score is used (see
-      <a href="#scoring-formula" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Scoring Formula</a>).
-      The weights are set in
-      <code class="font-mono text-xs">src-tauri/src/verify/trust.rs</code>.
+      check, JPEG ghost) are averaged together, regional signals (regional ELA,
+      colour temperature) are averaged together, and the lowest of the three
+      (manipulation, regional and AI detection) sets the score (see
+      <a href="#scoring-formula" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Scoring formula</a>).
     </p>
 
     <div class="overflow-x-auto mb-6">
@@ -1491,47 +1461,47 @@
         </thead>
         <tbody class="divide-y divide-border-light dark:divide-border-dark">
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Error Level Analysis</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Error level analysis</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">1.0</td>
-            <td class="py-2.5 muted-help">JPEG only. Reduced from 2.0 after an audit found too many false alarms on images compressed several times</td>
+            <td class="py-2.5 muted-help">JPEG only. Kept at 1.0 to limit false alarms on images compressed several times</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Segmented ELA</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Regional ELA</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">1.5</td>
             <td class="py-2.5 muted-help">JPEG only, Deep mode. Regional variant; high specificity for compositing</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Colour Temperature</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Colour temperature</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">1.5</td>
             <td class="py-2.5 muted-help">Deep mode. Strong composite indicator when consistent with other regional signals</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Noise Analysis</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Noise analysis</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">1.0</td>
             <td class="py-2.5 muted-help">Deep mode. Standard weight; useful for both AI detection and compositing</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Copy-Move Detection</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Copy-move check</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">1.0</td>
             <td class="py-2.5 muted-help">Deep mode. Standard weight; specific to clone stamp manipulation</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">JPEG Ghost</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">JPEG ghost</td>
             <td class="py-2.5 pr-6 tabular-nums font-medium text-text-light dark:text-quartz">0.5 &#215; quality factor</td>
             <td class="py-2.5 muted-help">JPEG only, Deep mode. Weight is 0.5 × max(quality / 100, 0.3), so heavily compressed JPEGs count for less; not yet tested against a real-world splice benchmark</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Shadow Consistency</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Shadow consistency</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help italic">On-demand</td>
-            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to trust score</td>
+            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to combined signal score</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Splice Boundary</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Splice boundary</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help italic">On-demand</td>
-            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to trust score</td>
+            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to combined signal score</td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">AI Generation Detection</td>
+            <td class="py-2.5 pr-6 text-text-light dark:text-quartz">AI classifier and AI image comparison</td>
             <td class="py-2.5 pr-6 muted-help italic">Independent</td>
             <td class="py-2.5 muted-help">Combined via worst-case with the manipulation and regional scores; not pooled into the weighted sum</td>
           </tr>
@@ -1541,21 +1511,19 @@
 
     <!-- Concordance check -->
     <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-6 leading-tight">
-      Concordance Check
+            Agreement check
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      When ELA and the AI Generation Detection ensemble both return clean results,
-      but other signals (noise analysis, copy-move) flag concerns, Jura Trace
-      applies a concordance dampening factor. When the two most reliable detectors
-      agree that the image is clean, the weight of disagreeing secondary signals
-      is reduced.
+      When ELA and the AI check both find nothing, but noise analysis or
+      copy-move flags something, Jura Trace gives those two findings less
+      weight.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       This logic is based on the observation that mixed signals alongside a clean
       ELA result are most commonly caused by codec artefacts and heavy
-      recompression rather than genuine manipulation. The dampening reduces false
+      recompression rather than genuine manipulation. This reduces false
       positives in these cases while preserving sensitivity when the primary
       detectors also fire. Because ELA runs on JPEG files only, the check applies
       to JPEG files.
@@ -1574,7 +1542,7 @@
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none
                focus-visible:ring-2 focus-visible:ring-lapis rounded"
       >
-        &#8592; Verify Guide
+                &#8592; Checking a file
       </a>
       <a
         href="/help/glossary"

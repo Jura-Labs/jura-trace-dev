@@ -350,13 +350,13 @@ export const WATERMARK_MANIFEST_NOT_TRUSTED =
   'The Content Credentials that record it are not signed with a certificate on a trust list, so anyone could have written them.';
 
 export const WATERMARK_COMPARE_NOTE =
-  'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the trust score.';
+  'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the combined signal score.';
 
 export const WATERMARK_NOT_MATCHED =
   "A possible watermark was read, but it could not be checked against this file's Content Credentials or this computer's register.";
 
 export const WATERMARK_NO_MARK =
-  'No watermark found. Watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.';
+  'No watermark found. Watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark tells you nothing.';
 
 export const WATERMARK_NOT_RUN = {
   modelsUnavailable: 'The watermark check did not run because the watermark reader is not installed.',
@@ -368,11 +368,11 @@ export const WATERMARK_THIS_FILE = 'This file';
 export const WATERMARK_REGISTER_THUMBNAIL = 'Register thumbnail';
 export const WATERMARK_NO_PREVIEW = 'Preview not available';
 /** A match found only in the credentials: there is no register picture to compare. */
-export const WATERMARK_MANIFEST_ONLY_NOTE = 'A match does not change the trust score.';
+export const WATERMARK_MANIFEST_ONLY_NOTE = 'A match does not change the combined signal score.';
 
 export const WATERMARK_NO_THUMBNAIL = 'No thumbnail on this computer';
 
-/** A register date in words, like the rest of the Verify page; the raw value if it does not parse. */
+/** A register date in words, like the rest of the Check page; the raw value if it does not parse. */
 export function watermarkDate(raw: string): string {
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
@@ -395,7 +395,7 @@ export const MONITOR_WATERMARK_IN_MANIFEST =
   'The watermark in this picture matches its own Content Credentials.';
 
 export const MONITOR_WATERMARK_NOTE =
-  "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing.";
+  "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark tells you nothing.";
 
 /** The sentence for a Watched Locations event's watermark link; null when there is none. */
 export function monitorWatermarkLine(link: MonitorWatermarkLink | null | undefined): string | null {
@@ -454,4 +454,46 @@ export function remoteSealLabel(state: string | undefined | null): string {
     default:
       return 'Content Credentials kept online, shown but not counted in the score';
   }
+}
+
+// DES-003 (W48-17): one plain next step under the band name on the result
+// page. New copy, waiting for Paul's review.
+export function nextStepFor(level: string | null | undefined): string | null {
+  if (level === 'high') return 'Compare it with your other evidence before you rely on it.';
+  if (level === 'medium') return 'Read why below, and try to find the original file.';
+  if (level === 'low') return 'Look at what was flagged below, and look for other evidence before you decide.';
+  if (level === 'inconclusive') return 'Rely on your other checks. Too few of these ran to help.';
+  return null;
+}
+
+// VER-049: plain names for the AI classifier's named measurements. The ids
+// come from sidecar/app/services/deepfake.py (_heuristic_score). An id not
+// listed here is shown as it is.
+export const GBM_SIGNAL_LABELS: Record<string, string> = {
+  prnu_asymmetry: 'Camera sensor noise pattern',
+  benford_divergence: 'Distribution of compression values',
+  bitplane_regularity: 'Regularity of the lowest pixel bits',
+  ca_absence: 'Missing lens colour fringing',
+  channel_correlation: 'Colour channel correlation',
+  color_gamut: 'Range of colours',
+  cross_channel_noise_corr: 'Noise shared across colour channels',
+  demosaicing_traces: 'Camera sensor colour pattern',
+  frequency_energy: 'Fine detail energy',
+  glcm_texture_structure: 'Texture structure',
+  multiscale_gradient: 'Edges at different scales',
+  noise_autocorr_tau: 'Noise grain size',
+  noise_consistency: 'Noise consistency across the image',
+  noise_residual: 'Noise level',
+  noise_smoothed_kurtosis: 'Noise shape',
+  patch_spectral_variance: 'Detail variation between areas',
+  sat_lum_anomaly: 'Saturation and brightness balance',
+  sharpness_consistency: 'Sharpness consistency',
+  spectral_decay: 'Fall-off of fine detail',
+  texture_consistency: 'Texture consistency',
+  vae_grid_artefacts: 'Grid pattern left by AI image tools',
+  screenshot_detected: 'Looks like a screenshot',
+};
+
+export function gbmSignalLabel(id: string): string {
+  return GBM_SIGNAL_LABELS[id] ?? id;
 }
