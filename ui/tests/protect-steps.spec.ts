@@ -116,3 +116,31 @@ test.describe('Protect steps, signing one file', () => {
     await expect(page.getByTestId('protect-step-5')).toHaveAttribute('aria-current', 'step');
   });
 });
+
+test.describe('Protect steps, round 2', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('steps 2 and 3 say they are there to read', async ({ page }) => {
+    await fakeBackend(page, 'skip');
+    await page.goto('/protect');
+    await page.getByRole('button', { name: 'View details for harbour.jpg' }).click();
+    await page.getByRole('button', { name: /Add Content Credential/ }).first().click();
+    await expect(page.getByTestId('protect-steps-optional')).toHaveText(
+      'Steps 2 and 3 are there to read. You can sign from the form below at any step.',
+    );
+  });
+
+  test('a batch offers Check the signed copy for each signed file', async ({ page }) => {
+    await fakeBackend(page, 'skip');
+    await page.goto('/protect');
+    await page.getByRole('button', { name: /Add credentials to all unsigned assets/ }).click();
+    await page.locator('#batch-sign-creator').fill('A. Photographer');
+    const capture = page.locator('[data-testid$="how-made-capture"]').first();
+    if (await capture.count()) await capture.check();
+    await page.getByRole('button', { name: /Begin adding credentials/ }).click();
+    const list = page.getByTestId('batch-signed-list');
+    await expect(list).toContainText('harbour.jpg');
+    await list.getByRole('button', { name: 'Check the signed copy of harbour.jpg' }).click();
+    await expect(page).toHaveURL(/\/verify/);
+  });
+});

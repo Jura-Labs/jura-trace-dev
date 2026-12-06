@@ -36,6 +36,12 @@ export interface CredentialsRowInput {
   partlyUnsigned: boolean;
   sharedCopy: boolean;
   remoteHost?: string | null;
+  /**
+   * The saved result has no record of which checks ran (results from
+   * before detectorsRun was stored). Then "Not checked" may only mean the
+   * check was not recorded, so the file type is not blamed.
+   */
+  checksNotRecorded?: boolean;
 }
 
 export interface EditingRowInput {
@@ -111,7 +117,9 @@ export function credentialsSubLine(c: CredentialsRowInput): string {
     case 'fetched-invalid':
       return `Fetched from ${c.remoteHost ?? 'another site'}. The credentials do not pass the check, so they cannot vouch for this file.`;
     default:
-      return 'Jura Trace cannot read Content Credentials in this file type.';
+      return c.checksNotRecorded
+        ? 'This older result did not record whether this check ran. Check the file again to see.'
+        : 'Jura Trace cannot read Content Credentials in this file type.';
   }
 }
 

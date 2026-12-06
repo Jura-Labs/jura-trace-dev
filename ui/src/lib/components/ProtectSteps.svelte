@@ -3,7 +3,8 @@
   ─────────────────────────────────────────────────────────────────────
   A stepper over the existing Protect panels, for one file or a batch.
   It marks where the person is (aria-current="step") and carries the
-  text for each step. Next and Back move focus to the step heading; the signing panels below are unchanged. Step 3 is
+  text for each step. It does not hold back the signing form: steps 2 and
+  3 are for reading, and the page says so. Next and Back move focus to the step heading; the signing panels below are unchanged. Step 3 is
   a placeholder until the signing-privacy research (W50).
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
     LOCAL_SIGNING_EXPLAINER,
     PROTECT_STEPS,
     SIGN_TIMESTAMP_LINE,
+    STEPS_OPTIONAL_LINE,
     type ProtectStep,
   } from '$lib/protectSteps';
   import Button from './ui/Button.svelte';
@@ -62,6 +64,10 @@
       </li>
     {/each}
   </ol>
+
+  {#if current === 2 || current === 3}
+    <p class="mt-2 text-xs muted-help max-w-prose" data-testid="protect-steps-optional">{STEPS_OPTIONAL_LINE}</p>
+  {/if}
 
   {#if current === 2}
     <div class="mt-3 text-xs text-text-light dark:text-quartz leading-relaxed max-w-prose space-y-1.5" data-testid="protect-step-detail">

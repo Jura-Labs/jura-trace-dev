@@ -914,6 +914,7 @@
         partlyUnsigned: result.verdict?.ceilingApplied === 'credentialPartlyUnsigned',
         sharedCopy: looksLikeSharedCopy(result.credentials),
         remoteHost: hostOf(result.credentials?.remoteUrl),
+        checksNotRecorded: result.detectorsRun == null,
       },
       editing: {
         state: integrityState(),
@@ -4428,10 +4429,10 @@
                   {#if result.exifAnalysis}
                     <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
                       <span class="text-sm font-medium tabular-nums {forensicScoreClass(1 - result.exifAnalysis.trustScore)}">
-                        {Math.round(result.exifAnalysis.trustScore * 100)}%
+                        {Math.round(result.exifAnalysis.trustScore * 100)} out of 100
                       </span>
                       {#if showRawScores}
-                        <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">trust score</span>
+                        <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">file details score</span>
                       {/if}
                     </div>
                   {/if}

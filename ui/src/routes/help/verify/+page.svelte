@@ -292,7 +292,7 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     The combined signal score, from 0 to 100, shows how well the evidence fits an unedited photo
-    from a camera. It is shown as a coloured bar and a number at the top of the results.
+    from a camera. It is shown as a number in a small labelled ring at the top of the results.
   </p>
 
   <div class="overflow-x-auto mb-6">
@@ -476,13 +476,14 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-                Headline and combined signal score bar
+                Headline, score and the four rows
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The headline shows the band name and a plain next step. It and the combined signal score bar
-        appear at the very top of the results. A confidence indicator shows how many
-        detectors contributed to the result. A higher count means more evidence was
-        available.
+        The headline shows the band name and a plain next step, with the combined signal
+        score in a small labelled ring beside it. Below them are four rows: Content
+        Credentials, Signs of editing, Signs of AI and File details. Each row gives one
+        status word and one line saying what was found. Select a row to open its card
+        with the detail. The Signs of editing row also says how many checks ran.
       </p>
     </div>
 
@@ -509,7 +510,9 @@
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         If the panel says no Content Credentials are attached, that is normal. Most images
         have none, real or AI-made. Credentials are often removed when an image is shared,
-        so their absence tells you nothing either way.
+        so their absence tells you nothing either way. When the row reads Not found, a
+        panel lists other clues about where the file came from, each on its own with
+        what it can and cannot show.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         Jura Trace never contacts certificate authorities, in either network mode. Some

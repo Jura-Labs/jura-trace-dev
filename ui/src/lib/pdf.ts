@@ -1111,7 +1111,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   if (result.exifAnalysis) {
     heading(DETECTOR_ID_LABELS.exif_anomaly);
     const exif = result.exifAnalysis;
-    row('Trust Score', `${Math.round(exif.trustScore * 100)}%`);
+    row('File details score', `${Math.round(exif.trustScore * 100)} out of 100`);
     row('Fields Populated', `${exif.fieldsPopulated} / ${exif.fieldsTotal}`);
     row('EXIF Present', exif.hasExif ? 'Yes' : 'No');
 

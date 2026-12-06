@@ -2273,7 +2273,7 @@
             <div class="flex-1 min-w-0">
               <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1">Clear library</h4>
               <p class="text-xs muted-help leading-relaxed">
-                Removes every file record, fingerprint, past check and note from this computer. Watched Locations, API keys, signing settings and the activity log are kept.
+                Removes every file record, fingerprint, past check and note from this computer, and clears the Network activity list. Watched Locations, API keys, signing settings and the activity log are kept.
               </p>
             </div>
             <Button variant="danger" onclick={openClearLibraryModal} class="self-start sm:self-center whitespace-nowrap">
@@ -2531,7 +2531,7 @@
       </h3>
       <div id="clear-library-modal-body" class="text-sm text-flint-dark dark:text-flint-light leading-relaxed mb-4 space-y-2">
         <p>
-          Every file record, fingerprint, past check and note will be removed from this computer.
+          Every file record, fingerprint, past check and note will be removed from this computer, and the Network activity list will be cleared.
         </p>
         <p>
           {#if !backupSuccess}

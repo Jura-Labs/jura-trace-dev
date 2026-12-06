@@ -33,6 +33,12 @@ describe('evidence rows', () => {
       expect(r.subLine).toBe('Most files have none. This tells you nothing either way.');
       expect(r.statusClass).not.toMatch(/amber|cinnabar/);
     });
+    it('an older result with no record of the checks does not blame the file type', () => {
+      const old = base(); old.credentials = { ...old.credentials, state: 'not-checked', checksNotRecorded: true };
+      expect(row(old, 'credentials').subLine).toBe('This older result did not record whether this check ran. Check the file again to see.');
+      old.credentials.checksNotRecorded = false;
+      expect(row(old, 'credentials').subLine).toBe('Jura Trace cannot read Content Credentials in this file type.');
+    });
     it('shared copy line', () => {
       const i = base(); i.credentials.sharedCopy = true;
       expect(row(i, 'credentials').subLine).toContain('This looks like a shared copy.');

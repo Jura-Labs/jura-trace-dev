@@ -14,6 +14,12 @@ export const PROTECT_STEPS: { n: ProtectStep; heading: string; line: string }[] 
   { n: 5, heading: 'Check the signed copy', line: 'Open the signed copy in Check to see its Content Credentials.' },
 ];
 
+/**
+ * The steps mark where you are; they do not hold back the form. Steps 2
+ * and 3 are there to read, so say so plainly (W48-17, round 2 wording).
+ */
+export const STEPS_OPTIONAL_LINE = 'Steps 2 and 3 are there to read. You can sign from the form below at any step.';
+
 /** Step 2 badge line (6.6, option A). */
 export const LOCAL_SIGNING_BADGE_LINE =
   'Signed on this computer. Other apps can tell if the file changes, but will say they do not recognise the signer.';

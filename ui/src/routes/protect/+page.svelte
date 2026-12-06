@@ -403,6 +403,8 @@
   let batchSignFailCount = $state(0);
   let batchSignCancelled = $state(false);
   let batchSignDone = $state(false);
+  /** Files signed in the last batch run, for step 5's "Check the signed copy". */
+  let batchSignedAssets = $state<Asset[]>([]);
   let batchSignEta = $state<string | null>(null);
   let batchSignErrors = $state<{ fileName: string; error: string }[]>([]);
   let showBatchSignErrors = $state(false);
@@ -449,8 +451,8 @@
     }),
   );
   const lastSignedAsset = $derived(assets.find((a) => a.assetId === lastSignedAssetId) ?? null);
-  function checkSignedCopy() {
-    const a = lastSignedAsset;
+  function checkSignedCopy(asset: Asset | null = lastSignedAsset) {
+    const a = asset;
     if (!a) return;
     setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName });
     goto('/verify');
@@ -1088,6 +1090,7 @@
     batchSignErrors = [];
     showBatchSignErrors = false;
     _batchSignTimes = [];
+    batchSignedAssets = [];
     batchSignCreatorName = creatorName || batchSignCreatorName;
   }
 
@@ -1116,6 +1119,7 @@
     batchSignErrors = [];
     showBatchSignErrors = false;
     _batchSignTimes = [];
+    batchSignedAssets = [];
 
     for (const asset of unsignedAssets) {
       if (batchSignCancelled) break;
@@ -1135,6 +1139,7 @@
         );
         assets = assets.map(a => a.assetId === updated.assetId ? updated : a);
         if (selectedAsset?.assetId === updated.assetId) selectedAsset = updated;
+        batchSignedAssets = [...batchSignedAssets, updated];
         batchSignSuccessCount++;
       } catch (e) {
         batchSignFailCount++;
@@ -1376,7 +1381,7 @@
   {/if}
 
   <!-- W48-17 P12 (item 6): Protect as steps, over the panels below. -->
-  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? checkSignedCopy : null} />
+  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? () => checkSignedCopy() : null} />
 
   <!-- Error banner -->
   {#if error}
@@ -2086,6 +2091,24 @@
                   </button>
                 {/if}
               </div>
+            {/if}
+
+            <!-- Step 5 for a batch: each signed file opens on the Check page. -->
+            {#if batchSignedAssets.length > 0}
+              <ul class="space-y-1" aria-label="Signed files" data-testid="batch-signed-list">
+                {#each batchSignedAssets as signed (signed.assetId)}
+                  <li class="flex items-center justify-between gap-3 text-xs">
+                    <span class="truncate text-text-light dark:text-quartz">{signed.fileName}</span>
+                    <button
+                      type="button"
+                      class="flex-shrink-0 px-3 py-1.5 min-h-[44px] text-xs rounded border border-lapis/40 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                      aria-label="Check the signed copy of {signed.fileName}"
+                      onclick={() => checkSignedCopy(signed)}
+                    >Check the signed copy</button>
+                  </li>
+                {/each}
+              </ul>
             {/if}
 
             <!-- JTV-126: Sign Remaining — re-opens the config form so the
