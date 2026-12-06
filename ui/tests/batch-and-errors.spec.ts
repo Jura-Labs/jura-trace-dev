@@ -74,7 +74,7 @@ test.describe('Verify batch tab', () => {
 
   test('batch controls hidden when no files queued', async ({ page }) => {
     await page.getByRole('tab', { name: 'Batch' }).click();
-    await expect(page.getByText('Run Batch')).not.toBeVisible();
+    await expect(page.getByText('Run batch')).not.toBeVisible();
     await expect(page.getByText('Clear all')).not.toBeVisible();
   });
 

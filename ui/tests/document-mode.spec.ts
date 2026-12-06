@@ -131,7 +131,8 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByText('Is this AI-generated?')).toHaveCount(0);
     await expect(page.getByText('Further investigation')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Run neighbouring pixels|Run Shadow|Run Splice/ })).toHaveCount(0);
-    await expect(page.getByLabel('Signal overview, all detectors at a glance')).toHaveCount(0);
+    // DES-012: the signal map is folded into the card headers; a PDF shows no check dots.
+    await expect(page.getByTestId('card-check-dots')).toHaveCount(0);
     await expect(page.getByText('Library check')).toHaveCount(0);
 
     // The provenance card stays, and opens by itself. Its header claims no

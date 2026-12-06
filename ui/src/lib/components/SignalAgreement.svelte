@@ -12,9 +12,15 @@
 
   interface Props {
     result: VerificationResult;
+    /**
+     * 'table' (default): the full per-check table, shown in "How was this
+     * analysed?". 'summary': one neutral line above the three cards
+     * (DES-018, W48-17).
+     */
+    variant?: 'table' | 'summary';
   }
 
-  const { result }: Props = $props();
+  const { result, variant = 'table' }: Props = $props();
 
   // ── Types ───────────────────────────────────────────────────────────────
 
@@ -168,6 +174,16 @@
    */
   const hasMixed = $derived(!hasDisagreement && hasConcernSignal && hasCleanSignal);
 
+  /** One neutral line for the summary variant (DES-018). */
+  const summaryLine = $derived.by(() => {
+    if (runRows.length === 0) return 'No checks ran, so there is nothing to compare.';
+    if (hasDisagreement) return 'The checks disagree: some found nothing wrong and others raised a concern. Read each card before you decide.';
+    if (hasMixed) return 'Some checks found nothing wrong and others were inconclusive.';
+    if (hasSuspiciousSignal) return 'The checks agree: those that ran raised a concern.';
+    if (hasCleanSignal && !hasConcernSignal) return 'The checks agree: none of those that ran raised a concern.';
+    return 'None of the checks gave a clear answer.';
+  });
+
   // ── Colour helpers ───────────────────────────────────────────────────────
 
   function outcomeTextClass(outcome: SignalOutcome): string {
@@ -177,12 +193,12 @@
       case 'valid':
         return 'text-malachite-dark dark:text-malachite-light';
       case 'concerns':
-      case 'inconclusive':
         return 'text-amber-dark dark:text-amber-light';
       case 'suspicious':
       case 'synthetic':
       case 'invalid':
         return 'text-cinnabar-dark dark:text-cinnabar-light';
+      case 'inconclusive':
       case 'not_run':
       case 'not_present':
       default:
@@ -197,12 +213,12 @@
       case 'valid':
         return 'bg-malachite/10 border-malachite/20';
       case 'concerns':
-      case 'inconclusive':
         return 'bg-amber/10 border-amber/20';
       case 'suspicious':
       case 'synthetic':
       case 'invalid':
         return 'bg-cinnabar/10 border-cinnabar/20';
+      case 'inconclusive':
       case 'not_run':
       case 'not_present':
       default:
@@ -249,6 +265,9 @@
 
   Agreement / disagreement summary banner shown at top.
 -->
+{#if variant === 'summary'}
+<p class="mt-1 text-sm text-flint-dark dark:text-flint-light" data-testid="signal-agreement-summary">{summaryLine}</p>
+{:else}
 <div
   class="bg-white dark:bg-obsidian/50 border border-border-light dark:border-graphite rounded-lg overflow-hidden"
   aria-label="Signal agreement summary"
@@ -256,7 +275,7 @@
 
   <!-- ── Section header ─────────────────────────────────────────────── -->
   <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-border-light dark:border-graphite">
-    <h3 class="text-sm font-medium muted-help">Signal Agreement</h3>
+    <h3 class="text-sm font-medium muted-help">Signal agreement</h3>
 
     <!-- Agreement indicator badge -->
     {#if hasDisagreement}
@@ -269,7 +288,7 @@
       </span>
     {:else if hasMixed}
       <span
-        class="text-xs px-2 py-0.5 rounded border bg-amber/10 text-amber-dark dark:text-amber-light border-amber/20"
+        class="text-xs px-2 py-0.5 rounded border bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
         role="status"
         aria-label="Some inconclusive signals present"
       >
@@ -278,8 +297,9 @@
     {:else if runRows.length === 0}
       <span class="text-xs muted-help">No detectors ran</span>
     {:else}
+      <!-- Neutral: agreement is not evidence of authenticity (DES-018). -->
       <span
-        class="text-xs px-2 py-0.5 rounded border bg-malachite/10 text-malachite-dark dark:text-malachite-light border-malachite/20"
+        class="text-xs px-2 py-0.5 rounded border bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
         role="status"
         aria-label="Detectors agree"
       >
@@ -304,7 +324,7 @@
 
   <!-- ── Table header ────────────────────────────────────────────────── -->
   <div
-    class="grid grid-cols-[1fr_120px_80px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label uppercase tracking-wide"
+    class="grid grid-cols-[1fr_120px_80px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label"
     aria-hidden="true"
   >
     <span>Detector</span>
@@ -356,11 +376,13 @@
                 class="h-full rounded-full transition-all duration-300 ease-out
                        {row.outcome === 'clean' || row.outcome === 'authentic' || row.outcome === 'valid'
                          ? 'bg-malachite'
-                         : row.outcome === 'concerns' || row.outcome === 'inconclusive'
+                         : row.outcome === 'concerns'
                            ? 'bg-amber'
-                           : row.outcome === 'not_run' || row.outcome === 'not_present'
-                             ? 'bg-flint/20'
-                             : 'bg-cinnabar'}"
+                           : row.outcome === 'inconclusive'
+                             ? 'bg-flint'
+                             : row.outcome === 'not_run' || row.outcome === 'not_present'
+                               ? 'bg-flint/20'
+                               : 'bg-cinnabar'}"
                 style="width: {scorePercent(row.score)}%"
               ></div>
             </div>
@@ -374,3 +396,4 @@
   </ul>
 
 </div>
+{/if}
