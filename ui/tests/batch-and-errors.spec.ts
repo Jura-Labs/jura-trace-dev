@@ -110,15 +110,14 @@ test.describe('Protect page structure', () => {
     await expect(dropZone).toBeVisible();
   });
 
-  test('filter bar has content type and status selects', async ({ page }) => {
-    const filterBar = page.locator('[role="search"][aria-label="Filter assets"]');
-    await expect(filterBar).toBeVisible();
-    await expect(filterBar.locator('#filter-content-type')).toBeVisible();
-    await expect(filterBar.locator('#filter-status')).toBeVisible();
+  // DES-037, DES-038 (W48-17): an empty library shows only the drop zone;
+  // the filters appear once there are files.
+  test('filter bar is hidden while the library is empty', async ({ page }) => {
+    await expect(page.locator('[role="search"][aria-label="Filter assets"]')).toHaveCount(0);
   });
 
   test('asset count shows zero when no assets imported', async ({ page }) => {
-    await expect(page.locator('text=0 assets')).toBeVisible();
+    await expect(page.locator('text=0 files')).toBeVisible();
   });
 
   test('Watermark Selected button hidden when no assets', async ({ page }) => {

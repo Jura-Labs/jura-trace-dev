@@ -12,7 +12,7 @@ test.describe('Page smoke tests', () => {
   test.describe('Home (/)', () => {
     test('page loads successfully', async ({ page }) => {
       await page.goto('/');
-      await expect(page).toHaveTitle("Jura Trace — Know What's Real");
+      await expect(page).toHaveTitle('Jura Trace');
       // No JS errors
     });
 
@@ -52,15 +52,12 @@ test.describe('Page smoke tests', () => {
       await expect(dropZone).toBeVisible();
     });
 
-    test('shows filter bar with content type and status selects', async ({ page }) => {
+    test('hides the filter bar while the library is empty', async ({ page }) => {
+      // DES-037/038: an empty library shows only the drop zone; the
+      // filters appear once there are files.
       await page.goto('/protect');
-      const filterBar = page.locator('[role="search"][aria-label="Filter assets"]');
-      await expect(filterBar).toBeVisible();
-
-      // Type filter select
-      await expect(filterBar.locator('#filter-content-type')).toBeVisible();
-      // Status filter select
-      await expect(filterBar.locator('#filter-status')).toBeVisible();
+      await expect(page.getByRole('button', { name: /drop files/i })).toBeVisible();
+      await expect(page.locator('[role="search"][aria-label="Filter assets"]')).toHaveCount(0);
     });
   });
 
@@ -96,10 +93,11 @@ test.describe('Page smoke tests', () => {
   });
 
   test.describe('Monitor (/monitor)', () => {
-    test('page loads with hero heading', async ({ page }) => {
+    test('page loads with h1 "Monitor"', async ({ page }) => {
+      // DES-039: one page header on every route, titled with the page name.
       await page.goto('/monitor');
-      const h1 = page.locator('h1');
-      await expect(h1).toContainText('What this machine knows');
+      await expect(page.locator('h1')).toHaveText('Monitor');
+      await expect(page.getByText('What this machine knows about your content')).toBeVisible();
     });
 
     test('shows Protection Chronicle section', async ({ page }) => {
