@@ -1277,12 +1277,11 @@
       <strong class="font-semibold">Local Signing.</strong>
       Signed files carry a valid C2PA v2.x manifest. Our per-install
       certificate is not on the C2PA public trust list, so third-party validators
-      will display the signer as
-      <code class="font-mono text-[11px]">signingCredential.untrusted</code>.
-      This is expected for Local Signing. The certificate is your own
-      per-install authority rather than a public trust-list CA. The credential
-      still proves the file has not changed since you signed it.
-      <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
+      will show you as an unknown signer.
+      This is expected for Local Signing. The certificate is made on this
+      computer rather than issued by a trust-listed authority. The credential
+      still lets anyone check that the file has not changed since you signed it.
+      <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show an unknown signer?</a>
       {#if V1_SHOW_CONFORMANT_SIGNING}
       Import a trust-list certificate from
       <a href="/settings#signing-mode-heading" class="underline underline-offset-2 hover:no-underline">Settings → Signing Mode</a>
@@ -1830,12 +1829,11 @@
               {#if signingMode === 'conformant'}
                 Conformant: credentials validate against the C2PA trust list.
               {:else}
-                Local Signing: signer shows as
-                <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                in external validators. This is expected for Local Signing. The manifest is
-                cryptographically valid and proves the file has not changed since you signed it.
+                Local Signing: other C2PA tools show you as an unknown signer.
+                This is expected for Local Signing. The credential is valid and lets anyone
+                check that the file has not changed since you signed it.
                 Trust scope is local to this install.
-                <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
+                <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show an unknown signer?</a>
                 {#if V1_SHOW_CONFORMANT_SIGNING}
                 <a
                   href="/settings#signing-mode-heading"
@@ -1917,7 +1915,7 @@
                     {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (per-install certificate)'}
                   </span>
                   {#if signingMode !== 'conformant'}
-                    <span class="block text-[11px] italic">Credential appears as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in third-party validators. This is expected for Local Signing. The credential still proves the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
+                    <span class="block text-[11px] italic">Other C2PA tools show you as an unknown signer. This is expected for Local Signing. The credential still lets anyone check that the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
                   {/if}
                 </li>
                 <li>Producer: <span class="text-text-light dark:text-quartz">{batchSignCreatorName.trim() || '(blank)'}</span></li>
@@ -3205,12 +3203,11 @@
                       {#if signingMode === 'conformant'}
                         Conformant: credentials validate against the C2PA trust list.
                       {:else}
-                        Local Signing: signer shows as
-                        <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                        in external validators. This is expected for Local Signing. The manifest is
-                        cryptographically valid and proves the file has not changed since you signed it.
+                        Local Signing: other C2PA tools show you as an unknown signer.
+                        This is expected for Local Signing. The credential is valid and lets anyone
+                        check that the file has not changed since you signed it.
                         Trust scope is local to this install.
-                        <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
+                        <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show an unknown signer?</a>
                         {#if V1_SHOW_CONFORMANT_SIGNING}
                         <a
                           href="/settings#signing-mode-heading"
@@ -3371,7 +3368,7 @@
                             {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (per-install certificate)'}
                           </span>
                           {#if signingMode !== 'conformant'}
-                            <span class="block text-[11px] italic">Credential appears as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in third-party validators. This is expected for Local Signing. The credential still proves the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
+                            <span class="block text-[11px] italic">Other C2PA tools show you as an unknown signer. This is expected for Local Signing. The credential still lets anyone check that the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
                           {/if}
                         </li>
                         <li>Signer shown by other tools:
@@ -3520,9 +3517,8 @@
                     {#if signingMode === 'conformant'}
                       Conformant: credentials validate against the C2PA trust list.
                     {:else}
-                      Local Signing: signer shows as
-                      <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                      in external validators. This is expected for Local Signing.
+                      Local Signing: other C2PA tools show you as an unknown signer.
+                      This is expected for Local Signing.
                     {/if}
                   </div>
 
