@@ -602,14 +602,17 @@ export async function getMonitorOverview(): Promise<MonitorOverview> {
  * Retrieve audit log entries.
  * @param limit  Maximum number of entries to return (default 50).
  * @param actionFilter  If provided, only return entries with this action value.
+ * @param offset  Number of newer entries to skip, for paging.
  */
 export async function getAuditLog(
   limit?: number,
   actionFilter?: string,
+  offset?: number,
 ): Promise<AuditLogEntry[]> {
   try {
     return await invoke<AuditLogEntry[]>('get_audit_log', {
       limit: limit ?? null,
+      offset: offset ?? null,
       actionFilter: actionFilter ?? null,
     });
   } catch {
