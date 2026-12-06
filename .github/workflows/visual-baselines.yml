@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Regenerate the Linux visual baselines (W48-17 P0, BL-TEST-003).
+#
+# ci.yml compares the Playwright visual specs against the committed
+# *-linux.png files, and says to regenerate them with `--update-snapshots`
+# on a runner, never on a Mac (font rendering differs). Until now no job did
+# that, so every design change left the Linux set stale with no way to
+# refresh it short of a hand-run on a borrowed Linux box.
+#
+# Run it from the Actions tab with the branch to update. It checks that
+# branch out, runs only the visual specs with `--update-snapshots` on the
+# same Ubuntu image and setup as the Frontend job in ci.yml, and commits any
+# changed *-linux.png files back to that branch. It never writes to main.
+#
+# A push made with GITHUB_TOKEN does not start a new workflow run (GitHub's
+# rule against loops), so after this job commits, re-run CI on the pull
+# request (or push again) to see the visual tests pass against the new set.
+#
+# workflow_dispatch workflows only appear in the Actions tab once the file is
+# on the default branch, so this file has to reach main before it can be used.
+
+name: Visual baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch whose Linux baselines to regenerate (never main)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-baselines-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    name: Regenerate Linux baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Refuse the default branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ] || [ "$BRANCH" = "main" ]; then
+            echo "::error::This job never commits to $BRANCH. Run it on a feature branch."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Setup Node 20
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install dependencies
+        run: cd ui && npm ci
+
+      - name: svelte-kit sync
+        run: cd ui && npx svelte-kit sync
+
+      - name: Install Playwright browser
+        run: cd ui && npx playwright install --with-deps chromium
+
+      # The visual specs are the ones that call toHaveScreenshot. Each run
+      # covers both projects (desktop and mobile). `--update-snapshots`
+      # rewrites only the baselines that differ and creates any that are
+      # missing, so unchanged files stay byte for byte. Non-visual tests in these files run as usual; a failure
+      # there fails the job before anything is committed.
+      - name: Regenerate visual baselines
+        run: |
+          cd ui
+          npx playwright test \
+            tests/ai-card.spec.ts \
+            tests/integrity-card.spec.ts \
+            tests/provenance-card.spec.ts \
+            --grep "visual" \
+            --update-snapshots
+
+      - name: Commit changed Linux baselines
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- 'ui/tests/*-snapshots/*-linux.png'
+          if git diff --cached --quiet; then
+            echo "Linux baselines already match. Nothing to commit."
+            exit 0
+          fi
+          git diff --cached --stat
+          git commit -m "test(visual): regenerate Linux baselines on the CI runner" \
+            -m "Made by the Visual baselines workflow, run ${{ github.run_id }}."
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-report
+          path: ui/playwright-report/
+          retention-days: 7
