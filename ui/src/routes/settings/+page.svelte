@@ -2432,6 +2432,13 @@
         A trusted timestamp records when a file was signed. In Enhanced mode signatures always get one.
         In Standard mode Jura Trace asks the first time you sign and remembers your answer here.
       </p>
+      <p class="text-xs muted-help mb-3" data-testid="timestamp-limits">
+        The request goes to DigiCert unencrypted, as is usual for timestamp services, so anyone
+        watching the network can see that this computer signed something, and when, but not what.
+        DigiCert's general timestamp service is not on the C2PA list of trusted timestamp services,
+        so other C2PA tools may show the time as untrusted.
+        <a href="/help/protect#timestamp-limits" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">About timestamps</a>.
+      </p>
       <div class="space-y-2">
         {#each [
             { value: null, label: 'Ask the next time I sign' },

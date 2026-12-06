@@ -127,6 +127,17 @@
       never the file.
     </p>
   </div>
+
+  <div id="timestamp-limits" class="scroll-mt-24 mt-4 bg-white dark:bg-graphite rounded-lg border border-amber/30 p-4">
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+      <strong class="text-text-light dark:text-text-dark">What the timestamp does not do yet.</strong>
+    </p>
+    <ul class="list-disc pl-5 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <li>The request goes to DigiCert over plain HTTP, not HTTPS, as is usual for timestamp services. The reply is signed, so it cannot be altered unnoticed, but anyone watching the network, such as a Wi-Fi operator, an employer or an internet provider, can see that this computer signed something and when. They cannot see what was signed. If that matters, sign without a timestamp, or sign on a network you trust.</li>
+      <li>DigiCert's general timestamp service is not on the C2PA list of trusted timestamp services. Jura Trace shows the time, but other C2PA tools may show it as untrusted, and may not rely on it once your signing certificate expires.</li>
+      <li>Your signing certificate is made on this computer and is not on the C2PA trust list either, so other tools show the signer as unknown in any case. Jura Labs is working towards a trust-listed signing certificate and a listed timestamp service in a later version.</li>
+    </ul>
+  </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
@@ -250,8 +261,9 @@
     <li class="flex gap-2">
       <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Timestamp:</strong>
-      RFC 3161 trusted timestamp from a third-party TSA, so the manifest remains
-      verifiable even after the signing certificate eventually expires.</span>
+      RFC 3161 timestamp from DigiCert, so Jura Trace can still check the manifest after the
+      signing certificate expires. Other C2PA tools may treat this time as untrusted; see
+      <a href="#timestamp-limits" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">what the timestamp does not do yet</a>.</span>
     </li>
     <li class="flex gap-2">
       <span class="text-malachite-dark dark:text-malachite-light flex-none">✓</span>
