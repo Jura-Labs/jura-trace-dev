@@ -318,6 +318,43 @@ test.describe('Provenance card — header', () => {
     await expect(page.locator('[aria-label^="Content Credentials: Not attached."]')).toHaveCount(0);
   });
 
+  test('an interim credential time-stamped after the freeze says so, in amber (B7)', async ({ page }) => {
+    const r = baseResult();
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'pass' }],
+      trustSource: 'interim-trust-list',
+      signedAfterInterimFreeze: true,
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    const line = page.getByTestId('c2pa-interim-freeze');
+    await expect(line).toHaveText(
+      'Signed after the Interim Trust List was frozen (1 January 2026); the CAI keeps interim certificates valid for older content and asks readers to show them apart.'
+    );
+    await expect(line).toHaveClass(/text-amber-dark/);
+  });
+
+  test('no interim freeze line without the flag (B7)', async ({ page }) => {
+    const r = baseResult();
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'pass' }],
+      trustSource: 'interim-trust-list',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('c2pa-interim-freeze')).toHaveCount(0);
+  });
+
   test('a shared copy with no EXIF still shows its JPEG quality (A6)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };

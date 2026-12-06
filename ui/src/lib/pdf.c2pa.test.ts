@@ -250,6 +250,20 @@ describe('C2PA section of the trust report', () => {
     expect(written.join('\n')).not.toContain('This looks like a shared copy.');
   });
 
+  it('an interim credential signed after the freeze gets a neutral amber row (B7)', async () => {
+    await generateTrustReport(
+      imageResult({ trustSource: 'interim-trust-list', signedAfterInterimFreeze: true }),
+      meta,
+    );
+    expect(colourOf('Signed after the Interim Trust List was frozen (1 January 2026)')).toBe(AMBER);
+    expect(colourOf('Valid, and the signer is on a trust list')).toBe(GREEN);
+
+    coloured.length = 0;
+    written.length = 0;
+    await generateTrustReport(imageResult({ trustSource: 'interim-trust-list' }), meta);
+    expect(written.join('\n')).not.toContain('Interim Trust List was frozen');
+  });
+
   it('a trusted signer keeps "Issued by"', async () => {
     await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
     const all = written.join('\n');

@@ -545,6 +545,7 @@ fixed for 1.x.
 | `ingredients` | object or null | `count` (ingredient manifests behind the active one) and `notValid` (how many of those fail validation). `null` when nothing was read |
 | `aiDeclared` | boolean | The credential or one of its ingredients says AI made or helped make the content. This is the signer's claim |
 | `probablyStripped` | boolean | A JPEG photo with no credentials and no EXIF block, which is what a copy from a messaging app or platform looks like. Always `false` for PNG, WebP and other formats, which often never carried camera details |
+| `signedAfterInterimFreeze` | boolean | **(v1.3.0, B7)** Same as `c2paManifest.signedAfterInterimFreeze`; see [`c2paManifest.trustSource`](#c2pamanifesttrustsource). `false` when nothing was read. Reporting only |
 | `summary` | string | One or two plain-English sentences, ready to show. Signers' claims are attributed; only a trust-listed signer is named |
 
 Only `signer` `trustListed` or `ownInstall` on credentials carried in the
@@ -582,6 +583,19 @@ reported nothing about the signer's trust.
 | `interim-trust-list` | The chain reaches only the Interim Trust List, which closed in January 2026. Still trusted |
 | `other` | c2pa-rs accepted the signer, but the chain matched neither list. Does not count as evidence |
 | `none` | Not trusted (`signingCredential.untrusted`) |
+
+**(v1.3.0, B7)** `c2paManifest.signedAfterInterimFreeze` is `true`, and
+otherwise absent, when `trustSource` is `interim-trust-list`, the manifest
+has a trusted time-stamp (`timeStamp.trusted` or `timeStamp.validated`
+passed), and the time-stamp's time, `signedAt`, is on or after 1 January
+2026, when the CAI froze the Interim Trust List. The CAI keeps interim
+certificates valid for content signed before then and asks readers to show
+later credentials apart, so the `credentials.summary` then adds: "Signed
+after the Interim Trust List was frozen (1 January 2026); the CAI keeps
+interim certificates valid for older content and asks readers to show them
+apart." The signer stays trusted and the score does not change. Without a
+trusted time-stamp nothing is said, because the signing time is then the
+signer's own claim.
 
 ### `watermarkCheck`
 

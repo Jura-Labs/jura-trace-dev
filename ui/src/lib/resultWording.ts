@@ -261,6 +261,15 @@ export function untrustedSignatureLine(source: string | undefined | null): strin
     : 'Signature intact, but Jura Trace could not tell whether a trust list vouches for the signer, so who signed cannot be confirmed.';
 }
 
+/**
+ * B7, option 1: the signer is on the Interim Trust List only and a trusted
+ * time-stamp puts the signing on or after the list was frozen. Neutral and
+ * amber: the signer is still trusted. Same text as the API summary
+ * (`c2pa::INTERIM_FREEZE_LINE`).
+ */
+export const INTERIM_FREEZE_LINE =
+  'Signed after the Interim Trust List was frozen (1 January 2026); the CAI keeps interim certificates valid for older content and asks readers to show them apart.';
+
 /** The PDF report's validation summary line for this install's own credential. */
 export const OWN_INSTALL_SIGNATURE_LINE =
   "Signature intact, signed on this computer with this install's own certificate, which is not on a trust list.";

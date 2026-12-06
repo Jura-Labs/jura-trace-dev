@@ -46,6 +46,7 @@
     effectiveTrustSource,
     UNKNOWN_SIGNER_TRUST_LINE,
     SHARED_COPY_NOTE,
+    INTERIM_FREEZE_LINE,
     looksLikeSharedCopy,
     provenanceCountLine,
     untrustedSignerLine,
@@ -3781,6 +3782,13 @@
                           Content Credentials attached and intact.
                         {/if}
                       </p>
+                      {#if manifest.signedAfterInterimFreeze === true}
+                        <!-- B7, option 1: neutral amber, never "invalid". The
+                             signer is still trusted. -->
+                        <p class="text-xs text-amber-dark dark:text-amber-light leading-relaxed mt-1" data-testid="c2pa-interim-freeze">
+                          {INTERIM_FREEZE_LINE}
+                        </p>
+                      {/if}
                       {/if}
 
                       <!-- Content summary — plain-language description like Adobe's tool -->

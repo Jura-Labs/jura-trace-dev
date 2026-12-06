@@ -138,6 +138,11 @@ describe('shared copies (provenance review A5)', () => {
 });
 
 describe('signer trust (provenance review A1)', () => {
+  it('the interim freeze line is neutral (B7)', () => {
+    expect(W.INTERIM_FREEZE_LINE).toMatch(/^Signed after the Interim Trust List was frozen \(1 January 2026\);/);
+    expect(W.INTERIM_FREEZE_LINE).not.toMatch(/invalid|verif|prove|guarantee|authentic|—| - /i);
+  });
+
   it('the PDF summary never passes an unvouched signature plainly', () => {
     expect(W.untrustedSignatureLine('none')).toMatch(/^Signature intact, but no trust list vouches for the signer/);
     expect(W.untrustedSignatureLine('other')).toMatch(/could not match the signer to the C2PA or Interim trust list/);

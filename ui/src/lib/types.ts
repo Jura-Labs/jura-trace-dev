@@ -1146,6 +1146,8 @@ export interface CredentialsSummary {
   aiDeclared: boolean;
   /** A JPEG photo with no credentials and no EXIF block: likely a shared copy. Never set for other formats. */
   probablyStripped: boolean;
+  /** B7: see `ManifestInfo.signedAfterInterimFreeze`. Absent before v1.3.0. */
+  signedAfterInterimFreeze?: boolean;
   /** Plain English, ready to show. */
   summary: string;
 }
@@ -1188,6 +1190,9 @@ export interface ManifestInfo {
   /** This install made the credential with its own local CA (v1.3.0 B1).
    *  Active manifest only; absent on older results. */
   signedByThisInstall?: boolean;
+  /** B7: Interim Trust List signer, trusted time-stamp on or after 1 January
+   *  2026, when the list was frozen. Present only when true. Reporting only. */
+  signedAfterInterimFreeze?: boolean;
   /** Verification mode used for this manifest: "standard" or "enhanced". */
   verificationMode?: string;
   /** The app or device that produced this content (e.g. "Pixel Camera", "Google Photos"). */

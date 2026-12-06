@@ -26,6 +26,7 @@ import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
+  INTERIM_FREEZE_LINE,
   OWN_INSTALL_SIGNATURE_LINE,
   SHARED_COPY_NOTE,
   c2paSealState,
@@ -831,6 +832,10 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     const sourceLine = trustSourceLine(source);
     if (sourceLine) {
       wrappedRow('Trust list', sourceLine);
+    }
+    // B7, option 1: amber and neutral; the signer is still trusted.
+    if (m.signedAfterInterimFreeze === true && sealValid === true) {
+      wrappedRow('Interim Trust List', INTERIM_FREEZE_LINE, WARN);
     }
     if (m.verificationMode) {
       wrappedRow(
