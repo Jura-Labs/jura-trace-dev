@@ -6,7 +6,7 @@
   Help — Model Cards
   ==================
   TRIED Pillar 2: "factsheets, similar to model cards and datasheets"
-  Documents the GBM deepfake classifier and UnivFD linear probe with
+  Documents the GBM deepfake classifier and the AI image probe (B2, and v10onnx before it) with
   training data, performance metrics, known failure modes, and version history.
 
   Sanctuary theme. British spelling. No emojis. WCAG 2.2 AA.
@@ -39,7 +39,7 @@
     <ol class="space-y-1 text-sm">
       {#each [
         { href: '#gbm-classifier',     label: 'GBM Deepfake Classifier' },
-        { href: '#univfd-probe',        label: 'UnivFD Linear Probe' },
+        { href: '#univfd-probe',        label: 'AI Image Probe' },
         { href: '#device-coverage',     label: 'Device Coverage' },
         { href: '#update-schedule',     label: 'Update Schedule' },
       ] as item}
@@ -237,8 +237,65 @@
       id="univfd-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      UnivFD Linear Probe
+      AI Image Probe
     </h2>
+
+    <!-- Current probe: B2 (v1.3.0). Facts from sidecar/app/services/clip_detector.py
+         and docs/model-cards/b2-probe.md. No accuracy figures until the v1.3.0 results. -->
+    <h3 class="font-medium text-lg text-text-light dark:text-quartz mb-3">Current: B2 probe (from v1.3.0)</h3>
+    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 mb-6">
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Model type</dt>
+          <dd class="muted-help">StandardScaler and Logistic Regression (C=0.0005)</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Image encoders</dt>
+          <dd class="muted-help">CLIP ViT-B/32 (open_clip, laion2b_s34b_b79k); PE-Core-B16-224 (Meta); Community Forensics ViT-S/16-384 (Park and Owens)</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Features</dt>
+          <dd class="muted-help">1,664 (512 + 768 + 384), joined</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Encoder format</dt>
+          <dd class="muted-help">fp16 ONNX, run on your own computer</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">File</dt>
+          <dd class="text-flint-dark dark:text-flint-light font-mono text-xs">models/univfd_probe_b2.joblib</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Version in results</dt>
+          <dd class="text-flint-dark dark:text-flint-light font-mono text-xs">b2-probe-clip-pecore-commfor-2026-12</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Training data</dt>
+          <dd class="muted-help">The v10 training set, JPEG quality 75 copies of its real images, and images from 2026 generators. No new real photographs. The detailed list of sources will be added to the model card.</dd>
+        </div>
+        <div>
+          <dt class="font-medium text-text-light dark:text-quartz">Performance</dt>
+          <dd class="muted-help">Results will be published with v1.3.0.</dd>
+        </div>
+      </dl>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
+        Each image is encoded three times and the features joined into one vector,
+        which the probe turns into a score from 0 to 1. The score is blended with
+        GBM v4 and the heuristic signals exactly as the previous probe&#8217;s was,
+        with the same thresholds. If the probe file is present but either extra
+        encoder is missing or fails its check, the probe reports itself unavailable
+        rather than falling back to the previous probe. A second small model,
+        <code>content_gate.joblib</code>, reads the CLIP features and can mark an
+        image without camera metadata as a scan or a screenshot, so the AI checks
+        are set aside for it. Full detail: <code>docs/model-cards/b2-probe.md</code>.
+      </p>
+    </div>
+
+    <h3 class="font-medium text-lg text-text-light dark:text-quartz mb-3">Previous: UnivFD v10onnx probe (v1.0.0 to v1.2.0)</h3>
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      Kept for the record. The figures below describe v10onnx, not the probe in
+      v1.3.0. Full detail: <code>docs/model-cards/v10onnx.md</code>.
+    </p>
 
     <!-- Overview -->
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 mb-6">
@@ -269,7 +326,7 @@
         </div>
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Shipped in</dt>
-          <dd class="muted-help">v1.0 (22 June 2026)</dd>
+          <dd class="muted-help">v1.0.0 (22 June 2026) to v1.2.0</dd>
         </div>
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Model build</dt>
@@ -279,7 +336,7 @@
       <p class="text-xs muted-help leading-relaxed mt-4 italic">
         Performance metrics and training-corpus figures below describe the v1.0 launch
         build retrained in the run-up to release. Earlier development-time builds
-        are not documented here; the figures on this page are the build that ships.
+        are not documented here; these figures are for that build, not the v1.3.0 probe.
       </p>
     </div>
 
@@ -363,7 +420,7 @@
       <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> subset (wildlife, insect macro) is the top FP source. iNaturalist photographs are being added to the authentic corpus to address this.</li>
       <li><strong>High-end camera photos:</strong> Images from DJI drones and Sony DSC cameras with very clean noise profiles are occasionally flagged. MakerNote EXIF data provides a partial mitigation at inference time.</li>
       <li><strong>Generator coverage:</strong> Trained on 14 generator families up to April 2026. New generators may produce outputs that fall outside the learned decision boundary. Quarterly retraining planned.</li>
-      <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on the previous probe, v9, and has not been re-run on the shipped v10onnx probe, so these figures do not describe it. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio — below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
+      <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on an earlier probe, v9, and has not been re-run on v10onnx or on the B2 probe, so these figures do not describe either. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio — below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
       <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device Coverage</a> section for details.</li>
     </ul>
 
@@ -383,6 +440,11 @@
             <td class="py-2 pr-4 font-mono">v1.0 launch build</td>
             <td class="py-2 pr-4">22 June 2026</td>
             <td class="py-2 pr-4">First public release. Multi-format training across JPEG / PNG / TIFF / WebP / HEIC with the metrics shown above.</td>
+          </tr>
+          <tr>
+            <td class="py-2 pr-4 font-mono">B2 probe</td>
+            <td class="py-2 pr-4">v1.3.0</td>
+            <td class="py-2 pr-4">Replaces v10onnx. Adds PE-Core and Community Forensics features to CLIP. Results will be published with v1.3.0.</td>
           </tr>
         </tbody>
       </table>
@@ -522,21 +584,22 @@
       <li>
         <strong>Generator families.</strong> Both classifiers are trained
         on approximately 14 AI-generator families spanning commercial closed-source
-        and open-weights diffusion and GAN models. The UnivFD probe scores AUC-ROC
-        0.9929 on a test set drawn from those same families; how well it does on
-        generators it was not trained on has not been measured.
+        and open-weights diffusion and GAN models; the B2 probe adds images from
+        2026 generators. Results for the B2 probe will be published with v1.3.0.
+        How well either model does on generators it was not trained on has not
+        been measured.
       </li>
       <li>
-        <strong>Platform-forwarded images.</strong> The UnivFD probe was trained on
+        <strong>Platform-forwarded images.</strong> The v10 training set, which the B2 probe also uses, includes
         re-compressed variants simulating WhatsApp (Q=85), Twitter (Q=75), and
         cross-platform forwarding chains (Q=85 then Q=75). This is especially relevant
         for field contexts where photographs are shared via messaging apps before
         they are verified.
       </li>
       <li>
-        <strong>Multi-format robustness.</strong> The UnivFD v10 probe was retrained
-        on JPEG, PNG, TIFF, WebP, and HEIC variants to ensure consistent AI-detection
-        confidence across file formats. This matters because some social-platform
+        <strong>Multi-format robustness.</strong> The v10 training set, which the B2
+        probe also uses, includes JPEG, PNG, TIFF, WebP and HEIC variants, so that
+        AI-detection confidence stays similar across file formats. This matters because some social-platform
         workflows convert photographs between formats before they reach a verifier.
       </li>
     </ul>

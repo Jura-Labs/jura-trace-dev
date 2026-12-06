@@ -243,10 +243,10 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                High-level semantic patterns. What the image depicts and whether
-                the overall composition, textures, and spatial relationships match
-                the signature of AI-generated imagery rather than real-world
-                photography.
+                High-level patterns seen by three image encoders (CLIP,
+                PE-Core and Community Forensics). A trained probe scores how
+                closely their combined features match AI-generated imagery
+                rather than real-world photography.
               </p>
             </td>
           </tr>
@@ -304,11 +304,7 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label uppercase tracking-widest mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                <span class="tabular-nums">3.9%</span> false-positive rate
-                (real photographs incorrectly flagged as AI),
-                <span class="tabular-nums">95.8%</span> recall on AI-generated
-                content. Validated on over 50,000 samples including
-                platform-forwarded re-encodes and multi-format augmentation.
+                Results for this probe will be published with v1.3.0.
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -322,16 +318,13 @@
 
     <div class="rounded-md border border-lapis/20 bg-lapis/[0.04] dark:bg-lapis/[0.06] p-4 mb-4">
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        <strong class="font-medium">Combined ensemble FP rate:</strong>
-        <span class="tabular-nums">~3.0–3.5%</span> on photographic content.
+        <strong class="font-medium">Combined results:</strong>
+        results for the combined check will be published with v1.3.0.
       </p>
       <p class="text-xs muted-help leading-relaxed mt-1.5">
-        The per-model figures above are reported independently for transparency.
+        The per-model figures above are reported separately for transparency.
         In practice the two detectors run together as a weighted ensemble
-        (0.20 × heuristic signals + 0.30 × machine-learning classifier + 0.50 × visual embedding probe),
-        and a true authentic image needs both to score high before a synthetic
-        verdict is issued. The combined false-positive rate end-users actually
-        experience is materially lower than either model alone.
+        (0.20 × heuristic signals + 0.30 × machine-learning classifier + 0.50 × visual embedding probe).
       </p>
     </div>
 

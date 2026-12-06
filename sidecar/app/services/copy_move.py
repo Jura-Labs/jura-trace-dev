@@ -11,10 +11,17 @@ Algorithm:
 1. Convert image to greyscale.
 2. Detect SIFT keypoints and compute descriptors.
 3. Self-match descriptors using BFMatcher (L2 distance).
-4. Filter matches: discard self-matches and short-distance pairs using
-   Lowe's ratio test (Lowe 2004).
-5. Cluster matched point pairs using DBSCAN to find coherent regions.
-6. Generate a visualisation overlay showing detected clone regions.
+4. Filter matches: discard self-matches and ambiguous matches using
+   Lowe's ratio test (Lowe 2004), and pairs closer than a minimum
+   distance (the larger of 40 px and 3% of the image diagonal).
+5. Keep only geometrically consistent pairs: iterative RANSAC fits of a
+   partial affine transform (rotation, uniform scale, translation), up
+   to 10 passes, each needing at least 8 inliers.
+6. Cluster the surviving points using DBSCAN (eps 2% of the diagonal,
+   at least 30 px; min_samples 8) to find clone regions.
+7. Score the share of the image the regions cover (sigmoid centred at
+   2%); flag when there are 2 or more regions and the score is above 0.3.
+8. Generate a visualisation overlay showing detected clone regions.
 
 ORB → SIFT migration note (April 2026, backlog item #3):
 The detector was originally built on ORB (binary BRIEF descriptors,

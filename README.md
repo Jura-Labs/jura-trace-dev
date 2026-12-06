@@ -8,7 +8,7 @@
 **Reviewers, start here:**
 - **Download:** installers for macOS (Apple silicon), Windows and Linux at [juralabs.org/download](https://juralabs.org/download), or from the [v1.2.0 release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.2.0).
 - **See it:** [a check result](docs/screenshots/verify-result.png), shown below.
-- **How it works:** the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/v10onnx.md) and the [forensic classifier](docs/model-cards/gbm-v4.md).
+- **How it works:** the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
 
 Jura Trace helps human rights groups and journalists check photos on their
 own laptop, without uploading them. It reads Content Credentials, looks for
@@ -75,7 +75,8 @@ v1.0.0 (public release, June 2026)
   broken or from an untrusted signer
 - Image forensics: Error Level Analysis, noise patterns, metadata anomalies
 - AI-image check: small local classifiers (a gradient-boosted model
-  ensembled with a UnivFD probe on CLIP ViT-B/32, plus CLIP zero-shot)
+  ensembled with a probe on CLIP ViT-B/32, PE-Core and Community Forensics
+  image features)
 - Each result shows the evidence and its uncertainty; a person makes the call
 
 **Protect tab: sign a file**
@@ -150,7 +151,8 @@ and the command line" covers the same ground.
 - [Local REST API](docs/API_WRAPPER.md) — endpoints, the verification result, errors, exit codes
 - [Architecture](docs/ARCHITECTURE.md) — system design, data flow, four-layer stack
 - [Brand Guidelines](docs/BRAND_GUIDELINES.md) — visual identity
-- [Model card: UnivFD probe v10onnx](docs/model-cards/v10onnx.md), the AI-image detector: training data, evaluation, limitations
+- [Model card: B2 AI image probe](docs/model-cards/b2-probe.md), the AI-image detector from v1.3.0 (draft; results will be published with v1.3.0)
+- [Model card: UnivFD probe v10onnx](docs/model-cards/v10onnx.md), the AI-image detector in v1.0.0 to v1.2.0: training data, evaluation, limitations
 - [Model card: GBM v4](docs/model-cards/gbm-v4.md), the forensic-feature classifier: training data, evaluation, limitations
 
 ## Licence
