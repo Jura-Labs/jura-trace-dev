@@ -272,8 +272,15 @@ pub fn retention_cutoff(now: chrono::DateTime<chrono::Utc>) -> String {
 
 // ── The sink ─────────────────────────────────────────────────────────────
 
+/// What the writer thread receives.
+enum Msg {
+    Row(Box<NetworkEventRow>),
+    /// Answer once every row sent before it is written.
+    Flush(Sender<()>),
+}
+
 struct Sink {
-    tx: Sender<NetworkEventRow>,
+    tx: Sender<Msg>,
     /// Where `network_mode.json` lives, for the `mode` column.
     mode_dir: Option<PathBuf>,
 }
@@ -287,11 +294,18 @@ static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 /// holding `network_mode.json` (`AppState::network_mode_dir`). Called from
 /// the desktop setup in `lib.rs` and from `headless::run`.
 pub fn start(state: Arc<Mutex<AppState>>, mode_dir: Option<PathBuf>) {
-    let (tx, rx) = std::sync::mpsc::channel::<NetworkEventRow>();
+    let (tx, rx) = std::sync::mpsc::channel::<Msg>();
     let spawned = std::thread::Builder::new()
         .name("network-activity".into())
         .spawn(move || {
-            for row in rx {
+            for msg in rx {
+                let row = match msg {
+                    Msg::Row(row) => row,
+                    Msg::Flush(done) => {
+                        let _ = done.send(());
+                        continue;
+                    }
+                };
                 let Ok(app) = state.lock() else {
                     log::warn!("Network activity: state lock failed, row not kept");
                     continue;
@@ -333,9 +347,26 @@ pub fn record(event: NetEvent) {
         }
     });
     let row = NetworkEventRow::from_event(&event, now_string(), mode);
-    if sink.tx.send(row).is_err() {
+    if sink.tx.send(Msg::Row(Box::new(row))).is_err() {
         log::warn!("Network activity: the writer has stopped, row not kept");
     }
+}
+
+/// Wait, at most `timeout`, until every row recorded so far is written.
+/// For a caller about to end the process, such as the update install on
+/// Windows. Returns false on a timeout or when there is no writer.
+pub fn flush(timeout: std::time::Duration) -> bool {
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    {
+        let sink = SINK.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(sink) = sink.as_ref() else {
+            return false;
+        };
+        if sink.tx.send(Msg::Flush(done_tx)).is_err() {
+            return false;
+        }
+    }
+    done_rx.recv_timeout(timeout).is_ok()
 }
 
 /// The thread-local sink for unit tests: while [`test_sink::start`] is in
@@ -522,12 +553,14 @@ mod tests {
                 .is_empty()
         );
         assert!(crate::list_network_events_in(&state, None, None, Some("telemetry")).is_err());
+        assert!(flush(std::time::Duration::from_secs(5)));
         assert!(crate::clear_network_events_in(&state).unwrap() >= 1);
-        assert!(
-            crate::list_network_events_in(&state, None, None, Some("url_check"))
-                .unwrap()
-                .is_empty()
-        );
+        // Other tests running at the same time may record into this sink
+        // after the clear, so look for this test's row only.
+        assert!(!crate::list_network_events_in(&state, None, None, None)
+            .unwrap()
+            .iter()
+            .any(|r| r.host == "example.com"));
         // The clearing itself is in the audit log, with the count only.
         let audit = state
             .lock()

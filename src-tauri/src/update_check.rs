@@ -7,8 +7,9 @@
 //! the plugin tries `juralabs.org` and then `github.com` and reports neither.
 //! Here the endpoints from `tauri.conf.json` are tried one at a time, so the
 //! network activity list names the host that was asked and whether it
-//! answered, and the download is recorded with its host before the install
-//! starts (on Windows the install ends the process).
+//! answered, and the download is recorded with its host, and the row
+//! flushed to the database (up to 2 seconds), before the install starts:
+//! on Windows the install ends the process.
 //!
 //! The plugin's frontend commands are no longer granted
 //! (`capabilities/default.json`), so these two commands are the only way
@@ -210,6 +211,11 @@ pub async fn install_update(
         downloaded.is_ok(),
     ));
     let bytes = downloaded.map_err(|e| e.to_string())?;
+    // On Windows the install ends the process: make sure the row is
+    // written first. A slow writer only delays the install by this much.
+    if !net_log::flush(std::time::Duration::from_secs(2)) {
+        log::warn!("Network activity: the update download row may not be kept");
+    }
     update.install(bytes).map_err(|e| e.to_string())
 }
 
