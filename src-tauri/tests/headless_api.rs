@@ -236,3 +236,71 @@ fn ephemeral_and_db_together_is_a_usage_error() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("--ephemeral"));
 }
+
+/// BL-NET-001, through the real path: the headless server starts the
+/// network activity writer, a URL check is recorded with its host only, and
+/// a `record=none` check keeps the time, purpose and host only. The address
+/// is a private literal, so it is refused before any request and nothing
+/// leaves the machine.
+#[test]
+fn a_url_check_is_recorded_in_the_network_activity_list() {
+    let (_dir, db) = temp_db();
+    let out = Command::new(BIN)
+        .args(["keys", "add", "--name", "net", "--db", &db])
+        .output()
+        .unwrap();
+    let key = String::from_utf8(out.stdout).unwrap().trim().to_string();
+
+    let port = free_port();
+    let (child, _first) = start(port, &db);
+    let client = reqwest::blocking::Client::new();
+    for (url, record) in [
+        ("http://10.0.0.1/photo.jpg?lat=51.5", "history"),
+        ("http://10.0.0.2/other.jpg", "none"),
+    ] {
+        let status = client
+            .post(format!("http://127.0.0.1:{port}/api/v1/verify/url"))
+            .bearer_auth(&key)
+            .json(&serde_json::json!({ "url": url, "record": record }))
+            .send()
+            .unwrap()
+            .status()
+            .as_u16();
+        assert!(
+            (400..500).contains(&status),
+            "private address refused: {status}"
+        );
+    }
+
+    // The writer thread inserts shortly after the call.
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    type Row = (String, String, Option<String>, Option<String>);
+    let rows: Vec<Row> = loop {
+        let rows: Vec<Row> = conn
+            .prepare("SELECT purpose, host, outcome, started_by FROM network_events ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        if rows.len() >= 2 || std::time::Instant::now() > deadline {
+            break rows;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    stop(child);
+
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "url_check".to_string(),
+                "10.0.0.1".to_string(),
+                Some("refused_private_address".to_string()),
+                Some("you".to_string()),
+            ),
+            ("url_check".to_string(), "10.0.0.2".to_string(), None, None),
+        ]
+    );
+}

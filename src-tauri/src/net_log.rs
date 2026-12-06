@@ -556,3 +556,434 @@ mod tests {
             .unwrap();
     }
 }
+
+/// The completeness guard (BL-NET-001, step 5).
+///
+/// The list can only say "this is everything that went over the internet"
+/// if every outbound call site records. These tests make that a checked
+/// claim, within what a source scan can see:
+///
+/// 1. [`outbound_call_sites_are_reviewed`]: every Rust source file in this
+///    crate and in `cli/` is scanned for network signals (an HTTP client
+///    built, a request sent, a socket, a DNS lookup, a signer that may call
+///    a timestamp authority, the updater, an outbound URL constant). A file
+///    with signals must be on [`REVIEWED`] with its exact count, so a new
+///    call in a reviewed file also fails until someone looks at it. Files
+///    marked [`Review::Records`] must call `net_log::record(`.
+/// 2. [`network_crates_and_features_are_pinned`]: calls made inside
+///    dependencies cannot be scanned, so the declarations that decide them
+///    are pinned: the `c2pa` and `reqwest` lines, no other HTTP or socket
+///    client crate, and the web view's `connect-src`.
+/// 3. [`sidecar_network_imports_are_reviewed`]: the Python sidecar, by the
+///    same rule, for the imports that can reach the network.
+///
+/// What this cannot see: a call made through a crate already on the list
+/// in a way the signals miss (for example a new code path inside c2pa-rs
+/// after an upgrade). The c2pa pin makes an upgrade a reviewed change.
+#[cfg(test)]
+mod guard {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+
+    /// Why a file with network signals is allowed.
+    #[derive(Debug, Clone, Copy)]
+    enum Review {
+        /// Makes outbound calls and records each one.
+        Records,
+        /// Talks to loopback or is not an outbound call; the reason says
+        /// which.
+        Exempt(&'static str),
+    }
+
+    impl Review {
+        fn why(self) -> &'static str {
+            match self {
+                Review::Records => "records each call",
+                Review::Exempt(reason) => reason,
+            }
+        }
+    }
+
+    /// Every file with network signals, its signal count, and why it is
+    /// allowed. Paths are relative to `src-tauri/`. Reviewed 6 Dec 2026.
+    const REVIEWED: &[(&str, usize, Review)] = &[
+        // URL check, Watched Locations and online Content Credentials:
+        // `Fetcher::fetch` records every fetch, with each redirect host.
+        ("src/monitor_scheduler.rs", 1, Review::Records),
+        // DNS lookup of the host to check, called by `Fetcher::fetch`
+        // only, which records it (refused_private_address included).
+        (
+            "src/net_guard.rs",
+            1,
+            Review::Exempt("DNS lookup inside Fetcher::fetch, recorded there"),
+        ),
+        // The signing timestamp: c2pa-rs makes the RFC 3161 request inside
+        // `sign_file`; `sign_file_how` records it when `tsa_url` is set.
+        // The second URL constant is the IPTC vocabulary identifier, never
+        // fetched.
+        ("src/c2pa.rs", 3, Review::Records),
+        // Weather lookup (its URL and client; records), plus the sidecar
+        // health probe on 127.0.0.1 at startup.
+        ("src/lib.rs", 3, Review::Records),
+        // Google Cloud Vision (and TinEye, hidden): both record.
+        ("src/ris.rs", 3, Review::Records),
+        // Update check and download.
+        ("src/update_check.rs", 1, Review::Records),
+        (
+            "src/sidecar.rs",
+            1,
+            Review::Exempt("the Python sidecar on 127.0.0.1"),
+        ),
+        (
+            "src/sidecar_supervisor.rs",
+            2,
+            Review::Exempt("health checks of the sidecar on 127.0.0.1"),
+        ),
+        (
+            "src/headless.rs",
+            1,
+            Review::Exempt("the sidecar on 127.0.0.1 for the headless API"),
+        ),
+        (
+            "src/verify/pipeline.rs",
+            1,
+            Review::Exempt("a test-only manifest address; fetches go through Fetcher"),
+        ),
+        (
+            "../cli/src/client.rs",
+            3,
+            Review::Exempt(
+                "the jura CLI calls the local REST API (127.0.0.1:8300 by default) and \
+                 probes that port; it is a separate program, not the app",
+            ),
+        ),
+    ];
+
+    /// Code that opens a connection, sends a request, resolves a name or
+    /// may call a timestamp authority.
+    const SIGNALS: &[&str] = &[
+        "Client::builder(",
+        "reqwest::Client::new(",
+        "blocking::Client::new(",
+        "ClientBuilder::new(",
+        "reqwest::get(",
+        "blocking::get(",
+        "TcpStream::connect",
+        "UdpSocket::bind",
+        "to_socket_addrs(",
+        "lookup_host(",
+        "updater_builder(",
+        ".updater()",
+    ];
+
+    fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                rust_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// True for a URL constant naming a host other than loopback.
+    fn outbound_url_constant(line: &str) -> bool {
+        let is_const = (line.starts_with("const ")
+            || line.starts_with("pub const ")
+            || line.starts_with("pub(crate) const ")
+            || line.starts_with("static ")
+            || line.starts_with("pub static "))
+            && line.contains("&str = \"http");
+        is_const && !line.contains("127.0.0.1") && !line.contains("localhost")
+    }
+
+    /// A c2pa signer built with a timestamp authority (anything but a
+    /// literal `None` on the same line). c2pa-rs calls the authority while
+    /// signing.
+    fn signer_may_timestamp(line: &str) -> bool {
+        line.contains("create_signer::from_keys(") && !line.contains("None)")
+    }
+
+    /// The network signals in one file, comment lines left out.
+    fn signals_in(text: &str) -> usize {
+        text.lines()
+            .map(str::trim_start)
+            .filter(|l| !l.starts_with("//"))
+            .map(|l| {
+                SIGNALS.iter().filter(|s| l.contains(*s)).count()
+                    + usize::from(outbound_url_constant(l))
+                    + usize::from(signer_may_timestamp(l))
+            })
+            .sum()
+    }
+
+    fn manifest_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    }
+
+    #[test]
+    fn outbound_call_sites_are_reviewed() {
+        let root = manifest_dir();
+        let mut files = Vec::new();
+        rust_files(&root.join("src"), &mut files);
+        rust_files(&root.join("../cli/src"), &mut files);
+        assert!(files.len() > 30, "the scan found too few files: {files:?}");
+
+        let reviewed: BTreeMap<&str, (usize, Review)> =
+            REVIEWED.iter().map(|(p, n, r)| (*p, (*n, *r))).collect();
+        let mut found: BTreeMap<String, usize> = BTreeMap::new();
+        let mut problems = Vec::new();
+        for path in &files {
+            let rel = path
+                .strip_prefix(&root)
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|_| {
+                    let s = path.to_string_lossy().replace('\\', "/");
+                    format!("../cli/src/{}", s.rsplit("cli/src/").next().unwrap_or(&s))
+                });
+            // This file names the signals it looks for.
+            if rel == "src/net_log.rs" {
+                continue;
+            }
+            let text = std::fs::read_to_string(path).unwrap();
+            let n = signals_in(&text);
+            if n == 0 {
+                continue;
+            }
+            found.insert(rel.clone(), n);
+            match reviewed.get(rel.as_str()) {
+                None => problems.push(format!(
+                    "{rel}: {n} network signal(s) and not reviewed. Record each outbound \
+                     call with net_log::record and add the file to REVIEWED, or add it as \
+                     Exempt with the reason (loopback only)."
+                )),
+                Some((count, review)) if *count != n => problems.push(format!(
+                    "{rel}: {n} network signal(s), reviewed at {count} ({}). Check \
+                     the new or removed call, then update REVIEWED.",
+                    review.why()
+                )),
+                Some((_, Review::Records)) if !text.contains("net_log::record(") => {
+                    problems.push(format!("{rel}: marked Records but never records"))
+                }
+                _ => {}
+            }
+        }
+        for (path, _) in reviewed.iter() {
+            if !found.contains_key(*path) {
+                problems.push(format!(
+                    "{path}: on REVIEWED but has no network signal now; remove it"
+                ));
+            }
+        }
+        assert!(
+            problems.is_empty(),
+            "network activity guard:\n{}\nfound: {found:?}",
+            problems.join("\n")
+        );
+    }
+
+    #[test]
+    fn the_scan_sees_a_new_client_and_ignores_comments() {
+        assert_eq!(signals_in("let c = reqwest::Client::new();"), 1);
+        assert_eq!(signals_in("    // reqwest::Client::builder()"), 0);
+        assert_eq!(signals_in("const X: &str = \"https://example.com\";"), 1);
+        assert_eq!(signals_in("const Y: &str = \"http://127.0.0.1:8200\";"), 0);
+    }
+
+    /// Crates that can open outbound connections. None may be a direct
+    /// dependency except the ones the reviewed code uses.
+    const NETWORK_CRATES: &[&str] = &[
+        "ureq",
+        "hyper",
+        "hyper-util",
+        "hyper-rustls",
+        "hyper-tls",
+        "isahc",
+        "attohttpc",
+        "curl",
+        "surf",
+        "awc",
+        "h2",
+        "h3",
+        "quinn",
+        "reqwest-middleware",
+        "tungstenite",
+        "tokio-tungstenite",
+        "async-tungstenite",
+        "tauri-plugin-http",
+        "tauri-plugin-upload",
+        "tauri-plugin-websocket",
+        "tauri-plugin-network",
+        "tonic",
+        "lettre",
+        "trust-dns-resolver",
+        "hickory-resolver",
+        "ehttp",
+        "minreq",
+        "ssh2",
+        "suppaftp",
+    ];
+
+    /// The dependency names declared in a Cargo.toml dependency table.
+    fn dependency_names(cargo_toml: &str) -> Vec<String> {
+        let mut names = Vec::new();
+        let mut in_deps = false;
+        for line in cargo_toml.lines() {
+            let t = line.trim();
+            if t.starts_with('[') {
+                in_deps = t.ends_with("dependencies]");
+                continue;
+            }
+            if in_deps && !t.starts_with('#') {
+                if let Some((name, _)) = t.split_once('=') {
+                    names.push(name.trim().to_string());
+                }
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn network_crates_and_features_are_pinned() {
+        let toml = std::fs::read_to_string(manifest_dir().join("Cargo.toml")).unwrap();
+        let lines: Vec<&str> = toml.lines().map(str::trim).collect();
+
+        // c2pa: the declared features decide whether it fetches remote
+        // manifests or revocation by itself. Resolved on 6 Dec 2026
+        // (`cargo tree -e features -i c2pa`): default, default_http,
+        // file_io, http_reqwest, http_ureq, http_wasi, http_wstd, openssl,
+        // pdf. Its HTTP clients serve the timestamp request, which
+        // sign_file_how records. No fetch_remote_manifests. Trace fetches
+        // remote manifests itself, through Fetcher. Changing this line
+        // (an upgrade included) means checking that set again.
+        assert!(
+            lines.contains(&r#"c2pa = { version = "0.92.5", features = ["file_io", "pdf"] }"#),
+            "the c2pa dependency changed: re-check its network features (BL-NET-001)"
+        );
+        // reqwest: its features, including dev-dependencies.
+        let reqwest: Vec<&&str> = lines
+            .iter()
+            .filter(|l| l.starts_with("reqwest ="))
+            .collect();
+        assert_eq!(
+            reqwest,
+            [
+                &r#"reqwest = { version = "0.12", features = ["blocking", "multipart", "json"] }"#,
+                &r#"reqwest = { version = "0.12", features = ["json", "multipart"] }"#,
+            ],
+            "the reqwest dependency changed (BL-NET-001)"
+        );
+        assert!(
+            lines.contains(&r#"tauri-plugin-updater = "2""#),
+            "the updater plugin changed (BL-NET-001)"
+        );
+
+        let names = dependency_names(&toml);
+        assert!(
+            names.iter().any(|n| n == "rusqlite"),
+            "parser broke: {names:?}"
+        );
+        let extra: Vec<&String> = names
+            .iter()
+            .filter(|n| NETWORK_CRATES.contains(&n.as_str()))
+            .collect();
+        assert!(
+            extra.is_empty(),
+            "a network client crate was added: {extra:?}. Record its calls in \
+             net_log and review it here (BL-NET-001)"
+        );
+
+        // The web view can reach only the app (IPC), never the internet.
+        let conf = std::fs::read_to_string(manifest_dir().join("tauri.conf.json")).unwrap();
+        assert!(
+            conf.contains("connect-src ipc: http://ipc.localhost;"),
+            "the web view's connect-src changed (BL-NET-001)"
+        );
+    }
+
+    /// Python imports and calls that can reach the network.
+    const PY_SIGNALS: &[&str] = &[
+        "import requests",
+        "import httpx",
+        "import aiohttp",
+        "import urllib3",
+        "urllib.request",
+        "http.client",
+        "import socket",
+        "urlopen(",
+        "from_pretrained(",
+        "hf_hub_download",
+        "snapshot_download",
+    ];
+
+    /// Sidecar files with network signals, and why each is allowed.
+    const PY_REVIEWED: &[(&str, &str)] = &[(
+        "app/services/audio_deepfake.py",
+        "wav2vec2 from Hugging Face; transformers is excluded from the bundle \
+         (jura-sidecar.spec) and audio analysis is not in the release, so the \
+         shipped sidecar cannot make this call",
+    )];
+
+    fn py_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if path.is_dir() {
+                if !matches!(
+                    name.as_str(),
+                    "tests" | "venv" | ".venv" | "__pycache__" | "build" | "dist" | "scripts"
+                ) && !name.starts_with('.')
+                {
+                    py_files(&path, out);
+                }
+            } else if name.ends_with(".py") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn sidecar_network_imports_are_reviewed() {
+        let sidecar = manifest_dir().join("../sidecar");
+        let mut files = Vec::new();
+        py_files(&sidecar.join("app"), &mut files);
+        if let Ok(entries) = std::fs::read_dir(&sidecar) {
+            files.extend(
+                entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|e| e == "py")),
+            );
+        }
+        assert!(files.len() > 5, "the sidecar scan found too few files");
+        let mut problems = Vec::new();
+        for path in files {
+            let rel = path
+                .strip_prefix(&sidecar)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let hit = text
+                .lines()
+                .map(str::trim_start)
+                .filter(|l| !l.starts_with('#'))
+                .any(|l| PY_SIGNALS.iter().any(|s| l.contains(s)));
+            if hit && !PY_REVIEWED.iter().any(|(p, _)| *p == rel) {
+                problems.push(rel);
+            }
+        }
+        assert!(
+            problems.is_empty(),
+            "sidecar files that can reach the network and are not reviewed: {problems:?} \
+             (BL-NET-001)"
+        );
+    }
+}

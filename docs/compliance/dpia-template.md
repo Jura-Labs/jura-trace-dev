@@ -424,6 +424,7 @@ This DPIA should be reviewed:
 | Audit trail entries | Yes (SHA-256 hash chain) | SQLite database | OS-level | 12 months (Community) / 24 months (Professional+) | No (records action type, timestamp, file hash — not file content) |
 | Transcription text (optional, requires Whisper) | Yes (when feature is used) | SQLite database | OS-level | User-configurable | Potentially (names, addresses spoken in recordings) |
 | Monitor URL watchlist | Yes | SQLite database | OS-level | User-configurable | Unlikely (URLs of published content) |
+| Network activity list (one row per outbound connection: time, purpose, site name, a code for what kind of thing was sent, result) | Yes (`network_events`, not in the audit chain) | SQLite database | OS-level | 90 days and at most 5,000 rows, pruned at startup; cleared by the user at any time | Unlikely (site names only; never full addresses, file names, coordinates, hashes or keys) |
 | Sidecar API key | No (environment variable) | Process memory | N/A | Session only (regenerated on each launch) | No |
 | Exported PDF trust reports | User's choice | Local filesystem (user-selected path) | OS-level | Organisation's retention policy | Potentially (metadata summaries, verdicts referencing specific files) |
 | Exported ZIP case files | User's choice | Local filesystem (user-selected path) | OS-level | Organisation's retention policy | Potentially (includes report content) |
