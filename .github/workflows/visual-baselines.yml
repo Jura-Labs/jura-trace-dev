@@ -76,9 +76,9 @@ jobs:
         run: cd ui && npx playwright install --with-deps chromium
 
       # The visual specs are the ones that call toHaveScreenshot. Each run
-      # covers both projects (desktop and mobile). `--update-snapshots=all`
-      # rewrites every baseline the specs take, so a missing Linux file is
-      # created too. Non-visual tests in these files run as usual; a failure
+      # covers both projects (desktop and mobile). `--update-snapshots`
+      # rewrites only the baselines that differ and creates any that are
+      # missing, so unchanged files stay byte for byte. Non-visual tests in these files run as usual; a failure
       # there fails the job before anything is committed.
       - name: Regenerate visual baselines
         run: |
@@ -88,7 +88,7 @@ jobs:
             tests/integrity-card.spec.ts \
             tests/provenance-card.spec.ts \
             --grep "visual" \
-            --update-snapshots=all
+            --update-snapshots
 
       - name: Commit changed Linux baselines
         env:
