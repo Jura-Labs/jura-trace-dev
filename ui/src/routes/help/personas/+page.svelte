@@ -154,7 +154,7 @@
     </li>
     <li>
       Drop the file on the
-      <strong class="text-text-light dark:text-text-dark">Verify</strong> page, or
+      <strong class="text-text-light dark:text-text-dark">Check</strong> page, or
       paste the URL in the URL tab.
     </li>
     <li>
@@ -167,7 +167,7 @@
       forensic analysis across all detectors.
     </li>
     <li>
-      Review the verdict, trust score, and individual detector findings. Pay particular
+      Review the verdict, combined signal score, and individual detector findings. Pay particular
       attention to the Signal Agreement panel: it shows which detectors agree and
       which diverge.
     </li>
@@ -227,7 +227,7 @@
         in legitimate web-distributed content. Treat it as a signal, not a conclusion.
       </li>
       <li>
-        The trust score is a forensic indicator. It is not proof of fabrication or
+        The combined signal score is a forensic indicator. It is not proof of fabrication or
         authenticity. Use it to prioritise further investigation, not to end it.
       </li>
       <li>
@@ -388,7 +388,7 @@
     </li>
     <li>
       Export a ZIP case file for each analysed item. This bundles all forensic maps,
-      metadata, the full verdict, and the trust score together in a single portable
+      metadata, the full verdict, and the combined signal score together in a single portable
       archive.
     </li>
     <li>
@@ -436,9 +436,9 @@
       </li>
       <li>
         The current GBM (Gradient Boosting Machine) classifier is v4, trained on a
-        corpus of over 10,000 images (balanced authentic and AI-generated, from 14
-        generator families) with a cross-validation AUC-ROC of 0.9868 and authentic
-        false-positive rate of 4.54%. It is combined with the AI image comparison
+        corpus of over 10,000 images (balanced camera photos and AI-generated, from 14
+        generator families) with a cross-validation AUC-ROC of 0.9868 and a
+        false-positive rate on camera photos of 4.54%. It is combined with the AI image comparison
         (CLIP, PE-Core and Community Forensics features; results will be published
         with v1.3.0) into an ensemble score. Be aware of
         the training-data scope when drawing conclusions about content types or
@@ -530,7 +530,7 @@
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        The trust score is a forensic indicator, not legal proof. Frame it accordingly
+        The combined signal score is a forensic indicator, not legal proof. Frame it accordingly
         in submissions and expert statements.
       </li>
       <li>
@@ -689,7 +689,7 @@
     </li>
     <li>
       Drop the file on the
-      <strong class="text-text-light dark:text-text-dark">Verify</strong> page.
+      <strong class="text-text-light dark:text-text-dark">Check</strong> page.
     </li>
     <li>
       Use <strong class="text-text-light dark:text-text-dark">Quick</strong> mode for

@@ -39,10 +39,10 @@ export const RIS_DAILY_CAP = 50;
 /** Google Cloud Vision's limit (ris.rs GOOGLE_VISION_MAX_IMAGE_BYTES). */
 export const RIS_MAX_IMAGE_MB = 7;
 
-/** Where the Verify page sends people to add a key. */
+/** Where the Check page sends people to add a key. */
 export const RIS_SETTINGS_HREF = '/settings#reverse-image-search';
 
-/** Where the Verify page sends people to change network mode. */
+/** Where the Check page sends people to change network mode. */
 export const NETWORK_SETTINGS_HREF = '/settings#network-access';
 
 export const RIS_STANDARD_MODE_TEXT =

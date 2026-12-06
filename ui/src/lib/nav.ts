@@ -3,10 +3,9 @@
 /**
  * The app's main menu, in one place (W48-17 design pass, decision D3).
  *
- * The labels are the current ones on purpose. The menu names (Home,
- * Check, Protect, History, Settings, Help) and the main verb change in a
- * later step (P15), once Paul signs off the wording; that change belongs
- * here and nowhere else. Routes never change with the labels.
+ * Labels and order are Paul's decision of 6 December 2026: Home, Check,
+ * Protect, History, Settings, Help, and the visible verb is Check. Routes
+ * never change with the labels (/verify and /monitor stay).
  *
  * `group` places an item: 'primary' items sit at the left of the desktop
  * header, 'secondary' items apart at the right (the design pass layout).
@@ -19,14 +18,14 @@ export interface NavItem {
   group: 'primary' | 'secondary';
 }
 
-/** The main verb shown in the menu. Placeholder until P15. */
-export const MAIN_VERB_LABEL = 'Verify';
+/** The main verb in visible text (decision 1, 6 Dec 2026). */
+export const MAIN_VERB_LABEL = 'Check';
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/', label: 'Dashboard', title: 'Overview and statistics', group: 'primary' },
-  { href: '/protect', label: 'Protect', title: 'Sign content with Content Credentials', group: 'primary' },
+  { href: '/', label: 'Home', title: 'Overview and statistics', group: 'primary' },
   { href: '/verify', label: MAIN_VERB_LABEL, title: 'Check where a file comes from', group: 'primary' },
-  { href: '/monitor', label: 'Monitor', title: 'Activity log and Watched Locations', group: 'primary' },
+  { href: '/protect', label: 'Protect', title: 'Sign content with Content Credentials', group: 'primary' },
+  { href: '/monitor', label: 'History', title: 'Activity log and Watched Locations', group: 'primary' },
   { href: '/settings', label: 'Settings', title: 'Application preferences', group: 'secondary' },
   { href: '/help', label: 'Help', title: 'Documentation and guidance', group: 'secondary' },
 ];

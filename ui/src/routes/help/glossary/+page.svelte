@@ -132,9 +132,9 @@
         <dt
           id="term-authentic"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Authentic <span class="font-normal muted-help">(AI check reading)</span></dt>
+        >Looks like a camera photo <span class="font-normal muted-help">(AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The AI check's own reading when its score falls below its authentic threshold.
+          The AI check's own reading when its score falls below its lower threshold (0.25).
           It is not the headline result, and it does not mean the content is genuine. It
           means the AI check found no strong signs of AI generation, within the limits of
           current methods.
@@ -206,7 +206,7 @@
           An image created by combining elements from multiple source images. Composite
           detection is the purpose of Jura Trace's two regional detectors, segmented ELA
           and colour temperature, which run in Deep mode. When both flag the same image,
-          the trust score is capped at 55% whatever the other signals say.
+          the combined signal score is capped at 55 whatever the other signals say.
         </dd>
       </div>
 
@@ -415,7 +415,7 @@
           The machine learning classifier at the centre of Jura Trace's AI detection
           ensemble. Current version is <strong>GBM v4</strong>, trained on an
           80-feature vector extracted from the forensic signal pipeline using a
-          corpus of over 10,000 images (balanced authentic and AI-generated from 14
+          corpus of over 10,000 images (balanced camera photos and AI-generated from 14
           generator families). Achieves a cross-validation AUC-ROC of 0.9868 with
           a false-positive rate on real photographs of 4.54% at a 0.5 threshold, measured on its training images.
           Combined with the AI image comparison (a probe on CLIP, PE-Core and Community Forensics
@@ -445,8 +445,8 @@
           could not run: neither ELA nor the AI check ran on the image, for example
           because the Analysis Engine was not available, so the score says little. As the
           AI check's own reading, inconclusive
-          means its score fell between the authentic and synthetic thresholds. That caps
-          the trust score at 55% and the result cannot be High Trust. Neither means
+          means its score fell between its two thresholds. That caps
+          the combined signal score at 55 and the result cannot be High Trust. Neither means
           manipulation is suspected.
         </dd>
       </div>
@@ -506,7 +506,7 @@
           retains artefacts from its original compression quality level. Comparing the image
           against a sweep of re-compression qualities reveals these hidden strata, like
           reading the compressed layers in rock to identify past events. Runs on JPEG
-          files in Deep mode, at half the weight of ELA in the trust score, because it
+          files in Deep mode, at half the weight of ELA in the combined signal score, because it
           has not yet been tested against a real-world splice benchmark.
         </dd>
       </div>
@@ -573,7 +573,7 @@
           A manifest is cryptographically signed so that any subsequent modification to the
           file invalidates the signature. Jura Trace displays manifest details (including
           the claim generator, signing timestamp, and individual assertions) in the C2PA
-          panel on the Verify page.
+          panel on the Check page.
         </dd>
       </div>
 
@@ -630,7 +630,7 @@
           NPR patterns: spatial correlations that AI generation tends to disrupt. Jura Trace
           computes horizontal/vertical correlation, differential variance ratio, and
           high-frequency energy ratio to produce a single NPR anomaly score. An on-demand
-          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the combined signal score.
         </dd>
       </div>
 
@@ -806,7 +806,7 @@
           highlights point toward the same light source throughout the frame. Composited
           images often contain elements from different source photographs, so shadows in
           different regions can point in conflicting directions. An on-demand
-          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the combined signal score.
         </dd>
       </div>
 
@@ -821,7 +821,7 @@
           at boundaries, and feathering artefacts consistent with soft-selection pasting.
           Genuine photographs show smooth, continuous edge characteristics; spliced images
           often have abrupt transitions in one or more of these signals. An on-demand
-          investigation tool, run from the result's Signs of editing card; it does not contribute to the trust score.
+          investigation tool, run from the result's Signs of editing card; it does not contribute to the combined signal score.
         </dd>
       </div>
 
@@ -832,7 +832,7 @@
         >Synthetic <span class="font-normal muted-help">(AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The AI check's own reading when its score is above the synthetic
-          threshold. It caps the trust score at 25%, 35% or 45% depending on confidence,
+          threshold. It caps the combined signal score at 25, 35 or 45 depending on confidence,
           and the result cannot be High Trust. It suggests the image was made or heavily
           altered by AI. It does not identify the specific tool used, and it is a
           statistical signal, not proof.
@@ -871,19 +871,19 @@
         <dt
           id="term-trust-score"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Trust score</dt>
+        >Combined signal score</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A percentage from 0% to 100% indicating how strongly the combined forensic
           signals support authentic content. It is built from forensic signal analysis
           (primary), EXIF metadata consistency (corroborating, 20% weight because EXIF is
           trivially editable) and a C2PA provenance adjustment, then limited by caps: a
-          composite-evidence cap at 55% when both regional detectors agree, an AI
-          detection cap, a low-resolution cap at 55% for small images, and caps when the
+          composite-evidence cap at 55 when both regional detectors agree, an AI
+          detection cap, a low-resolution cap at 55 for small images, and caps when the
           file's own metadata declares AI. Since v1.3.0 the result says which cap set
           the score.
           Full breakdown on the
           <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">methodology page</a>.
-          A high trust score means few anomalies were detected; a low score means
+          A high combined signal score means few anomalies were detected; a low score means
           multiple detectors raised concerns or a ceiling has been applied. The trust
           score is a forensic confidence indicator, not a guarantee of authenticity. The
           <a href="#term-verdict" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Verdict</a>
@@ -923,14 +923,14 @@
         >Verdict</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           Two things in Jura Trace. The overall result is shown as a headline with the
-          result name and a plain next step: High Trust (70% and above), Uncertain (40% to
-          69%), Low Trust (below 40%) or
+          result name and a plain next step: High Trust (70 and above), Uncertain (40 to
+          69), Low Trust (below 40) or
           <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>
           (when the main checks did not run). A high score
-          is shown as Uncertain when nothing positive supports authenticity, when the
+          is shown as Uncertain when no positive sign was found, when the
           file's own Content Credentials fail, or when the AI verdict is inconclusive
           or synthetic, and the result says why. Separately, the AI check gives its own
-          reading (<a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Authentic</a>,
+          reading (<a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Looks like a camera photo</a>,
           Inconclusive or
           <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>)
           which feeds into the overall result.
@@ -942,9 +942,9 @@
         <dt
           id="term-verification-record"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Verification record</dt>
+        >Examination Record</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A signed record of the checks run on a file, saved as a ZIP from the Verify page
+          A signed record of the checks run on a file, saved as a ZIP from the Check page
           (since v1.2.0). The HOW-TO-CHECK.txt file inside explains how anyone can confirm
           with OpenSSL, without Jura Trace, that it has not been altered. It is signed in
           Local Signing with a key made on your computer, so it shows the record is
@@ -975,8 +975,8 @@
           links it to the file, and when you mark first and then sign, the Content
           Credentials record it too. Verify reports a watermark only when it matches one of
           those two. Watermarks can be lost through heavy cropping, editing or deliberate
-          removal, so a missing watermark proves nothing. A watermark never changes the
-          trust score.
+          removal, so a missing watermark tells you nothing. A watermark never changes the
+          combined signal score.
         </dd>
       </div>
 
@@ -1000,14 +1000,14 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Weather context</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          An optional manual corroboration lookup available on the Verify page when an
+          An optional manual corroboration lookup available on the Check page when an
           image carries both GPS coordinates and a capture timestamp in its EXIF data.
           Retrieves historical weather conditions (temperature, precipitation, cloud cover)
           for the image's GPS location and date from the Open-Meteo public archive. The
           lookup requires Enhanced network mode (the default, see
           <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network modes</a>) and makes a
           single outbound request to the Open-Meteo API. Weather Context is informational
-          only: it does not contribute to the trust score. Use it to cross-reference
+          only: it does not contribute to the combined signal score. Use it to cross-reference
           whether the conditions visible in the image are consistent with the historical
           record for that place and time.
         </dd>

@@ -248,7 +248,7 @@ test.describe('Bulk verify, document mode', () => {
     await expect(pdfRow).not.toContainText('%');
 
     const imageRow = page.getByRole('button').filter({ hasText: 'photo.jpg' });
-    await expect(imageRow).toContainText('82%');
+    await expect(imageRow).toContainText('82 out of 100');
     await expect(imageRow.getByTestId('batch-document-mode-tag')).toHaveCount(0);
   });
 
@@ -257,7 +257,7 @@ test.describe('Bulk verify, document mode', () => {
     await page.goto('/verify');
     await page.waitForSelector('h1');
     await page.getByRole('tab', { name: 'Batch' }).click();
-    const dropZone = page.getByRole('button').filter({ hasText: 'Drop multiple files to verify' });
+    const dropZone = page.getByRole('button').filter({ hasText: 'Drop multiple files to check' });
     await dropZone.waitFor();
 
     await dropFiles(dropZone, ['report.pdf', 'setup.exe']);
@@ -265,7 +265,7 @@ test.describe('Bulk verify, document mode', () => {
     await expect(page.getByText('report.pdf')).toBeVisible();
     await expect(page.getByText('setup.exe', { exact: true })).toHaveCount(0);
     const banner = page.getByTestId('error-banner');
-    await expect(banner).toContainText('"setup.exe" is not a format Jura Trace can verify.');
+    await expect(banner).toContainText('"setup.exe" is not a format Jura Trace can check.');
     await expect(banner).toContainText('Video and audio are not supported yet.');
     await expect(banner).not.toContainText('PDF are not supported');
   });

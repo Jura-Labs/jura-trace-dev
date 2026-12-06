@@ -115,10 +115,10 @@
       <dl class="space-y-3 text-sm">
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Total images</dt>
-          <dd class="muted-help">10,712 (5,727 authentic, 4,985 AI-generated)</dd>
+          <dd class="muted-help">10,712 (5,727 camera photos, 4,985 AI-generated)</dd>
         </div>
         <div>
-          <dt class="font-medium text-text-light dark:text-quartz">Authentic sources</dt>
+          <dt class="font-medium text-text-light dark:text-quartz">Camera photo sources</dt>
           <dd class="muted-help">Real camera DCIM photos, Wikimedia Commons photographs (curated, non-art).</dd>
         </div>
         <div>
@@ -162,7 +162,7 @@
             <td class="py-2 pr-4 font-mono">0.9868</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-            <td class="py-2 pr-4">Authentic false positive rate (threshold 0.5, measured on the training images)</td>
+            <td class="py-2 pr-4">False positive rate on camera photos (threshold 0.5, measured on the training images)</td>
             <td class="py-2 pr-4 font-mono">4.54%</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
@@ -171,7 +171,7 @@
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
             <td class="py-2 pr-4">Thresholds for the AI check's reading (applied to the combined AI score)</td>
-            <td class="py-2 pr-4 font-mono">AI score (0 to 1) above 0.58: synthetic; below 0.25: authentic</td>
+            <td class="py-2 pr-4 font-mono">AI score (0 to 1) above 0.58: synthetic; below 0.25: looks like a camera photo</td>
           </tr>
           <tr>
             <td class="py-2 pr-4">Cross-validation folds</td>
@@ -353,7 +353,7 @@
           <dd class="muted-help">over 50,000 (training corpus includes platform-forwarded re-saves at Q=75/85/2× plus multi-format augmentation across PNG, TIFF, WebP and HEIC)</dd>
         </div>
         <div>
-          <dt class="font-medium text-text-light dark:text-quartz">Authentic sources</dt>
+          <dt class="font-medium text-text-light dark:text-quartz">Camera photo sources</dt>
           <dd class="muted-help">Real camera DCIM photos, Wikimedia Commons photographs (curated, non-art).</dd>
         </div>
         <div>
@@ -383,7 +383,7 @@
             <td class="py-2 pr-4 font-mono">0.9929</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-            <td class="py-2 pr-4">Authentic false positive rate</td>
+            <td class="py-2 pr-4">False positive rate on camera photos</td>
             <td class="py-2 pr-4 font-mono">3.87%</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
@@ -409,7 +409,7 @@
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       <li><strong>CLIP dependency:</strong> Requires the open_clip ViT-B/32 model (~350 MB). When CLIP is not installed, the probe is unavailable and gracefully skipped.</li>
       <li><strong>Non-photographic content:</strong> Paintings, digital illustrations, and stylised artwork can produce false positives. Wikimedia art/illustrations were removed from the training corpus after analysis showed a high false positive rate on that source.</li>
-      <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> subset (wildlife, insect macro) is the top FP source. iNaturalist photographs are being added to the authentic corpus to address this.</li>
+      <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> subset (wildlife, insect macro) is the top FP source. iNaturalist photographs are being added to the camera photo corpus to address this.</li>
       <li><strong>High-end camera photos:</strong> Images from DJI drones and Sony DSC cameras with very clean noise profiles are occasionally flagged. MakerNote EXIF data provides a partial mitigation at inference time.</li>
       <li><strong>Generator coverage:</strong> Trained on 14 generator families up to April 2026. New generators may produce outputs that fall outside the learned decision boundary. See <a href="#update-schedule" class="text-lapis dark:text-lapis-light underline hover:no-underline">Update schedule</a>.</li>
       <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on an earlier probe, v9, and has not been re-run on v10onnx or on the v1.3.0 AI image comparison, so these figures do not describe either. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio, below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
@@ -460,19 +460,19 @@
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      Jura Trace analyses authentic photographs from camera phones and digital cameras.
-      The false-positive rate (the rate at which an authentic photograph is
+      Jura Trace analyses photographs from camera phones and digital cameras.
+      The false-positive rate (the rate at which a camera photo is
       incorrectly flagged as AI-generated) varies across device categories. This section
       states what is known, what is validated, and where the current coverage
       falls short. If you are using Jura Trace in field work or human-rights
       documentation with devices common in the Global Majority, read this section
-      before drawing conclusions from trust scores.
+      before drawing conclusions from combined signal scores.
     </p>
 
     <!-- What EXIF / MakerNote does for device coverage -->
     <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">How device recognition works</h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Jura Trace includes two independent mechanisms that help authentic camera photos
+      Jura Trace includes two independent mechanisms that help camera photos
       receive a fair assessment:
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">

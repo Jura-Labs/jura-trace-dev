@@ -14,6 +14,7 @@
   import Card from '$lib/components/ui/Card.svelte';
   import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
   import { NEW_USER_CARDS } from '$lib/localProcessing';
+  import { scoreOutOf } from '$lib/evidenceRows';
   import {
     NEWSLETTER_HEADING,
     NEWSLETTER_BODY,
@@ -188,7 +189,7 @@
         <a
           href="/monitor"
           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >Review in Monitor</a>
+        >Review in History</a>
       </p>
     </Card>
   {/if}
@@ -201,7 +202,7 @@
         <a
           href="/monitor"
           class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >See all in Monitor</a>
+        >See all in History</a>
       </div>
       <Card padded={false}>
         <ul class="divide-y divide-border-light dark:divide-border-dark">
@@ -217,7 +218,7 @@
                 {#if check.verdictBand}
                   <Badge tone={BAND_TONE[check.verdictBand]} data-testid="recent-band">{VERDICT_BAND_LABEL[check.verdictBand]}</Badge>
                 {/if}
-                {#if !isDocument(check)}<span>Score {Math.round(check.overallTrust * 100)}</span>{/if}
+                {#if !isDocument(check)}<span>{scoreOutOf(Math.round(check.overallTrust * 100))}</span>{/if}
               </span>
             </li>
           {/each}

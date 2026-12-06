@@ -24,7 +24,7 @@ export function forensicScoreClass(score: number): string {
 // The signal-map dot, the card header and the flagged-check counts all
 // read from checkState(), so they can never disagree. Inconclusive is
 // neutral (flint), never green: only 'clear' may be shown in green.
-// Moved from the Verify page (W48-17) so other views can share it.
+// Moved from the Check page (W48-17) so other views can share it.
 
 export type CheckState = 'clear' | 'concern' | 'inconclusive' | 'not-run';
 export type DotState =

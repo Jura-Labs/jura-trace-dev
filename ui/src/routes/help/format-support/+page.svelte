@@ -153,7 +153,7 @@
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Format family</th>
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Coverage</th>
             <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Protect</th>
-            <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Verify</th>
+            <th class="px-4 py-3 font-semibold text-text-light dark:text-text-dark">Check</th>
           </tr>
         </thead>
         <tbody>
@@ -193,7 +193,7 @@
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-4">
       These formats are left out of the file pickers because no check works on
-      them yet. We would rather refuse a file than give it a 50% score with
+      them yet. We would rather refuse a file than give it a 50 score with
       nothing behind it.
     </p>
     <div class="overflow-x-auto -mx-4 sm:mx-0">
@@ -240,9 +240,9 @@
       Why we exclude formats rather than report &ldquo;unknown&rdquo;
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-3">
-      A trust score that does not reflect a working detector is a worse
+      A combined signal score that does not reflect a working detector is a worse
       outcome than no score at all. For example, a DOCX file dropped onto
-      the pipeline once returned a 50% score with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
+      the pipeline once returned a 50 score with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
       the system had not actually checked anything. The same principle
       applies to audio and video: the existing models trained on
       narrow corpora cannot defensibly assess voice notes or video clips

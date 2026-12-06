@@ -54,7 +54,7 @@ test('Home shows each check by file name with the band its result showed', async
   // The stored band, not one from the score: 0.82 shows as Uncertain.
   await expect(rows.nth(0)).toContainText('harbour.jpg');
   await expect(rows.nth(0).getByTestId('recent-band')).toHaveText('Uncertain');
-  await expect(rows.nth(0)).toContainText('Score 82');
+  await expect(rows.nth(0)).toContainText('82 out of 100');
 
   await expect(rows.nth(1)).toContainText('photo.png');
   await expect(rows.nth(1)).toContainText('Image from a web address');
@@ -62,12 +62,12 @@ test('Home shows each check by file name with the band its result showed', async
 
   // A PDF shows its band and no score.
   await expect(rows.nth(2).getByTestId('recent-band')).toHaveText('High Trust');
-  await expect(rows.nth(2)).not.toContainText('Score');
+  await expect(rows.nth(2)).not.toContainText('out of 100');
 
   // An older check: kind of file and a neutral score, no band.
   await expect(rows.nth(3)).toContainText('Image');
   await expect(rows.nth(3).getByTestId('recent-band')).toHaveCount(0);
-  await expect(rows.nth(3)).toContainText('Score 75');
+  await expect(rows.nth(3)).toContainText('75 out of 100');
 });
 
 test('Monitor counts by stored band and lists older checks apart', async ({ page }) => {

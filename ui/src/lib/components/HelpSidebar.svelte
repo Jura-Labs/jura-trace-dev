@@ -19,17 +19,17 @@
       items: [
         { href: '/help/protect',            label: 'Protect',            title: 'Sign content with Content Credentials' },
         { href: '/help/bedrock-signing',    label: 'Signing modes',      title: 'Local Signing and what other tools show' },
-        { href: '/help/verify',             label: 'Verify',             title: 'Checking a file and reading the result' },
+        { href: '/help/verify',             label: 'Check',              title: 'Checking a file and reading the result' },
         { href: '/help/forensic-detectors', label: 'Detector reference', title: 'What each check looks for' },
         { href: '/help/format-support',     label: 'Format support',     title: 'Which file types Jura Trace can check and sign' },
-        { href: '/help/monitor',            label: 'Monitor',            title: 'Activity log and Watched Locations' },
+        { href: '/help/monitor',            label: 'History',            title: 'Activity log and Watched Locations' },
         { href: '/help/settings',           label: 'Settings',           title: 'Configuration and deployment' },
       ],
     },
     {
       groupLabel: 'Understanding',
       items: [
-        { href: '/help/methodology', label: 'How analysis works', title: 'Methodology and trust score computation' },
+        { href: '/help/methodology', label: 'How analysis works', title: 'Methodology and combined signal score computation' },
         { href: '/help/model-cards', label: 'Model cards',        title: 'What the two AI models were trained on' },
         { href: '/help/glossary',    label: 'Glossary',           title: 'Definitions of technical terms' },
         { href: '/help/personas',    label: 'Usage guides',       title: 'Workflows for different use cases' },

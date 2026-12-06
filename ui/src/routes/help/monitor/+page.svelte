@@ -195,15 +195,15 @@
           <tbody class="muted-help">
             <tr class="border-b border-border-light/50 dark:border-border-dark/50">
               <td class="py-2 pr-4 font-semibold text-malachite-dark dark:text-malachite-light">High Trust</td>
-              <td class="py-2">A score of 70% or more, with at least one positive sign and no strong concerns.</td>
+              <td class="py-2">A score of 70 or more, with at least one positive sign and no strong concerns.</td>
             </tr>
             <tr class="border-b border-border-light/50 dark:border-border-dark/50">
               <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Uncertain</td>
-              <td class="py-2">A score of 40% to 69%, or mixed signals. Review the file yourself.</td>
+              <td class="py-2">A score of 40 to 69, or mixed signals. Review the file yourself.</td>
             </tr>
             <tr>
               <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Low Trust</td>
-              <td class="py-2">A score below 40%. Several checks raised concerns.</td>
+              <td class="py-2">A score below 40. Several checks raised concerns.</td>
             </tr>
           </tbody>
         </table>
@@ -212,7 +212,7 @@
         The AI check also gives its own reading on each file. Synthetic means the AI check
         found strong signs of AI generation. A high proportion of Uncertain results often
         indicates a library of highly compressed or heavily processed images. Consider running those files through the
-        Verify page on Deep mode for a more thorough analysis.
+        Check page on Deep mode for a more thorough analysis.
       </p>
     </div>
 
@@ -278,7 +278,7 @@
       <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed">
         <li class="flex gap-2">
           <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-          <span><strong class="text-text-light dark:text-text-dark">File verification:</strong> file path, investigation mode, trust score, verdict, and timestamp.</span>
+          <span><strong class="text-text-light dark:text-text-dark">File verification:</strong> file path, investigation mode, combined signal score, verdict, and timestamp.</span>
         </li>
         <li class="flex gap-2">
           <span class="text-lapis dark:text-lapis-light flex-none">→</span>
@@ -591,7 +591,7 @@
     If the image carries a watermark that this computer added, or one that its own Content
     Credentials record, the check says so and names the file it is linked to. A watermark
     is shown only when it matches a picture marked on this computer or the picture's own
-    Content Credentials. A missing watermark proves nothing, and a watermark never changes
+    Content Credentials. A missing watermark tells you nothing, and a watermark never changes
     an alert.
   </p>
 
@@ -627,7 +627,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Export verification reports before sharing findings.</strong>
         When communicating verification results to a colleague, client, or institution,
-        export a PDF trust report or a case ZIP from the Verify page. This captures the
+        export a PDF trust report or a case ZIP from the Check page. This captures the
         full evidence package (including signal scores, the verdict, and a timestamp)
         in a shareable format.
       </span>

@@ -45,7 +45,7 @@
       resizing, flipping left to right and trimming about a tenth off each
       edge. It was often lost after a bigger crop, a rotation or a screenshot.
       AI editing or deliberate removal can also take it out. A missing
-      watermark proves nothing. Someone could also copy
+      watermark tells you nothing. Someone could also copy
       the ID onto a different picture.
     </p>
     <p>

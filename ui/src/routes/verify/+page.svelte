@@ -88,6 +88,8 @@
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
   import FindingDetail from '$lib/components/FindingDetail.svelte';
   import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
+  import CredentialsMissingPanel from '$lib/components/CredentialsMissingPanel.svelte';
+  import { clueStatuses } from '$lib/credentialsMissing';
   import {
     evidenceRows,
     hostOf,
@@ -218,7 +220,7 @@
 
   // Catalogue check state.
   // The check is entirely on-demand: never auto-triggered, never contributes
-  // to the trust score.  Rendered outside the forensic-question card stack.
+  // to the combined signal score.  Rendered outside the forensic-question card stack.
   type CatalogueCheckState = 'idle' | 'loading' | 'done' | 'error';
   let catalogueCheckState = $state<CatalogueCheckState>('idle');
   let catalogueMatches = $state<CatalogueMatch[]>([]);
@@ -1060,8 +1062,8 @@
         },
         // Watermark dot (B1 phase 5). Provenance, like its row in the
         // provenance card; images only, like the row. Always neutral when
-        // the reader ran: a match does not change the trust score and a
-        // missing mark proves nothing.
+        // the reader ran: a match does not change the combined signal score and a
+        // missing mark tells you nothing.
         ...(V1_SHOW_WATERMARK && result.contentType === 'image' ? [{
           id: 'card-credentials', label: DETECTOR_SHORT_LABELS.watermark,
           state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
@@ -1076,54 +1078,54 @@
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.ela,
           state: dotFor('ela'),
-          ariaDetail: result.elaResult ? `Score ${Math.round((result.elaResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.elaResult ? `Score ${Math.round((result.elaResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.noise,
           state: dotFor('noise'),
-          ariaDetail: result.noiseResult ? `Score ${Math.round((result.noiseResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.noiseResult ? `Score ${Math.round((result.noiseResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.copy_move,
           state: dotFor('copy_move'),
-          ariaDetail: result.copyMoveResult ? `Score ${Math.round((result.copyMoveResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.copyMoveResult ? `Score ${Math.round((result.copyMoveResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.jpeg_ghost,
           state: dotFor('jpeg_ghost'),
-          ariaDetail: result.jpegGhostResult ? `Score ${Math.round((result.jpegGhostResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.jpegGhostResult ? `Score ${Math.round((result.jpegGhostResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.segmented_ela,
           state: dotFor('segmented_ela'),
-          ariaDetail: result.segmentedElaResult ? `Score ${Math.round((result.segmentedElaResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.segmentedElaResult ? `Score ${Math.round((result.segmentedElaResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.colour_temperature,
           state: dotFor('colour_temperature'),
-          ariaDetail: result.colourTemperatureResult ? `Score ${Math.round((result.colourTemperatureResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.colourTemperatureResult ? `Score ${Math.round((result.colourTemperatureResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.shadow_consistency,
           state: dotFor('shadow_consistency'),
-          ariaDetail: result.shadowConsistencyResult ? `Score ${Math.round((result.shadowConsistencyResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.shadowConsistencyResult ? `Score ${Math.round((result.shadowConsistencyResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.splice_boundary,
           state: dotFor('splice_boundary'),
-          ariaDetail: result.spliceBoundaryResult ? `Score ${Math.round((result.spliceBoundaryResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.spliceBoundaryResult ? `Score ${Math.round((result.spliceBoundaryResult.score) * 100)} out of 100` : 'Not checked',
         },
         {
           id: 'card-integrity', label: DETECTOR_SHORT_LABELS.npr,
           state: dotFor('npr'),
-          ariaDetail: result.nprResult ? `Score ${Math.round((result.nprResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: result.nprResult ? `Score ${Math.round((result.nprResult.score) * 100)} out of 100` : 'Not checked',
         },
       ],
       ai: [
         {
           id: 'card-ai', label: DETECTOR_SHORT_LABELS.deepfake,
           state: dotFor('deepfake'),
-          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)} out of 100` : 'Not checked',
         },
         // CLIP cross-check is conditional on the sidecar shipping with open-clip-torch.
         // The CI-built sidecar (requirements-ci.txt) excludes it (~2 GB install size);
@@ -1133,7 +1135,7 @@
         ...(sidecarHealth?.capabilities?.clipDetect || result.clipResult ? [{
           id: 'card-ai', label: DETECTOR_SHORT_LABELS.clip,
           state: dotFor('clip'),
-          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not checked',
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)} out of 100` : 'Not checked',
         }] : []),
       ],
     };
@@ -1238,7 +1240,7 @@
   // truthy result slots. CLIP is excluded from the slot-count when the sidecar
   // build does not ship open-clip-torch (CI builds exclude it for size reasons).
   // The watermark check is excluded from both counts: it is a provenance
-  // lookup that never changes the trust score, not a forensic detector.
+  // lookup that never changes the combined signal score, not a forensic detector.
   const detectorsRun = $derived(() => {
     if (!result) return 0;
     if (result.detectorsRun && result.detectorsRun.length > 0) {
@@ -1593,7 +1595,7 @@
   function rejectUnsupported(name: string) {
     errorType = 'format';
     error =
-      `"${name}" is not a format Jura Trace can verify. ` +
+      `"${name}" is not a format Jura Trace can check. ` +
       `Supported formats are ${SUPPORTED_FORMATS_LABEL}. ` +
       'Video and audio are not supported yet.';
   }
@@ -1650,7 +1652,7 @@
       const { open } = await import('@tauri-apps/plugin-dialog');
       const selected = await open({
         multiple: false,
-        title: 'Select File to Verify',
+        title: 'Select File to Check',
         filters: [
           // v1.0 = images only. MP4/MOV dropped per JTV-138 (video deepfake
           // returns in v1.0.x). PDF dropped 2026-05-11 — document-format
@@ -1855,10 +1857,10 @@
       if (!saved) return;
       recordExportNote = {
         ok: true,
-        text: `Verification Record saved. It is signed in Local Signing mode, with a key made on this computer. HOW-TO-CHECK.txt inside tells the person you send it to how to check it. Signing certificate SHA-256: ${ex.certificateSha256}`,
+        text: `Examination Record saved. It is signed in Local Signing mode, with a key made on this computer. HOW-TO-CHECK.txt inside tells the person you send it to how to check it. Signing certificate SHA-256: ${ex.certificateSha256}`,
       };
     } catch (e) {
-      recordExportNote = { ok: false, text: `The Verification Record was not made. ${parseAppError(e).message}` };
+      recordExportNote = { ok: false, text: `The Examination Record was not made. ${parseAppError(e).message}` };
     } finally {
       exportingRecord = false;
     }
@@ -2123,7 +2125,7 @@
     const completed = batchItems.filter(i => i.status === 'done' && i.result);
     if (completed.length === 0) return;
     const dateStr = new Date().toISOString().slice(0, 10);
-    const csvHeaders = 'Filename,Verdict,AI check,Trust Score,Mode,Date\n';
+    const csvHeaders = 'Filename,Verdict,AI check,Combined signal score,Mode,Date\n';
     const csvRows = completed.map(item => {
       const r = item.result!;
       // B5: a PDF has no score and no AI verdict, only its band.
@@ -2351,7 +2353,7 @@
 
   <!-- DES-039: the shared page header. DES-010: after a check its one
        action is "Check another file"; before, it shows the engine status. -->
-  <PageHeader title="Verify">
+  <PageHeader title="Check">
     {#snippet meta()}
       {#if checked && result}
         <Button variant="secondary" onclick={reset} aria-label="Clear this result and check a different file">Check another file</Button>
@@ -2418,7 +2420,7 @@
       <!-- Tab bar -->
       <div
         role="tablist"
-        aria-label="Verification input method"
+        aria-label="Check input method"
         tabindex="-1"
         class="flex border-b border-border-light dark:border-border-dark"
         onkeydown={(e) => {
@@ -2497,7 +2499,7 @@
                      drives force-quits during respawn. -->
                 {#if powerSaverEnabled && analysisElapsed < 5}
                   <p class="text-xs muted-help max-w-xs text-center">
-                    Power-saver mode is on. If the engine was idle, the first verification may take an extra 30–90 seconds.
+                    Power-saver mode is on. If the engine was idle, the first check may take an extra 30–90 seconds.
                   </p>
                 {/if}
                 {#if analysisElapsed > 2}
@@ -2512,7 +2514,7 @@
                   <circle cx="16.5" cy="16.5" r="3" stroke-width="1.5" />
                   <path stroke-linecap="round" stroke-width="1.5" d="M18.7 18.7L21 21" />
                 </svg>
-                <p class="text-obsidian dark:text-quartz font-medium">Drop a file to verify</p>
+                <p class="text-obsidian dark:text-quartz font-medium">Drop a file to check</p>
                 <p class="text-xs muted-help">or click to browse</p>
                 <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
                 <p class="text-xs muted-help mt-2">
@@ -2574,7 +2576,7 @@
               variant="primary"
               disabled={!urlInput.trim() || loading}
               onclick={runUrlVerification}
-            >{loading ? 'Analysing…' : 'Verify'}</Button>
+            >{loading ? 'Analysing…' : 'Check'}</Button>
           </div>
         </div>
       {/if}
@@ -2592,7 +2594,7 @@
             ondragleave={() => { batchDragOver = false; }}
             ondrop={handleBatchDrop}
             onclick={handleBatchBrowse}
-            aria-label="Drop multiple files to verify, or click to browse for batch verification"
+            aria-label="Drop multiple files to check, or click to browse for a batch check"
           >
             <div class="flex flex-col items-center gap-2">
               <svg class="w-8 h-8 text-flint-dark dark:text-flint-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -2600,7 +2602,7 @@
                 <circle cx="16.5" cy="16.5" r="3" stroke-width="1.5" />
                 <path stroke-linecap="round" stroke-width="1.5" d="M18.7 18.7L21 21" />
               </svg>
-              <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to verify</p>
+              <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to check</p>
               <p class="text-xs muted-help">or click to choose files. They are checked one at a time.</p>
               <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
             </div>
@@ -2626,7 +2628,7 @@
                            text-malachite-dark dark:text-malachite-light hover:bg-malachite/10 transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
                     onclick={downloadBatchReport}
-                    aria-label="Download batch verification results as a CSV spreadsheet"
+                    aria-label="Download batch check results as a CSV spreadsheet"
                   >
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16" />
@@ -2673,7 +2675,7 @@
                         <span class="text-flint-dark dark:text-flint-light">Queued</span>
                       {:else if item.status === 'running'}
                         <span class="flex items-center gap-1.5">
-                          <span class="w-3 h-3 border-2 border-lapis-light border-t-transparent rounded-full motion-safe:animate-spin" role="status" aria-label="Verifying"></span>
+                          <span class="w-3 h-3 border-2 border-lapis-light border-t-transparent rounded-full motion-safe:animate-spin" role="status" aria-label="Checking"></span>
                           <span class="text-lapis dark:text-lapis-light">Running</span>
                         </span>
                       {:else if item.status === 'done' && item.documentMode}
@@ -2699,7 +2701,7 @@
                       {:else if item.status === 'done' && item.overallTrust !== null}
                         {@const lv = batchBand(item).level}
                         <span class="{lv === 'high' ? 'text-malachite-dark dark:text-malachite-light' : lv === 'medium' ? 'text-amber-dark dark:text-amber-light' : lv === 'inconclusive' ? 'text-flint-dark dark:text-flint-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
-                          {Math.round(item.overallTrust * 100)}%
+                          {scoreOutOf(Math.round(item.overallTrust * 100))}
                         </span>
                       {:else}
                         <span class="text-flint-dark dark:text-flint-light">—</span>
@@ -2880,8 +2882,8 @@
       </Banner>
     {/if}
 
-    <!-- ── 1. Trust Score Banner ───────────────────────────────────── -->
-    <section aria-label="Verification result summary" class="mb-4">
+    <!-- ── 1. Combined signal score Banner ───────────────────────────────────── -->
+    <section aria-label="Check result summary" class="mb-4">
       <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 flex items-start gap-6 flex-wrap sm:flex-nowrap">
 
         <!-- Media preview — kind-aware: image (clickable enlarge), video
@@ -3079,7 +3081,7 @@
                with a dismiss button, so most people read it once, before they had
                a result to apply it to. -->
           <p class="text-xs text-text-light dark:text-quartz mb-2" role="note">
-            Jura Trace gives you a second opinion, not a verdict. Use it alongside your other verification steps.
+            Jura Trace gives you a second opinion, not a verdict. Use it alongside your other checks.
           </p>
 
           {#if sampleInfo(sampleName)}
@@ -3185,7 +3187,7 @@
               <strong class="text-text-light dark:text-quartz">"Uncertain" does not mean fake.</strong>
               Re-saving, exporting from editing or collection software, cropping, or sending a photo
               through a messaging app re-compresses the image and strips its metadata, which weakens or
-              removes the signals these checks rely on. Where you can, verify the original file.
+              removes the signals these checks rely on. Where you can, check the original file.
             </div>
           {/if}
 
@@ -3248,6 +3250,26 @@
           {/each}
         </ul>
       </section>
+    {/if}
+
+    <!-- v1.3.0 credentials-missing panel (decision 13): only when the
+         Content Credentials row reads Not found. -->
+    {#if !documentMode && rowFor('credentials')?.status === 'Not found'}
+      <CredentialsMissingPanel
+        statuses={clueStatuses({
+          watermark: result.watermarkCheck?.state ?? null,
+          registerMatch: !!result.watermarkCheck?.register,
+          library: catalogueCheckState,
+          libraryMatches: catalogueMatches.length,
+          risSearched: onlineLookups?.includes('reverse-image-search') ?? false,
+          probablyStripped: result.credentials ? result.credentials.probablyStripped === true : null,
+          fileStatus: rowFor('file')?.status ?? 'Not checked',
+        })}
+        links={{
+          library: { href: '#catalogue-check-heading', text: 'Library check' },
+          ris: { href: '#ris-heading', text: 'Reverse image search' },
+        }}
+      />
     {/if}
 
     <!-- VER-053: the input limitations show once, under the result summary,
@@ -4430,12 +4452,12 @@
                       <div class="flex items-center gap-2 mb-2">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Weather Context</span>
                         <span class="text-xs px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
-                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect trust score</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect combined signal score</span>
                       </div>
                       <p class="text-xs text-flint-dark dark:text-flint-light mb-3">
                         Historical weather at {gpsCoords.lat.toFixed(4)}, {gpsCoords.lon.toFixed(4)} on {exifDate()} ~{exifHour()}:00 UTC.
-                        Useful for verifying that visible conditions match the claimed time and location.
-                        Fetching this data does not change the trust score.
+                        Useful for checking that visible conditions match the claimed time and location.
+                        Fetching this data does not change the combined signal score.
                       </p>
 
                       {#if weatherData}
@@ -4700,7 +4722,7 @@
                   helpLabel={`What does ${DETECTOR_ID_LABELS.jpeg_ghost} check?`}
                 >
                   {#snippet badges()}
-                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG ghost counts for half in the trust score until it is tested further." />
+                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG ghost counts for half in the combined signal score until it is tested further." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4943,7 +4965,7 @@
                 >
                   {#snippet badges()}
                     <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
-                    <ExperimentalPill variant="not-in-scoring" tooltip="DCT block analysis is informational and does not contribute to the trust score." />
+                    <ExperimentalPill variant="not-in-scoring" tooltip="DCT block analysis is informational and does not contribute to the combined signal score." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4993,7 +5015,7 @@
                 >
                   {#snippet badges()}
                     <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
-                    <ExperimentalPill variant="not-in-scoring" tooltip="Fourier analysis is informational and does not contribute to the trust score." />
+                    <ExperimentalPill variant="not-in-scoring" tooltip="Fourier analysis is informational and does not contribute to the combined signal score." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -5060,7 +5082,7 @@
                   </p>
                   <p class="text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose">
                     These tools run on request and are for cross-examination only.
-                    Running them <strong class="text-text-light dark:text-quartz">will not change the trust score above</strong>.
+                    Running them <strong class="text-text-light dark:text-quartz">will not change the combined signal score above</strong>.
                     They are left out of the score because they often flag ordinary photos. Use them to test a specific question.
                   </p>
                 </div>
@@ -5178,7 +5200,7 @@
         {#if openCard !== 'ai' && !aiDetectionSuppressed}
           <p class="px-5 pb-3 text-xs text-flint-dark dark:text-flint-light leading-snug">
             Two independent detectors assess whether this content was produced by an AI image generator.
-            The trust score reflects their combined finding.
+            The combined signal score reflects their combined finding.
           </p>
         {/if}
 
@@ -5188,7 +5210,7 @@
               <div class="px-5 py-4">
                 <p class="text-sm text-obsidian dark:text-quartz">
                   The AI checks were not used for this file. They are not reliable on this kind of image.
-                  Their scores are left out of the trust score.
+                  Their scores are left out of the combined signal score.
                 </p>
                 <p class="text-xs text-flint-dark dark:text-flint-light mt-2">
                   Enable raw scores in Settings to inspect the suppressed values.
@@ -5329,7 +5351,7 @@
                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
                           onclick={() => (showClipZeroShot = true)}
                         >
-                          Show the label scores (not used in the trust score)
+                          Show the label scores (not used in the combined signal score)
                         </button>
                       {/if}
                       {#if showZeroShot}
@@ -5337,7 +5359,7 @@
                           <div class="flex items-center justify-between mb-1">
                             <p class="text-xs section-label">
                               {#if isAuxiliary}
-                                Label scores (not used in the trust score)
+                                Label scores (not used in the combined signal score)
                               {:else}
                                 Zero-shot class probabilities
                               {/if}
@@ -5430,7 +5452,7 @@
               Library check
             </h2>
             <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
-              Informational. Does not affect the trust score.
+              Informational. Does not affect the combined signal score.
             </p>
           </div>
           {#if (catalogueCheckState === 'idle' || catalogueCheckState === 'error') && filePath}
@@ -5442,7 +5464,7 @@
                      hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
               aria-label="Check whether this image is visually similar to anything in your library"
-              title={!filePath ? 'No local file path retained. Re-verify from file to enable this check.' : undefined}
+              title={!filePath ? 'No local file path retained. Check the file again to enable this check.' : undefined}
             >
               Check your library
             </button>

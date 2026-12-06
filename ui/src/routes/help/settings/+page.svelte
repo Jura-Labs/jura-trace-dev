@@ -581,7 +581,7 @@ jura --help                (everything else)</code></pre>
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Reverse image search on the Verify page looks for other pages on the web that show an
+    Reverse image search on the Check page looks for other pages on the web that show an
     image. It uses Google Cloud Vision with your own API key. Jura Trace does not provide a
     key, and Jura Labs does not see your searches.
   </p>

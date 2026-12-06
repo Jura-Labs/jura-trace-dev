@@ -137,7 +137,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Content Credentials are a signed record inside the file. If the file changes after
     signing, the check fails. Any application that supports the C2PA standard can read and
-    check this record, including the Jura Trace Verify page and tools at
+    check this record, including the Jura Trace Check page and tools at
     <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">contentcredentials.org</span>.
   </p>
 
@@ -303,7 +303,7 @@
       <strong class="text-text-light dark:text-text-dark">Tamper evidence, not tamper prevention.</strong>
       Content Credentials do not prevent a file from being modified. They mean that any
       modification, however small, will cause the content hash to fail when the file is
-      later checked. You will see a clear warning on the Verify page if the hash does not
+      later checked. You will see a clear warning on the Check page if the hash does not
       match.
     </p>
   </div>
@@ -400,10 +400,10 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Verify reports a watermark only when it matches the file's own Content Credentials or this
-    computer's register. A match never changes the trust score. For a register match,
+    computer's register. A match never changes the combined signal score. For a register match,
     Verify shows the file beside the register's thumbnail so you can compare them, because
     someone could copy a watermark onto a different picture. Heavy editing, cropping or deliberate removal can take
-    a watermark out, so a missing watermark proves nothing.
+    a watermark out, so a missing watermark tells you nothing.
   </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -533,7 +533,7 @@
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
         Checking a file
       </a>
-      <span class="muted-help">: run forensic analysis on a file and read the trust score</span>
+      <span class="muted-help">: run forensic analysis on a file and read the combined signal score</span>
     </li>
     <li>
       <a href="/help/methodology"

@@ -184,7 +184,7 @@
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Methodology documentation</td>
           <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 210(b)</td>
-          <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); trust score formula fully disclosed</td>
+          <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); combined signal score formula fully disclosed</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Analyst accountability</td>
@@ -374,13 +374,13 @@
         works, its known false-positive triggers, and the investigation modes in
         which it runs. Of the 13, three (neighbouring pixels, shadow consistency, splice boundary)
         run on demand and inform the investigator's judgement but do not contribute
-        to the numeric trust score.
+        to the numeric combined signal score.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <div>
-        <strong class="text-text-light dark:text-text-dark">Trust score formula.</strong>
+        <strong class="text-text-light dark:text-text-dark">Combined signal score formula.</strong>
         The score has five parts, set out on the
         <a href="/help/methodology" class="text-lapis dark:text-lapis-light underline">methodology page</a>:
         <ul class="list-disc pl-5 mt-2 space-y-1">
@@ -399,7 +399,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Threshold transparency.</strong>
         The AI classifier's thresholds are published: a score above 0.58 gives Synthetic;
-        0.25 to 0.58 gives Inconclusive; below 0.25 gives Authentic. Analysts can quote
+        0.25 to 0.58 gives Inconclusive; below 0.25 gives Looks like a camera photo. Analysts can quote
         these thresholds when explaining findings to a legal team.
       </span>
     </li>
@@ -703,7 +703,7 @@
         <strong class="text-text-light dark:text-text-dark">Export a PDF trust report with analyst declaration.</strong>
         Generate a PDF from the results panel. Optionally complete the analyst declaration
         fields (name, organisation, case reference, and date). The PDF includes the full
-        analysis record: verdict, trust score, all detector findings, metadata, and
+        analysis record: verdict, combined signal score, all detector findings, metadata, and
         pipeline version.
       </span>
     </li>
@@ -787,7 +787,7 @@
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
         How analysis works
       </a>
-      <span class="muted-help">: full documentation of all 13 forensic detectors, the trust score formula, and known limitations</span>
+      <span class="muted-help">: full documentation of all 13 forensic detectors, the combined signal score formula, and known limitations</span>
     </li>
     <li>
       <a href="/help/verify"

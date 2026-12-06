@@ -2,7 +2,7 @@
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Badge from '$lib/components/ui/Badge.svelte';
   // No reactive state required — this is a static reference page.
-  // Section IDs are deep-link targets from the Verify page's
+  // Section IDs are deep-link targets from the Check page's
   // "Signs of editing" card; per-row `?` icons in `verify/+page.svelte`
   // navigate here with the relevant fragment.
 </script>
@@ -11,7 +11,7 @@
   Help — Forensic Detectors (Detector Reference)
   ===============================================
   Plain-English explanation of every detector that appears on the
-  "Signs of editing" card in the Verify page.  Authored from the
+  "Signs of editing" card in the Check page.  Authored from the
   three-agent review session 2026-04-28 (persona-testing for the copy,
   content-authenticity-expert for the technical caveats, ux-frontend-designer
   for the IA pattern).
@@ -37,7 +37,7 @@
 <article aria-labelledby="forensic-detectors-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check in the Signs of editing card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the trust score, where high is good." />
+  <PageHeader title="Detector reference" id="forensic-detectors-heading" description="Every check in the Signs of editing card, explained in plain English. On this page a high reading means more sign of editing. That is the opposite of the combined signal score, where high is good." />
   <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── How to read this page ───────────────────────────────────────────── -->
@@ -232,7 +232,7 @@
     </p>
     <p class="text-xs muted-help italic mt-2">
       Visualisation: when the detector flags duplicates, the in-app preview shows
-      matched coloured pairs joining the cloned regions. A 0% score means no
+      matched coloured pairs joining the cloned regions. A 0 score means no
       cloned regions were found, and the preview is just the original image.
     </p>
   </section>
@@ -267,7 +267,7 @@
       role="note"
     >
       <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>A JPEG ghost reading (Farid, 2009) is a hint, not a finding. It counts at half weight in the trust score and has not yet been tested on a set of real spliced images.</p>
+      <p>A JPEG ghost reading (Farid, 2009) is a hint, not a finding. It counts at half weight in the combined signal score and has not yet been tested on a set of real spliced images.</p>
     </div>
   </section>
 
@@ -439,7 +439,7 @@
       DCT analysis
     </h2>
     <p class="text-sm font-medium text-text-light dark:text-quartz leading-relaxed mb-2">
-      Shown for information only. It does not change the trust score.
+      Shown for information only. It does not change the combined signal score.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -477,7 +477,7 @@
       Fourier analysis
     </h2>
     <p class="text-sm font-medium text-text-light dark:text-quartz leading-relaxed mb-2">
-      Shown for information only. It does not change the trust score.
+      Shown for information only. It does not change the combined signal score.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>

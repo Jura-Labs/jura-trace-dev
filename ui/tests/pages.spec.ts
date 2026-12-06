@@ -84,7 +84,7 @@ test.describe('Page smoke tests', () => {
   test.describe('Verify (/verify)', () => {
     test('page loads with h1 "Verify"', async ({ page }) => {
       await page.goto('/verify');
-      await expect(page.locator('h1')).toHaveText('Verify');
+      await expect(page.locator('h1')).toHaveText('Check');
     });
 
     test('shows File, Batch, and URL tabs', async ({ page }) => {
@@ -116,7 +116,7 @@ test.describe('Page smoke tests', () => {
     test('page loads with h1 "Monitor"', async ({ page }) => {
       // DES-039: one page header on every route, titled with the page name.
       await page.goto('/monitor');
-      await expect(page.locator('h1')).toHaveText('Monitor');
+      await expect(page.locator('h1')).toHaveText('History');
       await expect(page.getByText('What this machine knows about your content')).toBeVisible();
     });
 
@@ -149,7 +149,7 @@ test.describe('Page smoke tests', () => {
       // All four filter tabs present
       await expect(filterGroup.getByRole('button', { name: 'All' })).toBeVisible();
       await expect(filterGroup.getByRole('button', { name: 'Import' })).toBeVisible();
-      await expect(filterGroup.getByRole('button', { name: 'Verify' })).toBeVisible();
+      await expect(filterGroup.getByRole('button', { name: 'Check' })).toBeVisible();
       await expect(filterGroup.getByRole('button', { name: 'Sign' })).toBeVisible();
 
       // All is pressed by default

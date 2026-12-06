@@ -284,7 +284,7 @@ for (const mode of ['enhanced', 'standard'] as const) {
       );
       await expect(events.nth(1)).toContainText('No change since the last check.');
       await expect(page.getByTestId('watched-locations-watermark-note')).toHaveText(
-        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing.",
+        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark tells you nothing.",
       );
       const html = await page.content();
       expect(html).not.toContain(MARK_ID);

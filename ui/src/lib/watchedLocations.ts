@@ -143,6 +143,6 @@ export function rowAlertText(count: number): string | null {
 
 /**
  * Shared per-address counts. The layout reads it for the nav badge; the
- * Monitor page refreshes it after a review or a Check now.
+ * History page refreshes it after a review or a Check now.
  */
 export const monitorAlertCounts = writable<MonitorAlertCount[]>([]);

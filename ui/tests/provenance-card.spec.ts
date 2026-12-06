@@ -190,7 +190,7 @@ test.describe('Actions footer — Verification Record', () => {
     await page.getByRole('button', { name: 'Save evidence' }).click();
     await page.getByRole('button', { name: /^Signed record/ }).click();
 
-    const alert = page.getByRole('alert').filter({ hasText: 'The Verification Record was not made.' });
+    const alert = page.getByRole('alert').filter({ hasText: 'The Examination Record was not made.' });
     await expect(alert).toBeVisible();
     await expect(alert).toContainText('only be signed in the desktop application');
     await expect(page.getByText('Verification Record saved.')).toHaveCount(0);

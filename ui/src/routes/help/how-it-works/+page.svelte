@@ -1,7 +1,7 @@
 <script lang="ts">
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state required — this is a static help page.
-  // Section IDs are used for deep linking from the Verify page.
+  // Section IDs are used for deep linking from the Check page.
 </script>
 
 <!--
@@ -9,7 +9,7 @@
   =======================================
   Plain-English overview for non-technical users: museum curators, journalists,
   fact-checkers. Covers what Jura Trace checks, why two AI checks appear,
-  what "Experimental" means, how the trust score is built, and when to dig deeper.
+  what "Experimental" means, how the combined signal score is built, and when to dig deeper.
 
   Audience: non-technical pilot users.
   Style: Sanctuary theme, Georgia serif headings, Tailwind utility classes.
@@ -32,7 +32,7 @@
         { href: '#what-jura-trace-checks', label: '1. What Jura Trace checks' },
         { href: '#two-ai-checks',          label: '2. Why you see two AI checks' },
         { href: '#experimental',           label: '3. What "Experimental" means' },
-        { href: '#trust-score',            label: '4. How the trust score is built' },
+        { href: '#trust-score',            label: '4. How the combined signal score is built' },
         { href: '#when-to-dig-deeper',     label: '5. When to dig deeper' },
       ] as item}
         <li>
@@ -178,7 +178,7 @@
       When both models find no sign of AI generation, the combined signal is
       stronger than either reading alone. When one flags concern and the other
       does not, the image is hard to call. That is real uncertainty, not a
-      mistake in the software. The trust score accounts for that disagreement
+      mistake in the software. The combined signal score accounts for that disagreement
       by treating the combined evidence more cautiously.
     </p>
 
@@ -329,7 +329,7 @@
         <span class="text-xs px-1.5 py-0.5 rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light font-medium">Experimental</span>
       </span>
       label. It means we are still measuring how accurate that check is. JPEG
-      ghost counts at half weight in the trust score. DCT Analysis and Fourier
+      ghost counts at half weight in the combined signal score. DCT Analysis and Fourier
       Analysis are shown for information and do not count.
     </p>
 
@@ -337,7 +337,7 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       In practice, an Experimental finding is always worth reading, but only JPEG
-      ghost moves the trust score. Treat it as supporting evidence rather than a
+      ghost moves the combined signal score. Treat it as supporting evidence rather than a
       final determination. If an Experimental detector
       flags concern, check whether the other detectors corroborate it. If they
       do, take the signal seriously. If the non-Experimental detectors are all
@@ -358,7 +358,7 @@
         </li>
         <li class="flex gap-2">
           <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5" aria-hidden="true">→</span>
-          If the result is Uncertain (40% to 69%) and an Experimental detector
+          If the result is Uncertain (40 to 69) and an Experimental detector
           is contributing to that uncertainty, consider running a deeper investigation or
           consulting the on-demand tools.
         </li>
@@ -370,7 +370,7 @@
 
 
   <!-- ══════════════════════════════════════════════════════════════════
-       4. How the Trust Score Is Built
+       4. How the Combined signal score Is Built
        ══════════════════════════════════════════════════════════════════ -->
   <section id="trust-score" aria-labelledby="trust-score-heading" class="mb-12">
 
@@ -378,20 +378,20 @@
       id="trust-score-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-            4. How the trust score is built
+            4. How the combined signal score is built
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Every detector that runs on a file casts a weighted vote. Detectors with
       a strong accuracy record on diverse content contribute more. JPEG ghost, which is
       still being measured (marked Experimental), counts at half weight. The votes are
-      combined and clipped to a final score between 0% and 100%, where a higher
+      combined and clipped to a final score between 0 and 100, where a higher
       score means the evidence is more consistent with authentic, unmanipulated
       content.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      A score of 70% to 100% is
+      A score of 70 to 100 is
       <strong class="text-malachite-dark dark:text-malachite-light">High Trust</strong>.
       From 40% to 69% it is
       <strong class="text-amber-dark dark:text-amber-light">Uncertain</strong>:
@@ -402,7 +402,7 @@
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The trust score shows you where to look. You make the decision.
+      The combined signal score shows you where to look. You make the decision.
       Automated analysis can be wrong. High-quality AI images can pass, and
       unusual real photographs can fail.
     </p>
@@ -448,7 +448,7 @@
         <span class="flex-none w-5 mt-0.5 text-flint-dark dark:text-flint-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
-                        The result is Uncertain (40% to 69%)
+                        The result is Uncertain (40 to 69)
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
             An Uncertain result means the checks do not agree strongly. The
@@ -526,7 +526,7 @@
     <div class="bg-lapis/5 dark:bg-lapis/10 border border-lapis/20 dark:border-lapis/25 rounded-lg px-5 py-4">
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The on-demand tools (Neighbouring pixels, Shadow consistency and Splice
-        boundary) do not run automatically and do not affect the trust score.
+        boundary) do not run automatically and do not affect the combined signal score.
         You can start them from the results when the main results are unclear
         and you need more evidence.
       </p>

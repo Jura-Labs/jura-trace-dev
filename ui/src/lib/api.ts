@@ -392,7 +392,7 @@ export async function openBatchFileDialog(): Promise<{ filePath: string; fileNam
   const { open } = await import('@tauri-apps/plugin-dialog');
   const selected = await open({
     multiple: true,
-    title: 'Select Files to Verify',
+    title: 'Select Files to Check',
     filters: VERIFY_FILE_FILTERS,
   });
 
@@ -1344,7 +1344,7 @@ export async function exportVerificationRecord(
   fileName: string | null,
 ): Promise<VerificationRecordExport> {
   if (!isTauri) {
-    throw new Error('A Verification Record can only be signed in the desktop application.');
+    throw new Error('An Examination Record can only be signed in the desktop application.');
   }
   return invoke<VerificationRecordExport>('export_verification_record', { result, fileName });
 }

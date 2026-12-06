@@ -99,7 +99,7 @@
     <ContextualHelpLink href="/help/settings#reverse-image-search" label="Learn about reverse image search" />
   </div>
   <p class="text-xs muted-help mb-4 leading-relaxed">
-    On the Verify page, you can look for other pages on the web that show an image, using Google Cloud Vision
+    On the Check page, you can look for other pages on the web that show an image, using Google Cloud Vision
     with your own API key. It works only in Enhanced mode, and asks you before each search. Each search sends
     the image to Google under your account. Your key is kept in your operating system's key store, not in
     Jura Trace's files, and is never shown again after you save it.

@@ -5,7 +5,7 @@
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<PageHeader title="Checking a file" description="Verify checks a file and gives a trust score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
+<PageHeader title="Checking a file" description="The Check page checks a file and gives a combined signal score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
@@ -37,7 +37,7 @@
     <li>
       <a href="#trust-score"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        4. Understanding the trust score
+        4. Understanding the combined signal score
       </a>
     </li>
     <li>
@@ -90,7 +90,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     When you submit a file to check, Jura Trace runs it through several distinct
     analysis layers, each looking for different types of evidence. The results are combined
-    into a trust score and one of four bands: High Trust, Uncertain, Low Trust or Inconclusive.
+    into a combined signal score and one of four bands: High Trust, Uncertain, Low Trust or Inconclusive.
   </p>
 
   <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -149,7 +149,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Verify page offers three ways to submit content for analysis. Select an input method
+    The Check page offers three ways to submit content for analysis. Select an input method
     using the tabs at the top of the page.
   </p>
 
@@ -185,7 +185,7 @@
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-          <span>Results appear in a summary table showing the band, trust score, and key findings for each file. A PDF shows its band and no score.</span>
+          <span>Results appear in a summary table showing the band, combined signal score, and key findings for each file. A PDF shows its band and no score.</span>
         </li>
         <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
           <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
@@ -283,15 +283,15 @@
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     4. Understanding the trust score
+     4. Understanding the combined signal score
      ══════════════════════════════════════════════════════════════════ -->
 <section id="trust-score" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    4. Understanding the trust score
+    4. Understanding the combined signal score
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The trust score, from 0% to 100%, shows how well the evidence fits an unedited photo
+    The combined signal score, from 0 to 100, shows how well the evidence fits an unedited photo
     from a camera. It is shown as a coloured bar and a number at the top of the results.
   </p>
 
@@ -334,7 +334,7 @@
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-    The trust score is built in seven steps. The five that matter most are below.
+    The combined signal score is built in seven steps. The five that matter most are below.
     The full walkthrough lives on the
     <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis">methodology page</a>;
     the summary below is what you need to read a result quickly.
@@ -348,9 +348,9 @@
       single strong negative signal from being averaged away.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20%):</strong>
+      <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20):</strong>
       camera make and model, GPS, software and timestamps, plus checks for metadata
-      that looks typed in. Capped at 20% because metadata is easy to edit and social
+      that looks typed in. Capped at 20 because metadata is easy to edit and social
       platforms often remove it.
     </li>
     <li>
@@ -359,14 +359,14 @@
       generation.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Regional cap (55%):</strong>
+      <strong class="text-text-light dark:text-text-dark">Regional cap (55):</strong>
       when regional ELA and colour temperature both flag the image, the score is
-      capped at 55%, whatever the earlier steps give.
+      capped at 55, whatever the earlier steps give.
     </li>
     <li>
       <strong class="text-text-light dark:text-text-dark">AI-detection cap:</strong>
-      when the AI check says synthetic, the score is capped at 25% for high confidence,
-      35% for medium or 45% for low. An inconclusive AI result caps it at 55%. It does
+      when the AI check says synthetic, the score is capped at 25 for high confidence,
+      35 for medium or 45 for low. An inconclusive AI result caps it at 55. It does
       not apply to screenshots and documents.
     </li>
   </ol>
@@ -376,8 +376,8 @@
   <!-- Important caveat -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">The trust score is not a guarantee.</strong>
-      A score of 85% does not mean the content is definitely authentic. A score of 20% does
+      <strong class="text-text-light dark:text-text-dark">The combined signal score is not a guarantee.</strong>
+      A score of 85 does not mean the content is definitely authentic. A score of 20 does
       not mean it is definitely synthetic. The score reflects the weight of available
       evidence, which is always incomplete. Use it alongside your own professional judgement
       and additional investigation where appropriate.
@@ -401,17 +401,17 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     The headline shows the band name (High Trust, Uncertain, Low Trust or Inconclusive)
-    and a plain next step. The band comes from the trust score. The AI check also gives
-    its own reading: authentic (looks like a camera photo), inconclusive (could not tell)
+    and a plain next step. The band comes from the combined signal score. The AI check also gives
+    its own reading: looks like a camera photo, inconclusive (could not tell)
     or synthetic (found patterns often seen in AI images). That reading comes from the
-    AI score (0 to 1), not from the trust score.
+    AI score (0 to 1), not from the combined signal score.
   </p>
 
   <div class="space-y-4 mb-6">
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
       <div class="flex items-center gap-3 mb-2">
         <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-malachite text-white dark:bg-malachite-light dark:text-obsidian">
-          Authentic
+          Looks like a camera photo
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -428,7 +428,7 @@
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The AI score is between 0.25 and 0.58. Evidence is present but not
-        sufficient to decide. This holds the trust score to 55% at most, so the band is
+        sufficient to decide. This holds the combined signal score to 55 at most, so the band is
         Uncertain or lower. <strong class="text-text-light dark:text-text-dark">Uncertain is
         a common result for real photographs</strong>, especially edited, cropped or
         compressed ones. Treat it as a reason to look closer, not as a sign of editing.
@@ -449,11 +449,11 @@
     </div>
   </div>
 
-  <!-- Tip: verdicts vs trust score -->
+  <!-- Tip: verdicts vs combined signal score -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">The AI reading and the band can differ.</strong>
-      An image may get an <em>Authentic</em> AI reading but a low trust score (for example,
+      An image may get a <em>Looks like a camera photo</em> AI reading but a low combined signal score (for example,
       many metadata problems). Read both together.
     </p>
   </div>
@@ -476,10 +476,10 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-                Headline and trust score bar
+                Headline and combined signal score bar
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The headline shows the band name and a plain next step. It and the trust score bar
+        The headline shows the band name and a plain next step. It and the combined signal score bar
         appear at the very top of the results. A confidence indicator shows how many
         detectors contributed to the result. A higher count means more evidence was
         available.
@@ -540,13 +540,13 @@
           so Jura Trace says nothing more about it.</li>
         <li><strong class="text-text-light dark:text-text-dark">No watermark found:</strong>
           watermarks can be lost through heavy cropping, editing or deliberate removal, so a
-          missing watermark proves nothing.</li>
+          missing watermark tells you nothing.</li>
         <li><strong class="text-text-light dark:text-text-dark">Not run:</strong>
           the reader is not installed, the Analysis Engine was not running, or the picture could
           not be read.</li>
       </ul>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The watermark never changes the trust score or the band.
+        The watermark never changes the combined signal score or the band.
       </p>
     </div>
 
@@ -704,7 +704,7 @@
         similar images. Each shows the site, the page title and its address as text. Nothing
         from those pages is loaded in Jura Trace; a page opens in your browser only when you
         choose it. The results show where else an image appears. They do not show whether it
-        is authentic or who made it, and they do not change the trust score.
+        is authentic or who made it, and they do not change the combined signal score.
       </p>
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -815,7 +815,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Three forensic detectors do not run automatically. They are triggered by
       clicking the corresponding button in the results panel. Running them
-      <strong class="text-text-light dark:text-text-dark">does not change the trust score</strong>
+      <strong class="text-text-light dark:text-text-dark">does not change the combined signal score</strong>
       already shown: they are for cross-examination only, excluded from automatic
       scoring because they produce higher false-positive rates on everyday photographs.
     </p>
@@ -956,7 +956,7 @@
         PDF trust report
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-        A formatted document containing the band, trust score, investigation mode, a
+        A formatted document containing the band, combined signal score, investigation mode, a
         summary of each detector's findings, camera metadata, and Content Credentials details where
         present. The PDF also records the Jura Trace version and the date and time of
         analysis.
@@ -1022,7 +1022,7 @@
     a <strong class="text-text-light dark:text-text-dark">Weather context</strong> lookup
     is available in the Geolocation &amp; Temporal panel of the results view. This is a
     manual corroboration aid, not an automatic detector. It does not contribute to the
-    trust score.
+    combined signal score.
   </p>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -1080,7 +1080,7 @@
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
                 How analysis works
       </a>
-      <span class="muted-help">: the full technical methodology behind every detector and trust score component</span>
+      <span class="muted-help">: the full technical methodology behind every detector and combined signal score component</span>
     </li>
     <li>
       <a href="/help/glossary"

@@ -582,7 +582,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   if (documentMode) {
     row('Result', `${DOCUMENT_MODE_HEADLINE}, ${trustLevelLabel(result)}. No score.`);
   } else {
-    row('Trust Score', `${trustPercent}% (${trustLevelLabel(result)})`);
+    row('Combined signal score', `${trustPercent} out of 100 (${trustLevelLabel(result)})`);
   }
   row('Source Type', result.sourceType);
   row('Content Type', result.contentType);

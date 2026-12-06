@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS, isNavActive } from './nav';
 
 describe('NAV_ITEMS', () => {
-  it('keeps the current menu until the names are decided (D3)', () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Dashboard', 'Protect', 'Verify', 'Monitor', 'Settings', 'Help']);
+  it('uses the menu Paul decided on 6 December 2026', () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Home', 'Check', 'Protect', 'History', 'Settings', 'Help']);
   });
   it('never changes a route with a label', () => {
-    expect(NAV_ITEMS.map((i) => i.href)).toEqual(['/', '/protect', '/verify', '/monitor', '/settings', '/help']);
+    expect(NAV_ITEMS.map((i) => i.href)).toEqual(['/', '/verify', '/protect', '/monitor', '/settings', '/help']);
   });
 });
 

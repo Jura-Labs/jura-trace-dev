@@ -158,7 +158,7 @@
             Reverse image search
           </h2>
           <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
-            Informational. Does not affect the trust score.
+            Informational. Does not affect the combined signal score.
           </p>
         </div>
         <button

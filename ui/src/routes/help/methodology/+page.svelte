@@ -19,7 +19,7 @@
 <article aria-labelledby="methodology-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <PageHeader title="How analysis works" id="methodology-heading" description="Jura Trace runs several checks on an image and turns them into a trust score and a band. No single check decides the result: the weakest group of checks sets the score, and caps can hold it down. This page explains each detector, how scores are computed, and the known limitations of automated analysis." />
+  <PageHeader title="How analysis works" id="methodology-heading" description="Jura Trace runs several checks on an image and turns them into a combined signal score and a band. No single check decides the result: the weakest group of checks sets the score, and caps can hold it down. This page explains each detector, how scores are computed, and the known limitations of automated analysis." />
   <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Table of contents ─────────────────────────────────────────────── -->
@@ -27,7 +27,7 @@
     <p class="text-xs section-label mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
-        { href: '#trust-score',         label: 'Trust score' },
+        { href: '#trust-score',         label: 'Combined signal score' },
         { href: '#investigation-modes', label: 'Investigation modes' },
         { href: '#detector-reference',  label: 'Detector reference' },
         { href: '#limitations',         label: 'What this does not prove' },
@@ -46,18 +46,18 @@
     </ol>
   </nav>
 
-  <!-- ── 1. Trust Score ────────────────────────────────────────────────── -->
+  <!-- ── 1. Combined signal score ────────────────────────────────────────────────── -->
   <section aria-labelledby="trust-score-heading" class="mb-12" id="trust-score">
 
     <h2
       id="trust-score-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-            Trust score
+            Combined signal score
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      Every analysis produces a trust score between 0% and 100%. The score
+      Every analysis produces a combined signal score between 0 and 100. The score
       summarises how consistent the available evidence is with an unmanipulated,
       authentically captured piece of content. The stronger and more consistent the
       signals, the higher the score.
@@ -98,7 +98,7 @@
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">40% to 69%</td>
             
-            <td class="py-2.5 muted-help">Some signals raised concerns, or nothing positive supports authenticity. Human review is recommended.</td>
+            <td class="py-2.5 muted-help">Some signals raised concerns, or no positive sign was found. Human review is recommended.</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6">
@@ -136,7 +136,7 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <span class="font-medium">When a high score is still shown as Uncertain.</span>
-      A score of 70% or more is moved down to Uncertain, and the result says why,
+      A score of 70 or more is moved down to Uncertain, and the result says why,
       in any of these cases (checked in this order):
     </p>
     <ul class="space-y-1.5 text-sm muted-help mb-6 pl-4 list-disc list-inside">
@@ -153,7 +153,7 @@
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      The trust score is built from the steps below, in order. Steps 4 to 7 are
+      The combined signal score is built from the steps below, in order. Steps 4 to 7 are
       caps: each one can hold the score down whatever the earlier steps give.
       The full algorithm is open source under AGPL-3.0-or-later.
     </p>
@@ -173,13 +173,13 @@
         dominant contributor to the score.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">EXIF metadata consistency (corroborating, capped at 20% weight).</span>
+        <span class="font-medium text-text-light dark:text-quartz">EXIF metadata consistency (corroborating, capped at 20 weight).</span>
         Comes from the metadata check: 12 basic rules, 5 checks for metadata that
         looks typed in or made by software, and 2 checks for metadata that
         declares an AI tool. See Camera metadata below.
         Weighted at 20% because EXIF is trivially edited by any free tool and
         is stripped by most social-media platforms. A clean EXIF block cannot
-        rescue a low forensic-trust score.
+        rescue a low forensic-combined signal score.
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">Content Credentials adjustment.</span>
@@ -192,8 +192,8 @@
         strongest provenance signal we recognise.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">Composite-evidence cap (maximum 55%).</span>
-        When both regional detectors (segmented ELA and colour temperature) flag anomalies in the same image, the score is capped at 55%.
+        <span class="font-medium text-text-light dark:text-quartz">Composite-evidence cap (maximum 55).</span>
+        When both regional detectors (segmented ELA and colour temperature) flag anomalies in the same image, the score is capped at 55.
         Two independent regional detectors agreeing is a strong indicator of
         compositing that overrides clean whole-image analysis. (Shadow
         consistency and splice boundary are available as on-demand
@@ -201,22 +201,22 @@
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">AI-detection cap.</span>
-        When the AI-detection ensemble returns a "synthetic" verdict, the score is capped at 25% for high confidence, 35% for medium and 45% for low.
-        An "inconclusive" verdict caps the score at 55%.
+        When the AI-detection ensemble returns a "synthetic" verdict, the score is capped at 25 for high confidence, 35 for medium and 45 for low.
+        An "inconclusive" verdict caps the score at 55.
         This stops a clean EXIF block or unrelated Content Credentials from
         lifting the score when AI detection has already flagged the content.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">Low-resolution cap (maximum 55%).</span>
-        When an image's shorter edge is under 768 pixels, or it has fewer than 1 million pixels in total, the score is capped at 55%.
+        <span class="font-medium text-text-light dark:text-quartz">Low-resolution cap (maximum 55).</span>
+        When an image's shorter edge is under 768 pixels, or it has fewer than 1 million pixels in total, the score is capped at 55.
         Below that size the AI-detection models and the regional checks work
         outside the range they were tested on, so a high score would claim
         more confidence than the analysis can support.
       </li>
       <li>
         <span class="font-medium text-text-light dark:text-quartz">Self-declared AI caps.</span>
-        When Content Credentials or XMP metadata declare the file to be AI-generated (<code class="font-mono text-xs">trainedAlgorithmicMedia</code>), the score is capped at 25%.
-        When they declare a real photograph with AI-generated parts (<code class="font-mono text-xs">compositeWithTrainedAlgorithmicMedia</code>, as written by tools such as generative fill), the score is capped at 55%.
+        When Content Credentials or XMP metadata declare the file to be AI-generated (<code class="font-mono text-xs">trainedAlgorithmicMedia</code>), the score is capped at 25.
+        When they declare a real photograph with AI-generated parts (<code class="font-mono text-xs">compositeWithTrainedAlgorithmicMedia</code>, as written by tools such as generative fill), the score is capped at 55.
         This is disclosure, not condemnation.
       </li>
     </ol>
@@ -238,14 +238,14 @@
       or a document, the AI-detection result is set to neutral (no opinion) in
       the score, and the AI-detection cap (step 5) does not apply, because both
       AI models were trained on photographs only. The AI-detection
-      result does not move the band either: a screenshot scoring 70% or more is
+      result does not move the band either: a screenshot scoring 70 or more is
       not held to Uncertain because the AI check was inconclusive.
     </p>
 
     <p class="text-xs muted-help mb-6 italic">
       No single weighting ratio captures the full calculation. The
       headline 20% EXIF / 80% forensic ratio describes only step 2 above.
-      The caps in steps 4 to 7 can each hold the score between 25% and 55%,
+      The caps in steps 4 to 7 can each hold the score between 25 and 55,
       whatever the weighted sum. An image whose Content Credentials declare
       it AI-generated, for example, lands at or below 25% however clean its
       EXIF is.
@@ -328,7 +328,7 @@
       role="note"
     >
       <span class="font-medium text-text-light dark:text-quartz">Important: </span>
-      The trust score is a confidence indicator, not legal proof. A score of 100%
+      The combined signal score is a confidence indicator, not legal proof. A score of 100
       means no detectors found anomalies. It does not mean the content is
       definitively authentic. See
       <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What this does not prove</a>
@@ -422,7 +422,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       The ten <strong class="text-text-light dark:text-quartz font-medium">automatic detectors</strong>
       run on every check, in the modes shown in each entry's
-      <em>Active in modes</em> line, and feed the trust score. Video deepfake analysis is
+      <em>Active in modes</em> line, and feed the combined signal score. Video deepfake analysis is
       listed last for reference only: it is
       <strong class="text-text-light dark:text-quartz font-medium">not in this release</strong>.
       DCT Analysis and Fourier Analysis are shown in the results for information
@@ -435,7 +435,7 @@
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:
       you can start them from the results when the
       automatic signals are ambiguous or when a specific question needs a targeted
-      probe. The on-demand tools do not contribute to the numeric trust score.
+      probe. The on-demand tools do not contribute to the numeric combined signal score.
     </p>
 
     <!--
@@ -464,7 +464,7 @@
       (B1 phase 5, V1_SHOW_WATERMARK=true) the TrustMark-Q watermark check
       runs on images as a provenance lookup, not a detector: it is listed
       in detectors_run as `watermark` but is not counted here and never
-      changes the trust score. See /help/verify#watermark.
+      changes the combined signal score. See /help/verify#watermark.
 
       Under evaluation (NOT in v1.0 trust scoring):
         Video Deepfake — dropped from v1.0 on 2 May 2026 pending Global
@@ -485,7 +485,7 @@
         Seasonal indicators — Sprint 27 April 2026, pseudoscience
         Weather scoring detector — Sprint 27 April 2026, was browser-mock only
           (NOTE: a manual Weather Context lookup IS live in Enhanced mode via
-           fetch_weather_context / Open-Meteo; it does not feed the trust score.
+           fetch_weather_context / Open-Meteo; it does not feed the combined signal score.
            Documented on the Verify help page §10.)
     -->
 
@@ -543,7 +543,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. A file with no EXIF metadata still lowers the metadata part of the trust score, although the finding says this is common for shared copies; PNG, WebP, AVIF and HEIC files lose less, because those formats rarely carry it. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
+                Limited to metadata embedded at capture time. Cannot detect modifications to the image content itself, only inconsistencies in the surrounding metadata. A file with no EXIF metadata still lowers the metadata part of the combined signal score, although the finding says this is common for shared copies; PNG, WebP, AVIF and HEIC files lose less, because those formats rarely carry it. The injection-detection sub-checks (programmatic library, template timestamp, integer GPS, MakerNote absence, iPhone sRGB) fire only on JPEG files with EXIF metadata present; stripped metadata produces no injection signal. XMP AI-provenance checks rely on self-declared metadata: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in XMP even if the pixels were generated, and an AI-generated file whose XMP has been stripped will never trigger the XMP checks. The <code class="text-xs text-text-light dark:text-quartz">xmpMM:History</code> edit-history parser reads standard Photoshop history entries, which record application-level saves but do not record tool-level detail; Class H fires on non-standard history entries that do carry manipulation tool names.
               </dd>
             </div>
           </dl>
@@ -879,7 +879,7 @@
             <div id="jpeg-ghost-calibration">
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Weight calibration status</dt>
               <dd class="muted-help leading-relaxed">
-                JPEG Ghost contributes to the trust score at a base weight of 0.5, half the weight of 1.0 given to each of ELA, noise analysis and copy-move detection. This weight is a carefully considered estimate. It has not been formally tested against real-world splice forgeries, because the current test images do not include the type of double-compression examples needed for that test. For the technical detail, see
+                JPEG Ghost contributes to the combined signal score at a base weight of 0.5, half the weight of 1.0 given to each of ELA, noise analysis and copy-move detection. This weight is a carefully considered estimate. It has not been formally tested against real-world splice forgeries, because the current test images do not include the type of double-compression examples needed for that test. For the technical detail, see
                 <code class="font-mono text-xs bg-gray-100 dark:bg-graphite-light px-1 py-0.5 rounded">docs/calibration/s28-jpeg-ghost-weight.md</code> in the source repository.
               </dd>
             </div>
@@ -1141,7 +1141,7 @@
           You can start these tools from the results when
           the automatic signals are ambiguous or a specific question needs a targeted
           probe. They are <strong class="font-medium text-text-light dark:text-quartz">not</strong>
-          part of the automatic pipeline and do not contribute to the numeric trust score.
+          part of the automatic pipeline and do not contribute to the numeric combined signal score.
         </p>
 
         <div class="space-y-2">
@@ -1340,7 +1340,7 @@
         <div>
           <p class="font-medium text-text-light dark:text-quartz mb-1">Automated analysis cannot prove authenticity.</p>
           <p class="muted-help leading-relaxed">
-            A high trust score means no detectors found anomalies. It does not mean the
+            A high combined signal score means no detectors found anomalies. It does not mean the
             content is definitively authentic. It means analysis found nothing to indicate
             otherwise.
           </p>
@@ -1353,12 +1353,12 @@
           aria-hidden="true"
         >&#215;</span>
         <div>
-          <p class="font-medium text-text-light dark:text-quartz mb-1">A low trust score may reflect legitimate processing.</p>
+          <p class="font-medium text-text-light dark:text-quartz mb-1">A low combined signal score may reflect legitimate processing.</p>
           <p class="muted-help leading-relaxed">
             Social media platforms, content management systems, and publishing workflows
             routinely recompress, resize, and strip metadata from images. These processes
             produce forensic artefacts that are indistinguishable from some manipulation
-            signals. A low trust score on a file with a documented processing history is
+            signals. A low combined signal score on a file with a documented processing history is
             not necessarily evidence of tampering.
           </p>
         </div>
@@ -1499,12 +1499,12 @@
           <tr>
             <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Shadow consistency</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help italic">On-demand</td>
-            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to trust score</td>
+            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to combined signal score</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6 text-text-light dark:text-quartz">Splice boundary</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help italic">On-demand</td>
-            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to trust score</td>
+            <td class="py-2.5 muted-help">On-demand: investigation tool only, does not contribute to combined signal score</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6 text-text-light dark:text-quartz">AI classifier and AI image comparison</td>

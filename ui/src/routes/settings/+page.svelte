@@ -391,7 +391,7 @@
       tier: 'community',
       name: 'Community',
       codename: 'Flint',
-      description: 'Free for everyone under AGPL-3.0-or-later. Full verification pipeline (10 automatic detectors plus 3 on-demand investigation tools), batch processing, PDF trust reports, Case Export ZIP, and Watched Locations monitoring. Community support by email at feedback@juralabs.org.',
+      description: 'Free for everyone under AGPL-3.0-or-later. Full checking pipeline (10 automatic detectors plus 3 on-demand investigation tools), batch processing, PDF trust reports, Case Export ZIP, and Watched Locations monitoring. Community support by email at feedback@juralabs.org.',
       badgeClass: 'bg-flint/15 border border-flint/30',
       badgeTextClass: 'text-flint-dark dark:text-flint-light',
     },
@@ -963,7 +963,7 @@
                     title={cap === 'clipDetect' && !enabled
                       ? `Some AI model files are missing, so the ${DETECTOR_ID_LABELS.clip} is off. The ${DETECTOR_ID_LABELS.deepfake} still runs but will miss more AI images. Reinstall Jura Trace to fix this.`
                       : cap === 'watermark' && !enabled
-                        ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Verify cannot read one.'
+                        ? 'The TrustMark model files are missing, so Protect cannot add a watermark and Check cannot read one.'
                         : ''}
                   >
                     {capabilityLabel(cap)}
@@ -1209,7 +1209,7 @@
                   </div>
                   <div>
                     <span class="font-medium text-text-light dark:text-quartz">Backup:</span>
-                    Not required. The certificate proves <em>which device</em> signed a file, not <em>whether</em> the file is authentic. Verification works without the original signing device.
+                    Not required. The certificate proves <em>which device</em> signed a file, not <em>whether</em> the file is authentic. Checking works without the original signing device.
                   </div>
                 </div>
               {/if}
@@ -1680,7 +1680,7 @@
 
             <h4 class="font-body text-sm font-semibold text-text-light dark:text-quartz mb-1 pr-14">Standard</h4>
             <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-4">
-              No automatic connections. Signing adds a trusted timestamp only if you choose it below. Verifying a URL downloads that file. Content Credentials in the file are checked the same way in both modes; credentials a file keeps online are not fetched, and the result says so.
+              No automatic connections. Signing adds a trusted timestamp only if you choose it below. Checking a URL downloads that file. Content Credentials in the file are checked the same way in both modes; credentials a file keeps online are not fetched, and the result says so.
             </p>
 
             {#if networkMode !== 'standard'}
@@ -1843,7 +1843,7 @@
           <a
             href="/help/settings#api-keys"
             class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          >Help</a> says where they are and how to run a first verification.
+          >Help</a> says where they are and how to run a first check.
         </p>
 
           <!-- Newly created key banner (shown once, dismissed by user) -->

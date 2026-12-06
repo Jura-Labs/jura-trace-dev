@@ -54,7 +54,7 @@ export async function exportCaseZip(
     // Credentials only.
     isDocumentMode(result)
       ? `Result: ${DOCUMENT_MODE_HEADLINE}, ${trustLevelLabel(result)}. No score.`
-      : `Trust Score: ${trustPercent}% (${trustLevelLabel(result)})`,
+      : `Combined signal score: ${trustPercent} out of 100 (${trustLevelLabel(result)})`,
     `Source Type: ${result.sourceType}`,
     `Content Type: ${result.contentType}`,
     '',
@@ -231,7 +231,7 @@ export function methodologyText(
     '',
     'On-demand investigation tools',
     'Neighbouring pixels, shadow consistency and splice boundary checks are not part of',
-    'the automatic trust score. They run on user request from the verify result panel',
+    'the automatic combined signal score. They run on user request from the verify result panel',
     'for additional context. They are documented separately in the report.',
     '',
     'The checks ran on the user\'s device. README.txt says which online lookups, if any,',

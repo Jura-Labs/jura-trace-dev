@@ -57,7 +57,7 @@
     {
       href: '/help/verify',
       title: 'Verify',
-      description: 'Understand the forensic analysis pipeline, how trust scores are computed, and the difference between investigation modes.',
+      description: 'Understand the forensic analysis pipeline, how combined signal scores are computed, and the difference between investigation modes.',
     },
     {
       href: '/help/bedrock-signing',
@@ -177,7 +177,7 @@
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian text-xs font-semibold flex items-center justify-center">2</span>
-      <span>Open the <a href="/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Verify page</a> to check your first file.</span>
+      <span>Open the <a href="/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Check page</a> to check your first file.</span>
     </li>
   </ol>
 </section>

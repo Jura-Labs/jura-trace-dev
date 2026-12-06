@@ -3139,7 +3139,7 @@
                         A visual fingerprint of this image is saved on this computer.
                       </p>
                       <p>
-                        Jura Trace compares it with files you bring back to it, for example when you verify a file. It does not travel with the file, does not search the web and does not stop copying.
+                        Jura Trace compares it with files you bring back to it, for example when you check a file. It does not travel with the file, does not search the web and does not stop copying.
                       </p>
                       <p>
                         Matching tolerates re-uploads, re-encoding, format conversion, resizing and full-frame screenshots. It may not match heavy crops, rotations or flips, or images that have been edited or regenerated.
@@ -3651,7 +3651,7 @@
                 {/if}
               {/if}
 
-              <!-- Verify this asset cross-link (JTV-125).
+              <!-- Check this file cross-link (JTV-125).
                    Gate: canSignC2pa confirms this is a supported raster image
                    format that the forensic pipeline can process. -->
               {#if canSignC2pa(asset)}
@@ -3664,13 +3664,13 @@
                       setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName });
                       goto('/verify');
                     }}
-                    aria-label="Check {asset.fileName} on the Verify page"
+                    aria-label="Check {asset.fileName} on the Check page"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                         d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    Verify this asset
+                    Check this file
                   </button>
                 </div>
               {/if}
@@ -3900,7 +3900,7 @@
         Remove {selectedAssetIds.size} {selectedAssetIds.size === 1 ? 'asset' : 'assets'} from the library?
       </h3>
       <p id="bulk-delete-body" class="text-sm text-flint-dark dark:text-flint-light leading-relaxed mb-5">
-        Their database records, fingerprints, and verification history will be removed. The original files on disk are not deleted. The audit log entry for this removal is preserved.
+        Their database records, fingerprints, and check history will be removed. The original files on disk are not deleted. The audit log entry for this removal is preserved.
       </p>
       <div class="flex flex-col sm:flex-row gap-2 justify-end">
         <button

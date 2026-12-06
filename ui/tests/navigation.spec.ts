@@ -73,13 +73,13 @@ test.describe('Navigation and layout — desktop only', () => {
     await page.goto('/');
   });
 
-  // Decision D3 (6 Dec): the menu keeps v2's items and labels, from one
-  // NAV_ITEMS constant, until the menu names are decided (P15).
+  // Paul's decision of 6 Dec: Home, Check, Protect, History, Settings,
+  // Help, from the one NAV_ITEMS constant (P15).
   test('nav lists NAV_ITEMS in order, Settings and Help apart at the right', async ({ page }) => {
     const desktopNav = page.locator('nav[aria-label="Main navigation"]');
     await expect(desktopNav.getByRole('link', { name: 'Settings' })).toBeVisible();
     const names = (await desktopNav.getByRole('link').allTextContents()).map((t) => t.trim());
-    expect(names).toEqual(['Dashboard', 'Protect', 'Verify', 'Monitor', 'Settings', 'Help']);
+    expect(names).toEqual(['Home', 'Check', 'Protect', 'History', 'Settings', 'Help']);
   });
 
   test('dark mode toggle changes class on html element', async ({ page }) => {
@@ -101,15 +101,15 @@ test.describe('Navigation and layout — desktop only', () => {
   });
 
   test('active nav link has aria-current="page"', async ({ page }) => {
-    // On '/' the wordmark link and the Dashboard item (kept by decision
-    // D3) are current, and no other nav item is.
+    // On '/' the wordmark link and the Home item are current, and no
+    // other nav item is.
     await expect(page.locator('header a[aria-label="Jura Trace home"]')).toHaveAttribute('aria-current', 'page');
     const desktopNav = page.locator('nav[aria-label="Main navigation"]');
     await expect(desktopNav.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(desktopNav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+    await expect(desktopNav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
     await page.goto('/verify');
-    await expect(desktopNav.getByRole('link', { name: 'Verify' })).toHaveAttribute('aria-current', 'page');
+    await expect(desktopNav.getByRole('link', { name: 'Check' })).toHaveAttribute('aria-current', 'page');
     await expect(desktopNav.getByRole('link', { name: 'Protect' })).not.toHaveAttribute('aria-current', 'page');
   });
 });

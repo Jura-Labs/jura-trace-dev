@@ -49,27 +49,27 @@ describe('help/methodology quotes the numbers the code uses', () => {
 
   it('score caps', () => {
     expect(page).toContain(
-      `flag anomalies in the same image, the score is capped at ${pct(constant(trust, 'COMPOSITE_EVIDENCE_CAP'))}%`
+      `flag anomalies in the same image, the score is capped at ${pct(constant(trust, 'COMPOSITE_EVIDENCE_CAP'))}`
     );
     expect(page).toContain(
-      `capped at ${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_HIGH'))}% for high confidence, ` +
-        `${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_MEDIUM'))}% for medium and ` +
-        `${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_LOW'))}% for low`
+      `capped at ${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_HIGH'))} for high confidence, ` +
+        `${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_MEDIUM'))} for medium and ` +
+        `${pct(constant(trust, 'VERDICT_CEILING_SYNTHETIC_LOW'))} for low`
     );
     expect(page).toContain(
-      `"inconclusive" verdict caps the score at ${pct(constant(trust, 'VERDICT_CEILING_INCONCLUSIVE'))}%`
+      `"inconclusive" verdict caps the score at ${pct(constant(trust, 'VERDICT_CEILING_INCONCLUSIVE'))}`
     );
     const minDim = constant(trust, 'LOW_RES_MIN_DIMENSION_PX');
     const minPx = constant(trust, 'LOW_RES_MIN_TOTAL_PIXELS') / 1_000_000;
     expect(page).toContain(
       `shorter edge is under ${minDim} pixels, or it has fewer than ${minPx} million pixels in total, ` +
-        `the score is capped at ${pct(constant(trust, 'LOW_RESOLUTION_CAP'))}%`
+        `the score is capped at ${pct(constant(trust, 'LOW_RESOLUTION_CAP'))}`
     );
     expect(page).toContain(
-      `the score is capped at ${pct(constant(trust, 'SELF_DECLARED_AI_CEILING'))}%.`
+      `the score is capped at ${pct(constant(trust, 'SELF_DECLARED_AI_CEILING'))}.`
     );
     expect(page).toContain(
-      `generative fill), the score is capped at ${pct(constant(trust, 'SELF_DECLARED_COMPOSITE_CEILING'))}%`
+      `generative fill), the score is capped at ${pct(constant(trust, 'SELF_DECLARED_COMPOSITE_CEILING'))}`
     );
   });
 

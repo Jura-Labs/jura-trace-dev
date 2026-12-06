@@ -167,6 +167,25 @@ test.describe('Evidence rows', () => {
     await expect(page.getByTestId('credentials-card-status')).toHaveClass(/lapis/);
   });
 
+  test('with no credentials, the clues panel shows each clue on its own (v1.3.0)', async ({ page }) => {
+    await show(page, result({ credentials: { state: 'none', remoteUrl: null, probablyStripped: true } }));
+    const panel = page.getByTestId('credentials-missing-panel');
+    await expect(panel.getByRole('heading', { name: 'Other clues about where this came from' })).toBeVisible();
+    await expect(panel.locator('li')).toHaveCount(6);
+    await expect(panel.getByTestId('clue-status-shared')).toHaveText('Found');
+    await expect(panel.getByTestId('clue-status-ris')).toHaveText('Not checked');
+    await expect(panel.getByRole('link', { name: 'Reverse image search' })).toHaveAttribute('href', '#ris-heading');
+    await expect(panel).toContainText('These clues do not add up to an answer.');
+  });
+
+  test('with valid credentials, there is no clues panel', async ({ page }) => {
+    await show(page, result({
+      c2paValid: true,
+      c2paManifest: { title: 'a.jpg', claimGenerator: 'x', assertions: [], isValid: true, trustSource: 'c2pa-trust-list' },
+    }));
+    await expect(page.getByTestId('credentials-missing-panel')).toHaveCount(0);
+  });
+
   test('a row opens its card', async ({ page }) => {
     await show(page, result());
     await page.getByTestId('evidence-row-ai').click();

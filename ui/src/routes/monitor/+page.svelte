@@ -113,7 +113,7 @@
 
   const ACTION_VERBS: Record<string, string> = {
     import: 'Imported',
-    verify: 'Verified',
+    verify: 'Checked',
     sign: 'Signed',
     delete: 'Removed',
     fingerprint: 'Fingerprinted',
@@ -349,7 +349,7 @@
   const filterTabs = [
     { key: 'all',       label: 'All' },
     { key: 'import',    label: 'Import' },
-    { key: 'verify',    label: 'Verify' },
+    { key: 'verify',    label: 'Check' },
     { key: 'sign',      label: 'Sign' },
   ];
 </script>
@@ -369,7 +369,7 @@
     search the web, so nobody expects reverse image search here.
   -->
   <PageHeader
-    title="Monitor"
+    title="History"
     description="What this machine knows about your content: what you have done in Jura Trace on this computer, and the image addresses you watch."
   />
   <p class="-mt-5 mb-10 text-sm muted-help max-w-prose leading-relaxed">
@@ -632,7 +632,7 @@
           href="/verify"
           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
         >
-          Visit the Verify page
+          Go to the Check page
         </a>
         to examine your first file.
       </p>
@@ -1009,7 +1009,7 @@
       >
         <p class="text-xs leading-relaxed">
           It does not search the web for your image. To look for copies published elsewhere,
-          check the image on the Verify page and use Reverse image search there. It needs
+          check the image on the Check page and use Reverse image search there. It needs
           Enhanced mode and your own Google Cloud Vision key.
         </p>
         <p class="text-xs leading-relaxed mt-1.5">

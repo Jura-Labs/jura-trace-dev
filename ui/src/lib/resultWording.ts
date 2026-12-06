@@ -350,13 +350,13 @@ export const WATERMARK_MANIFEST_NOT_TRUSTED =
   'The Content Credentials that record it are not signed with a certificate on a trust list, so anyone could have written them.';
 
 export const WATERMARK_COMPARE_NOTE =
-  'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the trust score.';
+  'Compare the two pictures. Someone could copy a watermark onto a different picture. A match does not change the combined signal score.';
 
 export const WATERMARK_NOT_MATCHED =
   "A possible watermark was read, but it could not be checked against this file's Content Credentials or this computer's register.";
 
 export const WATERMARK_NO_MARK =
-  'No watermark found. Watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.';
+  'No watermark found. Watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark tells you nothing.';
 
 export const WATERMARK_NOT_RUN = {
   modelsUnavailable: 'The watermark check did not run because the watermark reader is not installed.',
@@ -368,11 +368,11 @@ export const WATERMARK_THIS_FILE = 'This file';
 export const WATERMARK_REGISTER_THUMBNAIL = 'Register thumbnail';
 export const WATERMARK_NO_PREVIEW = 'Preview not available';
 /** A match found only in the credentials: there is no register picture to compare. */
-export const WATERMARK_MANIFEST_ONLY_NOTE = 'A match does not change the trust score.';
+export const WATERMARK_MANIFEST_ONLY_NOTE = 'A match does not change the combined signal score.';
 
 export const WATERMARK_NO_THUMBNAIL = 'No thumbnail on this computer';
 
-/** A register date in words, like the rest of the Verify page; the raw value if it does not parse. */
+/** A register date in words, like the rest of the Check page; the raw value if it does not parse. */
 export function watermarkDate(raw: string): string {
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
@@ -395,7 +395,7 @@ export const MONITOR_WATERMARK_IN_MANIFEST =
   'The watermark in this picture matches its own Content Credentials.';
 
 export const MONITOR_WATERMARK_NOTE =
-  "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing.";
+  "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark tells you nothing.";
 
 /** The sentence for a Watched Locations event's watermark link; null when there is none. */
 export function monitorWatermarkLine(link: MonitorWatermarkLink | null | undefined): string | null {

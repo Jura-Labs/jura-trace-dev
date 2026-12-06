@@ -306,7 +306,7 @@ describe('watermark wording', () => {
 
     it('keeps the note exact', () => {
       expect(W.MONITOR_WATERMARK_NOTE).toBe(
-        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark proves nothing."
+        "A watermark is shown only when it matches a picture marked on this computer or the picture's own Content Credentials. A missing watermark tells you nothing."
       );
     });
 

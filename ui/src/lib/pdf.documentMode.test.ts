@@ -91,7 +91,7 @@ describe('trust report for a PDF', () => {
     expect(all).toContain('Example PDF Library 15.0');
     expect(all).toContain(PDF_SIGNATURE_NOT_CHECKED);
     expect(all).toContain('Document mode, Inconclusive. No score.');
-    expect(written).not.toContain('Trust Score');
+    expect(written).not.toContain('Combined signal score');
     expect(all).not.toMatch(/\b50%/);
     expect(all).not.toContain('PARTIAL ANALYSIS NOTICE');
     // The methodology block gives the band rule, not the trust formula.
@@ -105,7 +105,7 @@ describe('trust report for a PDF', () => {
     await generateTrustReport(pdfResult(), meta, { analystName: 'A' }, 'berkeley');
     const all = written.join('\n');
     expect(written).toContain('Document provenance');
-    expect(written).not.toContain('Trust Score');
+    expect(written).not.toContain('Combined signal score');
     expect(written).not.toContain('Trust formula:');
     expect(all).toContain(PDF_CONFORMANCE_NOTE);
   });
@@ -143,8 +143,8 @@ describe('trust report for an image is unchanged', () => {
       { ...meta, fileName: 'photo.jpg' },
     );
     const all = written.join('\n');
-    expect(written).toContain('Trust Score');
-    expect(all).toContain('82% (High Trust)');
+    expect(written).toContain('Combined signal score');
+    expect(all).toContain('82 out of 100 (High Trust)');
     expect(written).not.toContain('Document provenance');
     expect(all).not.toContain(PDF_CONFORMANCE_NOTE);
   });

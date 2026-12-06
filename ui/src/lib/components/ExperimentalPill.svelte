@@ -17,7 +17,7 @@
                         quoted in isolation (e.g. CLIP zero-shot classification).
     • not-in-scoring  → "Experimental, not in the score"
                         For features visible in Expert View that do not
-                        contribute to the numeric trust score.
+                        contribute to the numeric combined signal score.
     • layout          → "Experimental layout"
                         For whole-page or whole-section layout variants
                         (e.g. the verify v2 route when it ships).
@@ -78,9 +78,9 @@
 
   const ARIA_MAP: Record<NonNullable<Props['variant']>, string> = {
     'informational':  'Experimental: for information only. Do not rely on it alone',
-    'not-in-scoring': 'Experimental: not included in the trust score',
+    'not-in-scoring': 'Experimental: not included in the combined signal score',
     'layout':         'Experimental layout, still being tested',
-    'uncalibrated':   'Experimental: counts for half in the trust score until it is tested further',
+    'uncalibrated':   'Experimental: counts for half in the combined signal score until it is tested further',
   };
 
   const label = $derived(LABEL_MAP[variant ?? 'informational']);

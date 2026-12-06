@@ -68,7 +68,7 @@ export const V1_SHOW_API_KEYS = true;
  *         a local register, mark first then sign. Protect offers marking
  *         per file; Verify reports a mark only when it matches the file's
  *         Content Credentials or this computer's register, and says that a
- *         missing mark proves nothing. Needs the sidecar's `watermark`
+ *         missing mark tells you nothing. Needs the sidecar's `watermark`
  *         capability (TrustMark model files present).
  */
 export const V1_SHOW_WATERMARK = true;
