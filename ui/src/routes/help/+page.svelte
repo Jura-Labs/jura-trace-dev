@@ -56,7 +56,7 @@
     },
     {
       href: '/help/verify',
-      title: 'Verify',
+      title: 'Check',
       description: 'Understand the forensic analysis pipeline, how combined signal scores are computed, and the difference between investigation modes.',
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       href: '/help/monitor',
-      title: 'Monitor',
+      title: 'History',
       description: 'Review your library, the activity log and your Watched Locations.',
     },
     {

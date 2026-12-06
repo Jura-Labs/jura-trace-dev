@@ -973,7 +973,7 @@
           open <a href="#term-trustmark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">TrustMark</a>
           method (since v1.3.0). The ID carries no name. This computer's watermark register
           links it to the file, and when you mark first and then sign, the Content
-          Credentials record it too. Verify reports a watermark only when it matches one of
+          Credentials record it too. Check reports a watermark only when it matches one of
           those two. Watermarks can be lost through heavy cropping, editing or deliberate
           removal, so a missing watermark tells you nothing. A watermark never changes the
           combined signal score.
@@ -986,7 +986,7 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Watched Locations</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Addresses of images you have published, listed on the Monitor tab. While Jura
+          Addresses of images you have published, listed on the History tab. While Jura
           Trace is open and Network access is set to Enhanced, it fetches each address
           hourly, daily or weekly and tells you if the image's Content Credentials have been
           removed or changed. Check now checks an address straight away, in either mode. It

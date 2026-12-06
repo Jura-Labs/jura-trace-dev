@@ -49,7 +49,7 @@ The credential does **not** contain your name or contact details unless you expl
 | Video | MP4 (H.264/H.265), MOV (QuickTime) | Requires FFmpeg for video metadata |
 | Audio | WAV, MP3 | Requires FFmpeg for audio metadata |
 
-Jura Trace does not sign or watermark PDF files. It can read a PDF's Content Credentials on the Verify page (see the [Verify workflow guide](./verify-guide.md#pdf-documents)).
+Jura Trace does not sign or watermark PDF files. It can read a PDF's Content Credentials on the Check page (see the [Check workflow guide](./verify-guide.md#pdf-documents)).
 
 > **Note**: 3D model support (GLB, OBJ) is planned for a future release and is not yet available.
 
@@ -98,9 +98,9 @@ Add the watermark before you add Content Credentials, then sign the marked copy.
 
 The marked copy is saved beside the original, which is not changed. JPEG stays JPEG; other formats are saved as PNG, which may be larger. If the watermark changed the picture more than usual, or the picture is long and narrow so only the centre is marked, Protect says so.
 
-### What Verify reports
+### What Check reports
 
-Verify reports a watermark only when it matches the file's own Content Credentials or this computer's register. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture. A watermark never changes the trust score.
+Check reports a watermark only when it matches the file's own Content Credentials or this computer's register. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture. A watermark never changes the trust score.
 
 ### Supported formats for watermarking
 
@@ -165,7 +165,7 @@ The catalogue is available from the PROTECT section. You can search by filename,
 
 ### For independent creators and photographers
 
-- A watermark on work you publish online is not visible to viewers. If a copy turns up without credit, Verify on this computer can match it to your register, as long as the watermark has not been lost.
+- A watermark on work you publish online is not visible to viewers. If a copy turns up without credit, Check on this computer can match it to your register, as long as the watermark has not been lost.
 - Sign files before sharing with clients or publishers. If a dispute arises about the original content, the C2PA credential provides evidence.
 
 ---

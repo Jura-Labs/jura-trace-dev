@@ -189,12 +189,12 @@
         file's metadata are sent to the Open-Meteo archive to retrieve historical weather.
       </li>
       <li>
-        <strong class="font-semibold text-text-light dark:text-text-dark">Verifying a URL:</strong>
+        <strong class="font-semibold text-text-light dark:text-text-dark">Checking a URL:</strong>
         when you verify a web address, the app downloads the content at that address.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Watched Locations:</strong>
-        in Enhanced mode, while Jura Trace is open, each image address on your Monitor list
+        in Enhanced mode, while Jura Trace is open, each image address on your History list
         is downloaded hourly, daily or weekly, as you choose, up to 50 MB, and read on this
         computer. Check now downloads one address in either mode. Nothing is sent anywhere
         else.

@@ -581,7 +581,7 @@
     <li class="flex gap-2 text-sm">
       <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
-        <strong class="text-text-light dark:text-text-dark">Verification never modifies the source file.</strong>
+        <strong class="text-text-light dark:text-text-dark">Checking never modifies the source file.</strong>
         When you submit a file for analysis, Jura Trace reads it into memory. The
         forensic pipeline operates on the in-memory copy. The file on disk is not
         touched, renamed, or moved.

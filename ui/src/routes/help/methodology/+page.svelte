@@ -173,7 +173,7 @@
         dominant contributor to the score.
       </li>
       <li>
-        <span class="font-medium text-text-light dark:text-quartz">EXIF metadata consistency (corroborating, capped at 20 weight).</span>
+        <span class="font-medium text-text-light dark:text-quartz">EXIF metadata consistency (corroborating, capped at 20% weight).</span>
         Comes from the metadata check: 12 basic rules, 5 checks for metadata that
         looks typed in or made by software, and 2 checks for metadata that
         declares an AI tool. See Camera metadata below.
@@ -429,7 +429,7 @@
       only and are explained on the
       <a href="/help/forensic-detectors" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Detector reference</a> page.
       These detectors run on still images only. Video files are not supported in
-      the Verify pipeline, and PDFs take document mode (see
+      the Check pipeline, and PDFs take document mode (see
       <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document mode</a>). Below the automatic detectors, a separate panel
       lists the three
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:
@@ -486,7 +486,7 @@
         Weather scoring detector — Sprint 27 April 2026, was browser-mock only
           (NOTE: a manual Weather Context lookup IS live in Enhanced mode via
            fetch_weather_context / Open-Meteo; it does not feed the combined signal score.
-           Documented on the Verify help page §10.)
+           Documented on the Check help page §10.)
     -->
 
     <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-3 mt-2 tracking-heading">

@@ -586,7 +586,7 @@
     </li>
     <li>
       Switch to
-      <strong class="text-text-light dark:text-text-dark">Verify → Batch</strong> tab for
+      <strong class="text-text-light dark:text-text-dark">Check → Batch</strong> tab for
       multi-image analysis.
     </li>
     <li>

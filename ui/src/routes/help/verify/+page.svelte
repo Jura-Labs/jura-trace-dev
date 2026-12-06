@@ -19,7 +19,7 @@
     <li>
       <a href="#what-verify-does"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. What Verify does
+        1. What Check does
       </a>
     </li>
     <li>
@@ -80,11 +80,11 @@
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. What Verify does
+     1. What Check does
      ══════════════════════════════════════════════════════════════════ -->
 <section id="what-verify-does" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. What Verify does
+    1. What Check does
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -162,7 +162,7 @@
         Drag a file onto the drop area, or click <strong class="text-text-light dark:text-text-dark">Browse</strong>
         to open the file picker. Jura Trace detects the format from the file's magic bytes,
         not the extension, so a JPEG saved as <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">.png</span>
-        will still be handled correctly. Verify accepts JPEG, PNG, TIFF, WebP, HEIC and
+        will still be handled correctly. Check accepts JPEG, PNG, TIFF, WebP, HEIC and
         AVIF images, and PDF files in a read only document mode (see
         <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
         below). Video and audio files are not supported in this release.
@@ -174,7 +174,7 @@
         Batch
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-        Drag multiple files or a folder onto the Verify drop zone, or use the file picker to
+        Drag multiple files or a folder onto the Check drop zone, or use the file picker to
         select several files at once. Each file is queued and analysed sequentially using
         the investigation mode you have selected.
       </p>
@@ -348,9 +348,9 @@
       single strong negative signal from being averaged away.
     </li>
     <li>
-      <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20):</strong>
+      <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20% of the weight):</strong>
       camera make and model, GPS, software and timestamps, plus checks for metadata
-      that looks typed in. Capped at 20 because metadata is easy to edit and social
+      that looks typed in. Capped at 20% of the weight because metadata is easy to edit and social
       platforms often remove it.
     </li>
     <li>
@@ -526,7 +526,7 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         Jura Trace looks for an invisible TrustMark watermark of the kind the Protect page adds.
-        The watermark is a random ID that carries no name. Verify reports it only when it
+        The watermark is a random ID that carries no name. Check reports it only when it
         matches the file's own Content Credentials or this computer's watermark register.
         It never shows the ID itself.
       </p>

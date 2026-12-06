@@ -48,6 +48,17 @@ describe('network activity words', () => {
     expect(enhancedOnly(ev({ purpose: 'url_check' }))).toBe(false);
     expect(enhancedOnly(ev({ purpose: 'update_check', startedBy: 'automatic' }))).toBe(true);
     expect(enhancedOnly(ev({ purpose: 'update_check', startedBy: 'you' }))).toBe(false);
+    expect(enhancedOnly(ev({ purpose: 'watched_location', startedBy: 'automatic' }))).toBe(true);
+    expect(enhancedOnly(ev({ purpose: 'watched_location', startedBy: 'you' }))).toBe(false);
+  });
+
+  it('says a Check now did not run on the schedule', () => {
+    expect(sentSentence(ev({ purpose: 'watched_location', host: 'a.example', startedBy: 'automatic' }))).toBe(
+      'Downloaded an image you watch from a.example, on the schedule you set.',
+    );
+    expect(sentSentence(ev({ purpose: 'watched_location', host: 'a.example', startedBy: 'you' }))).toBe(
+      'Downloaded an image you watch from a.example.',
+    );
   });
 });
 

@@ -166,14 +166,14 @@ A valid credential shows that the file you are looking at has not changed since 
 
 ### Watermark check (images)
 
-Since v1.3.0, Verify looks for an invisible TrustMark watermark of the kind the Protect page adds. The watermark is a random ID that carries no name. Verify reports it only when it matches the file's own Content Credentials or this computer's watermark register, and it never shows the ID itself.
+Since v1.3.0, Check looks for an invisible TrustMark watermark of the kind the Protect page adds. The watermark is a random ID that carries no name. Verify reports it only when it matches the file's own Content Credentials or this computer's watermark register, and it never shows the ID itself.
 
 - **Matched**: the row says where the match came from. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture.
 - **Possible watermark, not linked**: something was read, but it matches neither the credentials nor the register.
 - **No watermark found**: watermarks can be lost through heavy cropping, editing or deliberate removal, so a missing watermark proves nothing.
-- **Not run**: the reader is not installed, the Analysis Engine was not running, or the picture could not be read.
+- **Not checked**: the reader is not installed, the Analysis Engine was not running, or the picture could not be read.
 
-The watermark check never changes the trust score or the verdict.
+The watermark check never changes the combined signal score or the verdict.
 
 ---
 

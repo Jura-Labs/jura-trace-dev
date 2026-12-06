@@ -5,7 +5,7 @@
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<PageHeader title="Understanding Monitor" description="Monitor shows what this computer has protected and checked, and your Watched Locations. Everything shown is kept on this computer." />
+<PageHeader title="Understanding History" description="History shows what this computer has protected and checked, and your Watched Locations. Everything shown is kept on this computer." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
@@ -19,13 +19,13 @@
     <li>
       <a href="#what-monitor-does"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. What Monitor does
+        1. What History does
       </a>
     </li>
     <li>
       <a href="#the-dashboard"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        2. The Monitor screen
+        2. The History screen
       </a>
     </li>
     <li>
@@ -49,7 +49,7 @@
     <li>
       <a href="#ai-training"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        6. What Monitor cannot detect: AI training
+        6. What History cannot detect: AI training
       </a>
     </li>
     <li>
@@ -68,16 +68,16 @@
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. What Monitor Does
+     1. What History Does
      ══════════════════════════════════════════════════════════════════ -->
 <section id="what-monitor-does" class="mb-12" aria-labelledby="heading-what-monitor-does">
   <h2 id="heading-what-monitor-does" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. What Monitor does
+    1. What History does
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Monitor is the observational layer of Jura Trace. While Protect and Verify are active
-    operations, Monitor gives you a view of what has already happened across your entire
+    History is the observational layer of Jura Trace. While Protect and Check are active
+    operations, History gives you a view of what has already happened across your entire
     collection and over time. It answers four questions at a glance:
   </p>
 
@@ -119,22 +119,22 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">All data is local.</strong>
-      Monitor reads from the database on this computer. Its figures and the activity log are
+      History reads from the database on this computer. Its figures and the activity log are
       not sent anywhere. Watched Locations downloads only the addresses you list.
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     2. The Monitor screen (anchor id kept as #the-dashboard for old links)
+     2. The History screen (anchor id kept as #the-dashboard for old links)
      ══════════════════════════════════════════════════════════════════ -->
 <section id="the-dashboard" class="mb-12" aria-labelledby="heading-the-dashboard">
   <h2 id="heading-the-dashboard" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    2. The Monitor screen
+    2. The History screen
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-    The Monitor screen has three panels, plus Watched Locations. Each reads from the local
+    The History screen has three panels, plus Watched Locations. Each reads from the local
     database and updates as you add assets or check files.
   </p>
 
@@ -273,7 +273,7 @@
 
     <div>
       <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">
-        Verify actions
+        Check actions
       </h4>
       <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed">
         <li class="flex gap-2">
@@ -378,7 +378,7 @@
       <strong class="text-text-light dark:text-text-dark">Using the chain as evidence.</strong>
       The hash chain shows careless edits to the activity log, not deliberate ones by
       someone with access to the database. If you need to show your verification history
-      (for example, in a dispute or institutional review), export the reports from Verify
+      (for example, in a dispute or institutional review), export the reports from Check
       and keep copies somewhere else.
     </p>
   </div>
@@ -393,7 +393,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Use the tabs above the list (All, Import, Verify, Sign) to show one type of action.
+    Use the tabs above the list (All, Import, Check, Sign) to show one type of action.
   </p>
 
 </section>
@@ -403,7 +403,7 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="ai-training" class="mb-12" aria-labelledby="heading-ai-training">
   <h2 id="heading-ai-training" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    6. What Monitor cannot detect: AI training
+    6. What History cannot detect: AI training
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -451,7 +451,7 @@
   </ul>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    What Monitor can and cannot detect
+    What History can and cannot detect
   </h3>
 
   <div class="overflow-x-auto mb-6">
@@ -459,7 +459,7 @@
       <thead>
         <tr class="border-b border-border-light dark:border-border-dark">
           <th class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">Scenario</th>
-          <th class="text-left py-2 text-text-light dark:text-text-dark font-semibold">Can Monitor detect it?</th>
+          <th class="text-left py-2 text-text-light dark:text-text-dark font-semibold">Can History detect it?</th>
         </tr>
       </thead>
       <tbody class="muted-help">
@@ -469,11 +469,11 @@
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Content Credentials removed or changed at an address you list</td>
-          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Via Watched Locations: an alert on the Monitor tab</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Via Watched Locations: an alert on the History tab</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Metadata stripping before redistribution</td>
-          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Verify shows the Content Credentials are missing from a file you open</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Check shows the Content Credentials are missing from a file you open</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Use of your image to train an AI model</td>
@@ -576,10 +576,10 @@
   </ul>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Stripped and Changed are alerts. The Monitor item in the menu shows how many are waiting
+    Stripped and Changed are alerts. The History item in the menu shows how many are waiting
     for review, and the address shows them in its list. Choose Investigate, Resolve or
     Dismiss on an alert to mark it reviewed. Alerts appear only in the app: there are no
-    system notifications. Scheduled checks are not added to Verify history or the activity
+    system notifications. Scheduled checks are not added to Check history or the activity
     log.
   </p>
 
@@ -647,7 +647,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Sign the files in your library.</strong>
         Aim to add Content Credentials to every asset in your library. Unsigned assets have
-        no signed record to point to if questioned later. Your files on the Monitor screen
+        no signed record to point to if questioned later. Your files on the History screen
         shows at a glance how many are signed.
       </span>
     </li>

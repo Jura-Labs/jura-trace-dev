@@ -49,6 +49,8 @@ export const PURPOSES = Object.keys(PURPOSE_LABEL) as NetPurpose[];
 export function enhancedOnly(e: Pick<NetworkEvent, 'purpose' | 'startedBy'>): boolean {
   switch (e.purpose) {
     case 'watched_location':
+      // "Check now" is yours and runs in Standard mode too.
+      return e.startedBy === 'automatic';
     case 'remote_credentials':
     case 'weather':
     case 'reverse_image_search':
@@ -61,7 +63,7 @@ export function enhancedOnly(e: Pick<NetworkEvent, 'purpose' | 'startedBy'>): bo
 }
 
 /** "What was sent": one sentence per purpose (7.5 to 7.12). */
-export function sentSentence(e: Pick<NetworkEvent, 'purpose' | 'host'>): string {
+export function sentSentence(e: Pick<NetworkEvent, 'purpose' | 'host'> & { startedBy?: string }): string {
   const host = e.host;
   switch (e.purpose) {
     case 'update_check':
@@ -73,7 +75,10 @@ export function sentSentence(e: Pick<NetworkEvent, 'purpose' | 'host'>): string 
     case 'url_check':
       return `Downloaded the file at the address you entered, from ${host}.`;
     case 'watched_location':
-      return `Downloaded an image you watch from ${host}, on the schedule you set.`;
+      // 7.9; a Check now you pressed did not run on the schedule.
+      return e.startedBy === 'you'
+        ? `Downloaded an image you watch from ${host}.`
+        : `Downloaded an image you watch from ${host}, on the schedule you set.`;
     case 'remote_credentials':
       return `This file said its credentials are kept at ${host}, so Jura Trace fetched them. That site can tell that someone opened this file.`;
     case 'weather':

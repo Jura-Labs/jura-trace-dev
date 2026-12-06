@@ -232,7 +232,7 @@
     </p>
     <p class="text-xs muted-help italic mt-2">
       Visualisation: when the detector flags duplicates, the in-app preview shows
-      matched coloured pairs joining the cloned regions. A 0 score means no
+      matched coloured pairs joining the cloned regions. A score of 0 means no
       cloned regions were found, and the preview is just the original image.
     </p>
   </section>

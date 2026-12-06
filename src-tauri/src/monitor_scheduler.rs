@@ -188,7 +188,11 @@ pub(crate) fn check_now(state: &Mutex<AppState>, url_id: &str) -> Result<Monitor
             .find(|u| u.url_id == url_id)
     }
     .ok_or_else(|| AppError::Validation("This watched address is no longer on the list.".into()))?;
-    let mut event = check_and_record(state, &Fetcher::http(), &monitor_url, CHECK_MODE)?;
+    let fetcher = Fetcher {
+        by_you: true,
+        ..Fetcher::http()
+    };
+    let mut event = check_and_record(state, &fetcher, &monitor_url, CHECK_MODE)?;
     fill_error_message(&mut event);
     Ok(event)
 }
@@ -460,6 +464,9 @@ pub(crate) struct Fetcher {
     host_check: fn(&str) -> HostCheck,
     max_bytes: u64,
     purpose: FetchPurpose,
+    /// The person asked for this fetch (Watched Locations "Check now").
+    /// Listed as theirs in network activity, not as automatic.
+    by_you: bool,
 }
 
 impl Fetcher {
@@ -473,6 +480,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         }
     }
 
@@ -491,6 +499,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: URL_CHECK_MAX_BYTES,
             purpose: FetchPurpose::UrlCheck,
+            by_you: false,
         }
     }
 
@@ -511,6 +520,7 @@ impl Fetcher {
             host_check: crate::net_guard::check_host,
             max_bytes: REMOTE_MANIFEST_MAX_BYTES,
             purpose: FetchPurpose::RemoteManifest,
+            by_you: false,
         }
     }
 
@@ -527,6 +537,7 @@ impl Fetcher {
             host_check,
             max_bytes,
             purpose,
+            by_you: false,
         }
     }
 
@@ -548,7 +559,11 @@ impl Fetcher {
             let mut ev = crate::net_log::NetEvent::new(
                 self.purpose.net_purpose(),
                 first.clone(),
-                self.purpose.started_by(),
+                if self.by_you {
+                    crate::net_log::StartedBy::You
+                } else {
+                    self.purpose.started_by()
+                },
                 crate::net_log::Sent::RequestOnly,
                 outcome,
             );
@@ -1854,6 +1869,7 @@ mod tests {
             host_check: public,
             max_bytes,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         }
     }
 
@@ -1928,6 +1944,14 @@ mod tests {
         );
         assert!(big.fetch("https://big.example/a.png").is_err());
 
+        // Check now is the person's own fetch, not an automatic one.
+        let mut asked = fake_fetcher(
+            |_: &url::Url| Err("Could not reach this address.".into()),
+            MAX_BODY_BYTES,
+        );
+        asked.by_you = true;
+        assert!(asked.fetch("https://asked.example/a.png").is_err());
+
         // Not a web address: nothing was reached, so no row.
         assert!(failing.fetch("not a url").is_err());
 
@@ -1947,6 +1971,7 @@ mod tests {
                 ),
                 ("down.example", Outcome::Failed, StartedBy::Automatic),
                 ("big.example", Outcome::TooLarge, StartedBy::Automatic),
+                ("asked.example", Outcome::Failed, StartedBy::You),
             ]
         );
     }
@@ -2312,6 +2337,7 @@ mod tests {
             host_check: crate::net_guard::check_host,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
+            by_you: false,
         };
         // The first host is a literal public address, so no lookup is made.
         assert_eq!(

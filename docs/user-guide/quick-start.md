@@ -1,6 +1,6 @@
 ---
 title: "Jura Trace Quick Start"
-description: "Verify your first image in about a minute. The shortest path from install to a result for new Jura Trace users."
+description: "Check your first image in about a minute. The shortest path from install to a result for new Jura Trace users."
 last-updated: 1 December 2026
 status: published
 ---
@@ -19,9 +19,9 @@ If you see "Analysis Engine offline", see [Troubleshooting](troubleshooting.md).
 
 The first screen offers **Try a sample image**. Jura Trace comes with four practice images (an AI image with Content Credentials, a re-saved photo, a camera photo and a photo signed with Jura Trace), so you can see what each result looks like before you check your own files. A note above each result says what the image shows. If you skipped it, the empty **Verify** page has a **Try a practice image** link.
 
-## 3. Verify a file
+## 3. Check a file
 
-1. Click the **Verify** tab.
+1. Click the **Check** tab.
 2. Drop an image onto the panel, or click to browse. Supported formats: JPEG, PNG, TIFF, WebP, HEIC, AVIF.
 3. Wait for the result.
 

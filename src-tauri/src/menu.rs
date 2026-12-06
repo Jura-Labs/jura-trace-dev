@@ -87,10 +87,10 @@ pub fn build_menu<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::menu::Menu<R>
     let go_protect = MenuItemBuilder::with_id("go-protect", "Protect")
         .accelerator("CmdOrCtrl+1")
         .build(app)?;
-    let go_verify = MenuItemBuilder::with_id("go-verify", "Verify")
+    let go_verify = MenuItemBuilder::with_id("go-verify", "Check")
         .accelerator("CmdOrCtrl+2")
         .build(app)?;
-    let go_monitor = MenuItemBuilder::with_id("go-monitor", "Monitor")
+    let go_monitor = MenuItemBuilder::with_id("go-monitor", "History")
         .accelerator("CmdOrCtrl+3")
         .build(app)?;
     let go_settings = MenuItemBuilder::with_id("go-settings", "Settings")

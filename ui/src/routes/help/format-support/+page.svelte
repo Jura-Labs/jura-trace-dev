@@ -64,7 +64,7 @@
       family: 'Camera video',
       formats: 'MP4, MOV',
       protect: 'Not supported',
-      verify: 'Not supported. Video files are left out of the Verify file picker. The image checks run on still images only, and video analysis is not in the app.',
+      verify: 'Not supported. Video files are left out of the Check file picker. The image checks run on still images only, and video analysis is not in the app.',
       coverage: 'none',
     },
     {
@@ -193,7 +193,7 @@
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-4">
       These formats are left out of the file pickers because no check works on
-      them yet. We would rather refuse a file than give it a 50 score with
+      them yet. We would rather refuse a file than give it a score of 50 out of 100 with
       nothing behind it.
     </p>
     <div class="overflow-x-auto -mx-4 sm:mx-0">
@@ -242,7 +242,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl mb-3">
       A combined signal score that does not reflect a working detector is a worse
       outcome than no score at all. For example, a DOCX file dropped onto
-      the pipeline once returned a 50 score with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
+      the pipeline once returned a score of 50 out of 100 with no analysis behind it. Users interpreted that as &ldquo;clean&rdquo; when
       the system had not actually checked anything. The same principle
       applies to audio and video: the existing models trained on
       narrow corpora cannot defensibly assess voice notes or video clips
