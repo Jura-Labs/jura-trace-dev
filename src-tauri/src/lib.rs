@@ -58,6 +58,7 @@ mod menu;
 mod metadata;
 mod monitor_scheduler;
 mod net_guard;
+mod net_log;
 mod network_mode;
 mod pdf_provenance;
 mod ris;
@@ -1334,6 +1335,17 @@ pub struct WeatherContext {
     pub wind_speed: f64,
 }
 
+/// The network activity row for a weather lookup (W48-17 P13).
+fn weather_event(outcome: net_log::Outcome) -> net_log::NetEvent {
+    net_log::NetEvent::new(
+        net_log::NetPurpose::Weather,
+        "archive-api.open-meteo.com",
+        net_log::StartedBy::You,
+        net_log::Sent::LocationAndDate,
+        outcome,
+    )
+}
+
 /// Fetch historical weather conditions for a single GPS coordinate, date,
 /// and hour-of-day from the Open-Meteo archive API.
 ///
@@ -1409,11 +1421,16 @@ async fn fetch_weather_context(
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| AppError::Internal(format!("HTTP client build failed: {e}")))?;
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
+    let sent = client.get(&url).send().await;
+    // Network activity log (W48-17 P13): the row says a location and date
+    // were sent, never the values.
+    net_log::record(weather_event(match &sent {
+        Ok(r) if r.status().is_success() => net_log::Outcome::Ok,
+        Err(e) if e.is_timeout() => net_log::Outcome::TimedOut,
+        _ => net_log::Outcome::Failed,
+    }));
+    let resp =
+        sent.map_err(|e| AppError::Internal(format!("Weather lookup network error: {e}")))?;
     if !resp.status().is_success() {
         return Err(AppError::Internal(format!(
             "Weather API returned {}",
@@ -3472,6 +3489,38 @@ async fn backup_database(
     })
 }
 
+// ===== Network activity (W48-17 P13) =====
+
+/// The network activity list for Settings, newest first.
+#[tauri::command]
+fn list_network_events(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    limit: u32,
+    offset: u32,
+    purpose: Option<String>,
+) -> Result<Vec<db::NetworkEventRow>, AppError> {
+    if let Some(p) = &purpose {
+        if !net_log::NetPurpose::ALL.iter().any(|x| x.as_str() == p) {
+            return Err(AppError::Validation("Unknown purpose".into()));
+        }
+    }
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    Ok(app
+        .db
+        .list_network_events(limit, offset, purpose.as_deref())?)
+}
+
+/// "Clear this list": delete every network activity row.
+#[tauri::command]
+fn clear_network_events(state: State<'_, Arc<Mutex<AppState>>>) -> Result<u64, AppError> {
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    Ok(app.db.clear_network_events()?)
+}
+
 /// Auto-backup the database before applying an updater-driven install.
 ///
 /// Resolves a stable per-user auto-backup directory (`{app_data_dir}/auto-backups/`),
@@ -4568,6 +4617,12 @@ pub fn run() {
                 .as_secs();
             let last_sidecar_request_ts = Arc::new(AtomicU64::new(initial_ts));
 
+            // Network activity log (W48-17 P13): rows go to this database.
+            net_log::set_sink(Arc::new(net_log::DbNetLog::new(
+                db_path.clone(),
+                Some(data_dir.clone()),
+            )));
+
             let shared_state = Arc::new(Mutex::new(AppState {
                 db: database,
                 sidecar: sidecar_client,
@@ -4845,6 +4900,8 @@ pub fn run() {
             run_splice_boundary_on_demand,
             get_db_path,
             set_db_path,
+            list_network_events,
+            clear_network_events,
             backup_database,
             auto_backup_before_update,
             restore_database,
@@ -4920,6 +4977,19 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── Network activity (W48-17 P13) ──────────────────────────────────
+
+    #[test]
+    fn the_weather_row_names_the_host_and_never_the_values() {
+        let ev = weather_event(net_log::Outcome::Ok);
+        assert_eq!(ev.host, "archive-api.open-meteo.com");
+        assert_eq!(ev.sent, net_log::Sent::LocationAndDate);
+        assert_eq!(ev.started_by, net_log::StartedBy::You);
+        // The host matches the address the lookup uses.
+        let src = include_str!("lib.rs");
+        assert!(src.contains("\"https://archive-api.open-meteo.com/v1/archive?"));
+    }
 
     // ── Watermark thumbnail (B1 phase 4b) ─────────────────────────
 

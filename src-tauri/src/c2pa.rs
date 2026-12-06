@@ -1049,9 +1049,24 @@ pub fn sign_file_how(
     )
     .map_err(|e| format!("Failed to create signer: {e}"))?;
 
-    builder
-        .sign_file(&*signer, source, output)
-        .map_err(|e| format!("Failed to sign file: {e}"))?;
+    let signed = builder.sign_file(&*signer, source, output);
+    // Network activity log (W48-17 P13): c2pa-rs makes the time-stamp
+    // request itself, so the row's result is the signing result. When
+    // signing failed, Settings says the request was attempted.
+    if let Some(host) = tsa_url.and_then(crate::net_log::host_only) {
+        crate::net_log::record(crate::net_log::NetEvent::new(
+            crate::net_log::NetPurpose::SigningTimestamp,
+            host,
+            crate::net_log::StartedBy::You,
+            crate::net_log::Sent::SignatureHash,
+            if signed.is_ok() {
+                crate::net_log::Outcome::Ok
+            } else {
+                crate::net_log::Outcome::Failed
+            },
+        ));
+    }
+    signed.map_err(|e| format!("Failed to sign file: {e}"))?;
 
     // Read back the manifest we just created. Always standard mode — signing is local-only.
     read_manifest(output, false)?
@@ -4300,6 +4315,45 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    /// W48-17 P13: a time-stamp request is listed in network activity,
+    /// host only; signing without one lists nothing.
+    #[test]
+    fn signing_lists_the_time_stamp_request_host_only() {
+        let sink = crate::net_log::capture();
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("in.jpg");
+        image::RgbImage::from_fn(32, 24, |x, y| image::Rgb([x as u8 * 7, y as u8 * 9, 60]))
+            .save(&src)
+            .unwrap();
+        let (cert, key) = ensure_certificate(dir.path()).unwrap();
+        let sign = |tsa: Option<&str>, out: &str| {
+            sign_file_how(
+                &src,
+                &dir.path().join(out),
+                "Someone",
+                None,
+                SignAction::Created,
+                Some(&HowMade::new(SourceKind::Capture, None)),
+                None,
+                &cert,
+                &key,
+                tsa,
+            )
+        };
+        sign(None, "a.jpg").unwrap();
+        assert!(sink.rows.lock().unwrap().is_empty());
+        // Nothing listens on port 9, so the request fails and so does signing.
+        let _ = sign(Some("http://127.0.0.1:9/tsa?x=1"), "b.jpg");
+        let rows = sink.rows.lock().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].purpose,
+            crate::net_log::NetPurpose::SigningTimestamp
+        );
+        assert_eq!(rows[0].host, "127.0.0.1");
+        assert_eq!(rows[0].sent, crate::net_log::Sent::SignatureHash);
     }
 
     fn sign_with_binding(binding: Option<&SoftBindingValue>) -> (ManifestInfo, Vec<u8>) {
