@@ -12,7 +12,7 @@ test.describe('Page smoke tests', () => {
   test.describe('Home (/)', () => {
     test('page loads successfully', async ({ page }) => {
       await page.goto('/');
-      await expect(page).toHaveTitle('Jura Trace');
+      await expect(page).toHaveTitle("Jura Trace — Know What's Real");
       // No JS errors
     });
 
