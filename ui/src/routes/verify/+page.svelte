@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setContext } from 'svelte';
   import { V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import { watermarkReaderRan } from '$lib/watermarkExport';
   import WatermarkRow from '$lib/components/WatermarkRow.svelte';
@@ -85,6 +86,7 @@
   } from '$lib/c2pa-labels';
   import { nextStepFor, gbmSignalLabel } from '$lib/resultWording';
   import LimitationBanner from '$lib/components/LimitationBanner.svelte';
+  import FindingDetail from '$lib/components/FindingDetail.svelte';
   import {
     evidenceRows,
     hostOf,
@@ -880,6 +882,14 @@
   const ringDashoffsetSmall = $derived(
     result ? RING_CIRC_SMALL * (1 - result.overallTrust) : RING_CIRC_SMALL
   );
+
+  // ── Finding details (W48-17 P10) ───────────────────────────────────
+  // One version line for every finding's "Method and version" part.
+  setContext('finding-version', () => {
+    const m = result?.methodology;
+    if (!m?.pipelineVersion) return null;
+    return `Jura Trace ${m.pipelineVersion}${m.sidecarVersion ? `, Analysis Engine ${m.sidecarVersion}` : ''}`;
+  });
 
   // ── Evidence rows (W48-17 P9) ──────────────────────────────────────
   const ROW_CARD: Record<EvidenceRowId, CardKey> = {
@@ -4032,6 +4042,7 @@
                 </div>
                 <!-- /L1 -->
 
+                <div class="mt-1"><FindingDetail checkId="c2pa" state={checkState('c2pa')} /></div>
               </li>
 
               <!-- Watermark check (B1 phase 4b): a provenance signal, kept out of
@@ -4386,6 +4397,7 @@
                     </div>
                   {/if}
                 </div>
+                <div class="mt-1"><FindingDetail checkId="exif_anomaly" state={checkState('exif_anomaly')} /></div>
               </li>
 
               <!-- Historical Weather Context — Enhanced mode, GPS + date required.
@@ -4560,6 +4572,7 @@
                   score={ela.score}
                   suspicious={ela.suspicious}
                   helpAnchor="ela"
+                  checkId="ela"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.ela} check?`}
                 >
                   {#snippet rawScore()}
@@ -4606,6 +4619,7 @@
                   score={noise.score}
                   suspicious={noise.suspicious}
                   helpAnchor="noise-pattern"
+                  checkId="noise"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.noise} check?`}
                   alwaysVisibleHint="Measures whether noise distribution is uniform across the photo. Uneven noise across regions can indicate compositing."
                 >
@@ -4628,6 +4642,7 @@
                   score={cm.score}
                   suspicious={cm.suspicious}
                   helpAnchor="copy-move"
+                  checkId="copy_move"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.copy_move} check?`}
                 >
                   {#snippet rawScore()}
@@ -4664,6 +4679,7 @@
                   score={jg.score}
                   suspicious={jg.suspicious}
                   helpAnchor="jpeg-ghost"
+                  checkId="jpeg_ghost"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.jpeg_ghost} check?`}
                 >
                   {#snippet badges()}
@@ -4696,6 +4712,7 @@
                   score={sela.score}
                   suspicious={sela.suspicious}
                   helpAnchor="segmented-ela"
+                  checkId="segmented_ela"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.segmented_ela} check?`}
                 >
                   {#snippet rawScore()}
@@ -4730,6 +4747,7 @@
                   score={ct.score}
                   suspicious={ct.suspicious}
                   helpAnchor="colour-temperature"
+                  checkId="colour_temperature"
                   helpLabel={`What does ${DETECTOR_ID_LABELS.colour_temperature} check?`}
                 >
                   {#snippet rawScore()}
@@ -4769,6 +4787,7 @@
                   score={sh.score}
                   suspicious={sh.suspicious}
                   helpAnchor="shadow-consistency"
+                  checkId="shadow_consistency"
                   helpLabel={`What does ${onDemandName('shadow_consistency')} check?`}
                 >
                   {#snippet rawScore()}
@@ -4802,6 +4821,7 @@
                   score={sb.score}
                   suspicious={sb.suspicious}
                   helpAnchor="splice-boundary"
+                  checkId="splice_boundary"
                   helpLabel={`What does ${onDemandName('splice_boundary')} check?`}
                 >
                   {#snippet rawScore()}
@@ -4857,6 +4877,7 @@
                   score={npr.score}
                   suspicious={npr.suspicious}
                   helpAnchor="npr"
+                  checkId="npr"
                   helpLabel={`What does ${onDemandName('npr')} check?`}
                 >
                   {#snippet badges()}
@@ -4900,6 +4921,7 @@
                   score={dct.score}
                   suspicious={dct.suspicious}
                   helpAnchor="dct-analysis"
+                  checkId="dct"
                   helpLabel="What does DCT analysis check?"
                 >
                   {#snippet badges()}
@@ -4949,6 +4971,7 @@
                   score={fou.score}
                   suspicious={fou.suspicious}
                   helpAnchor="fourier-analysis"
+                  checkId="fourier"
                   helpLabel="What does Fourier analysis check?"
                 >
                   {#snippet badges()}
@@ -5175,6 +5198,8 @@
                   {@const gbmHighScoreNoSignals = gbmTriggered === 0 && (gbm.suspicious || gbm.verdictLevel === 'synthetic' || gbm.verdictLevel === 'inconclusive')}
                   <AiDetectorRow
                     name={DETECTOR_ID_LABELS.deepfake}
+                    checkId="deepfake"
+                    state={checkState('deepfake')}
                     score={gbm.score}
                     suspicious={gbm.suspicious}
                     confidence="{gbm.confidence} confidence"
@@ -5253,6 +5278,8 @@
                   {@const clip = result.clipResult}
                   <AiDetectorRow
                     name={DETECTOR_ID_LABELS.clip}
+                    checkId="clip"
+                    state={checkState('clip')}
                     score={clip.score}
                     suspicious={clip.verdictLevel === 'synthetic'}
                   >

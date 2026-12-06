@@ -39,6 +39,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import ContextualHelpLink from './ContextualHelpLink.svelte';
+  import FindingDetail from './FindingDetail.svelte';
+  import type { CheckId } from '$lib/methodText';
 
   interface Props {
     /** Detector display name (e.g. "Error Level Analysis"). */
@@ -79,6 +81,10 @@
     /** Body content rendered after the row title — sub-lines,
         heatmap visualisations, raw-score grids, detail accordions. */
     children?: Snippet;
+    /** W48-17 P10: the check this row shows, for its five-part detail. */
+    checkId?: CheckId;
+    /** Extra limits for this result, shown in the detail. */
+    extraLimits?: string[];
   }
 
   const {
@@ -93,6 +99,8 @@
     badges,
     rawScore,
     children,
+    checkId,
+    extraLimits = [],
   }: Props = $props();
 
   const status = $derived(suspicious ? 'warning' : inconclusive ? 'dash' : 'tick');
@@ -134,4 +142,8 @@
   {/if}
 
   {@render children?.()}
+
+  {#if checkId}
+    <FindingDetail {checkId} state={suspicious ? 'concern' : inconclusive ? 'inconclusive' : 'clear'} {extraLimits} />
+  {/if}
 </li>
