@@ -224,7 +224,7 @@ for (const mode of ['enhanced', 'standard'] as const) {
       const note = page.getByTestId('watched-locations-standard');
       if (mode === 'standard') {
         await expect(note).toBeVisible();
-        await expect(note).toContainText('Watched Locations is off because Network Access is set to Standard.');
+        await expect(note).toContainText('Watched Locations is off because Network access is set to Standard.');
         await expect(note).toContainText('Your list is kept.');
       } else {
         await expect(note).toHaveCount(0);
