@@ -113,11 +113,7 @@
     checkState as checkStateFor,
     cardState as cardStateFor,
     dotFor as dotForCheck,
-    cardStatusLabel,
-    cardStatusClass,
     credentialsRowState,
-    credentialsStatusLabel,
-    credentialsStatusClass,
     PROVENANCE_CHECK_IDS,
     INTEGRITY_CHECK_IDS,
     AI_CHECK_IDS,
@@ -911,7 +907,7 @@
       credentials: {
         state: credentialsState(),
         source: effectiveTrustSource(result.c2paManifest) ?? null,
-        signer: c2paSignerName,
+        signer: result?.c2paManifest?.signedBy || null, // never claimGenerator: free text, not a signer
         declaresAi: c2paDeclaresAi(),
         partlyUnsigned: result.verdict?.ceilingApplied === 'credentialPartlyUnsigned',
         sharedCopy: looksLikeSharedCopy(result.credentials),
@@ -940,6 +936,12 @@
       },
     });
   });
+
+  // A card header shows its row's word and colour, from the same function,
+  // so the row and the card can never disagree (plan item 2).
+  function rowFor(id: EvidenceRowId): EvidenceRow | null {
+    return evidence().find((r) => r.id === id) ?? null;
+  }
 
   // ── Identity strip (DES-009) ───────────────────────────────────────
   // Which file this result belongs to, next to the result. The file size
@@ -1437,6 +1439,8 @@
   // production builds, closing the arbitrary-injection surface.
   if (typeof window !== 'undefined' && import.meta.env.DEV) {
     (window as any).__juraSetVerifyResult = (data: VerificationResult) => {
+      // Each call shows a new result, like checking another file.
+      _testApplied = false;
       _testResultStore.set(data);
     };
     (window as any).__juraSetVerifyError = (msg: string) => {
@@ -3334,10 +3338,20 @@
           </span>
 
           <!-- P8/P9: the same status word as the Content Credentials row. -->
-          <span class="text-xs font-semibold {credentialsStatusClass(credentialsState(), c2paDeclaresAi())}" data-testid="credentials-card-status">
-            {credentialsStatusLabel(credentialsState())}
+          <span class="text-xs font-semibold {rowFor('credentials')?.statusClass ?? ''}" data-testid="credentials-card-status">
+            {rowFor('credentials')?.status}
           </span>
         </button>
+        <!-- C2PA conformance (UX Rec v1.4 Table 4 and the "Valid at signing"
+             extension): these strings were on the breakdown row before P9
+             and stay visible here, outside the toggle. -->
+        {#if result && isValidAtSigning()}
+          <p class="px-5 -mt-2 pb-3 text-xs text-flint-dark dark:text-flint-light" title={C2PA_MSG_VALID_AT_SIGNING_DETAIL} data-testid="credentials-valid-at-signing">
+            {C2PA_STATUS_VALID_AT_SIGNING}<span class="sr-only">: {C2PA_MSG_VALID_AT_SIGNING_DETAIL}</span>
+          </p>
+        {:else if result?.c2paValid === false}
+          <p class="px-5 -mt-2 pb-3 text-xs text-cinnabar-dark dark:text-cinnabar-light" data-testid="credentials-invalid-table4">{C2PA_STATUS_INVALID}</p>
+        {/if}
 
         {#if openCard === 'credentials'}
           <div id="card-credentials-body" class="border-t border-border-light dark:border-border-dark/60">
@@ -4142,8 +4156,8 @@
 
           <!-- VER-027, DES-004: the status comes from the same checkState()
                as the dots, in the words of the File details row. -->
-          <span class="text-xs font-semibold {cardStatusClass(fileDetailsState())}" data-testid="file-details-card-status">
-            {cardStatusLabel(fileDetailsState())}
+          <span class="text-xs font-semibold {rowFor('file')?.statusClass ?? ''}" data-testid="file-details-card-status">
+            {rowFor('file')?.status}
           </span>
         </button>
 
@@ -4539,8 +4553,8 @@
             </span>
           {/if}
 
-          <span class="text-xs font-semibold {cardStatusClass(integrityState())}" data-testid="integrity-card-status">
-            {cardStatusLabel(integrityState())}
+          <span class="text-xs font-semibold {rowFor('editing')?.statusClass ?? ''}" data-testid="integrity-card-status">
+            {rowFor('editing')?.status}
           </span>
         </button>
 
@@ -5147,8 +5161,8 @@
               {#if aiStateLabel()}
                 <span class="text-xs text-flint-dark dark:text-flint-light mr-2">{aiStateLabel()}</span>
               {/if}
-              <span class="text-xs font-semibold {cardStatusClass(aiState())}" data-testid="ai-card-status">
-                {cardStatusLabel(aiState())}
+              <span class="text-xs font-semibold {rowFor('ai')?.statusClass ?? ''}" data-testid="ai-card-status">
+                {rowFor('ai')?.status}
               </span>
             {/if}
           </button>

@@ -314,8 +314,19 @@
   let timestampAskResolve: ((proceed: boolean) => void) | null = null;
 
   /** Resolves true when signing may proceed, false if the person cancelled. */
+  // Whether signing will request a time-stamp (P12 step 4 line).
+  let timestampEffective = $state<'use' | 'skip' | 'ask' | null>(null);
+  async function refreshTimestampEffective() {
+    try {
+      timestampEffective = (await getSigningTimestampChoice()).effective;
+    } catch {
+      timestampEffective = null;
+    }
+  }
+
   async function ensureTimestampChoice(): Promise<boolean> {
     const choice = await getSigningTimestampChoice();
+    timestampEffective = choice.effective;
     if (choice.effective !== 'ask') return true;
     timestampAskOpen = true;
     return new Promise<boolean>((resolve) => { timestampAskResolve = resolve; });
@@ -332,6 +343,7 @@
     timestampAskSaving = true;
     try {
       await setSigningTimestampChoice(answer);
+      timestampEffective = answer ? 'use' : 'skip';
       signingDisclosure = await getSigningDisclosure();
       resolve?.(true);
     } catch (e) {
@@ -789,6 +801,7 @@
   async function openSigningPanel(assetId: string, existingArtist: string | null) {
     signingAssetId = assetId;
     creatorName = existingArtist ?? '';
+    void refreshTimestampEffective();
     metadataWarning = null;
     metadataWarningLoading = true;
     try {
@@ -1062,6 +1075,7 @@
 
   // ── Batch C2PA sign handlers ──────────────────────────────────────
   function openBatchSign() {
+    void refreshTimestampEffective();
     showBatchWatermark = false; // JTV-126: mutual exclusion
     showBatchSign = true;
     batchSignDone = false;
@@ -1362,7 +1376,7 @@
   {/if}
 
   <!-- W48-17 P12 (item 6): Protect as steps, over the panels below. -->
-  <ProtectSteps current={protectStep} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? checkSignedCopy : null} />
+  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? checkSignedCopy : null} />
 
   <!-- Error banner -->
   {#if error}

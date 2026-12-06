@@ -117,6 +117,56 @@ test.describe('Evidence rows', () => {
     );
   });
 
+  test('the AI card header agrees with the row when the metadata says AI', async ({ page }) => {
+    await show(page, result({ scoreCaps: [{ kind: 'selfDeclaredAi', cap: 0.3, reason: 'x' }] }));
+    await expect(page.getByTestId('evidence-status-ai')).toHaveText('Flagged');
+    await expect(page.getByTestId('ai-card-status')).toHaveText('Flagged');
+    await expect(page.getByTestId('ai-card-status')).toHaveClass(/amber/);
+  });
+
+  test('every card header uses its row word', async ({ page }) => {
+    await show(page, result({ elaResult: { score: 0.9, suspicious: true, heatmapBase64: null } }));
+    for (const [row, card] of [['credentials', 'credentials'], ['editing', 'integrity'], ['ai', 'ai'], ['file', 'file-details']]) {
+      const word = await page.getByTestId(`evidence-status-${row}`).textContent();
+      await expect(page.getByTestId(`${card}-card-status`)).toHaveText(word!.trim());
+    }
+  });
+
+  test('a trusted signer is named only from signedBy, never the claim generator', async ({ page }) => {
+    await show(page, result({
+      c2paValid: true,
+      c2paManifest: { title: 'a.jpg', claimGenerator: 'c2pa-rs', assertions: [], isValid: true, trustSource: 'c2pa-trust-list' },
+    }));
+    await expect(page.getByTestId('evidence-subline-credentials')).toHaveText('On the C2PA trust list.');
+  });
+
+  test('keeps "Valid at signing" visible for an expired certificate with a time-stamp', async ({ page }) => {
+    await show(page, result({
+      c2paValid: true,
+      c2paManifest: { title: 'a.jpg', claimGenerator: 'x', assertions: [], isValid: true, trustSource: 'c2pa-trust-list', certificateExpired: true },
+    }));
+    await expect(page.getByTestId('credentials-valid-at-signing')).toContainText('Valid at signing');
+  });
+
+  test('keeps the C2PA Table 4 invalid string visible', async ({ page }) => {
+    await show(page, result({ c2paValid: false }));
+    await expect(page.getByTestId('credentials-invalid-table4')).toHaveText('Content Credential unavailable or invalid');
+  });
+
+  test('checking another file updates the credentials row and card (#305)', async ({ page }) => {
+    await show(page, result({
+      c2paValid: true,
+      c2paManifest: { title: 'a.jpg', claimGenerator: 'x', assertions: [], isValid: true, trustSource: 'none' },
+    }));
+    await expect(page.getByTestId('evidence-status-credentials')).toHaveClass(/amber/);
+    await page.evaluate((x) => (window as any).__juraSetVerifyResult(x), result({
+      c2paValid: true,
+      c2paManifest: { title: 'b.jpg', claimGenerator: 'x', assertions: [], isValid: true, trustSource: 'none', signedByThisInstall: true },
+    }));
+    await expect(page.getByTestId('evidence-status-credentials')).toHaveClass(/lapis/);
+    await expect(page.getByTestId('credentials-card-status')).toHaveClass(/lapis/);
+  });
+
   test('a row opens its card', async ({ page }) => {
     await show(page, result());
     await page.getByTestId('evidence-row-ai').click();
