@@ -222,7 +222,7 @@ Use `none` for checks a person has not chosen to keep, such as those sent by
 a browser extension or a phone app. The result returned is the same either
 way. A check made with `none` is not counted in `totalVerifications` from
 `GET /api/v1/stats`. Any other value, including `None` in capitals, is
-refused with `400 InvalidParameter` before the file is read or downloaded.
+refused with `400 InvalidParameter` before the file is analysed.
 Servers before v1.3.0 ignore the parameter and keep every check, so a caller
 that depends on it should check the server version from
 `GET /api/v1/health` first.
