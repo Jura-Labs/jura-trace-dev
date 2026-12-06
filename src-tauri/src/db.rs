@@ -1096,6 +1096,27 @@ impl Database {
     }
 
     /// Delete every network activity row ("Clear this list").
+    /// When the last automatic update check got an answer, if any. The
+    /// check at start waits a day after that (lib.rs, update_check_at_start).
+    pub fn last_automatic_update_check(&self) -> SqliteResult<Option<String>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        conn.query_row(
+            "SELECT at FROM network_events
+             WHERE purpose = 'update_check' AND started_by = 'automatic' AND outcome = 'ok'
+             ORDER BY id DESC LIMIT 1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(other),
+        })
+    }
+
     pub fn clear_network_events(&self) -> SqliteResult<u64> {
         let conn = self
             .conn
@@ -5051,6 +5072,40 @@ mod tests {
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(db.schema_version().unwrap(), 12);
+    }
+
+    #[test]
+    fn the_last_automatic_update_check_counts_only_answers_at_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        let sink = crate::net_log::DbNetLog::new(path.clone(), None);
+        use crate::net_log::*;
+        assert_eq!(db.last_automatic_update_check().unwrap(), None);
+        // A check you asked for, and an automatic one that failed, do not count.
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::You,
+            Sent::VersionAndPlatform,
+            Outcome::Ok,
+        ));
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::Automatic,
+            Sent::VersionAndPlatform,
+            Outcome::Failed,
+        ));
+        assert_eq!(db.last_automatic_update_check().unwrap(), None);
+        sink.record(&NetEvent::new(
+            NetPurpose::UpdateCheck,
+            "juralabs.org",
+            StartedBy::Automatic,
+            Sent::VersionAndPlatform,
+            Outcome::Ok,
+        ));
+        assert!(db.last_automatic_update_check().unwrap().is_some());
     }
 
     #[test]

@@ -101,12 +101,15 @@
     void refreshMonitorAlerts();
   });
 
+  let updateRecheckTimer: ReturnType<typeof setInterval> | null = null;
+
   onDestroy(() => {
     for (const off of menuUnlisteners) {
       off();
     }
     menuUnlisteners = [];
     if (monitorAlertTimer) clearInterval(monitorAlertTimer);
+    if (updateRecheckTimer) clearInterval(updateRecheckTimer);
     colourSchemeQuery?.removeEventListener('change', followSystemTheme);
   });
 
@@ -164,7 +167,11 @@
     // reaches nobody if nothing asks for it.
     //
     // This path reports; it never installs. See runStartupUpdateCheck.
-    void (async () => {
+    //
+    // Rust decides whether to connect (Enhanced mode, at most once a day)
+    // and logs every outcome. The app may stay open for days, so it asks
+    // again every few hours; Rust skips until a day has passed.
+    const automaticUpdateCheck = async () => {
       try {
         const { runStartupUpdateCheck, makeStartupCheckDeps } = await import('$lib/updater');
         const outcome = await runStartupUpdateCheck(await makeStartupCheckDeps());
@@ -179,7 +186,11 @@
       } catch (err) {
         console.warn('[updater] startup check could not run:', err);
       }
-    })();
+    };
+    void automaticUpdateCheck();
+    void import('$lib/updater').then(({ STARTUP_RECHECK_INTERVAL_MS }) => {
+      updateRecheckTimer = setInterval(() => void automaticUpdateCheck(), STARTUP_RECHECK_INTERVAL_MS);
+    });
 
     // Managed deployments can set skip_setup_wizard=true in config.json to
     // suppress the wizard for all users on that machine. When the flag is set

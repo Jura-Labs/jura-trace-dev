@@ -3530,6 +3530,82 @@ fn update_check_allowed(automatic: bool, enhanced: bool) -> bool {
     !automatic || enhanced
 }
 
+/// The automatic check waits this long after the last one that got an answer.
+const AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS: i64 = 24;
+
+/// Whether the automatic check is due, from the time of the last automatic
+/// check that got an answer (RFC 3339, from network_events). A missing,
+/// unreadable or future time means due: an extra check costs one small
+/// request, a wrongly skipped one leaves someone on an old version.
+fn automatic_update_check_due(last_ok: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    let Some(last) = last_ok.and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()) else {
+        return true;
+    };
+    let last = last.with_timezone(&chrono::Utc);
+    last > now || now - last >= chrono::Duration::hours(AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS)
+}
+
+/// What the check at start did. Every outcome is written to the app log,
+/// so a check that did not run says why (the staging test of 6 Dec 2026
+/// found no request and no log line: the old throttle lived in the web
+/// view's localStorage, was shared with an earlier install, and skipped
+/// silently).
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum StartupUpdateOutcome {
+    Skipped { reason: String },
+    UpToDate,
+    Available { version: String },
+    Failed { message: String },
+}
+
+/// The automatic update check: Enhanced mode only, at most once a day,
+/// never installs. The day is counted from the network activity list, so
+/// what decides it is visible in Settings.
+#[tauri::command]
+async fn update_check_at_start(
+    app_handle: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+    pending: State<'_, PendingUpdate>,
+) -> Result<StartupUpdateOutcome, String> {
+    let data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+    if !network_mode::is_enhanced(&data_dir) {
+        log::info!("Update check at start: skipped, Standard mode");
+        return Ok(StartupUpdateOutcome::Skipped {
+            reason: "standard-mode".into(),
+        });
+    }
+    let last = {
+        let app = state.lock().map_err(|_| "State lock failed".to_string())?;
+        app.db.last_automatic_update_check().unwrap_or_else(|e| {
+            log::warn!("Update check at start: could not read the last check ({e}); checking");
+            None
+        })
+    };
+    if !automatic_update_check_due(last.as_deref(), chrono::Utc::now()) {
+        log::info!(
+            "Update check at start: skipped, last automatic check {} (less than {AUTOMATIC_UPDATE_CHECK_INTERVAL_HOURS} hours ago)",
+            last.as_deref().unwrap_or("?")
+        );
+        return Ok(StartupUpdateOutcome::Skipped {
+            reason: "checked-recently".into(),
+        });
+    }
+    log::info!("Update check at start: checking");
+    let outcome = match check_for_update(app_handle, pending, true).await {
+        Ok(Some(info)) => StartupUpdateOutcome::Available {
+            version: info.version,
+        },
+        Ok(None) => StartupUpdateOutcome::UpToDate,
+        Err(message) => StartupUpdateOutcome::Failed { message },
+    };
+    log::info!("Update check at start: {outcome:?}");
+    Ok(outcome)
+}
+
 /// Check for an update, one endpoint at a time like the plugin's own loop:
 /// any answer (an update, or none) stops; an error moves on to the next.
 /// Every endpoint tried gets a network activity row.
@@ -5033,6 +5109,7 @@ pub fn run() {
             get_db_path,
             set_db_path,
             check_for_update,
+            update_check_at_start,
             install_update,
             list_network_events,
             clear_network_events,
@@ -5126,6 +5203,41 @@ mod tests {
             !update_check_allowed(true, false),
             "no check at start in Standard"
         );
+    }
+
+    #[test]
+    fn the_automatic_update_check_waits_a_day_after_an_answer() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-06T22:20:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert!(automatic_update_check_due(None, now), "never checked");
+        assert!(automatic_update_check_due(Some("not a time"), now));
+        assert!(
+            !automatic_update_check_due(Some("2026-12-06T11:53:05Z"), now),
+            "an answer ten hours ago"
+        );
+        assert!(automatic_update_check_due(
+            Some("2026-12-05T22:20:00Z"),
+            now
+        ));
+        assert!(
+            automatic_update_check_due(Some("2026-12-07T08:00:00Z"), now),
+            "a time in the future is a clock change"
+        );
+    }
+
+    #[test]
+    fn the_check_at_start_is_registered_and_logs_every_outcome() {
+        let src = include_str!("lib.rs");
+        assert!(src.contains("            update_check_at_start,\n"));
+        for line in [
+            "Update check at start: skipped, Standard mode",
+            "Update check at start: skipped, last automatic check",
+            "Update check at start: checking",
+            "Update check at start: {outcome:?}",
+        ] {
+            assert!(src.contains(line), "missing log line: {line}");
+        }
     }
 
     #[test]

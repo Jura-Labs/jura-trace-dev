@@ -196,15 +196,25 @@ export async function checkForUpdate(
 //   3. It is throttled and quiet. At most one check per interval, and a
 //      failure is reported to the caller but never nagged at the user.
 
-/** How often the startup check may run. */
-export const STARTUP_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-/** Key under which the last successful check timestamp is stored. */
-export const LAST_CHECK_STORAGE_KEY = 'jura.updater.lastCheckMs';
+/**
+ * The day between automatic checks is kept in Rust (W48-17, 6 Dec 2026),
+ * counted from the last automatic check that got an answer in the network
+ * activity list. It used to live in this web view's localStorage, where an
+ * earlier install's value silently skipped the check at start with no log
+ * line. Rust now logs every outcome, including a skip and its reason.
+ */
+export const STARTUP_RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export type StartupCheckOutcome =
   | { kind: 'skipped'; reason: 'not-desktop' | 'offline-mode' | 'throttled' }
   | { kind: 'up-to-date' }
+  | { kind: 'available'; version: string }
+  | { kind: 'failed'; message: string };
+
+/** What the Rust command `update_check_at_start` returns. */
+export type RustStartupOutcome =
+  | { kind: 'skipped'; reason: string }
+  | { kind: 'upToDate' }
   | { kind: 'available'; version: string }
   | { kind: 'failed'; message: string };
 
@@ -217,51 +227,16 @@ export type StartupCheckOutcome =
  */
 export interface StartupCheckDeps {
   isTauri: () => boolean;
-  getNetworkMode: () => Promise<'standard' | 'enhanced'>;
-  checkPlugin: () => Promise<{ version: string } | null>;
-  now: () => number;
-  readLastCheck: () => number | null;
-  writeLastCheck: (ms: number) => void;
-}
-
-/**
- * Whether enough time has passed to check again.
- *
- * Pure, so the throttle is testable without clocks or storage. A missing or
- * unparseable previous timestamp means "never checked", which allows a
- * check — the safe direction, since the cost of an extra check is one small
- * request and the cost of wrongly suppressing is a user who never learns an
- * update exists.
- */
-export function shouldCheckNow(
-  nowMs: number,
-  lastCheckMs: number | null,
-  intervalMs: number = STARTUP_CHECK_INTERVAL_MS,
-): boolean {
-  if (lastCheckMs === null || !Number.isFinite(lastCheckMs)) return true;
-  // A timestamp in the future means a clock change; treat it as stale rather
-  // than blocking checks until the future catches up.
-  if (lastCheckMs > nowMs) return true;
-  return nowMs - lastCheckMs >= intervalMs;
+  atStart: () => Promise<RustStartupOutcome>;
 }
 
 /**
  * Check whether an update exists, without installing anything.
  *
  * Returns an outcome rather than driving UI state, so the caller decides
- * whether to surface it. Errors are classified with the same rules as the
- * manual path, which means a 404 is reported as a failure and never as
- * "up to date".
- *
- * On the network-mode gate: this is a frontend check, and JTV-183 recorded
- * that a frontend `networkMode === 'enhanced'` test is bypassable from the
- * browser console, which is why the weather lookup's gate was moved into
- * Rust. The distinction here is that this gate exists to honour a user's own
- * preference, not to contain a hostile caller, and the thing it withholds is
- * a version number rather than the GPS coordinates of evidence. Since
- * W48-17 P13 the check runs behind a Rust command (`check_for_update`),
- * which refuses a check at start in Standard mode too, so this gate is
- * now a boundary as well as a preference.
+ * whether to surface it. Rust decides whether to connect (Enhanced mode,
+ * at most once a day) and logs why; errors are classified with the same
+ * rules as the manual path, so a 404 is a failure and never "up to date".
  */
 export async function runStartupUpdateCheck(
   deps: StartupCheckDeps,
@@ -269,65 +244,34 @@ export async function runStartupUpdateCheck(
   if (!deps.isTauri()) {
     return { kind: 'skipped', reason: 'not-desktop' };
   }
-
-  if ((await deps.getNetworkMode()) !== 'enhanced') {
-    return { kind: 'skipped', reason: 'offline-mode' };
-  }
-
-  const now = deps.now();
-  if (!shouldCheckNow(now, deps.readLastCheck())) {
-    return { kind: 'skipped', reason: 'throttled' };
-  }
-
+  let r: RustStartupOutcome;
   try {
-    const update = await deps.checkPlugin();
-    // Recorded only after the request completes, so a failed check retries on
-    // the next launch instead of being suppressed for a day.
-    deps.writeLastCheck(now);
-    if (!update) return { kind: 'up-to-date' };
-    return { kind: 'available', version: update.version };
+    r = await deps.atStart();
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    const classified = classifyError(message);
-    if (classified.state === 'up-to-date') return { kind: 'up-to-date' };
-    return {
-      kind: 'failed',
-      message: classified.state === 'error' ? classified.message : message,
-    };
+    return { kind: 'failed', message: err instanceof Error ? err.message : String(err) };
+  }
+  switch (r.kind) {
+    case 'skipped':
+      return { kind: 'skipped', reason: r.reason === 'standard-mode' ? 'offline-mode' : 'throttled' };
+    case 'upToDate':
+      return { kind: 'up-to-date' };
+    case 'available':
+      return { kind: 'available', version: r.version };
+    case 'failed': {
+      const classified = classifyError(r.message);
+      if (classified.state === 'up-to-date') return { kind: 'up-to-date' };
+      return { kind: 'failed', message: classified.state === 'error' ? classified.message : r.message };
+    }
   }
 }
 
-/**
- * Real dependencies for the startup check, wired to Tauri and localStorage.
- *
- * Storage access is wrapped because it throws outright in some privacy
- * configurations, and a browser that refuses to remember the last check
- * should still get a working check rather than an exception at launch.
- */
+/** Real dependencies for the startup check, wired to the Rust command. */
 export async function makeStartupCheckDeps(): Promise<StartupCheckDeps> {
-  const { getNetworkMode } = await import('$lib/api');
   return {
     isTauri: () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window,
-    getNetworkMode,
-    // Rust refuses this in Standard mode as well (W48-17 P13).
-    checkPlugin: () => rustCheck(true),
-    now: () => Date.now(),
-    readLastCheck: () => {
-      try {
-        const raw = localStorage.getItem(LAST_CHECK_STORAGE_KEY);
-        if (raw === null) return null;
-        const n = Number(raw);
-        return Number.isFinite(n) ? n : null;
-      } catch {
-        return null;
-      }
-    },
-    writeLastCheck: (ms: number) => {
-      try {
-        localStorage.setItem(LAST_CHECK_STORAGE_KEY, String(ms));
-      } catch {
-        // Storage unavailable; the check simply runs again next launch.
-      }
+    atStart: async () => {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return invoke<RustStartupOutcome>('update_check_at_start');
     },
   };
 }
