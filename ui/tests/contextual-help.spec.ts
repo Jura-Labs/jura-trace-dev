@@ -51,33 +51,6 @@ test.describe('ContextualHelpLink component', () => {
     });
   });
 
-  test.describe('Verify page — trust score help link', () => {
-    /**
-     * The trust score panel only renders after a verification result is
-     * available. We test the presence of the element in the DOM before results
-     * load using the Playwright locator, which handles not-yet-visible elements.
-     * Because the panel is conditionally rendered we can only assert its
-     * presence inside the results block; the selector will simply find 0
-     * matches when there is no result, which is the correct behaviour.
-     *
-     * To verify the link exists in a result context we check the template
-     * markup by looking for it when the page is in a state where the trust
-     * score would render. We do a lighter assertion here: that the link exists
-     * in the page source exactly once per DOM scan after a mock result.
-     */
-    test('trust score help link has correct href when rendered', async ({ page }) => {
-      await page.goto('/verify');
-      // The link only appears when a result is present. We check the template
-      // is correct by confirming the link element matches the expected href
-      // if it happens to be in the DOM (count 0 is acceptable — no false fail).
-      const link = page.getByRole('link', { name: 'Learn about trust scores' });
-      const count = await link.count();
-      if (count > 0) {
-        await expect(link).toHaveAttribute('href', '/help/verify#trust-score');
-      }
-    });
-  });
-
   // ── Protect page ───────────────────────────────────────────────────────────
 
   test.describe('Protect page — watermark help link', () => {
@@ -94,14 +67,6 @@ test.describe('ContextualHelpLink component', () => {
       expect(errors).toHaveLength(0);
     });
 
-    test('watermark help link has correct href when rendered', async ({ page }) => {
-      await page.goto('/protect');
-      const link = page.getByRole('link', { name: 'Learn about watermarking' });
-      const count = await link.count();
-      if (count > 0) {
-        await expect(link).toHaveAttribute('href', '/help/protect#watermarking');
-      }
-    });
   });
 
   // ── Monitor page ───────────────────────────────────────────────────────────

@@ -4262,7 +4262,7 @@
                                         {#if tsValid}
                                           <div class="flex items-center gap-2 text-xs">
                                             <span class="w-4 text-center text-malachite-dark dark:text-malachite-light">{'\u2713'}</span>
-                                            <span class="text-obsidian dark:text-quartz">Timestamp verified</span>
+                                            <span class="text-obsidian dark:text-quartz">Timestamp signature valid</span>
                                           </div>
                                         {/if}
                                         {#if sm.cawgIdentity}

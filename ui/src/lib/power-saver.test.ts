@@ -10,6 +10,7 @@
  * If a future PR renames or removes the IPC functions, or changes the
  * user-facing copy, these tests fail before the regression ships.
  */
+import settingsSource from '../routes/settings/+page.svelte?raw';
 import { describe, expect, it } from 'vitest';
 
 import { getPowerSaverMode, setPowerSaverMode } from './api';
@@ -47,6 +48,13 @@ describe('Settings toggle copy (British English contract)', () => {
   const TOGGLE_LABEL = 'Power-saver mode';
   const HELPER_TEXT =
     'Stops the analysis engine after five minutes of inactivity to free approximately 300–500 MB of RAM. The first verification afterwards takes 30–90 seconds longer while the engine reloads. Recommended only on machines with under 16 GB of RAM.';
+
+  // The strings above are only worth pinning if Settings really shows them.
+  it('Settings shows this label and helper text', () => {
+    const flat = (t: string) => t.replace(/\s+/g, ' ');
+    expect(flat(settingsSource)).toContain(TOGGLE_LABEL);
+    expect(flat(settingsSource)).toContain(HELPER_TEXT);
+  });
 
   it('toggle label is "Power-saver mode" with no emoji', () => {
     expect(TOGGLE_LABEL).toBe('Power-saver mode');

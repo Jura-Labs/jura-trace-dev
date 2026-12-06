@@ -922,7 +922,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         DATA_INTEGRITY_TEXT[integrity],
       );
       if (tsValid) {
-        summaryLine('[OK]', ...OK, 'Timestamp verified');
+        summaryLine('[OK]', ...OK, 'Timestamp signature valid');
       }
       if (m.cawgIdentity) {
         const failed = m.cawgIdentity.status === 'failed';
