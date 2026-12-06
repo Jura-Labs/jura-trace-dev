@@ -36,24 +36,24 @@
   >
     <ul role="list" class="flex gap-1 min-w-max">
       {#each [
-        { href: '/help',                 label: 'Getting Started' },
-        { href: '/help/how-it-works',    label: 'How It Works' },
+        { href: '/help',                 label: 'Getting started' },
+        { href: '/help/how-it-works',    label: 'How it works' },
         // Protect + Signing Modes restored 2026-04-28 alongside the
         // top-nav restoration — Validator evaluation phase complete.
         { href: '/help/protect',         label: 'Protect' },
-        { href: '/help/bedrock-signing', label: 'Signing Modes' },
+        { href: '/help/bedrock-signing', label: 'Signing modes' },
         { href: '/help/verify',          label: 'Verify' },
-        { href: '/help/forensic-detectors', label: 'Detector Reference' },
+        { href: '/help/forensic-detectors', label: 'Detector reference' },
         { href: '/help/monitor',         label: 'Monitor' },
         { href: '/help/settings',        label: 'Settings' },
-        { href: '/help/methodology',        label: 'How Analysis Works' },
-        { href: '/help/model-cards',        label: 'Model Cards' },
+        { href: '/help/methodology',        label: 'How analysis works' },
+        { href: '/help/model-cards',        label: 'Model cards' },
         { href: '/help/glossary',            label: 'Glossary' },
-        { href: '/help/personas',            label: 'Usage Guides' },
+        { href: '/help/personas',            label: 'Usage guides' },
         { href: '/help/berkeley-protocol',   label: 'Berkeley Protocol' },
-        { href: '/help/continuity',          label: 'Continuity Promise' },
-        { href: '/help/compliance',          label: 'IT Security' },
-        { href: '/help/open-source',         label: 'Open Source Licences' },
+        { href: '/help/continuity',          label: 'Continuity promise' },
+        { href: '/help/compliance',          label: 'IT security' },
+        { href: '/help/open-source',         label: 'Open source licences' },
       ] as item}
         <li>
           <a

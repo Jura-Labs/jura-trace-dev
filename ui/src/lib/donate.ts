@@ -20,9 +20,8 @@ export const DONATE_HEADING = 'Support development';
 
 export const DONATE_BODY_SETTINGS =
   'Jura Labs CIC is an asset-locked non-profit: any surplus must be ' +
-  'reinvested in the mission. Jura Trace will always be free. Donations ' +
-  'fund corpus expansion, calibration work, and ongoing open-source ' +
-  'maintenance.';
+  'reinvested. Donations pay for more test images, tuning the detectors ' +
+  'and keeping the code maintained.';
 
 export const DONATE_BODY_HELP =
   'Jura Labs CIC is an asset-locked non-profit. Surplus cannot be paid ' +

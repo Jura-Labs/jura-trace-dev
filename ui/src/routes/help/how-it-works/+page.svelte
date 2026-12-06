@@ -26,14 +26,13 @@
       id="how-it-works-heading"
       class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      How It Works
+            How it works
     </h1>
     <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace examines a file from several different angles at once,
-      checking its credentials, its pixel-level structure, and whether it
-      bears the hallmarks of AI generation. This page explains each layer
-      of that analysis in plain English, so you can read results with
-      confidence. No technical background is required.
+      Jura Trace checks a file in four ways: its Content Credentials, its
+      camera metadata, its pixels, and signs of AI generation. This page
+      explains each check and how to read the result. You do not need a
+      technical background.
     </p>
     <div class="earth-line mt-6" aria-hidden="true"></div>
   </header>
@@ -45,11 +44,11 @@
     </p>
     <ol class="space-y-1 text-sm">
       {#each [
-        { href: '#what-jura-trace-checks', label: '1. What Jura Trace Checks' },
-        { href: '#two-ai-checks',          label: '2. Why You See Two AI Checks' },
-        { href: '#experimental',           label: '3. What "Experimental" Means' },
-        { href: '#trust-score',            label: '4. How the Trust Score Is Built' },
-        { href: '#when-to-dig-deeper',     label: '5. When to Dig Deeper' },
+        { href: '#what-jura-trace-checks', label: '1. What Jura Trace checks' },
+        { href: '#two-ai-checks',          label: '2. Why you see two AI checks' },
+        { href: '#experimental',           label: '3. What "Experimental" means' },
+        { href: '#trust-score',            label: '4. How the trust score is built' },
+        { href: '#when-to-dig-deeper',     label: '5. When to dig deeper' },
       ] as item}
         <li>
           <a
@@ -74,15 +73,13 @@
       id="what-checks-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      1. What Jura Trace Checks
+            1. What Jura Trace checks
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      When you drop a file into Jura Trace, it runs four broad categories of
-      analysis simultaneously. Each one looks at a different layer of the file,
-      from its signed credentials to the arrangement of individual pixels, so
-      that no single test has to carry the full burden of proof. Think of it as
-      four independent witnesses reading the same evidence.
+      When you drop a file into Jura Trace, it runs four kinds of check at the
+      same time. Each one looks at a different part of the file, from its
+      signed credentials to its pixels, so no single test decides the result.
     </p>
 
     <ul class="space-y-5 mb-6 list-none pl-0">
@@ -91,16 +88,15 @@
         <span class="flex-none w-5 mt-0.5 text-lapis dark:text-lapis-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">
-            Provenance credentials
+                        Content Credentials
           </h3>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            Some files carry a signed C2PA manifest, a tamper-evident record of
+            Some files carry Content Credentials (the C2PA standard), a signed record of
             who created the file, when, and with what tool. Jura Trace reads that
-            manifest and checks the cryptographic signature. If the file has been
-            altered since signing, the signature breaks. If no manifest is present,
-            that absence is noted. It does not automatically mean the file is
-            inauthentic, but it does mean one layer of the provenance chain is
-            missing.
+            record and checks the signature. If the file has been changed since
+            signing, the signature breaks. If there is no record, that is normal.
+            Most files have none, real or AI-made, so a missing record tells you
+            nothing either way.
           </p>
         </div>
       </li>
@@ -112,12 +108,12 @@
             Forensic signals
           </h3>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            Genuine photographs have predictable noise patterns, consistent
-            compression artefacts, and coherent lighting physics. Editing tools
+            Real photographs usually have even camera noise and even JPEG
+            compression. Editing tools
             leave traces: inconsistent JPEG compression in a spliced region,
             copy-moved patches with repeated texture, or shadows that do not
             match the light source. Jura Trace runs several detectors that look
-            for these microscopic inconsistencies in the image data itself.
+            for these small inconsistencies in the image data itself.
           </p>
         </div>
       </li>
@@ -142,7 +138,7 @@
         <span class="flex-none w-5 mt-0.5 text-lapis dark:text-lapis-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <h3 class="text-sm font-medium text-text-light dark:text-quartz mb-1">
-            Camera authenticity
+                        Camera metadata
           </h3>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
             Digital files carry embedded metadata (EXIF) that records the camera
@@ -160,9 +156,10 @@
 
     <div class="bg-lapis/5 dark:bg-lapis/10 border border-lapis/20 dark:border-lapis/25 rounded-lg px-5 py-4">
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        All of this analysis happens entirely on your device. No file data is sent
-        to any server. Jura Trace connects to the internet only if you explicitly
-        request it for optional certificate verification.
+        The checks run on your computer. Your files are sent nowhere unless you
+        ask, for example for a reverse image search. Jura Trace also goes online
+        to check for updates, for the weather lookup and for Watched Locations;
+        you can turn this off in Settings.
       </p>
     </div>
 
@@ -180,53 +177,44 @@
       id="two-ai-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      2. Why You See Two AI Checks
+            2. Why you see two AI checks
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       In the results panel, you will see two separate entries under the
-      AI-generation heading: <strong class="text-text-light dark:text-quartz">Machine learning classifier</strong> and
-      <strong class="text-text-light dark:text-quartz">Visual embedding probe</strong>. This is intentional. The two
-      models are not duplicates. They examine the image in fundamentally
-      different ways, and running both gives stronger evidence than either
-      alone could provide.
+      AI-generation heading: <strong class="text-text-light dark:text-quartz">AI classifier</strong> and
+      <strong class="text-text-light dark:text-quartz">AI image comparison</strong>. The two
+      models look at the image in different ways, so one can catch what the
+      other misses.
     </p>
 
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Consider the analogy of a second medical opinion. If you consult one
-      doctor who specialises in blood chemistry and another who specialises in
-      imaging scans, and both reach the same conclusion, you can be more confident
-      in that conclusion than if only one had reviewed the case. If they disagree,
-      that disagreement is itself useful information. It tells you the picture
-      is genuinely ambiguous and deserves closer review. The same logic applies
-      here.
-    </p>
+    
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-8">
-      When both models agree that an image is authentic, the combined signal is
+      When both models find no sign of AI generation, the combined signal is
       stronger than either reading alone. When one flags concern and the other
-      does not, the inconclusive result reflects a genuine uncertainty, not a
+      does not, the image is hard to call. That is real uncertainty, not a
       mistake in the software. The trust score accounts for that disagreement
       by treating the combined evidence more cautiously.
     </p>
 
     <!-- Side-by-side comparison table -->
     <h3 class="font-heading text-lg text-text-light dark:text-quartz mb-4 leading-tight tracking-heading">
-      What Each Model Looks For
+            What each model looks for
     </h3>
 
     <div class="overflow-x-auto mb-6">
       <table
         class="w-full text-sm border-collapse"
-        aria-label="Comparison of GBM Deepfake and CLIP UnivFD Probe detectors"
+        aria-label="Comparison of the AI classifier and the AI image comparison"
       >
         <thead>
           <tr class="border-b border-border-light dark:border-border-dark">
             <th class="text-left py-3 pr-6 font-medium text-text-light dark:text-quartz w-1/2">
-              AI Generation (GBM Deepfake)
+                            AI classifier
             </th>
             <th class="text-left py-3 font-medium text-text-light dark:text-quartz w-1/2">
-              CLIP / UnivFD Probe
+                            AI image comparison
             </th>
           </tr>
         </thead>
@@ -236,8 +224,8 @@
               <p class="text-xs section-label uppercase tracking-widest mb-1">What it looks for</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
                 Low-level image artefacts. JPEG compression patterns, noise
-                distribution, colour channel statistics, and 84 other measurable
-                signals extracted from the pixel data.
+                distribution and colour channel statistics: 80 measurements in
+                all, taken from the pixel data.
               </p>
             </td>
             <td class="py-3 align-top">
@@ -294,7 +282,7 @@
                 <span class="tabular-nums">4.5%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
                 <span class="tabular-nums">92.5%</span> recall on AI-generated
-                content. Validated on over 10,000 images.
+                content. Measured on its own training images (over 10,000), so likely optimistic.
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -307,8 +295,10 @@
                 <span class="tabular-nums">3.9%</span> false-positive rate
                 (real photographs incorrectly flagged as AI),
                 <span class="tabular-nums">95.8%</span> recall on AI-generated
-                content. Validated on over 50,000 samples including
-                platform-forwarded re-encodes and multi-format augmentation.
+                content. Measured on a held-out part of over 50,000 samples, mostly
+                re-encoded copies of training images, so likely optimistic.
+                Training included copies re-saved by social media and in other
+                file formats.
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -321,17 +311,12 @@
     </div>
 
     <div class="rounded-md border border-lapis/20 bg-lapis/[0.04] dark:bg-lapis/[0.06] p-4 mb-4">
-      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        <strong class="font-medium">Combined ensemble FP rate:</strong>
-        <span class="tabular-nums">~3.0–3.5%</span> on photographic content.
-      </p>
-      <p class="text-xs muted-help leading-relaxed mt-1.5">
-        The per-model figures above are reported independently for transparency.
-        In practice the two detectors run together as a weighted ensemble
-        (0.20 × heuristic signals + 0.30 × machine-learning classifier + 0.50 × visual embedding probe),
-        and a true authentic image needs both to score high before a synthetic
-        verdict is issued. The combined false-positive rate end-users actually
-        experience is materially lower than either model alone.
+            <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+        The figures above are for each model on its own. In practice the two
+        models run together with some simpler checks, and the AI result is the
+        weighted sum (0.20 × simpler checks + 0.30 × AI classifier + 0.50 × AI
+        image comparison). A synthetic result needs the combined score to be
+        high, not just one model.
       </p>
     </div>
 
@@ -341,7 +326,7 @@
       <a
         href="/help/model-cards"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >Model Cards</a> page.
+      >Model cards</a> page.
     </p>
 
   </section>
@@ -358,33 +343,25 @@
       id="experimental-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      3. What "Experimental" Means
+            3. What "Experimental" means
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Some detectors in the results panel carry a small
+      Some results carry a small
       <span class="inline-flex items-center gap-1 align-middle">
         <span class="text-xs px-1.5 py-0.5 rounded border border-amber/40 dark:border-amber/50 text-amber-dark dark:text-amber-light bg-amber/5 dark:bg-amber/10 font-medium">Experimental</span>
       </span>
-      label. This does not mean the detector is broken or unreliable. It means
-      that we are still gathering evidence about its accuracy across a wider range
-      of image types, and we have chosen to count its contribution to the trust
-      score at half weight while that calibration work continues.
+      label. It means we are still measuring how accurate that check is. JPEG
+      ghost counts at half weight in the trust score. DCT Analysis and Fourier
+      Analysis are shown for information and do not count.
     </p>
 
-    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Think of it this way: a detective who has worked a hundred cases similar to
-      yours gets a full vote in the team discussion. A detective who is new to
-      this type of case, but still sharp and genuinely helpful, gets half a
-      vote until their track record on similar cases is established. Their
-      observation still matters. It simply carries less weight until confidence
-      in their judgement on this type of evidence is better calibrated.
-    </p>
+    
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      In practice, this means an Experimental detector's finding can still shift
-      the trust score and is always worth reading. Treat it as supporting
-      evidence rather than a final determination. If an Experimental detector
+      In practice, an Experimental finding is always worth reading, but only JPEG
+      ghost moves the trust score. Treat it as supporting evidence rather than a
+      final determination. If an Experimental detector
       flags concern, check whether the other detectors corroborate it. If they
       do, take the signal seriously. If the non-Experimental detectors are all
       clear, the Experimental flag warrants curiosity but not alarm.
@@ -404,7 +381,7 @@
         </li>
         <li class="flex gap-2">
           <span class="text-amber-dark dark:text-amber-light flex-none mt-0.5" aria-hidden="true">→</span>
-          If the overall trust score is inconclusive (40–70%) and an Experimental detector
+          If the result is Uncertain (40% to 69%) and an Experimental detector
           is contributing to that uncertainty, consider running a deeper investigation or
           consulting the on-demand tools.
         </li>
@@ -425,35 +402,33 @@
       id="trust-score-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      4. How the Trust Score Is Built
+            4. How the trust score is built
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       Every detector that runs on a file casts a weighted vote. Detectors with
-      a strong accuracy record on diverse content contribute more. Detectors still
-      being calibrated (marked Experimental) contribute less. The votes are
+      a strong accuracy record on diverse content contribute more. JPEG ghost, which is
+      still being measured (marked Experimental), counts at half weight. The votes are
       combined and clipped to a final score between 0% and 100%, where a higher
       score means the evidence is more consistent with authentic, unmanipulated
       content.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      A score above 71% is classified as
+      A score of 70% to 100% is
       <strong class="text-malachite-dark dark:text-malachite-light">High Trust</strong>.
-      Between 40% and 70% it is
-      <strong class="text-amber-dark dark:text-amber-light">Inconclusive</strong>.
-      The evidence is mixed and human review is recommended. Below 40%, the balance
-      of evidence raises
-      <strong class="text-cinnabar-dark dark:text-cinnabar-light">Concerns</strong> and
-      closer examination is warranted.
+      From 40% to 69% it is
+      <strong class="text-amber-dark dark:text-amber-light">Uncertain</strong>:
+      the evidence is mixed, so review it yourself. From 0% to 39% it is
+      <strong class="text-cinnabar-dark dark:text-cinnabar-light">Low Trust</strong>.
+      <strong class="text-text-light dark:text-quartz">Inconclusive</strong> means
+      the main checks could not run, so the score says little.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The trust score is a starting point for your judgement, not a verdict.
+      The trust score shows you where to look. You make the decision.
       Automated analysis can be wrong. High-quality AI images can pass, and
-      unusual authentic photographs can fail. The score is designed to direct
-      your attention, not to replace it. Jura Trace is built on the principle
-      that humans stay in the loop.
+      unusual real photographs can fail.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -462,11 +437,11 @@
       <a
         href="/help/methodology#signal-weighting"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >Signal Weighting</a> section of the
+      >Signal weighting</a> section of the
       <a
         href="/help/methodology"
         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-      >How Analysis Works</a> page.
+      >How analysis works</a> page.
     </p>
 
   </section>
@@ -483,14 +458,13 @@
       id="dig-deeper-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      5. When to Dig Deeper
+            5. When to dig deeper
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-      The top-level result gives you a quick orientation. In some situations,
-      clicking through to the Level 3 detail panel (or using the on-demand
-      investigation tools) is the right next step. Consider doing so when any
-      of the following apply.
+      The headline gives you a quick answer. For more, open the detector rows
+      under the result, or use the on-demand tools. Do this when any of the
+      following apply.
     </p>
 
     <ul class="space-y-4 mb-6" aria-label="Situations that warrant deeper investigation">
@@ -499,12 +473,12 @@
         <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
-            Trust score is between 40% and 70%
+                        The result is Uncertain (40% to 69%)
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            An inconclusive score means the detectors are not in strong agreement.
-            The Level 3 panel breaks down each detector's individual finding so you
-            can see which signals are pulling the score in opposite directions.
+            An Uncertain result means the checks do not agree strongly. The
+            detector rows show each check's finding, so you can see which ones
+            pull the score in opposite directions.
           </p>
         </div>
       </li>
@@ -513,10 +487,10 @@
         <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
-            Any detector shows a "Suspicious" label
+                        A single check flags something
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            A Suspicious finding from a single detector is worth reading even if
+            A finding from a single check is worth reading even if
             the overall score is high. One strong signal can indicate a targeted
             manipulation that other detectors are not sensitive to.
           </p>
@@ -527,14 +501,13 @@
         <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
-            Provenance chain is broken or absent
+                        Content Credentials fail or are missing
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            If the file carries a C2PA manifest but the signature has failed
-            verification, or if no manifest is present on a file that claims
-            a credentialled source, the forensic results take on greater
-            importance. Check whether the pixel-level detectors and camera
-            authenticity checks provide corroborating evidence.
+            If the file carries Content Credentials but they fail their check, or
+            a file that claims a signed source has none, the other results
+            matter more. Check whether the pixel checks and the camera metadata
+            check point the same way.
           </p>
         </div>
       </li>
@@ -543,10 +516,10 @@
         <span class="flex-none w-5 mt-0.5 text-amber-dark dark:text-amber-light font-semibold text-sm" aria-hidden="true">→</span>
         <div>
           <p class="text-sm font-medium text-text-light dark:text-quartz mb-0.5">
-            Camera authenticity fails
+                        The camera metadata check flags something
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            EXIF anomaly findings can indicate metadata that has been manually
+            Camera metadata findings can indicate metadata that has been manually
             written rather than captured by a device. Read the individual
             anomaly entries. Each one describes exactly which inconsistency
             was found. Consider whether the explanation is innocent
@@ -563,12 +536,12 @@
             The two AI checks disagree
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-            When the Machine learning classifier and the Visual embedding probe
-            reach different conclusions, that disagreement is itself a signal.
+            When the AI classifier and the AI image comparison reach different
+            conclusions, that disagreement is itself a signal.
             It does not mean one model is wrong. It means the image sits in an
-            ambiguous region for at least one of them. The Level 3 panel and
-            the on-demand investigation tools (noise analysis, shadow
-            consistency, splice boundary) can help resolve the uncertainty.
+            ambiguous region for at least one of them. The detector rows and
+            the on-demand tools (neighbouring pixels, shadow consistency, splice
+            boundary) can help you decide.
           </p>
         </div>
       </li>
@@ -577,11 +550,10 @@
 
     <div class="bg-lapis/5 dark:bg-lapis/10 border border-lapis/20 dark:border-lapis/25 rounded-lg px-5 py-4">
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The on-demand investigation tools (Noise Pattern Analysis, Shadow
-        Consistency, and Splice Boundary) do not run automatically and do not
-        affect the trust score. They are available in the Level 3 panel for
-        situations where the primary results are inconclusive and you need
-        additional evidence to inform your judgement.
+        The on-demand tools (Neighbouring pixels, Shadow consistency and Splice
+        boundary) do not run automatically and do not affect the trust score.
+        You can start them from the results when the main results are unclear
+        and you need more evidence.
       </p>
     </div>
 
@@ -595,24 +567,24 @@
       id="next-steps-heading"
       class="font-heading text-xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Next Steps
+            Next steps
     </h2>
     <ul class="space-y-2 text-sm muted-help">
       <li class="flex gap-2">
         <span class="text-lapis dark:text-lapis-light flex-none" aria-hidden="true">→</span>
-        <span><a href="/help/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Verifying Content Authenticity</a> — step-by-step guide to running an analysis.</span>
+        <span><a href="/help/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Checking a file</a>: how to check a file, step by step.</span>
       </li>
       <li class="flex gap-2">
         <span class="text-lapis dark:text-lapis-light flex-none" aria-hidden="true">→</span>
-        <span><a href="/help/methodology" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">How Analysis Works</a> — full methodology, detector weights, and known limitations.</span>
+        <span><a href="/help/methodology" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">How analysis works</a>: how the score is worked out, the weight of each check, and known limits.</span>
       </li>
       <li class="flex gap-2">
         <span class="text-lapis dark:text-lapis-light flex-none" aria-hidden="true">→</span>
-        <span><a href="/help/model-cards" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Model Cards</a> — training data, performance metrics, and version history for the AI detection models.</span>
+        <span><a href="/help/model-cards" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Model cards</a>: what the two AI models were trained on, how accurate they are, and when they change.</span>
       </li>
       <li class="flex gap-2">
         <span class="text-lapis dark:text-lapis-light flex-none" aria-hidden="true">→</span>
-        <span><a href="/help/glossary" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Glossary</a> — definitions of terms such as C2PA, EXIF, ELA, and perceptual hashing.</span>
+        <span><a href="/help/glossary" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Glossary</a>: definitions of terms such as C2PA, EXIF, ELA and perceptual hashing.</span>
       </li>
     </ul>
   </section>

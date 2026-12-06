@@ -119,7 +119,7 @@ test.describe('Verify, document mode', () => {
 
     await expect(page.getByTestId('score-ring')).toHaveCount(0);
     await expect(page.getByText('How this score is calculated')).toHaveCount(0);
-    await expect(page.getByText('Detectors run')).toHaveCount(0);
+    await expect(page.getByText('Checks run')).toHaveCount(0);
   });
 
   test('hides the Integrity and AI cards, the on-demand tools and the image-only panels', async ({ page }) => {
@@ -130,9 +130,9 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByText('Is the content intact?')).toHaveCount(0);
     await expect(page.getByText('Is this AI-generated?')).toHaveCount(0);
     await expect(page.getByText('Further investigation')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Run NPR|Run Shadow|Run Splice/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Run neighbouring pixels|Run Shadow|Run Splice/ })).toHaveCount(0);
     await expect(page.getByLabel('Signal overview, all detectors at a glance')).toHaveCount(0);
-    await expect(page.getByText('Catalogue Check')).toHaveCount(0);
+    await expect(page.getByText('Library check')).toHaveCount(0);
 
     // The provenance card stays, and opens by itself. Its header claims no
     // passes: the EXIF check does not run on a PDF.

@@ -40,7 +40,7 @@ export const USER_GROUP_URL = 'https://juralabs.org/jura-trace/users';
 export const USER_GROUP_INVITATION =
   'Using Jura Trace in your organisation? Join the user group and tell us how you use it.';
 
-export const WHATS_NEW_HEADING = "What's new in Jura Trace 1.3";
+export const WHATS_NEW_HEADING = "Jura Trace 1.3 is installed";
 
 export const USER_GROUP_LINK_LABEL = 'Join the user group';
 

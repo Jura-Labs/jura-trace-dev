@@ -19,7 +19,7 @@
 <a
   {href}
   class="inline-flex items-center justify-center {sizeClass} rounded-full border border-flint/30 text-flint-dark dark:text-flint-light shrink-0
-         hover:border-lapis hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors motion-safe:transition-colors
+         hover:border-lapis hover:text-lapis dark:hover:text-lapis-light transition-colors motion-safe:transition-colors
          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
   aria-label={label}
   title={label}

@@ -10,21 +10,44 @@
  * Vocabulary mirrors `src-tauri/src/lib.rs` `detectors_run_list`.
  */
 export const DETECTOR_ID_LABELS: Record<string, string> = {
-  exif_anomaly:       'EXIF Anomaly Analysis',
-  c2pa:               'C2PA Credential Verification',
-  ela:                'ELA',
-  noise:              'Noise Analysis',
-  copy_move:          'Copy-Move Detection',
-  deepfake:           'AI Generation Detection',
-  jpeg_ghost:         'JPEG Ghost',
-  segmented_ela:      'Segmented ELA',
-  colour_temperature: 'Colour Temperature',
-  clip:               'CLIP Detection',
+  exif_anomaly:       'Camera metadata',
+  c2pa:               'Content Credentials',
+  ela:                'Error level analysis (ELA)',
+  noise:              'Noise analysis',
+  copy_move:          'Copy-move check',
+  deepfake:           'AI classifier',
+  jpeg_ghost:         'JPEG ghost',
+  segmented_ela:      'Regional ELA',
+  colour_temperature: 'Colour temperature',
+  clip:               'AI image comparison',
   watermark:          'Watermark',
-  video_deepfake:     'Video Deepfake Analysis',
-  transcription:      'Audio/Video Transcription',
-  // On-demand detectors — only populated when the user manually triggers them
-  npr:                'Neighbouring Pixel Relationships (on-demand)',
-  shadow_consistency: 'Shadow Consistency (on-demand)',
-  splice_boundary:    'Splice Boundary (on-demand)',
+  dct:                'DCT analysis',
+  fourier:            'Fourier analysis',
+  video_deepfake:     'Video AI check',
+  transcription:      'Audio and video transcription',
+  // On-demand checks: only populated when the user starts them from the results
+  npr:                'Neighbouring pixels (on demand)',
+  shadow_consistency: 'Shadow consistency (on demand)',
+  splice_boundary:    'Splice boundary (on demand)',
+};
+
+/**
+ * Short names for the Signal Map, where space is tight. Same words as
+ * DETECTOR_ID_LABELS, shortened only where needed (copy review, VER-090).
+ */
+export const DETECTOR_SHORT_LABELS: Record<string, string> = {
+  exif_anomaly:       'Metadata',
+  c2pa:               'Content Credentials',
+  watermark:          'Watermark',
+  ela:                'ELA',
+  noise:              'Noise',
+  copy_move:          'Copy-move',
+  jpeg_ghost:         'JPEG ghost',
+  segmented_ela:      'Regional ELA',
+  colour_temperature: 'Colour temperature',
+  shadow_consistency: 'Shadow',
+  splice_boundary:    'Splice',
+  npr:                'Neighbouring pixels',
+  deepfake:           'AI classifier',
+  clip:               'AI image comparison',
 };

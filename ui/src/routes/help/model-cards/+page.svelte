@@ -20,15 +20,17 @@
       id="model-cards-heading"
       class="font-heading text-3xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Model Cards
+            Model cards
     </h1>
     <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-      Jura Trace uses two machine learning classifiers to assess whether content
-      is AI-generated. This page documents their training data, performance,
-      known limitations, and update history — following the
+      Jura Trace uses two machine learning models to judge whether an image is
+      AI-generated: the AI classifier (a gradient boosting model, GBM) and the AI
+      image comparison (a probe on CLIP image features, called UnivFD in the
+      research). This page says what they were trained on, how accurate they are,
+      where they fail and when they change. It follows the
       <a href="https://arxiv.org/abs/1810.03993" target="_blank" rel="noopener noreferrer"
          class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a>
-      framework for transparent ML documentation.
+      format.
     </p>
     <div class="earth-line mt-6" aria-hidden="true"></div>
   </header>
@@ -38,10 +40,10 @@
     <p class="text-xs section-label uppercase tracking-nav mb-3">Contents</p>
     <ol class="space-y-1 text-sm">
       {#each [
-        { href: '#gbm-classifier',     label: 'GBM Deepfake Classifier' },
-        { href: '#univfd-probe',        label: 'UnivFD Linear Probe' },
-        { href: '#device-coverage',     label: 'Device Coverage' },
-        { href: '#update-schedule',     label: 'Update Schedule' },
+        { href: '#gbm-classifier',     label: 'AI classifier' },
+        { href: '#univfd-probe',        label: 'AI image comparison' },
+        { href: '#device-coverage',     label: 'Device coverage' },
+        { href: '#update-schedule',     label: 'Update schedule' },
       ] as item}
         <li>
           <a
@@ -64,7 +66,7 @@
       id="gbm-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      GBM Deepfake Classifier
+            AI classifier
     </h2>
 
     <!-- Overview -->
@@ -105,16 +107,16 @@
     <!-- Purpose -->
     <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Purpose</h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The GBM classifier analyses 80 hand-crafted statistical features of an
+      The AI classifier analyses 80 hand-crafted statistical features of an
       image (noise, frequency content, colour, local texture and compression
       traces). It produces a probability
       score indicating how likely an image is to be AI-generated. This score runs
-      as one head of a two-head AI-detection ensemble alongside the UnivFD probe;
+      as one half of the AI check, alongside the AI image comparison;
       the combined output feeds the final trust assessment.
     </p>
 
     <!-- Training data -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Training Data</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Training data</h3>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5 mb-6">
       <dl class="space-y-3 text-sm">
         <div>
@@ -151,7 +153,7 @@
     </div>
 
     <!-- Performance -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Performance Metrics</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Performance metrics</h3>
     <div class="overflow-x-auto mb-6">
       <table class="w-full text-sm border-collapse">
         <thead>
@@ -174,8 +176,8 @@
             <td class="py-2 pr-4 font-mono">92.52%</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-            <td class="py-2 pr-4">Verdict thresholds used by the app</td>
-            <td class="py-2 pr-4 font-mono">synthetic above 0.58, authentic below 0.25</td>
+            <td class="py-2 pr-4">Thresholds for the AI check's reading (applied to the combined AI score)</td>
+            <td class="py-2 pr-4 font-mono">AI score (0 to 1) above 0.58: synthetic; below 0.25: authentic</td>
           </tr>
           <tr>
             <td class="py-2 pr-4">Cross-validation folds</td>
@@ -187,22 +189,22 @@
     <p class="text-xs muted-help leading-relaxed -mt-3 mb-6 italic">
       Only the AUC-ROC is measured out of sample. The false positive rate and
       recall come from a check run over the same images the model was trained
-      on, so they are likely optimistic. GBM v4 has no separate held-out test set.
+      on, so they are likely optimistic. The AI classifier has no separate held-out test set.
     </p>
 
     <!-- Known limitations -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Known Limitations</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Known limitations</h3>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       <li><strong>Minimum image size:</strong> Images below 128&times;128 pixels produce unreliable results. A guard prevents analysis of very small images.</li>
       <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> category shows a 24.80% FP rate (n=254), driven largely by wildlife and insect macro photography. Additional iNaturalist photographs are being added to the training corpus to address this.</li>
       <li><strong>High-end camera photos:</strong> Images from DJI drones and Sony DSC cameras show a 10.32% FP rate. MakerNote EXIF data provides a partial mitigation at inference time.</li>
-      <li><strong>Generator coverage:</strong> May underperform on content from generators released after April 2026 that were not represented in the training set. Quarterly retraining planned.</li>
+      <li><strong>Generator coverage:</strong> May underperform on content from generators released after April 2026 that were not represented in the training set. See <a href="#update-schedule" class="text-lapis dark:text-lapis-light underline hover:no-underline">Update schedule</a>.</li>
       <li><strong>Compression sensitivity:</strong> Heavy JPEG compression or multiple re-compression cycles degrade the feature vector quality, reducing reliability.</li>
-      <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families (Tecno, Infinix, Samsung A-series, Xiaomi, Redmi, Realme C) have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device Coverage</a> section for details.</li>
+      <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families (Tecno, Infinix, Samsung A-series, Xiaomi, Redmi, Realme C) have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device coverage</a> section for details.</li>
     </ul>
 
     <!-- Release history -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Release History</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Release history</h3>
     <div class="overflow-x-auto">
       <table class="w-full text-sm border-collapse">
         <thead>
@@ -222,7 +224,7 @@
       </table>
       <p class="text-xs muted-help leading-relaxed mt-3 italic">
         Development-time iterations between March and June 2026 are not documented here.
-        The next scheduled retrain is described in the Update Schedule section below.
+        Plans for retraining are in the Update schedule section below.
       </p>
     </div>
   </section>
@@ -237,7 +239,7 @@
       id="univfd-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      UnivFD Linear Probe
+            AI image comparison
     </h2>
 
     <!-- Overview -->
@@ -253,7 +255,7 @@
         </div>
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Approach</dt>
-          <dd class="muted-help">UnivFD (Ojha et al. 2023) — linear probe on frozen CLIP features</dd>
+          <dd class="muted-help">UnivFD (Ojha et al. 2023): linear probe on frozen CLIP features</dd>
         </div>
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Embedding dimension</dt>
@@ -286,17 +288,14 @@
     <!-- Purpose -->
     <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Purpose</h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The UnivFD probe is a lightweight classifier that leverages CLIP's visual
-      understanding to detect AI-generated images. CLIP was trained on hundreds of
-      millions of image-text pairs and captures high-level semantic features that
-      differ between authentic photographs and AI-generated content. The probe adds
-      a single linear layer on top of frozen CLIP embeddings — requiring only 4.8 KB
-      of weights while benefiting from CLIP's broad visual knowledge. This approach,
-      introduced by Ojha et al. (2023), provides strong cross-generator generalisation.
+      The AI image comparison is a small classifier (4.8 KB) that reads the image
+      through CLIP, a large model trained on image and text pairs. The method comes
+      from Ojha et al. (2023). How well this build works on generators it was not
+      trained on has not been measured.
     </p>
 
     <!-- Training data -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Training Data</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Training data</h3>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5 mb-6">
       <dl class="space-y-3 text-sm">
         <div>
@@ -319,7 +318,7 @@
     </div>
 
     <!-- Performance -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Performance Metrics</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Performance metrics</h3>
     <div class="overflow-x-auto mb-6">
       <table class="w-full text-sm border-collapse">
         <thead>
@@ -356,19 +355,19 @@
     </p>
 
     <!-- Known limitations -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Known Limitations</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Known limitations</h3>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       <li><strong>CLIP dependency:</strong> Requires the open_clip ViT-B/32 model (~350 MB). When CLIP is not installed, the probe is unavailable and gracefully skipped.</li>
       <li><strong>Non-photographic content:</strong> Paintings, digital illustrations, and stylised artwork can produce false positives. Wikimedia art/illustrations were removed from the training corpus after analysis showed a high false positive rate on that source.</li>
       <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> subset (wildlife, insect macro) is the top FP source. iNaturalist photographs are being added to the authentic corpus to address this.</li>
       <li><strong>High-end camera photos:</strong> Images from DJI drones and Sony DSC cameras with very clean noise profiles are occasionally flagged. MakerNote EXIF data provides a partial mitigation at inference time.</li>
-      <li><strong>Generator coverage:</strong> Trained on 14 generator families up to April 2026. New generators may produce outputs that fall outside the learned decision boundary. Quarterly retraining planned.</li>
-      <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on the previous probe, v9, and has not been re-run on the shipped v10onnx probe, so these figures do not describe it. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio — below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
-      <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device Coverage</a> section for details.</li>
+      <li><strong>Generator coverage:</strong> Trained on 14 generator families up to April 2026. New generators may produce outputs that fall outside the learned decision boundary. See <a href="#update-schedule" class="text-lapis dark:text-lapis-light underline hover:no-underline">Update schedule</a>.</li>
+      <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on the previous probe, v9, and has not been re-run on the shipped v10onnx probe, so these figures do not describe it. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio, below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
+      <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device coverage</a> section for details.</li>
     </ul>
 
     <!-- Release history -->
-    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Release History</h3>
+    <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">Release history</h3>
     <div class="overflow-x-auto">
       <table class="w-full text-sm border-collapse">
         <thead>
@@ -388,7 +387,7 @@
       </table>
       <p class="text-xs muted-help leading-relaxed mt-3 italic">
         Development-time iterations between March and June 2026 are not documented here.
-        The next scheduled retrain is described in the Update Schedule section below.
+        Plans for retraining are in the Update schedule section below.
       </p>
     </div>
   </section>
@@ -403,7 +402,7 @@
       id="device-coverage-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-      Device Coverage
+            Device coverage
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
@@ -424,10 +423,9 @@
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       <li>
-        <strong>MakerNote authenticity bonus.</strong> When a photograph carries a
-        vendor-proprietary MakerNote block — a binary structure written to the EXIF
-        data by the camera firmware — the analysis pipeline applies a positive
-        authenticity adjustment. AI generators do not synthesise MakerNotes.
+        <strong>Camera maker's note.</strong> When a photograph carries a MakerNote
+        (a block of data the camera's own software writes into the metadata), the
+        score gets a positive adjustment. AI generators do not synthesise MakerNotes.
         This adjustment partially offsets the tendency of the classifiers to
         produce higher AI-probability scores for high-quality computational photography output.
       </li>
@@ -438,18 +436,18 @@
         11 are brands whose primary market is in Africa, South and South-East Asia, and
         Latin America: Samsung, Huawei, Xiaomi, Oppo, Vivo, OnePlus, Realme, Tecno,
         Infinix, Itel, and Honor. When the camera Make field matches one of these
-        vendors and no other anomaly indicators are present, the pipeline avoids
-        applying a Moderate verdict ceiling that would otherwise suppress the score.
+        vendors and no other anomaly indicators are present, the result is not held
+        to Uncertain for lack of a positive sign.
       </li>
     </ul>
 
     <!-- Validated FP rates -->
     <h3 class="font-medium text-base text-text-light dark:text-quartz mb-2">False-positive rates by device category</h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      The following figures are GBM v4 alone, at a threshold of 0.5, from a
+      The following figures are the AI classifier alone, at a threshold of 0.5, from a
       check run over its own training images in April 2026, so they are likely
-      optimistic. They do not include the UnivFD probe, the EXIF pipeline or
-      the MakerNote bonus.
+      optimistic. They do not include the AI image comparison, the metadata checks or
+      the maker's note adjustment.
     </p>
     <div class="overflow-x-auto mb-6">
       <table class="w-full text-sm border-collapse">
@@ -457,7 +455,7 @@
           <tr class="border-b border-border-light dark:border-border-dark">
             <th class="py-2 pr-4 text-left font-medium text-text-light dark:text-quartz">Device category</th>
             <th class="py-2 pr-4 text-left font-medium text-text-light dark:text-quartz">Example devices</th>
-            <th class="py-2 pr-4 text-left font-medium text-text-light dark:text-quartz">FP rate (GBM v4)</th>
+            <th class="py-2 pr-4 text-left font-medium text-text-light dark:text-quartz">False alarm rate (AI classifier)</th>
             <th class="py-2 pr-4 text-left font-medium text-text-light dark:text-quartz">Validation status</th>
           </tr>
         </thead>
@@ -478,7 +476,7 @@
             <td class="py-2 pr-4">Global Majority handset</td>
             <td class="py-2 pr-4">Tecno, Infinix, Samsung A-series, Xiaomi Redmi, Realme C</td>
             <td class="py-2 pr-4 font-mono">Not yet individually characterised</td>
-            <td class="py-2 pr-4 font-weight-medium text-amber-600 dark:text-amber-400">Gap — see note below</td>
+            <td class="py-2 pr-4 font-weight-medium text-amber-600 dark:text-amber-400">Gap (see note below)</td>
           </tr>
         </tbody>
       </table>
@@ -495,16 +493,15 @@
         The training corpus collected for v1.0 contains approximately 1,000 fewer photographs
         from Global Majority handsets than the target set for this device category (the shortfall
         is in the Tecno, Infinix, Samsung A-series, Xiaomi, and Realme families specifically).
-        The classifiers recognise the camera vendors listed above, and the MakerNote
-        authenticity bonus applies when a MakerNote is present. However, a per-device-family
+        The classifiers recognise the camera vendors listed above, and the maker's
+        note adjustment applies when a MakerNote is present. However, a per-device-family
         false-positive rate at the resolution of "Tecno Camon" or "Xiaomi Redmi Note" has
         not been measured and cannot be stated at this release.
       </p>
       <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed mt-2">
-        In practice, this means: if you verify a photograph taken on one of these devices and
+        In practice, this means: if you check a photograph taken on one of these devices and
         the result is "Uncertain" or lower, you should not rely on that result alone as
-        evidence of AI generation. Use the per-detector breakdown (accessible via the
-        trust-score detail panel) to understand which signals drove the assessment, and
+        evidence of AI generation. Use the detector rows under the result to understand which signals drove the assessment, and
         apply the same scrutiny you would apply to any automated tool whose accuracy on
         your specific device class has not been published.
       </p>
@@ -522,29 +519,27 @@
       <li>
         <strong>Generator families.</strong> Both classifiers are trained
         on approximately 14 AI-generator families spanning commercial closed-source
-        and open-weights diffusion and GAN models. The UnivFD probe scores AUC-ROC
+        and open-weights diffusion and GAN models. The AI image comparison scores AUC-ROC
         0.9929 on a test set drawn from those same families; how well it does on
         generators it was not trained on has not been measured.
       </li>
       <li>
-        <strong>Platform-forwarded images.</strong> The UnivFD probe was trained on
+        <strong>Platform-forwarded images.</strong> The AI image comparison was trained on
         re-compressed variants simulating WhatsApp (Q=85), Twitter (Q=75), and
         cross-platform forwarding chains (Q=85 then Q=75). This is especially relevant
-        for field contexts where photographs are shared via messaging apps before
-        they are verified.
+        for field contexts where photographs are shared via messaging apps before anyone checks them.
       </li>
       <li>
-        <strong>Multi-format robustness.</strong> The UnivFD v10 probe was retrained
+        <strong>Multi-format robustness.</strong> The AI image comparison was retrained
         on JPEG, PNG, TIFF, WebP, and HEIC variants to ensure consistent AI-detection
         confidence across file formats. This matters because some social-platform
-        workflows convert photographs between formats before they reach a verifier.
+        workflows convert photographs between formats before anyone checks them.
       </li>
     </ul>
 
     <p class="text-xs muted-help leading-relaxed italic">
-      FP rate figures above are GBM v4's by-source check at threshold 0.5, run over its
-      training images, not the combined pipeline. Source:
-      <code>docs/model-cards/gbm-v4.md</code> section 6.3.
+      False alarm rates above are the AI classifier's by-source check at threshold 0.5,
+      run over its training images, not the combined result.
     </p>
   </section>
 
@@ -558,7 +553,7 @@
       id="update-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-6 leading-tight tracking-heading"
     >
-      Update Schedule
+            Update schedule
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -568,15 +563,14 @@
     </p>
 
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      <li><strong>Targeted retraining:</strong> Both classifiers are retrained when meaningful new training data has accumulated — typically a combination of newly released AI generators, expanded Global Majority device coverage, and corrected false-positive cases reported by users. We do not retrain on a fixed quarterly clock; the decision is driven by data availability and signal drift.</li>
+      <li><strong>Targeted retraining:</strong> Both classifiers are retrained when meaningful new training data has accumulated: typically a combination of newly released AI generators, expanded Global Majority device coverage, and corrected false-positive cases reported by users. We do not retrain on a fixed quarterly clock; the decision is driven by data availability and signal drift.</li>
       <li><strong>New generator coverage:</strong> When major new generators are released or existing generators receive significant updates, training samples from those generators are incorporated in the next retraining cycle.</li>
       <li><strong>Model distribution:</strong> Updated model weights are distributed via the application's auto-update mechanism. Users are notified when newer models are available.</li>
       <li><strong>Transparency:</strong> This page is updated with each retraining cycle to reflect the current training data composition, performance metrics, and known limitations.</li>
     </ul>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      Next scheduled retraining: <strong>September&ndash;October 2026</strong>
-      (approximately four months after the 22 June 2026 launch).
+      Next retraining: <strong>April 2027</strong>.
     </p>
   </section>
 

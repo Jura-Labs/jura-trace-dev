@@ -8,6 +8,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+On-screen wording reviewed (copy review, W48-17):
+
+- Every on-screen string was reviewed for plain English, accuracy and
+  consistency. One name for each thing: the result is High Trust,
+  Uncertain, Low Trust or Inconclusive, the two AI checks are the AI
+  classifier and the AI image comparison, and the check modes are Quick
+  and Deep. The vocabulary is in `docs/design/copy-vocabulary.md`.
+- The badge beside the result (Authentic, Review, Suspicious) is gone,
+  and a card that could not tell either way no longer shows green.
+- Privacy statements name the optional features that go online, instead
+  of saying nothing ever leaves the computer. PDF reports and case ZIPs
+  say which online lookups (weather, reverse image search) were used.
+- Help pages now match the app: AI thresholds 0.58 and 0.25, Quick runs
+  5 automatic checks and Deep 10, copy-move uses SIFT, and controls that
+  do not exist are no longer described.
+- Dark mode: links, headings and nav items no longer show as links all
+  the time.
+
 Start-up fix:
 
 - Jura Trace no longer crashes at start on a database touched by an

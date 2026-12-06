@@ -183,7 +183,7 @@ test.describe('Actions footer — Verification Record', () => {
     });
     await injectAndOpenProvenanceCard(page, baseResult());
 
-    await page.getByRole('button', { name: 'Export a signed Verification Record as ZIP' }).click();
+    await page.getByRole('button', { name: 'Export signed record' }).click();
 
     const alert = page.getByRole('alert').filter({ hasText: 'The Verification Record was not made.' });
     await expect(alert).toBeVisible();
@@ -206,15 +206,46 @@ test.describe('Provenance card — header', () => {
     });
   });
 
-  test('"2 of 2 passed" + Pass when no findings and c2paValid', async ({ page }) => {
+  test('Clear when camera data is present and c2paValid (DES-004)', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95, cameraAuthenticityBonus: 0.85 });
+    r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'c2pa-trust-list',
+    };
+    await injectAndOpenProvenanceCard(page, r);
+
+    const status = page.getByTestId('provenance-card-status');
+    await expect(status).toHaveText('Clear');
+    // VER-027: no fixed "of 2" count.
+    const header = page.locator('button[aria-controls="card-provenance-body"]');
+    await expect(header).not.toContainText('of 2');
+  });
+
+  test('Inconclusive, never green, when there is no camera data (DES-001)', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [], trustScore: 0.95 });
     r.c2paValid = true;
+    (r as any).c2paManifest = {
+      title: 'photo.jpg',
+      claimGenerator: 'c2pa-rs',
+      assertions: [],
+      isValid: true,
+      validAtSigning: false,
+      validationChecks: [{ code: 'signingCredential.trusted', outcome: 'success' }],
+      trustSource: 'c2pa-trust-list',
+    };
     await injectAndOpenProvenanceCard(page, r);
 
-    const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('2 of 2 passed');
-    await expect(header).toContainText('Pass');
+    const status = page.getByTestId('provenance-card-status');
+    await expect(status).toHaveText('Inconclusive');
+    await expect(status).not.toHaveClass(/malachite/);
   });
 
   test('with no credentials, counts one check, not two (A9)', async ({ page }) => {
@@ -223,7 +254,7 @@ test.describe('Provenance card — header', () => {
     r.c2paValid = null;
     await injectAndOpenProvenanceCard(page, r);
     const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('1 of 1 passed, no Content Credentials');
+    await expect(page.getByTestId('provenance-card-status')).toHaveText('Inconclusive');
     await expect(header).not.toContainText('2 of 2 passed');
   });
 
@@ -371,7 +402,7 @@ test.describe('Provenance card — header', () => {
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.7 }), hasExif: false };
     r.credentials = strippedBlock(false);
     await injectAndOpenProvenanceCard(page, r);
-    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByText('No camera or credential evidence.')).toBeVisible();
     await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
     await expect(page.getByTestId('shared-copy-row-note')).toHaveCount(0);
   });
@@ -382,7 +413,7 @@ test.describe('Provenance card — header', () => {
     r.detectorsRun = ['exif_anomaly', 'c2pa', 'ela', 'deepfake'];
     r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.95 }), hasExif: true };
     await injectAndOpenProvenanceCard(page, r);
-    await expect(page.getByText('No positive provenance signal.')).toBeVisible();
+    await expect(page.getByText('No camera or credential evidence.')).toBeVisible();
     await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
   });
 
@@ -527,7 +558,7 @@ test.describe('Provenance card — header', () => {
     );
   });
 
-  test('"1 of 2 passed" + Concern when EXIF has high-severity finding', async ({ page }) => {
+  test('Concern when EXIF has high-severity finding', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
       findings: [
@@ -544,7 +575,6 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
 
     const header = page.locator('button[aria-controls="card-provenance-body"]');
-    await expect(header).toContainText('1 of 2 passed');
     await expect(header).toContainText('Concern');
   });
 });

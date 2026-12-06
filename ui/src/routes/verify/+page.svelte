@@ -29,12 +29,13 @@
     pdfProvenanceRows,
   } from '$lib/documentMode';
   import type {
-    VerificationResult, SidecarHealth, VerifyMode, LicenceTier,
+    VerificationResult, SidecarHealth, VerifyMode, LicenceTier, Verdict, DisplayTrustLevel,
     AnomalyFinding, InputQualityAssessment, ManifestInfo,
     BatchItem, BatchItemStatus, NetworkMode, CatalogueMatch,
   } from '$lib/types';
   import { createBlobTracker } from '$lib/blob';
   import { failedDetectorsNote } from '$lib/failedDetectors';
+  import { DETECTOR_ID_LABELS, DETECTOR_SHORT_LABELS } from '$lib/detectorLabels';
   import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
   import { noteCheckResult, ranWithoutEngine } from '$lib/engineReminder';
   import { AI_SOURCE_TERMS, sourceTypeLabel } from '$lib/howMade';
@@ -48,7 +49,6 @@
     SHARED_COPY_NOTE,
     INTERIM_FREEZE_LINE,
     looksLikeSharedCopy,
-    provenanceCountLine,
     untrustedSignerLine,
     OWN_INSTALL_LINE,
     OWN_INSTALL_SHORT,
@@ -97,7 +97,7 @@
   import SignalAgreement from '$lib/components/SignalAgreement.svelte';
   import MethodologyPanel from '$lib/components/MethodologyPanel.svelte';
   import { generateTrustReport } from '$lib/pdf';
-  import type { ReportContext, ReportFormat } from '$lib/pdf';
+  import type { ReportContext, ReportFormat, OnlineLookup } from '$lib/pdf';
   import { exportCaseZip } from '$lib/zip';
   import { packVerificationRecord, verificationRecordFileName } from '$lib/verificationRecord';
   import { saveVerifySession, restoreVerifySession, clearVerifySession, saveBatchSession, restoreBatchSession, clearBatchSession } from '$lib/stores/verifySession';
@@ -116,6 +116,8 @@
   let loading = $state(false);
   let error = $state<string | null>(null);
   let errorType = $state<'sidecar' | 'format' | 'network' | 'general' | null>(null);
+  /** The raw backend message, shown under a general error so it can be sent on (VER-019). */
+  let errorDetail = $state<string | null>(null);
   let dragOver = $state(false);
   let sidecarHealth = $state<SidecarHealth | null>(null);
   let verifyMode = $state<VerifyMode>('standard');
@@ -281,6 +283,13 @@
     windSpeed: number;
   }
   let weatherData = $state<WeatherData | null>(null);
+  // VER-083: online lookups made for this result, for the PDF and case ZIP.
+  // [] for a fresh check; undefined for a result restored from the saved
+  // session, where we cannot know what was looked up.
+  let onlineLookups = $state<OnlineLookup[] | undefined>([]);
+  function noteOnlineLookup(kind: OnlineLookup) {
+    if (onlineLookups && !onlineLookups.includes(kind)) onlineLookups = [...onlineLookups, kind];
+  }
   let weatherLoading = $state(false);
   let weatherError = $state<string | null>(null);
   // NetworkMode gates the Weather Context section below — Standard mode
@@ -328,6 +337,7 @@
         date,
         exifHour(),
       );
+      noteOnlineLookup('weather');
     } catch (e) {
       weatherError = e instanceof Error ? e.message : 'Weather lookup failed.';
     } finally {
@@ -531,12 +541,15 @@
       : null
   );
 
-  const verdictBadgeClass = $derived(() => {
-    const lv = trustLevel();
-    if (lv === 'high') return 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30';
-    if (lv === 'medium') return 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30';
-    if (lv === 'inconclusive') return 'bg-flint/15 text-flint-dark dark:text-flint-light border-flint/30';
-    return 'bg-cinnabar/15 text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/30';
+  // DES-003: one plain next step under the band name. New copy for Paul to
+  // review; it belongs in resultWording.ts with the other band wording.
+  const nextStepLine = $derived(() => {
+    const lv = insufficientSignal() ? 'inconclusive' : trustLevel();
+    if (lv === 'high') return 'Compare it with your other evidence before you rely on it.';
+    if (lv === 'medium') return 'Read why below, and try to find the original file.';
+    if (lv === 'low') return 'Look at what was flagged below, and look for other evidence before you decide.';
+    if (lv === 'inconclusive') return 'Rely on your other checks. Too few of these ran to help.';
+    return null;
   });
 
   const aiDetectionSuppressed = $derived(
@@ -827,44 +840,12 @@
   // circumference for r=47: 2π×47 ≈ 295.3
   const RING_CIRC = 295.3;
 
-  // ── Trust-score reveal animation (softer variant, 2026-05-22) ──────
-  //
-  // The ring fills via the existing CSS transition on stroke-dashoffset
-  // (motion-safe:duration-1000). The numeric percentage was previously
-  // rendered instantly, which produced an awkward "number appears then
-  // ring catches up" effect. The three-agent review (persona-testing +
-  // ux-frontend-designer + content-authenticity-expert) converged on:
-  //  - DO animate the ring fill (already happening).
-  //  - DO NOT count the number up from zero — that simulates live
-  //    computation and inflates user confidence in a noisy composite.
-  //  - DO appear the number AT THE END of the ring fill, in one piece.
-  //
-  // Implementation: a boolean `scoreRevealVisible` that resets to false
-  // on each new result and flips to true ~950ms later (just before the
-  // 1000ms ring fill completes, for sub-perceptual visual sync).
-  // Under prefers-reduced-motion the flag is set true immediately and
-  // the ring transition class is already gated by `motion-safe:`.
-  let scoreRevealVisible = $state(false);
-  $effect(() => {
-    // Track result.overallTrust so identical re-analyses don't re-fire.
-    const score = result?.overallTrust;
-    if (score == null) {
-      scoreRevealVisible = false;
-      return;
-    }
-    scoreRevealVisible = false;
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      scoreRevealVisible = true;
-      return;
-    }
-    const timer = setTimeout(() => {
-      scoreRevealVisible = true;
-    }, 950);
-    return () => clearTimeout(timer);
-  });
+  // ── Trust-score display (DES-019) ──────────────────────────────────
+  // The settled result shows at once. The ring used to fill over a second
+  // with the number fading in after it, which dramatised a probabilistic
+  // number and left half-drawn rings in screenshots. The name is kept so the
+  // screen-reader summary and meta block below need no other change.
+  const scoreRevealVisible = $derived(result != null);
   const ringDashoffset = $derived(
     result ? RING_CIRC * (1 - result.overallTrust) : RING_CIRC
   );
@@ -877,56 +858,125 @@
   //   grey   (not-run/empty/suppressed) — no positive OR negative signal to surface
   // The map mirrors the overall-trust pill vocabulary so the per-detector dots
   // do not contradict the headline verdict.
-  type DotState = 'pass' | 'concern' | 'suspicious' | 'suppressed' | 'not-run' | 'empty-data';
+  type DotState = 'pass' | 'concern' | 'suspicious' | 'inconclusive' | 'suppressed' | 'not-run' | 'empty-data';
 
-  function dotState(suspicious: boolean | undefined | null, ran: boolean, suppressed = false): DotState {
-    if (suppressed) return 'suppressed';
-    if (!ran) return 'not-run';
-    if (suspicious === true) return 'suspicious';
-    return 'pass';
+  // ── One state per check (DES-001, DES-004) ─────────────────────────
+  // The signal-map dot, the card header and the flagged-check counts all
+  // read from checkState(), so they can never disagree. Inconclusive is
+  // neutral (flint), never green: only 'clear' may be shown in green.
+  // TODO: move to lib/scoring.ts so the PDF and batch rows can share it.
+  type CheckState = 'clear' | 'concern' | 'inconclusive' | 'not-run';
+
+  const PROVENANCE_CHECK_IDS = ['exif_anomaly', 'c2pa'];
+  const INTEGRITY_CHECK_IDS = [
+    'ela', 'noise', 'copy_move', 'jpeg_ghost', 'segmented_ela',
+    'colour_temperature', 'shadow_consistency', 'splice_boundary',
+  ];
+  const AI_CHECK_IDS = ['deepfake', 'clip'];
+
+  function aiCheckState(r: { suspicious?: boolean; verdictLevel?: string } | null | undefined): CheckState {
+    if (!r) return 'not-run';
+    if (r.suspicious === true || r.verdictLevel === 'synthetic') return 'concern';
+    if (r.verdictLevel === 'authentic') return 'clear';
+    return 'inconclusive';
   }
 
-  // EXIF-specific dot state: distinguish "no EXIF data at all" (typical of
-  // AI-stripped images) from "EXIF present and clean".  An empty-data EXIF
-  // is informationally neutral — green is misleading.
-  function exifDotState(): DotState {
-    if (!result?.exifAnalysis) return 'not-run';
-    const findings = result.exifAnalysis.findings ?? [];
-    const highSeverity = findings.filter(
-      (f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'
-    );
-    if (highSeverity.length > 0) return 'suspicious';
-    // Green is reserved for genuine positive provenance: a recognised camera
-    // signature (MakerNote authenticity bonus) or both Make and Model present.
-    // Absent or thin metadata with no camera provenance is NOT positive evidence
-    // (it is common on AI-generated and platform-stripped images), so it reads
-    // amber, not green. Reported in testing 2026-05-27: a green EXIF dot on a
-    // file with no usable provenance was misleading.
-    // Make/Model live on imageMetadata, not exifAnalysis; the authenticity
-    // bonus lives on exifAnalysis. Reading make/model off exifAnalysis (as an
-    // earlier version did) always yielded null, so the dot wrongly showed amber
-    // for recognised-camera photos while the verdict said High Trust.
-    const meta = result.imageMetadata as any;
-    const make = meta?.cameraMake ?? meta?.make ?? null;
-    const model = meta?.cameraModel ?? meta?.model ?? null;
-    const cameraBonus = result.exifAnalysis?.cameraAuthenticityBonus ?? 0;
-    if (cameraBonus > 0 || (make && model)) return 'pass';
-    return 'concern';
+  function integrityResult(id: string): { suspicious: boolean } | null | undefined {
+    if (!result) return null;
+    switch (id) {
+      case 'ela': return result.elaResult;
+      case 'noise': return result.noiseResult;
+      case 'copy_move': return result.copyMoveResult;
+      case 'jpeg_ghost': return result.jpegGhostResult;
+      case 'segmented_ela': return result.segmentedElaResult;
+      case 'colour_temperature': return result.colourTemperatureResult;
+      case 'shadow_consistency': return result.shadowConsistencyResult;
+      case 'splice_boundary': return result.spliceBoundaryResult;
+      case 'npr': return result.nprResult;
+      default: return null;
+    }
   }
 
-  // C2PA-specific dot state: a valid manifest that contains an AI-disclosure
-  // action assertion (DigitalSourceType=trainedAlgorithmicMedia,
-  // compositeSynthetic, etc.) is not the same as a valid manifest with no AI
-  // declaration.  Honest AI disclosure is a CONCERN (amber) signal, not a
-  // PASS (green) signal — the manifest is valid but it confesses AI involvement.
-  function c2paDotState(): DotState {
-    if (result?.c2paValid === false) return 'suspicious';
-    if (result?.c2paValid !== true) return 'not-run';
-    // Valid manifest.  Check whether it discloses AI.
-    if (c2paDeclaresAi()) return 'concern';
-    // Provenance review A1: valid, but no trust list vouches for the signer.
-    if (c2paSealState() === 'untrusted') return 'concern';
-    return 'pass';
+  function checkState(id: string): CheckState {
+    if (!result) return 'not-run';
+    switch (id) {
+      case 'exif_anomaly': {
+        if (!result.exifAnalysis) return 'not-run';
+        const high = (result.exifAnalysis.findings ?? []).some(
+          (f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'
+        );
+        if (high) return 'concern';
+        // Clear only for positive camera evidence: a recognised MakerNote or
+        // both Make and Model (they live on imageMetadata). Thin or missing
+        // metadata is common on real and AI images alike, so it is
+        // inconclusive, not a concern and never green.
+        const meta = result.imageMetadata as any;
+        const make = meta?.cameraMake ?? meta?.make ?? null;
+        const model = meta?.cameraModel ?? meta?.model ?? null;
+        const cameraBonus = result.exifAnalysis.cameraAuthenticityBonus ?? 0;
+        return cameraBonus > 0 || (make && model) ? 'clear' : 'inconclusive';
+      }
+      case 'c2pa':
+        if (result.c2paValid === false) return 'concern';
+        if (result.c2paValid !== true) return 'not-run';
+        // Valid credentials that say the file was made with AI are a concern
+        // for this question, even though the signature is fine.
+        if (c2paDeclaresAi()) return 'concern';
+        // Provenance review A1: valid, but no trust list vouches for the signer.
+        if (c2paSealState() === 'untrusted') return 'concern';
+        return 'clear';
+      case 'deepfake':
+        return aiDetectionSuppressed ? 'not-run' : aiCheckState(result.deepfakeResult);
+      case 'clip':
+        return aiDetectionSuppressed ? 'not-run' : aiCheckState(result.clipResult);
+      default: {
+        const r = integrityResult(id);
+        if (!r) return 'not-run';
+        return r.suspicious ? 'concern' : 'clear';
+      }
+    }
+  }
+
+  /** A card's state: concern if any check raised one, clear only if every check that ran is clear. */
+  function cardState(ids: string[]): CheckState {
+    const ran = ids.map(checkState).filter((st) => st !== 'not-run');
+    if (ran.length === 0) return 'not-run';
+    if (ran.includes('concern')) return 'concern';
+    if (ran.every((st) => st === 'clear')) return 'clear';
+    return 'inconclusive';
+  }
+
+  function flaggedCount(ids: string[]): number {
+    return ids.filter((id) => checkState(id) === 'concern').length;
+  }
+
+  function ranCount(ids: string[]): number {
+    return ids.filter((id) => checkState(id) !== 'not-run').length;
+  }
+
+  /** The signal-map dot for a check, from checkState(). Red or amber only says how strong the concern is. */
+  function dotFor(id: string): DotState {
+    if ((id === 'deepfake' || id === 'clip') && aiDetectionSuppressed) return 'suppressed';
+    const st = checkState(id);
+    if (st === 'clear') return 'pass';
+    if (st === 'inconclusive') return 'inconclusive';
+    if (st === 'not-run') return 'not-run';
+    // Credentials that honestly declare AI are amber; failed ones are red.
+    if (id === 'c2pa' && result?.c2paValid === true) return 'concern';
+    return 'suspicious';
+  }
+
+  function cardStatusLabel(st: CheckState): string {
+    if (st === 'clear') return 'Clear';
+    if (st === 'concern') return 'Concern';
+    if (st === 'inconclusive') return 'Inconclusive';
+    return 'Not run';
+  }
+
+  function cardStatusClass(st: CheckState): string {
+    if (st === 'clear') return 'text-malachite-dark dark:text-malachite-light';
+    if (st === 'concern') return 'text-amber-dark dark:text-amber-light';
+    return 'text-flint-dark dark:text-flint-light';
   }
 
   const signalDots = $derived(() => {
@@ -938,25 +988,25 @@
     const exifSuspicious = exifHighFindings.length > 0;
 
     const c2paAiType = c2paDeclaresAi() ? c2paSourceLabel() : null;
-    const c2paState = c2paDotState();
-    const exifState = exifDotState();
+    const c2paState = dotFor('c2pa');
+    const exifState = dotFor('exif_anomaly');
 
     return {
       provenance: [
         {
-          id: 'card-provenance', label: 'EXIF',
+          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.exif_anomaly,
           state: exifState,
           ariaDetail: exifState === 'suspicious'
             ? `${exifHighFindings.length} high-severity anomal${exifHighFindings.length === 1 ? 'y' : 'ies'}`
-            : exifState === 'pass' ? 'Camera provenance present, no critical anomalies'
-            : exifState === 'concern'
+            : exifState === 'pass' ? 'Camera data present, no serious problems'
+            : exifState === 'inconclusive'
               ? (result.exifAnalysis?.hasExif === false
                   ? 'No EXIF metadata, common for shared copies'
                   : 'No camera provenance in the metadata')
             : 'Not run',
         },
         {
-          id: 'card-provenance', label: 'Content Credentials',
+          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.c2pa,
           state: c2paState,
           // Invalid label is the C2PA UX Rec Table 4 verbatim string.  "Valid at
           // signing" is the Jura Trace extension for the Pixel-Camera-style
@@ -965,7 +1015,7 @@
           // 'concern' state means the manifest is valid AND discloses AI generation —
           // honest disclosure is not penalised but is also not a green-light signal.
           ariaDetail: c2paState === 'concern' && c2paAiType
-            ? `Valid manifest — discloses AI generation (${c2paAiType})`
+            ? `Valid, says it was made with AI (${c2paAiType})`
             : c2paSealState() === 'untrusted'
               ? 'Valid, but the signer is not confirmed by a trust list'
             : c2paSealState() === 'own'
@@ -982,7 +1032,7 @@
         // the reader ran: a match does not change the trust score and a
         // missing mark proves nothing.
         ...(V1_SHOW_WATERMARK && result.contentType === 'image' ? [{
-          id: 'card-provenance', label: 'Watermark',
+          id: 'card-provenance', label: DETECTOR_SHORT_LABELS.watermark,
           state: (watermarkReaderRan(result.watermarkCheck) ? 'empty-data' : 'not-run') as DotState,
           ariaDetail:
             result.watermarkCheck?.state === 'matched' ? 'Watermark linked'
@@ -993,56 +1043,56 @@
       ],
       integrity: [
         {
-          id: 'card-integrity', label: 'ELA',
-          state: dotState(result.elaResult?.suspicious, result.elaResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.ela,
+          state: dotFor('ela'),
           ariaDetail: result.elaResult ? `Score ${Math.round((result.elaResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Noise',
-          state: dotState(result.noiseResult?.suspicious, result.noiseResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.noise,
+          state: dotFor('noise'),
           ariaDetail: result.noiseResult ? `Score ${Math.round((result.noiseResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Copy-Move',
-          state: dotState(result.copyMoveResult?.suspicious, result.copyMoveResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.copy_move,
+          state: dotFor('copy_move'),
           ariaDetail: result.copyMoveResult ? `Score ${Math.round((result.copyMoveResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'JPEG Ghost',
-          state: dotState(result.jpegGhostResult?.suspicious, result.jpegGhostResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.jpeg_ghost,
+          state: dotFor('jpeg_ghost'),
           ariaDetail: result.jpegGhostResult ? `Score ${Math.round((result.jpegGhostResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Seg. ELA',
-          state: dotState(result.segmentedElaResult?.suspicious, result.segmentedElaResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.segmented_ela,
+          state: dotFor('segmented_ela'),
           ariaDetail: result.segmentedElaResult ? `Score ${Math.round((result.segmentedElaResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Colour Temp',
-          state: dotState(result.colourTemperatureResult?.suspicious, result.colourTemperatureResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.colour_temperature,
+          state: dotFor('colour_temperature'),
           ariaDetail: result.colourTemperatureResult ? `Score ${Math.round((result.colourTemperatureResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Shadow',
-          state: dotState(result.shadowConsistencyResult?.suspicious, result.shadowConsistencyResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.shadow_consistency,
+          state: dotFor('shadow_consistency'),
           ariaDetail: result.shadowConsistencyResult ? `Score ${Math.round((result.shadowConsistencyResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'Splice',
-          state: dotState(result.spliceBoundaryResult?.suspicious, result.spliceBoundaryResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.splice_boundary,
+          state: dotFor('splice_boundary'),
           ariaDetail: result.spliceBoundaryResult ? `Score ${Math.round((result.spliceBoundaryResult.score) * 100)}%` : 'Not run',
         },
         {
-          id: 'card-integrity', label: 'NPR',
-          state: dotState(result.nprResult?.suspicious, result.nprResult != null),
+          id: 'card-integrity', label: DETECTOR_SHORT_LABELS.npr,
+          state: dotFor('npr'),
           ariaDetail: result.nprResult ? `Score ${Math.round((result.nprResult.score) * 100)}%` : 'Not run',
         },
       ],
       ai: [
         {
-          id: 'card-ai', label: 'Deepfake',
-          state: aiDetectionSuppressed ? 'suppressed' as DotState : dotState(result.deepfakeResult?.suspicious, result.deepfakeResult != null),
-          ariaDetail: aiDetectionSuppressed ? 'Suppressed — content type' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)}%` : 'Not run',
+          id: 'card-ai', label: DETECTOR_SHORT_LABELS.deepfake,
+          state: dotFor('deepfake'),
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.deepfakeResult ? `Score ${Math.round((result.deepfakeResult.score) * 100)}%` : 'Not run',
         },
         // CLIP cross-check is conditional on the sidecar shipping with open-clip-torch.
         // The CI-built sidecar (requirements-ci.txt) excludes it (~2 GB install size);
@@ -1050,62 +1100,21 @@
         // Engine reports clipDetect=false we omit the chip entirely rather than
         // show a permanently-grey dot the user has no way to act on.
         ...(sidecarHealth?.capabilities?.clipDetect ? [{
-          id: 'card-ai', label: 'CLIP',
-          state: aiDetectionSuppressed ? 'suppressed' as DotState : dotState(result.clipResult?.verdictLevel === 'synthetic', result.clipResult != null),
-          ariaDetail: aiDetectionSuppressed ? 'Suppressed — content type' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
+          id: 'card-ai', label: DETECTOR_SHORT_LABELS.clip,
+          state: dotFor('clip'),
+          ariaDetail: aiDetectionSuppressed ? 'Not used for this kind of image' : result.clipResult ? `Score ${Math.round((result.clipResult.score) * 100)}%` : 'Not run',
         }] : []),
       ],
     };
   });
 
-  // ── Forensic question pass/fail derivations ────────────────────────
-  const provenancePass = $derived(() => {
-    if (!result) return null;
-    const noHighExif = (result.exifAnalysis?.findings ?? []).every(
-      (f: AnomalyFinding) => f.severity !== 'high' && f.severity !== 'critical'
-    );
-    const c2paOk = result.c2paValid !== false;
-    return noHighExif && c2paOk;
-  });
-
-  const integrityPass = $derived(() => {
-    if (!result) return null;
-    // If no integrity detector ran at all (e.g. analysis engine unavailable),
-    // return null so the card shows "—" rather than "Pass" — saying "Pass"
-    // when nothing actually ran is misleading-by-design.
-    const ranAny = [
-      result.elaResult,
-      result.noiseResult,
-      result.copyMoveResult,
-      result.jpegGhostResult,
-      result.segmentedElaResult,
-      result.colourTemperatureResult,
-      result.shadowConsistencyResult,
-      result.spliceBoundaryResult,
-    ].some(r => r != null);
-    if (!ranAny) return null;
-    return ![
-      result.elaResult?.suspicious,
-      result.noiseResult?.suspicious,
-      result.copyMoveResult?.suspicious,
-      result.jpegGhostResult?.suspicious,
-      result.segmentedElaResult?.suspicious,
-      result.colourTemperatureResult?.suspicious,
-      result.shadowConsistencyResult?.suspicious,
-      result.spliceBoundaryResult?.suspicious,
-    ].some(Boolean);
-  });
-
-  const aiPass = $derived(() => {
-    if (!result || aiDetectionSuppressed) return null;
-    // If no AI-detection head ran at all, return null — the question is
-    // unanswered.  Saying "Pass" when neither GBM nor UnivFD ran is
-    // misleading-by-design (the user assumes the question was assessed).
-    const gbmRan = result.deepfakeResult != null;
-    const clipRan = result.clipResult != null;
-    if (!gbmRan && !clipRan) return null;
-    return !result.deepfakeResult?.suspicious && result.clipResult?.verdictLevel !== 'synthetic';
-  });
+  // ── Card states (DES-001, DES-004) ─────────────────────────────────
+  // One rule for all three cards, from checkState(): Clear only when every
+  // check that ran is clear, Concern when any raised one, Inconclusive
+  // (neutral, never green) otherwise, and a dash when nothing ran.
+  const provenanceState = $derived(() => cardState(PROVENANCE_CHECK_IDS));
+  const integrityState = $derived(() => cardState(INTEGRITY_CHECK_IDS));
+  const aiState = $derived(() => (aiDetectionSuppressed ? 'not-run' as CheckState : cardState(AI_CHECK_IDS)));
 
   // State-label for the AI-card panel header (JTV-92).  Replaces the
   // mathematically correct but communicatively backwards "X of 2 passed"
@@ -1124,11 +1133,11 @@
     const clipAuth = clip?.verdictLevel === 'authentic';
     if (ranCount === 1) {
       if (gbmSyn || clipSyn) return 'Detector flagged AI';
-      if (gbmAuth || clipAuth) return 'Detector clear';
+      if (gbmAuth || clipAuth) return 'No AI patterns found';
       return 'Detector inconclusive';
     }
     if (gbmSyn && clipSyn) return 'Both detectors flagged AI';
-    if (gbmAuth && clipAuth) return 'Both detectors clear';
+    if (gbmAuth && clipAuth) return 'Neither check found AI patterns';
     if (gbmSyn !== clipSyn) return 'Detectors disagree';
     return 'Both detectors inconclusive';
   });
@@ -1158,7 +1167,7 @@
         return 'One AI check found patterns often seen in AI images. The second check was not available. This is a statistical signal, not proof.';
       }
       if (singleAuth) {
-        return 'One AI check ran and indicates this is consistent with a real photograph. Cross-checking with a second detector was unavailable.';
+        return 'One AI check found it looks like a camera photo. It does not check for editing. The second check was not available.';
       }
       return 'One AI check ran with an inconclusive result. Cross-checking with a second detector was unavailable.';
     }
@@ -1166,7 +1175,7 @@
       return 'Both AI checks found patterns often seen in AI images. This is a statistical signal, not proof. Look for other evidence before relying on it.';
     }
     if (gbmAuth && clipAuth) {
-      return 'Both AI checks indicate this is consistent with a real photograph.';
+      return 'Both AI checks found it looks like a camera photo. They do not check for editing.';
     }
     if (gbmSyn !== clipSyn) {
       return 'AI checks disagree. One found patterns often seen in AI images, the other did not. Treat the result as inconclusive and look at each check below.';
@@ -1174,33 +1183,10 @@
     return 'AI checks ran with mixed or inconclusive results. Inspect the per-detector evidence below.';
   });
 
-  // Count of findings per card
-  const provenanceFindings = $derived(
-    !result ? 0 : [
-      (result.exifAnalysis?.findings ?? []).filter((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical').length > 0,
-      result.c2paValid === false,
-    ].filter(Boolean).length
-  );
-
-  const integrityFindings = $derived(
-    !result ? 0 : [
-      result.elaResult?.suspicious,
-      result.noiseResult?.suspicious,
-      result.copyMoveResult?.suspicious,
-      result.jpegGhostResult?.suspicious,
-      result.segmentedElaResult?.suspicious,
-      result.colourTemperatureResult?.suspicious,
-      result.shadowConsistencyResult?.suspicious,
-      result.spliceBoundaryResult?.suspicious,
-    ].filter(Boolean).length
-  );
-
-  const aiFindings = $derived(
-    !result || aiDetectionSuppressed ? 0 : [
-      result.deepfakeResult?.suspicious,
-      result.clipResult?.verdictLevel === 'synthetic',
-    ].filter(Boolean).length
-  );
+  // Count of flagged checks per card, from the same checkState().
+  const provenanceFindings = $derived(result ? flaggedCount(PROVENANCE_CHECK_IDS) : 0);
+  const integrityFindings = $derived(result ? flaggedCount(INTEGRITY_CHECK_IDS) : 0);
+  const aiFindings = $derived(!result || aiDetectionSuppressed ? 0 : flaggedCount(AI_CHECK_IDS));
 
   // Total detectors that ran.
   //
@@ -1235,7 +1221,6 @@
       result.elaResult, result.noiseResult, result.copyMoveResult,
       result.deepfakeResult, result.jpegGhostResult, result.segmentedElaResult,
       result.colourTemperatureResult,
-      result.shadowConsistencyResult, result.spliceBoundaryResult, result.nprResult,
     ];
     if (sidecarHealth?.capabilities?.clipDetect) {
       slots.push(result.clipResult);
@@ -1243,13 +1228,28 @@
     return slots.filter(Boolean).length;
   });
 
-  // Total detectors the build is capable of running (denominator for "N/M").
-  // 13 forensic detectors (the watermark check is not counted, see above).
-  // Adapts to the sidecar's capability list: when CLIP is not bundled
-  // the total is 12 not 13.
+  // The automatic checks expected for this file's mode (VER-012), the
+  // denominator for "N of M". It used to be a fixed 13 that counted the three
+  // on-demand tools, so a complete, healthy check read 10 / 13. The lists
+  // follow src-tauri/src/verify/pipeline.rs: Quick runs the standard group,
+  // Deep adds the deep group. CLIP counts only when the engine has it (or it
+  // ran). Never below the number that ran.
+  const QUICK_CHECK_IDS = ['exif_anomaly', 'c2pa', 'ela', 'deepfake', 'clip'];
+  const DEEP_ONLY_CHECK_IDS = ['noise', 'copy_move', 'jpeg_ghost', 'segmented_ela', 'colour_temperature'];
+  const ON_DEMAND_CHECK_IDS = ['npr', 'shadow_consistency', 'splice_boundary'];
   const detectorsAvailable = $derived(() => {
-    return sidecarHealth?.capabilities?.clipDetect ? 13 : 12;
+    const mode = result?.mode ?? verifyMode;
+    const deep = mode === 'deep' || mode === 'archival';
+    const hasClip = !!sidecarHealth?.capabilities?.clipDetect || !!result?.detectorsRun?.includes('clip');
+    const expected = [...QUICK_CHECK_IDS, ...(deep ? DEEP_ONLY_CHECK_IDS : [])]
+      .filter((id) => id !== 'clip' || hasClip).length;
+    return Math.max(expected, detectorsRun());
   });
+
+  // On-demand tools not yet run on this file ("3 more on request").
+  const onDemandRemaining = $derived(() =>
+    result ? ON_DEMAND_CHECK_IDS.filter((id) => checkState(id) === 'not-run').length : 0
+  );
 
   const totalFindings = $derived(provenanceFindings + integrityFindings + aiFindings);
 
@@ -1288,6 +1288,7 @@
   // ── Error classification ───────────────────────────────────────────
   function setError(e: unknown, context: string) {
     const { code, message } = parseAppError(e);
+    errorDetail = null;
     if (code !== null) {
       switch (code) {
         case 'Sidecar':
@@ -1316,7 +1317,14 @@
       error = 'Could not fetch the URL. Check the address is correct and publicly accessible.';
     } else {
       errorType = 'general';
-      error = `${context}: ${message}`;
+      // A context written as a full sentence stands alone, with the
+      // backend's message shown underneath it.
+      if (context.endsWith('.')) {
+        error = context;
+        errorDetail = message;
+      } else {
+        error = `${context}: ${message}`;
+      }
     }
   }
 
@@ -1483,6 +1491,7 @@
       // Restore session
       const saved = restoreVerifySession();
       if (saved) {
+        onlineLookups = undefined;
         result = saved.result;
         fileName = saved.fileName;
         filePath = saved.filePath;
@@ -1638,6 +1647,7 @@
     fileName = name;
     sampleName = name;
     result = null;
+    onlineLookups = [];
     recordExportNote = null;
     checked = false;
     error = null;
@@ -1664,6 +1674,7 @@
     filePath = path;
     fileName = name;
     result = null;
+    onlineLookups = [];
     recordExportNote = null;
     checked = false;
     error = null;
@@ -1676,7 +1687,7 @@
       noteCheckResult(result);
       if (!cancelled) checked = true;
     } catch (e) {
-      if (!cancelled) setError(e, 'File verification failed');
+      if (!cancelled) setError(e, `This file could not be checked. Try again, or send the message below to ${FP_FEEDBACK_EMAIL}.`);
     } finally {
       if (!cancelled) loading = false;
     }
@@ -1691,6 +1702,7 @@
     fileName = url.split('/').pop()?.split('?')[0] || url;
     filePath = null;
     result = null;
+    onlineLookups = [];
     recordExportNote = null;
     checked = false;
     error = null;
@@ -1710,7 +1722,7 @@
 
   function reset() {
     filePath = null; fileName = null; urlInput = ''; sampleName = null;
-    result = null; checked = false; error = null; recordExportNote = null;
+    result = null; checked = false; error = null; recordExportNote = null; onlineLookups = [];
     loading = false; cancelled = false;
     openCard = null; showImageOverlay = false;
     previewUrl = null;
@@ -1759,6 +1771,7 @@
         analysedAt: new Date().toISOString(),
         analystNote: analystNote.trim() || undefined,
         appVersion,
+        onlineLookups,
       }, ctx, reportFormat);
       const ts = Math.floor(Date.now() / 1000);
       const safe = (fileName ?? 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -1779,6 +1792,7 @@
         fileSize: 0,
         exportedAt: new Date().toISOString(),
         appVersion,
+        onlineLookups,
       });
       const ts = Math.floor(Date.now() / 1000);
       const safe = (fileName ?? 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -1799,7 +1813,7 @@
       if (!saved) return;
       recordExportNote = {
         ok: true,
-        text: `Verification Record saved. It is signed in Sovereign mode, with a key made on this computer. HOW-TO-CHECK.txt inside tells the person you send it to how to check it. Signing certificate SHA-256: ${ex.certificateSha256}`,
+        text: `Verification Record saved. It is signed in Local Signing mode, with a key made on this computer. HOW-TO-CHECK.txt inside tells the person you send it to how to check it. Signing certificate SHA-256: ${ex.certificateSha256}`,
       };
     } catch (e) {
       recordExportNote = { ok: false, text: `The Verification Record was not made. ${parseAppError(e).message}` };
@@ -1864,7 +1878,11 @@
     openCard = cardId;
     requestAnimationFrame(() => {
       const el = document.getElementById(`card-${cardId}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!el) return;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      // Move focus to the card's toggle so keyboard users land on it too.
+      el.querySelector<HTMLElement>(`[aria-controls="card-${cardId}-body"]`)?.focus({ preventScroll: true });
     });
   }
 
@@ -1885,18 +1903,66 @@
     return state === 'suspicious' || state === 'concern';
   }
 
-  function cardPassClass(pass: boolean | null): string {
-    if (pass === null) return 'text-flint-dark dark:text-flint-light';
-    if (pass) return 'text-malachite-dark dark:text-malachite-light';
-    return 'text-amber-dark dark:text-amber-light';
-  }
-
   function highestSeverityFindings(findings: AnomalyFinding[]): AnomalyFinding[] {
     const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
     return [...findings].sort((a, b) => (order[a.severity] ?? 5) - (order[b.severity] ?? 5));
   }
 
+  // VER-049: plain names for the AI classifier's named measurements. The ids
+  // come from sidecar/app/services/deepfake.py (_heuristic_score). An id not
+  // listed here is shown as it is.
+  const GBM_SIGNAL_LABELS: Record<string, string> = {
+    prnu_asymmetry: 'Camera sensor noise pattern',
+    benford_divergence: 'Distribution of compression values',
+    bitplane_regularity: 'Regularity of the lowest pixel bits',
+    ca_absence: 'Missing lens colour fringing',
+    channel_correlation: 'Colour channel correlation',
+    color_gamut: 'Range of colours',
+    cross_channel_noise_corr: 'Noise shared across colour channels',
+    demosaicing_traces: 'Camera sensor colour pattern',
+    frequency_energy: 'Fine detail energy',
+    glcm_texture_structure: 'Texture structure',
+    multiscale_gradient: 'Edges at different scales',
+    noise_autocorr_tau: 'Noise grain size',
+    noise_consistency: 'Noise consistency across the image',
+    noise_residual: 'Noise level',
+    noise_smoothed_kurtosis: 'Noise shape',
+    patch_spectral_variance: 'Detail variation between areas',
+    sat_lum_anomaly: 'Saturation and brightness balance',
+    sharpness_consistency: 'Sharpness consistency',
+    spectral_decay: 'Fall-off of fine detail',
+    texture_consistency: 'Texture consistency',
+    vae_grid_artefacts: 'Grid pattern left by AI image tools',
+    screenshot_detected: 'Looks like a screenshot',
+  };
+
+  function gbmSignalLabel(id: string): string {
+    return GBM_SIGNAL_LABELS[id] ?? id;
+  }
+
+  // An on-demand check's name without "(on demand)": its row already has an On-demand chip.
+  function onDemandName(id: string): string {
+    return (DETECTOR_ID_LABELS[id] ?? id).replace(/ \(on demand\)$/, '');
+  }
+
+  // HLP1-045 (Paul, W48-17): the AI image comparison's per-class bars show
+  // about 20% for every class whatever the image, so they are not reliable.
+  // Hidden until a fix ships; the comparison's own score still shows.
+  const SHOW_CLIP_CLASS_BARS = false;
+
   // ── Batch helpers ──────────────────────────────────────────────────
+  // VER-021, VER-022: a batch row shows the band the backend set (the one the
+  // result page shows), not a guess from the raw score. A restored session
+  // has no result, so fall back to the stored band, then to the score.
+  function batchBand(item: BatchItem): { level: DisplayTrustLevel; label: string } {
+    const band = item.result?.verdict?.band ?? item.band ?? null;
+    const pick = { verdict: band ? ({ band } as Verdict) : null, overallTrust: item.overallTrust ?? 0 };
+    return {
+      level: verdictTrustLevel(pick) ?? getTrustLevel(pick.overallTrust),
+      label: trustLevelLabel(pick),
+    };
+  }
+
   const batchCompleted = $derived(batchItems.filter(i => i.status === 'done' || i.status === 'error').length);
   const batchQueued = $derived(batchItems.filter(i => i.status === 'queued').length);
 
@@ -2008,6 +2074,7 @@
   function openBatchResult(item: BatchItem) {
     if (item.result) {
       result = item.result;
+      onlineLookups = [];
       fileName = item.fileName;
       filePath = item.filePath;
       sampleName = null;
@@ -2029,6 +2096,7 @@
   function backToBatchList() {
     batchDrilldownActive = false;
     result = null;
+    onlineLookups = [];
     recordExportNote = null;
     checked = false;
     error = null;
@@ -2046,19 +2114,23 @@
     const completed = batchItems.filter(i => i.status === 'done' && i.result);
     if (completed.length === 0) return;
     const dateStr = new Date().toISOString().slice(0, 10);
-    const csvHeaders = 'Filename,Verdict,Trust Score,Mode,Date\n';
+    const csvHeaders = 'Filename,Verdict,AI check,Trust Score,Mode,Date\n';
     const csvRows = completed.map(item => {
       const r = item.result!;
       // B5: a PDF has no score and no AI verdict, only its band.
       const docMode = isDocumentMode(r);
+      // VER-020: the Verdict column is the band shown on screen. The AI
+      // check's own reading goes in its own column.
       const verdict = docMode
         ? `document mode, ${trustLevelLabel(r).toLowerCase()}`
-        : r.deepfakeResult?.verdictLevel ?? (r.overallTrust >= 0.7 ? 'authentic' : r.overallTrust >= 0.4 ? 'inconclusive' : 'synthetic');
+        : trustLevelLabel(r);
+      const aiCheck = docMode ? '' : (r.deepfakeResult?.verdictLevel ?? '');
       const trust = docMode ? '' : Math.round(r.overallTrust * 100);
-      const mode = (r as any).mode ?? verifyMode;
+      const rawMode = r.mode ?? verifyMode;
+      const mode = rawMode === 'standard' ? 'Quick' : 'Deep';
       const date = item.finishedAt ? new Date(item.finishedAt).toISOString().slice(0, 10) : dateStr;
       const name = item.fileName.replace(/"/g, '""');
-      return `"${name}","${verdict}",${trust},"${mode}","${date}"`;
+      return `"${name}","${verdict}","${aiCheck}",${trust},"${mode}","${date}"`;
     }).join('\n');
     const blob = new Blob([csvHeaders + csvRows], { type: 'text/csv;charset=utf-8;' });
     const dlUrl = URL.createObjectURL(blob);
@@ -2112,14 +2184,14 @@
   <div
     class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
     role="dialog"
-    aria-label="Export trust report"
+    aria-label="Export report"
     aria-modal="true"
     tabindex="-1"
     use:focusTrap={{ onEscape: () => { showReportModal = false; } }}
     onclick={(e) => { if (e.target === e.currentTarget) showReportModal = false; }}
   >
     <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
-      <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Export Trust Report</h2>
+      <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Export report</h2>
       <div class="space-y-3">
         <div>
           <label for="v2-analyst-name" class="block text-xs muted-help mb-1">Analyst name (optional)</label>
@@ -2140,9 +2212,10 @@
           <label for="v2-report-format" class="block text-xs muted-help mb-1">Format</label>
           <select id="v2-report-format" bind:value={reportFormat}
             class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light">
-            <option value="standard">Standard</option>
-            <option value="detailed">Detailed</option>
+            <option value="standard">Short</option>
+            <option value="detailed">Full</option>
           </select>
+          <p class="mt-1 text-xs muted-help">Full adds the technical appendix and a declaration for you to sign.</p>
         </div>
       </div>
       <div class="flex gap-3 justify-end pt-2">
@@ -2169,14 +2242,14 @@
   <div
     class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
     role="dialog"
-    aria-label="Report false positive"
+    aria-label="Report a wrong result"
     aria-modal="true"
     tabindex="-1"
     use:focusTrap={{ onEscape: () => { handleFpModalClose(); } }}
     onclick={(e) => { if (e.target === e.currentTarget) handleFpModalClose(); }}
   >
     <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
-      <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Report False Positive</h2>
+      <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Report a wrong result</h2>
       {#if fpSubmitted}
         <!-- Success state — user has saved locally + a mailto launch was attempted.
              We cannot reliably detect whether the OS handled the mailto:, so the
@@ -2206,8 +2279,7 @@
             >{FP_FEEDBACK_EMAIL}</a>
           </div>
           <p class="text-[11px] muted-help leading-relaxed pt-2 border-t border-border-light dark:border-border-dark">
-            The exported report contains only the reason code, MIME type, app version,
-            platform, and timestamp. Your free-text notes stay on this device.
+            The email holds only the reason, the file type, the app version, your operating system and the time. Your notes stay on this computer.
           </p>
           <div class="flex justify-end pt-2">
             <button
@@ -2233,8 +2305,11 @@
             <label for="v2-fp-note" class="block text-xs muted-help mb-1">
               Additional notes (optional, max 500 characters)
             </label>
+            <p id="v2-fp-note-help" class="text-xs muted-help mb-1">
+              Do not include personal data. Notes stay on this computer and are not added to the email.
+            </p>
             <textarea id="v2-fp-note" bind:value={fpReasonNote} rows="3" maxlength="500"
-              placeholder="Do not include personal data. Notes are stored locally only and are NOT included in any emailed or copied report."
+              aria-describedby="v2-fp-note-help"
               class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"></textarea>
           </div>
           <p class="text-xs muted-help leading-relaxed">
@@ -2282,7 +2357,8 @@
          and selection within the group. This matches the ARIA 1.2 radio-group pattern. -->
     <div
       role="radiogroup"
-      aria-label="Verification mode"
+      aria-label="Check depth: Quick or Deep"
+      aria-describedby="v2-mode-hint"
       class="flex rounded-lg border border-border-light dark:border-border-dark overflow-hidden"
       tabindex="-1"
       onkeydown={(e) => {
@@ -2304,7 +2380,9 @@
       }}
     >
       {#each [
-        { mode: 'standard' as VerifyMode, label: 'Standard', description: '~15s' },
+        // VER-015: shown as Quick. The value stays 'standard' (stored
+        // setting and backend mode); "Standard" now names only the network mode.
+        { mode: 'standard' as VerifyMode, label: 'Quick', description: '~15s' },
         { mode: 'deep' as VerifyMode, label: 'Deep', description: '~60s' },
         // Archival mode removed 2026-04-22 — it ran the same pipeline as Deep
         // (src-tauri/src/lib.rs:1986) and the advertised 40-frame video
@@ -2331,24 +2409,29 @@
       label="Learn about investigation modes"
     />
 
+    <!-- DES-024: the engine status shows once. The pill is hidden while the
+         error banner already says the engine is not running, and after a
+         check, where the "Checks run" line in the result says it instead. -->
+    {#if !(checked && result) && errorType !== 'sidecar'}
     <div
       class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border
              {sidecarAvailable
                ? 'bg-malachite/10 text-malachite-dark dark:text-malachite-light border-malachite/20'
                : 'bg-amber/10 text-amber-dark dark:text-amber-light border-amber/20'}"
       role="status"
-      aria-label={sidecarAvailable ? 'Analysis services connected' : 'Analysis Engine offline. Some forensic checks will not run.'}
+      aria-label={sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running. Some checks will not run.'}
     >
       <span class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-malachite' : 'bg-amber dark:bg-amber-light'}" aria-hidden="true"></span>
-      {sidecarAvailable ? 'Services connected' : 'Analysis Engine offline'}
+      {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
       {#if !sidecarAvailable}
         <a
           href="/settings"
           class="ml-1 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-dark dark:focus-visible:ring-amber-light rounded"
-          aria-label="Analysis Engine offline. Go to Settings to check service status."
+          aria-label="Analysis Engine not running. Go to Settings to check service status."
         >Settings</a>
       {/if}
     </div>
+    {/if}
 
     {#if checked && result}
       <button
@@ -2357,6 +2440,12 @@
         aria-label="Clear this result and verify a different file"
       >Verify another file</button>
     {/if}
+
+    <!-- VER-014: what Deep adds. Quick and Deep checks follow
+         src-tauri/src/verify/pipeline.rs (standard and deep groups). -->
+    <p id="v2-mode-hint" class="basis-full text-xs muted-help">
+      Deep adds five checks that count in the score, and two that are shown but do not change it. About 60 seconds.
+    </p>
   </div>
 
   <!-- Error banner -->
@@ -2371,8 +2460,11 @@
       data-testid="error-banner"
       data-error-code={errorType}
     >
-      <span class="font-medium">{errorType === 'sidecar' ? 'Analysis Engine offline' : errorType === 'format' ? 'Unsupported format' : errorType === 'network' ? 'Network error' : 'Error'}:</span>
+      <span class="font-medium">{errorType === 'sidecar' ? 'Analysis Engine not running' : errorType === 'format' ? 'Unsupported format' : errorType === 'network' ? 'Network error' : 'Error'}:</span>
       {error}
+      {#if errorType === 'general' && errorDetail}
+        <p class="mt-1 font-mono text-xs break-words select-text" data-testid="error-detail">{errorDetail}</p>
+      {/if}
       {#if errorType === 'sidecar'}
         <a
           href="/settings"
@@ -2386,7 +2478,26 @@
   {#if !checked || !result}
     <div class="mb-6 bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl overflow-hidden">
       <!-- Tab bar -->
-      <div role="tablist" aria-label="Verification input method" class="flex border-b border-border-light dark:border-border-dark">
+      <div
+        role="tablist"
+        aria-label="Verification input method"
+        tabindex="-1"
+        class="flex border-b border-border-light dark:border-border-dark"
+        onkeydown={(e) => {
+          // DES-022: ARIA tabs pattern, as the mode radiogroup above.
+          const tabs: Array<'file' | 'batch' | 'url'> = ['file', 'batch', 'url'];
+          const idx = tabs.indexOf(activeTab as 'file' | 'batch' | 'url');
+          let next: 'file' | 'batch' | 'url' | null = null;
+          if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+          else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+          else if (e.key === 'Home') next = tabs[0];
+          else if (e.key === 'End') next = tabs[tabs.length - 1];
+          if (!next) return;
+          e.preventDefault();
+          selectTab(next);
+          document.getElementById(`v2-tab-btn-${next}`)?.focus();
+        }}
+      >
         {#each [
           { id: 'file', label: 'File' },
           { id: 'batch', label: 'Batch', badge: batchItems.length > 0 ? batchItems.length : null },
@@ -2400,6 +2511,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
             role="tab"
             aria-selected={activeTab === tab.id}
+            tabindex={activeTab === tab.id ? 0 : -1}
             aria-controls="v2-tab-{tab.id}"
             id="v2-tab-btn-{tab.id}"
             onclick={() => selectTab(tab.id as 'file' | 'batch' | 'url')}
@@ -2425,7 +2537,7 @@
             ondrop={handleDrop}
             onclick={handleFileClick}
             aria-busy={loading}
-            aria-label={loading ? undefined : 'Drop an image to verify, or activate to browse. Supported formats: JPEG, PNG, TIFF, WebP, HEIC, AVIF.'}
+            aria-label={loading ? undefined : `Drop a file to check, or press Enter to choose one. Formats: ${SUPPORTED_FORMATS_LABEL}.`}
           >
             {#if loading}
               <div class="flex flex-col items-center gap-3">
@@ -2434,7 +2546,7 @@
                   {#if powerSaverEnabled && analysisElapsed >= 5}
                     Restarting analysis engine…
                   {:else}
-                    {verifyMode === 'deep' ? 'Running deep analysis, up to 60 seconds…' : 'Running standard analysis, typically under 15 seconds…'}
+                    {verifyMode === 'deep' ? 'Running a deep check, up to 60 seconds…' : 'Running a quick check, usually under 15 seconds…'}
                   {/if}
                 </p>
                 {#if fileName}
@@ -2547,7 +2659,7 @@
                   d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
               <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to verify</p>
-              <p class="text-xs muted-help">or click to browse (files are queued for sequential verification)</p>
+              <p class="text-xs muted-help">or click to choose files. They are checked one at a time.</p>
               <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
             </div>
           </button>
@@ -2627,11 +2739,13 @@
                       {:else if item.status === 'done' && item.documentMode}
                         <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">Document mode</span>
                       {:else if item.status === 'done'}
-                        {@const lv = getTrustLevel(item.overallTrust ?? 0)}
+                        <!-- VER-021, VER-022: the band the backend set, by name, with colour as a second cue. -->
+                        {@const bb = batchBand(item)}
                         <span class="font-medium px-1.5 py-0.5 rounded
-                          {lv === 'high' ? 'text-malachite-dark dark:text-malachite-light bg-malachite/10'
-                           : lv === 'medium' ? 'text-amber-dark dark:text-amber-light bg-amber/10'
-                           : 'text-cinnabar-dark dark:text-cinnabar-light bg-cinnabar/10'}">Done</span>
+                          {bb.level === 'high' ? 'text-malachite-dark dark:text-malachite-light bg-malachite/10'
+                           : bb.level === 'medium' ? 'text-amber-dark dark:text-amber-light bg-amber/10'
+                           : bb.level === 'inconclusive' ? 'text-flint-dark dark:text-flint-light bg-flint/10'
+                           : 'text-cinnabar-dark dark:text-cinnabar-light bg-cinnabar/10'}" data-testid="batch-band">{bb.label}</span>
                       {:else}
                         <span class="text-cinnabar-dark dark:text-cinnabar-light">Error</span>
                       {/if}
@@ -2643,8 +2757,8 @@
                           {bandLabel(item.band)}
                         </span>
                       {:else if item.status === 'done' && item.overallTrust !== null}
-                        {@const lv = getTrustLevel(item.overallTrust)}
-                        <span class="{lv === 'high' ? 'text-malachite-dark dark:text-malachite-light' : lv === 'medium' ? 'text-amber-dark dark:text-amber-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
+                        {@const lv = batchBand(item).level}
+                        <span class="{lv === 'high' ? 'text-malachite-dark dark:text-malachite-light' : lv === 'medium' ? 'text-amber-dark dark:text-amber-light' : lv === 'inconclusive' ? 'text-flint-dark dark:text-flint-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
                           {Math.round(item.overallTrust * 100)}%
                         </span>
                       {:else}
@@ -2692,7 +2806,7 @@
                         </p>
                       {:else}
                         <p class="text-flint-dark dark:text-flint-light">
-                          Full forensic detail wasn’t kept after navigation — opening it will re-verify this file.
+                          The full detail was not kept when you left this page. Opening it checks the file again.
                         </p>
                       {/if}
                       <button
@@ -2747,7 +2861,7 @@
       <div
         class="mb-4 px-4 py-3 rounded-xl border bg-amber/10 border-amber/25"
         role="note"
-        aria-label="AI detection suppressed"
+        aria-label="AI checks not used"
         aria-live="polite"
       >
         <div class="flex items-start gap-3">
@@ -2756,7 +2870,7 @@
           </svg>
           <div class="flex-1 min-w-0">
             <p class="text-sm text-amber-light">
-              AI detection has been suppressed: this file appears to be
+              The AI checks were not used: this file looks like
               <strong class="font-medium">{result.contentTypeResult.category}</strong>
               content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
             </p>
@@ -2858,9 +2972,10 @@
 
         <!-- Trust ring. Not shown in document mode: a PDF has no score. -->
         {#if !documentMode}
-        <div class="flex-shrink-0 relative w-[110px] h-[110px]" data-testid="score-ring" role="img" aria-label="Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'pending'}.">
+        <div class="flex-shrink-0 relative w-[110px] h-[110px]" data-testid="score-ring" role="img" aria-label="Trust score {trustScorePercent} per cent, {trustLabelText() || 'no result yet'}.">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-            <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9"/>
+            <!-- DES-007: a theme token for the track, so the full circle shows in both themes. -->
+            <circle cx="50" cy="50" r="47" fill="none" class="stroke-border-light dark:stroke-graphite-light" stroke-width="9"/>
             <circle
               cx="50" cy="50" r="47"
               fill="none"
@@ -2869,11 +2984,10 @@
               stroke-linecap="round"
               stroke-dasharray="{RING_CIRC}"
               stroke-dashoffset="{ringDashoffset}"
-              class="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-1000 motion-safe:ease-out"
             />
           </svg>
           <div
-            class="absolute inset-0 flex flex-col items-center justify-center motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-out"
+            class="absolute inset-0 flex flex-col items-center justify-center"
             style="opacity: {scoreRevealVisible ? 1 : 0}"
             aria-hidden="true"
           >
@@ -2898,9 +3012,9 @@
         >
           {#if scoreRevealVisible && result}
             {#if documentMode}
-              Verification complete. {DOCUMENT_MODE_HEADLINE}. Verdict: {trustLevelLabel(result)}. No score.
+              Check complete. {DOCUMENT_MODE_HEADLINE}. {trustLevelLabel(result)}. No score.
             {:else}
-              Verification complete. Trust score {trustScorePercent} per cent. Verdict: {trustLabelText() || 'unknown'}. {detectorsRun()} of {detectorsAvailable()} detectors ran.
+              Check complete. Trust score {trustScorePercent} per cent, {trustLabelText() || 'no result'}. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
             {/if}
           {/if}
         </div>
@@ -2911,30 +3025,28 @@
              aria-live regions inside still announce immediately at
              render time, so screen reader users do not wait. -->
         <div
-          class="flex-1 min-w-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-out"
+          class="flex-1 min-w-0"
           style="opacity: {scoreRevealVisible ? 1 : 0}"
         >
           {#if documentMode}
             <!-- B5 document mode: no score, the band from Content Credentials. -->
             <div class="flex items-center gap-2 mb-1 flex-wrap">
               <h2 class="font-serif text-xl text-obsidian dark:text-quartz" data-testid="document-mode-headline">{DOCUMENT_MODE_HEADLINE}</h2>
-              <span class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-full border {verdictBadgeClass()}" data-testid="document-mode-band">
+              <!-- The only place a PDF's band shows, so it stays, as plain text (DES-003). -->
+              <span class="text-sm font-medium {trustColorClass()}" data-testid="document-mode-band">
                 {trustLevelLabel(result)}
               </span>
             </div>
             <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="document-mode-sentence">{DOCUMENT_MODE_SENTENCE}</p>
           {:else}
-          <div class="flex items-center gap-2 mb-1 flex-wrap">
-            <h2 class="font-serif text-xl text-obsidian dark:text-quartz">{trustLabelText()}</h2>
-            {#if trustLevel()}
-              <span class="px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase rounded-full border {verdictBadgeClass()}" aria-hidden="true">
-                {trustLevel() === 'high' ? 'No concerns found'
-                  : trustLevel() === 'medium' ? 'Review'
-                  : trustLevel() === 'inconclusive' ? 'Insufficient signal'
-                  : 'Suspicious'}
-              </span>
-            {/if}
-          </div>
+          <!-- VER-001, VER-002, DES-003: one name for the result, the band, as
+               the heading, with one plain next step under it. The second
+               label in a pill (Authentic, Review, Suspicious, Insufficient
+               signal) is gone. -->
+          <h2 class="font-serif text-xl text-obsidian dark:text-quartz mb-1">{trustLabelText()}</h2>
+          {#if nextStepLine()}
+            <p class="text-sm text-obsidian dark:text-quartz mb-1" data-testid="next-step">{nextStepLine()}</p>
+          {/if}
 
           <!-- Methodology disclosure (Generator-track audit + trust-score doc
                review 2026-05-22): one-click path to the algorithm description.
@@ -3007,7 +3119,7 @@
                 <!-- A13: the backend's own sentence, ready to show. -->
                 <span data-testid="analysis-engine-note">{result.analysisEngineNote}</span>
               {:else}
-              Based on C2PA and EXIF checks only. The Analysis Engine was not running during this verification, so the forensic and AI detection checks did not run. Treat this as a partial check.
+              Only the Content Credentials and metadata checks ran. The Analysis Engine was not running (no other checks, including AI detection, ran).
               {/if}
               <a
                 href="/settings"
@@ -3016,13 +3128,11 @@
             </div>
           {:else if insufficientSignal()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-flint/30 bg-flint/5 text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-              <strong class="text-text-light dark:text-quartz">Insufficient signal.</strong>
-              Only {detectorsRun()} of {detectorsAvailable()} forensic detectors ran on this file.
-              The numeric score above is not a meaningful authenticity verdict. Too few
-              forensic signals contributed to make any judgement. Common causes:
-              the Analysis Engine was unreachable during the verify run, the sidecar
-              terminated mid-pipeline, or this file's format gated most detectors off.
-              Re-verify the file with the Analysis Engine running.
+              <strong class="text-text-light dark:text-quartz">Not enough checks ran.</strong>
+              Only {detectorsRun()} of {detectorsAvailable()} automatic checks ran on this file.
+              Ignore the score above. Too few checks ran to judge this file. Common causes:
+              the Analysis Engine was not running, it stopped during the check, or most checks do not work on this file type.
+              Check the file again with the Analysis Engine running.
               <a
                 href="/settings"
                 class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -3051,17 +3161,13 @@
                 <strong>Content Credentials failed.</strong>
                 This file's Content Credentials did not pass validation, so they cannot vouch for it.
               {/if}
-              The score is high, but the verdict is capped at Uncertain / Review whatever the other checks found.
+              So the result is held at Uncertain, whatever the other checks found.
             </div>
           {:else if rawTrustLevel === 'high' && !hasPositiveAuthenticitySignal()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
-              <strong>No positive provenance signal.</strong>
-              The score is high, but no direct evidence confirms camera or human origin:
-              no recognised camera hardware signature, and no valid Content Credentials
-              without an AI-generation declaration.
-              Absence of suspicious findings alone is not enough to claim authenticity,
-              particularly for re-encoded or format-converted files where compression-based
-              forensics cannot run. Verdict capped at Uncertain / Review.
+              <strong>No camera or credential evidence.</strong>
+              The score is high, but nothing in the file shows it came from a camera. There is no camera maker data and no valid Content Credentials that describe a photo.
+              Finding nothing wrong is not the same as finding it genuine, above all for re-saved or converted files. So the result is held at Uncertain.
               {#if looksLikeSharedCopy(result.credentials)}
                 <!-- Provenance review A5: say why, and what to ask for. -->
                 <span class="block mt-1.5" data-testid="shared-copy-note">{SHARED_COPY_NOTE}</span>
@@ -3096,32 +3202,42 @@
           <!-- Breakdown row -->
           <div class="flex items-center gap-4 flex-wrap border-t border-border-light dark:border-border-dark/60 pt-3" role="list" aria-label="Verification summary">
             {#if !documentMode}
+            <!-- VER-012: automatic checks for this file's mode only; the
+                 on-demand tools are counted separately. DES-024: the engine
+                 status shows here after a check, not in the pill above. -->
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[10px] {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'} uppercase tracking-wider">
-                Detectors run{insufficientSignal() ? ' (partial)' : ''}
+              <span class="text-[11px] {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-semibold' : 'section-label'}">
+                Checks run{insufficientSignal() ? ' (partial)' : ''}
               </span>
-              <span class="text-sm {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-bold' : 'text-obsidian dark:text-quartz font-medium'}">
-                {detectorsRun()} / {detectorsAvailable()}
+              <span class="text-sm {insufficientSignal() ? 'text-cinnabar-dark dark:text-cinnabar-light font-bold' : 'text-obsidian dark:text-quartz font-medium'}" data-testid="checks-run">
+                {detectorsRun()} of {detectorsAvailable()}
               </span>
+              {#if onDemandRemaining() > 0 || !sidecarAvailable}
+                <span class="text-[11px] muted-help">
+                  {#if onDemandRemaining() > 0}{onDemandRemaining()} more on request{/if}{#if onDemandRemaining() > 0 && !sidecarAvailable}. {/if}{#if !sidecarAvailable}Analysis Engine not running{/if}
+                </span>
+              {/if}
             </div>
             <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
+            <!-- DES-002: neutral when nothing was flagged. Green is kept for the
+                 trusted band, so "none" never reads as an all-clear here. -->
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[10px] section-label uppercase tracking-wider">Findings</span>
-              <span class="text-sm font-medium {totalFindings > 0 ? 'text-amber-dark dark:text-amber-light' : 'text-malachite-dark dark:text-malachite-light'}">
-                {totalFindings === 0 ? 'None' : totalFindings === 1 ? '1 concern' : `${totalFindings} concerns`}
+              <span class="text-[11px] section-label">Findings</span>
+              <span class="text-sm font-medium {totalFindings > 0 ? 'text-amber-dark dark:text-amber-light' : 'text-obsidian dark:text-quartz'}" data-testid="flagged-count">
+                {totalFindings === 1 ? '1 flagged check' : `${totalFindings} flagged checks`}
               </span>
             </div>
             {#if cameraLabel()}
               <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
               <div role="listitem" class="flex flex-col gap-0.5">
-                <span class="text-[10px] section-label uppercase tracking-wider">Camera</span>
+                <span class="text-[11px] section-label">Camera</span>
                 <span class="text-sm text-obsidian dark:text-quartz font-medium">{cameraLabel()}</span>
               </div>
             {/if}
             <div role="separator" aria-hidden="true" class="w-px h-6 bg-border-light dark:bg-border-dark"></div>
             {/if}
             <div role="listitem" class="flex flex-col gap-0.5">
-              <span class="text-[10px] section-label uppercase tracking-wider">Content Credentials</span>
+              <span class="text-[11px] section-label">Content Credentials</span>
               <!--
                 Status labels per C2PA UX Rec v1.4 Table 4:
                   invalid -> "Content Credential unavailable or invalid" (verbatim).
@@ -3139,6 +3255,10 @@
                 C2PA conformance submission letter as a deliberate
                 nuance preserved from Table 4 Valid, not a new state.
               -->
+              <!-- DES-005: a valid signature is shown in neutral text with an
+                   icon. Green would say "supports authenticity", but it only
+                   means the signature checks out. What the credential says
+                   (made with AI) sits beside it in the band's colour. -->
               <span
                 class="text-sm font-medium {c2paSealState() === 'valid' ? 'text-malachite-dark dark:text-malachite-light' : c2paSealState() === 'own' ? 'text-lapis dark:text-lapis-light' : c2paSealState() === 'untrusted' ? 'text-amber-dark dark:text-amber-light' : result.c2paValid === false ? 'text-cinnabar-dark dark:text-cinnabar-light' : 'text-flint-dark dark:text-flint-light'}"
                 title={result.c2paValid === false
@@ -3158,12 +3278,23 @@
                   : result.credentials?.remoteUrl ? remoteStatusShort(result.credentials.state)
                   : result.c2paReadError ? 'Could not be read' : 'Not attached'}
               </span>
+              {#if result.c2paValid === true && c2paDeclaresAi()}
+                <span class="text-xs font-medium {trustColorClass()}" data-testid="credentials-declare-ai">{c2paSourceStatement()?.term === 'trainedAlgorithmicMedia' ? 'Made with an AI tool' : 'Says AI was used'}</span>
+              {/if}
             </div>
           </div>
         </div>
 
       </div>
     </section>
+
+    <!-- VER-053: the input limitations show once, under the result summary,
+         not repeated inside each of the three cards. -->
+    {#if result.inputQuality}
+      <div class="mb-4">
+        <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
+      </div>
+    {/if}
 
     <!-- ── R1: Contextual next-step prompt ───────────────────────── -->
     <!-- Shown when a verdict has landed and the signal is not insufficient.
@@ -3183,15 +3314,14 @@
       >
         {#if trustLevel() === 'high'}
           <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mb-2">
-            No significant concerns were identified. The provenance and integrity signals are consistent with a camera image, but they do not show that it is real.
+            None of the checks raised a concern. That makes editing or AI generation less likely, but it does not show that the image is real.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
             <button
               class="text-xs px-3 py-1.5 min-h-[32px] rounded border border-malachite/40 text-malachite-dark dark:text-malachite-light hover:bg-malachite/10 transition-colors
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
               onclick={() => showReportModal = true}
-              aria-label="Export a trust report for this file"
-            >Export trust report</button>
+            >Export report</button>
             <button
               class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 hover:no-underline transition-colors min-h-[32px] px-1
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
@@ -3211,8 +3341,7 @@
               class="text-xs px-3 py-1.5 min-h-[32px] rounded border border-border-light dark:border-border-dark text-obsidian dark:text-quartz hover:bg-white/5 transition-colors
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
               onclick={() => showReportModal = true}
-              aria-label="Export a trust report as evidence"
-            >Export report as evidence</button>
+            >Export report</button>
             <button
               class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 hover:no-underline transition-colors min-h-[32px] px-1
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
@@ -3229,13 +3358,13 @@
     {#if !documentMode}
     <section aria-label="Signal overview, all detectors at a glance" class="mb-5">
       <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
-        <p class="text-[10px] section-label uppercase tracking-widest mb-3">Signal Map: select any detector to jump to its detail below</p>
+        <p class="text-[11px] section-label mb-3">Signal map: select a check to jump to its detail below</p>
 
         <div class="flex items-start gap-0" role="group" aria-label="Detector signals grouped by category">
 
           <!-- Provenance group -->
           <div class="flex-1 pr-4">
-            <p class="text-[10px] section-label uppercase tracking-wider mb-2" id="sm-prov">Provenance</p>
+            <p class="text-[11px] section-label mb-2" id="sm-prov">Provenance</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-prov">
               {#each signalDots().provenance as dot}
                 <button
@@ -3259,7 +3388,7 @@
 
           <!-- Integrity group -->
           <div class="flex-[2] px-4">
-            <p class="text-[10px] section-label uppercase tracking-wider mb-2" id="sm-int">Integrity</p>
+            <p class="text-[11px] section-label mb-2" id="sm-int">Integrity</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-int">
               {#each signalDots().integrity as dot}
                 <button
@@ -3283,7 +3412,7 @@
 
           <!-- AI Detection group -->
           <div class="flex-1 pl-4">
-            <p class="text-[10px] section-label uppercase tracking-wider mb-2" id="sm-ai">AI Detection</p>
+            <p class="text-[11px] section-label mb-2" id="sm-ai">AI detection</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2" role="list" aria-labelledby="sm-ai">
               {#each signalDots().ai as dot}
                 <button
@@ -3311,14 +3440,13 @@
     <!-- ── 3. Four Forensic Question Cards ────────────────────────── -->
     <section aria-label="Forensic analysis by question" class="space-y-2 mb-5">
       <div class="flex items-baseline gap-2 mb-3">
-        <h2 class="font-serif text-lg text-obsidian dark:text-quartz">All Checks</h2>
-        <span class="text-xs muted-help">Click a question to expand the full analysis</span>
+        <h2 class="font-serif text-lg text-obsidian dark:text-quartz">All checks</h2>
       </div>
 
-      <!-- Card 1: Does the provenance hold? -->
+      <!-- Card 1: Where did it come from? -->
       <div
         id="card-provenance"
-        class="bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
+        class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
                {openCard === 'provenance' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}
                focus-within:border-lapis/25"
       >
@@ -3335,28 +3463,20 @@
             aria-hidden="true"
           ><path d="M9 5l7 7-7 7"/></svg>
 
-          <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Does the provenance hold?</span>
+          <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Where did it come from?</span>
 
           {#if documentMode}
             <!-- B5: the EXIF check does not run on a PDF, so no pass count.
                  Only failed credentials raise a concern here; the band above
                  says the rest. -->
-            <span class="text-xs font-semibold {cardPassClass(result.c2paValid === false ? false : null)}" data-testid="provenance-card-status">
+            <span class="text-xs font-semibold {cardStatusClass(result.c2paValid === false ? 'concern' : 'not-run')}" data-testid="provenance-card-status">
               {result.c2paValid === false ? 'Concern' : '—'}
             </span>
           {:else}
-          <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
-            {provenanceCountLine(
-              (result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical'),
-              result.c2paValid,
-              !!result.c2paReadError,
-              c2paSealState(),
-              result.credentials?.remoteUrl ? result.credentials.state : null,
-            )}
-          </span>
-
-          <span class="text-xs font-semibold {cardPassClass(provenancePass())}">
-            {provenancePass() === null ? '—' : provenancePass() ? 'Pass' : 'Concern'}
+          <!-- VER-027, DES-004: no fixed "of 2" count; the status comes from
+               the same checkState() as the signal-map dots. -->
+          <span class="text-xs font-semibold {cardStatusClass(provenanceState())}" data-testid="provenance-card-status">
+            {cardStatusLabel(provenanceState())}
           </span>
           {/if}
         </button>
@@ -3398,8 +3518,11 @@
               <!-- EXIF -->
               <li class="px-5 py-4 {(result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical') ? 'bg-amber/[0.04]' : ''}">
                 <div class="flex items-start gap-3">
-                  <svg class="w-4 h-4 mt-0.5 flex-shrink-0 {forensicScoreClass(1 - (result.exifAnalysis?.trustScore ?? 1))}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    {#if (result.exifAnalysis?.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical')}
+                  <svg class="w-4 h-4 mt-0.5 flex-shrink-0 {result.exifAnalysis ? forensicScoreClass(1 - result.exifAnalysis.trustScore) : 'text-flint-dark dark:text-flint-light'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    {#if !result.exifAnalysis}
+                      <!-- No EXIF to read: neutral, never a green tick (principle 3, DES-004) -->
+                      <line x1="6" y1="12" x2="18" y2="12"/>
+                    {:else if (result.exifAnalysis.findings ?? []).some((f: AnomalyFinding) => f.severity === 'high' || f.severity === 'critical')}
                       <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     {:else}
                       <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
@@ -3407,7 +3530,7 @@
                   </svg>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 mb-1">
-                      <span class="text-sm font-medium text-obsidian dark:text-quartz">EXIF Metadata Analysis</span>
+                      <span class="text-sm font-medium text-obsidian dark:text-quartz">Camera metadata (EXIF)</span>
                       {#if result.exifAnalysis}
                         <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light">
                           {result.exifAnalysis.fieldsPopulated} / {result.exifAnalysis.fieldsTotal} fields
@@ -3695,7 +3818,7 @@
                             Fetch historical weather
                           {/if}
                         </button>
-                        <p class="mt-1.5 text-[10px] text-flint-dark dark:text-flint-light">Requires internet connection. Data from Open-Meteo (CC-BY).</p>
+                        <p class="mt-1.5 text-[10px] text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
                       {/if}
                     </div>
                   </div>
@@ -3829,7 +3952,7 @@
                       </p>
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-                        No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
+                        No Content Credentials attached.{#if result.contentType === 'image'}{' '}{NO_CREDENTIALS_NOTE}{/if}
                       </p>
                     {/if}
                     {#if looksLikeSharedCopy(result.credentials)}
@@ -4476,9 +4599,6 @@
                    when JTV-85 wires the audio detection pipeline (May Week 1). -->
 
             </ul>
-            {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
-            {/if}
           </div>
         {/if}
       </div>
@@ -4489,7 +4609,7 @@
       <!-- Card 2: Is the content intact? -->
       <div
         id="card-integrity"
-        class="bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
+        class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
                {openCard === 'integrity' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}
                focus-within:border-lapis/25"
       >
@@ -4508,15 +4628,14 @@
 
           <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Is the content intact?</span>
 
-          <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
-            {(() => {
-              const total = [result.elaResult, result.noiseResult, result.copyMoveResult, result.jpegGhostResult, result.segmentedElaResult, result.colourTemperatureResult, result.shadowConsistencyResult, result.spliceBoundaryResult].filter(Boolean).length;
-              return `${total - integrityFindings} of ${total} passed`;
-            })()}
-          </span>
+          {#if ranCount(INTEGRITY_CHECK_IDS) > 0}
+            <span class="text-xs text-flint-dark dark:text-flint-light mr-2">
+              {integrityFindings} of {ranCount(INTEGRITY_CHECK_IDS)} flagged
+            </span>
+          {/if}
 
-          <span class="text-xs font-semibold {cardPassClass(integrityPass())}">
-            {integrityPass() === null ? '—' : integrityPass() ? 'Pass' : 'Concern'}
+          <span class="text-xs font-semibold {cardStatusClass(integrityState())}" data-testid="integrity-card-status">
+            {cardStatusLabel(integrityState())}
           </span>
         </button>
 
@@ -4546,11 +4665,12 @@
               {#if result.elaResult}
                 {@const ela = result.elaResult}
                 <DetectorRow
-                  name="Error Level Analysis"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.ela}
                   score={ela.score}
                   suspicious={ela.suspicious}
                   helpAnchor="ela"
-                  helpLabel="What does Error Level Analysis check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.ela} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4591,11 +4711,12 @@
               {#if result.noiseResult}
                 {@const noise = result.noiseResult}
                 <DetectorRow
-                  name="Noise Pattern Analysis"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.noise}
                   score={noise.score}
                   suspicious={noise.suspicious}
                   helpAnchor="noise-pattern"
-                  helpLabel="What does Noise Pattern Analysis check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.noise} check?`}
                   alwaysVisibleHint="Measures whether noise distribution is uniform across the photo. Uneven noise across regions can indicate compositing."
                 >
                   {#snippet rawScore()}
@@ -4612,11 +4733,12 @@
               {#if result.copyMoveResult}
                 {@const cm = result.copyMoveResult}
                 <DetectorRow
-                  name="Copy-Move Detection"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.copy_move}
                   score={cm.score}
                   suspicious={cm.suspicious}
                   helpAnchor="copy-move"
-                  helpLabel="What does Copy-Move Detection check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.copy_move} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4647,14 +4769,15 @@
               {#if result.jpegGhostResult}
                 {@const jg = result.jpegGhostResult}
                 <DetectorRow
-                  name="JPEG Ghost"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.jpeg_ghost}
                   score={jg.score}
                   suspicious={jg.suspicious}
                   helpAnchor="jpeg-ghost"
-                  helpLabel="What does JPEG Ghost check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.jpeg_ghost} check?`}
                 >
                   {#snippet badges()}
-                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG Ghost is weighted at 0.5× in the trust score. See methodology." />
+                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG ghost counts for half in the trust score until it is tested further." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4678,11 +4801,12 @@
               {#if result.segmentedElaResult}
                 {@const sela = result.segmentedElaResult}
                 <DetectorRow
-                  name="Segmented ELA"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.segmented_ela}
                   score={sela.score}
                   suspicious={sela.suspicious}
                   helpAnchor="segmented-ela"
-                  helpLabel="What does Segmented ELA check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.segmented_ela} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4691,7 +4815,7 @@
                   {/snippet}
                   {#if sela.suspicious}
                     <p class="text-xs text-flint-dark dark:text-flint-light mt-1 ml-6">
-                      {sela.anomalousRegions} of {sela.totalRegions} image blocks show unusual compression. See <span aria-hidden="true">?</span> for what this means.
+                      {sela.anomalousRegions} of {sela.totalRegions} image blocks show unusual compression. The help link explains what this means.
                     </p>
                   {/if}
                   {#if sela.heatmapUrl}
@@ -4711,11 +4835,12 @@
               {#if result.colourTemperatureResult}
                 {@const ct = result.colourTemperatureResult}
                 <DetectorRow
-                  name="Colour Temperature"
+                  showScore={showRawScores}
+                  name={DETECTOR_ID_LABELS.colour_temperature}
                   score={ct.score}
                   suspicious={ct.suspicious}
                   helpAnchor="colour-temperature"
-                  helpLabel="What does Colour Temperature analysis check?"
+                  helpLabel={`What does ${DETECTOR_ID_LABELS.colour_temperature} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4749,11 +4874,12 @@
               {#if result.shadowConsistencyResult}
                 {@const sh = result.shadowConsistencyResult}
                 <DetectorRow
-                  name="Shadow Consistency"
+                  showScore={showRawScores}
+                  name={onDemandName('shadow_consistency')}
                   score={sh.score}
                   suspicious={sh.suspicious}
                   helpAnchor="shadow-consistency"
-                  helpLabel="What does Shadow Consistency check?"
+                  helpLabel={`What does ${onDemandName('shadow_consistency')} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4781,11 +4907,12 @@
               {#if result.spliceBoundaryResult}
                 {@const sb = result.spliceBoundaryResult}
                 <DetectorRow
-                  name="Splice Boundary"
+                  showScore={showRawScores}
+                  name={onDemandName('splice_boundary')}
                   score={sb.score}
                   suspicious={sb.suspicious}
                   helpAnchor="splice-boundary"
-                  helpLabel="What does Splice Boundary check?"
+                  helpLabel={`What does ${onDemandName('splice_boundary')} check?`}
                 >
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -4835,11 +4962,12 @@
               {#if result.nprResult}
                 {@const npr = result.nprResult}
                 <DetectorRow
-                  name="Neighbouring Pixel Relationships"
+                  showScore={showRawScores}
+                  name={onDemandName('npr')}
                   score={npr.score}
                   suspicious={npr.suspicious}
                   helpAnchor="npr"
-                  helpLabel="What does Neighbouring Pixel Relationships check?"
+                  helpLabel={`What does ${onDemandName('npr')} check?`}
                 >
                   {#snippet badges()}
                     <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">On-demand</span>
@@ -4877,11 +5005,12 @@
               {#if result.dctAnalysisResult}
                 {@const dct = result.dctAnalysisResult}
                 <DetectorRow
-                  name="DCT Analysis"
+                  showScore={showRawScores}
+                  name="DCT analysis"
                   score={dct.score}
                   suspicious={dct.suspicious}
                   helpAnchor="dct-analysis"
-                  helpLabel="What does DCT Analysis check?"
+                  helpLabel="What does DCT analysis check?"
                 >
                   {#snippet badges()}
                     <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
@@ -4925,11 +5054,12 @@
               {#if result.fourierAnalysisResult}
                 {@const fou = result.fourierAnalysisResult}
                 <DetectorRow
-                  name="Fourier Analysis"
+                  showScore={showRawScores}
+                  name="Fourier analysis"
                   score={fou.score}
                   suspicious={fou.suspicious}
                   helpAnchor="fourier-analysis"
-                  helpLabel="What does Fourier Analysis check?"
+                  helpLabel="What does Fourier analysis check?"
                 >
                   {#snippet badges()}
                     <span class="text-[10px] px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
@@ -5001,9 +5131,7 @@
                   <p class="text-[11px] text-flint-dark dark:text-flint-light leading-snug max-w-prose">
                     These tools run on request and are for cross-examination only.
                     Running them <strong class="text-text-light dark:text-quartz">will not change the trust score above</strong>.
-                    They are excluded from automatic scoring because they have high
-                    false-positive rates on everyday photos, but can be useful when a
-                    trained eye is investigating a specific question.
+                    They are left out of the score because they often flag ordinary photos. Use them to test a specific question.
                   </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -5015,9 +5143,9 @@
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.npr}
                       onclick={() => runOnDemand('npr')}
                       title="Analyses pixel correlations for AI generation artefacts. Takes 5–15 seconds."
-                      aria-label={onDemandLoading.npr ? 'Running Neighbouring Pixel Relationships analysis' : 'Run Neighbouring Pixel Relationships (pixel correlation check for AI artefacts)'}
+                      aria-label={onDemandLoading.npr ? 'Running neighbouring pixels check' : 'Run neighbouring pixels (pixel correlation check for AI artefacts)'}
                     >
-                      {onDemandLoading.npr ? 'Running NPR…' : 'Run NPR'}
+                      {onDemandLoading.npr ? 'Running neighbouring pixels…' : 'Run neighbouring pixels'}
                     </button>
                   {/if}
                   {#if !result.shadowConsistencyResult}
@@ -5028,9 +5156,9 @@
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.shadow}
                       onclick={() => runOnDemand('shadow')}
                       title="Checks whether shadows across the image point in the same direction. Takes 5–20 seconds."
-                      aria-label={onDemandLoading.shadow ? 'Running Shadow Consistency analysis' : 'Run Shadow Consistency (checks whether shadows in the image are physically consistent)'}
+                      aria-label={onDemandLoading.shadow ? 'Running shadow consistency analysis' : 'Run shadow consistency (checks whether shadows in the image are physically consistent)'}
                     >
-                      {onDemandLoading.shadow ? 'Running Shadow Consistency…' : 'Run Shadow Consistency'}
+                      {onDemandLoading.shadow ? 'Running shadow consistency…' : 'Run shadow consistency'}
                     </button>
                   {/if}
                   {#if !result.spliceBoundaryResult}
@@ -5041,9 +5169,9 @@
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.splice}
                       onclick={() => runOnDemand('splice')}
                       title="Looks for cut edges between composited image regions. Takes 5–20 seconds."
-                      aria-label={onDemandLoading.splice ? 'Running Splice Boundary analysis' : 'Run Splice Boundary (looks for composite cut edges between image regions)'}
+                      aria-label={onDemandLoading.splice ? 'Running splice boundary analysis' : 'Run splice boundary (looks for composite cut edges between image regions)'}
                     >
-                      {onDemandLoading.splice ? 'Running Splice Boundary…' : 'Run Splice Boundary'}
+                      {onDemandLoading.splice ? 'Running splice boundary…' : 'Run splice boundary'}
                     </button>
                   {/if}
                 </div>
@@ -5054,20 +5182,17 @@
                 {/if}
                 {#if !sidecarAvailable}
                   <p class="mt-2 text-[11px] text-flint-dark dark:text-flint-light">
-                    Analysis Engine offline. <a href="/settings" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
+                    Analysis Engine not running. <a href="/settings" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
                   </p>
                 {/if}
                 {#if !filePath}
                   <p class="mt-2 text-[11px] text-flint-dark dark:text-flint-light">
-                    Original file path not retained. Re-verify the file to enable on-demand analysis.
+                    The original file path was not kept. Check the file again to run these tools.
                   </p>
                 {/if}
               </div>
             {/if}
 
-            {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
-            {/if}
           </div>
         {/if}
       </div>
@@ -5075,7 +5200,7 @@
       <!-- Card 3: Is this AI-generated? -->
       <div
         id="card-ai"
-        class="bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
+        class="scroll-mt-20 bg-white dark:bg-graphite border rounded-xl overflow-hidden transition-colors
                {openCard === 'ai' ? 'border-lapis/30' : 'border-border-light dark:border-border-dark'}
                focus-within:border-lapis/25"
       >
@@ -5096,15 +5221,15 @@
             <span class="flex-1 font-serif text-base text-obsidian dark:text-quartz">Is this AI-generated?</span>
 
             {#if aiDetectionSuppressed}
-              <span class="text-xs text-amber-dark dark:text-amber-light mr-2">Suppressed</span>
+              <span class="text-xs text-flint-dark dark:text-flint-light mr-2">Not used for this kind of image</span>
             {:else}
               <!-- State-label (JTV-92): replaces "X of 2 passed" — the old
                    counter framed a positive AI flag as a failure to "pass". -->
               {#if aiStateLabel()}
                 <span class="text-xs text-flint-dark dark:text-flint-light mr-2">{aiStateLabel()}</span>
               {/if}
-              <span class="text-xs font-semibold {cardPassClass(aiPass())}">
-                {aiPass() === null ? '—' : aiPass() ? 'Pass' : 'Concern'}
+              <span class="text-xs font-semibold {cardStatusClass(aiState())}" data-testid="ai-card-status">
+                {cardStatusLabel(aiState())}
               </span>
             {/if}
           </button>
@@ -5128,9 +5253,9 @@
           <div id="card-ai-body" class="border-t border-border-light dark:border-border-dark/60">
             {#if aiDetectionSuppressed}
               <div class="px-5 py-4">
-                <p class="text-sm text-amber-dark/80 dark:text-amber-light/80">
-                  AI detection signals have been suppressed for this file. The content-type classifier determined that deepfake and CLIP models are not reliable for this content type.
-                  Scores were neutralised in the trust calculation.
+                <p class="text-sm text-obsidian dark:text-quartz">
+                  The AI checks were not used for this file. They are not reliable on this kind of image.
+                  Their scores are left out of the trust score.
                 </p>
                 <p class="text-xs text-flint-dark dark:text-flint-light mt-2">
                   Enable raw scores in Settings to inspect the suppressed values.
@@ -5156,7 +5281,7 @@
                   {@const gbmTriggered = gbmSignals.filter((s) => s.triggered).length}
                   {@const gbmHighScoreNoSignals = gbmTriggered === 0 && (gbm.suspicious || gbm.verdictLevel === 'synthetic' || gbm.verdictLevel === 'inconclusive')}
                   <AiDetectorRow
-                    name="Machine learning classifier"
+                    name={DETECTOR_ID_LABELS.deepfake}
                     score={gbm.score}
                     suspicious={gbm.suspicious}
                     confidence="{gbm.confidence} confidence"
@@ -5166,12 +5291,15 @@
                            the sidecar response when present, else the
                            version-pinned fallback.  See comment on the
                            constant above for the rollout policy. -->
-                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums" aria-label="Synthetic verdict boundary">
-                        threshold {Math.round((gbm.verdictThresholds?.syntheticMin ?? GBM_SYNTHETIC_THRESHOLD_FALLBACK) * 100)}%
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">
+                        flagged above {Math.round((gbm.verdictThresholds?.syntheticMin ?? GBM_SYNTHETIC_THRESHOLD_FALLBACK) * 100)}%
                       </span>
                     {/snippet}
-                    <p class="text-[10px] text-lapis dark:text-lapis-light leading-snug mb-1">
-                      Trained on over 10,000 images across 14 AI-generator families.
+                    <!-- VER-047: 10,712 training images (docs/model-cards/gbm-v4.md);
+                         the help page gives about 14 generator families. -->
+                    <p class="text-[10px] text-flint-dark dark:text-flint-light leading-snug mb-1">
+                      Trained on more than 10,000 images from about 14 families of AI tools.
+                      <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{gbm.summary}</p>
                     <!-- Verdict text is gated behind raw-scores (JTV-91):
@@ -5192,7 +5320,7 @@
                          the accordion below does not read as a contradiction. -->
                     {#if gbmHighScoreNoSignals && gbmSignals.length > 0}
                       <p class="text-[11px] text-flint-dark dark:text-flint-light italic mt-1.5 leading-snug">
-                        Score reflects statistical patterns across the model's whole feature vector. None of the {gbmSignals.length} named indicators triggered individually.
+                        The score comes from all the measurements together. None of the {gbmSignals.length} named measurements was high enough on its own.
                       </p>
                     {/if}
                     {#if gbmSignals.length > 0}
@@ -5201,17 +5329,16 @@
                                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
                           <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                           {#if gbmTriggered === 0}
-                            {gbmSignals.length} named indicator{gbmSignals.length === 1 ? '' : 's'} (none triggered)
+                            {gbmSignals.length} named measurement{gbmSignals.length === 1 ? '' : 's'} (none flagged)
                           {:else}
-                            {gbmTriggered} of {gbmSignals.length} indicator{gbmSignals.length === 1 ? '' : 's'} triggered
+                            {gbmTriggered} of {gbmSignals.length} measurement{gbmSignals.length === 1 ? '' : 's'} flagged
                           {/if}
                         </summary>
-                        <ul class="mt-1.5 space-y-1 ml-4" aria-label="Deepfake detector signals">
+                        <ul class="mt-1.5 space-y-1 ml-4" aria-label="AI classifier measurements">
                           {#each gbmSignals as sig}
                             <li class="flex items-center justify-between gap-3 text-[11px]">
-                              <span class="text-flint-dark dark:text-flint-light"
-                                    title={sig.name === 'prnu_asymmetry' ? 'Spatial autocorrelation symmetry of the noise residual (Lukáš/Fridrich/Goljan 2006 PRNU framework)' : ''}>
-                                {sig.name === 'prnu_asymmetry' ? 'PRNU sensor pattern symmetry' : sig.name}
+                              <span class="text-flint-dark dark:text-flint-light" title={sig.name}>
+                                {gbmSignalLabel(sig.name)}
                               </span>
                               <span class="{sig.triggered ? 'text-amber-dark dark:text-amber-light font-medium' : 'text-malachite-dark dark:text-malachite-light'}">
                                 {sig.triggered ? 'Triggered' : 'Clear'} · w={sig.weight.toFixed(2)}
@@ -5232,12 +5359,14 @@
                 {#if result.clipResult}
                   {@const clip = result.clipResult}
                   <AiDetectorRow
-                    name="Visual embedding probe"
+                    name={DETECTOR_ID_LABELS.clip}
                     score={clip.score}
                     suspicious={clip.verdictLevel === 'synthetic'}
                   >
-                    <p class="text-[10px] text-lapis dark:text-lapis-light leading-snug mb-1">
-                      Trained on over 50,000 samples across multiple image formats (JPEG, PNG, TIFF, WebP, HEIC).
+                    <!-- VER-047: 50,710 training images (docs/model-cards/v10onnx.md). -->
+                    <p class="text-[10px] text-flint-dark dark:text-flint-light leading-snug mb-1">
+                      Trained on more than 50,000 images in JPEG, PNG, TIFF, WebP and HEIC.
+                      <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{clip.summary}</p>
                     <!-- Class probability distribution (JTV-86).
@@ -5249,7 +5378,7 @@
                          ~20% bars" looked self-contradictory.  Surface
                          via either the per-row toggle or the global
                          Settings raw-scores switch. -->
-                    {#if clip.classProbs && Object.keys(clip.classProbs).length > 0}
+                    {#if SHOW_CLIP_CLASS_BARS && clip.classProbs && Object.keys(clip.classProbs).length > 0}
                       {@const isAuxiliary = clip.univfdAvailable === true}
                       <!-- Bars are hidden by default ONLY when UnivFD is the
                            headline signal (auxiliary case).  When UnivFD is
@@ -5264,7 +5393,7 @@
                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
                           onclick={() => (showClipZeroShot = true)}
                         >
-                          Show zero-shot label distribution (auxiliary)
+                          Show the label scores (not used in the trust score)
                         </button>
                       {/if}
                       {#if showZeroShot}
@@ -5272,7 +5401,7 @@
                           <div class="flex items-center justify-between mb-1">
                             <p class="text-[10px] section-label uppercase tracking-wider">
                               {#if isAuxiliary}
-                                Zero-shot CLIP labels (auxiliary, not used for score)
+                                Label scores (not used in the trust score)
                               {:else}
                                 Zero-shot class probabilities
                               {/if}
@@ -5283,7 +5412,7 @@
                                 class="text-[10px] text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 min-h-[24px]
                                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
                                 onclick={() => (showClipZeroShot = false)}
-                                aria-label="Hide zero-shot label distribution"
+                                aria-label="Hide the label scores"
                               >Hide</button>
                             {/if}
                           </div>
@@ -5332,48 +5461,14 @@
               </ul>
             {/if}
 
-            <!-- ── Video Analysis — DROPPED FROM v1.0 SCOPE (2 May 2026) ───
-                 Three-agent unanimous decision (project-manager + persona-
-                 testing + content-authenticity-expert) to drop video deepfake
-                 analysis from v1.0.  Reasoning: FFmpeg dependency is fragile
-                 in the bundled installer, the per-frame pipeline has not been
-                 calibration-validated against Global Majority devices or new
-                 generators (Sora/Runway/HeyGen), and shipping an
-                 unvalidated forensic result undermines the still-image
-                 trust narrative.  Re-add planned for v1.0.1 with calibration
-                 matrix + Tecno/Infinix/Samsung-A/Xiaomi device gate per
-                 JTV-139.  See an internal decision note
-                 for the full decision context.
-                 The render below is a static "Planned — v1.0.1" panel that
-                 appears for any video content type.  The underlying
-                 `videoDeepfakeResult` is intentionally not rendered. -->
-            {#if result.contentType === 'video'}
-              <section
-                class="px-5 py-4 border-t border-border-light dark:border-border-dark/40"
-                aria-labelledby="video-analysis-heading"
-              >
-                <div class="flex items-center gap-3 mb-2 flex-wrap">
-                  <h3 id="video-analysis-heading" class="text-sm font-medium text-obsidian dark:text-quartz">Video Analysis</h3>
-                  <span
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20"
-                  >
-                    Not yet available
-                  </span>
-                </div>
-                <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mb-2">
-                  Video deepfake analysis is not part of this release. It will ship only with calibration data covering Global Majority devices and current-generation generators (Sora, Runway Gen-3, HeyGen, Synthesia). For video, Jura Trace reports what it can stand behind: provenance and metadata.
-                </p>
-                <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-                  <strong>Available now for video files:</strong> C2PA content credentials, EXIF metadata extraction, and native video preview above. <strong>Not yet available:</strong> per-frame deepfake detection, audio-visual sync analysis, transcription, and claim verification.
-                </p>
-              </section>
-            {/if}
+            <!-- VER-018 (Paul, W48-17): the Video Analysis panel is removed
+                 until video checks return in a later release. Video files
+                 are not accepted (lib/supportedFormats.ts), so no result
+                 reaches this card for one. Restore from git history with
+                 the video pipeline (JTV-139). -->
 
 
 
-            {#if result.inputQuality}
-              <LimitationBanner quality={result.inputQuality} quantTables={result.imageMetadata?.jpegQuantTables} />
-            {/if}
           </div>
         {/if}
       </div>
@@ -5416,13 +5511,13 @@
         <div class="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h2 id="catalogue-check-heading" class="font-serif text-base text-obsidian dark:text-quartz">
-              Catalogue Check
+              Library check
             </h2>
             <p class="text-[11px] text-flint-dark dark:text-flint-light mt-0.5">
               Informational. Does not affect the trust score.
             </p>
           </div>
-          {#if catalogueCheckState === 'idle' || catalogueCheckState === 'error'}
+          {#if (catalogueCheckState === 'idle' || catalogueCheckState === 'error') && filePath}
             <button
               type="button"
               onclick={runCatalogueCheck}
@@ -5430,19 +5525,20 @@
               class="flex-shrink-0 text-xs px-3 py-2 min-h-[44px] rounded border border-lapis/40 text-lapis dark:text-lapis-light
                      hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
-              aria-label="Check whether this image is visually similar to anything in your catalogue"
+              aria-label="Check whether this image is visually similar to anything in your library"
               title={!filePath ? 'No local file path retained. Re-verify from file to enable this check.' : undefined}
             >
-              Check your catalogue
+              Check your library
             </button>
           {/if}
         </div>
 
         {#if catalogueCheckState === 'idle'}
           <p class="mt-2 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose">
-            Search your protected catalogue for images that are visually similar to this one.
+            Search your library for images that are visually similar to this one.
             {#if !filePath}
-              <span class="text-amber-dark dark:text-amber-light"> No local file path was retained for this verification, so the check cannot run.</span>
+              <!-- DES-016: a check that cannot run is neutral information, not a warning. -->
+              <span class="muted-help"> This check needs the original file, so it cannot run on this result.</span>
             {/if}
           </p>
         {:else if catalogueCheckState === 'loading'}
@@ -5451,7 +5547,7 @@
               class="w-3.5 h-3.5 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin flex-shrink-0"
               aria-hidden="true"
             ></span>
-            <p class="text-xs text-flint-dark dark:text-flint-light">Checking your catalogue...</p>
+            <p class="text-xs text-flint-dark dark:text-flint-light">Checking your library…</p>
           </div>
         {:else if catalogueCheckState === 'error'}
           <p class="mt-3 text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">
@@ -5460,21 +5556,21 @@
         {:else if catalogueCheckState === 'done'}
           {#if catalogueMatches.length === 0}
             <p class="mt-3 text-xs text-flint-dark dark:text-flint-light" aria-live="polite">
-              No near-duplicates in your catalogue.
+              No near-duplicates in your library.
             </p>
           {:else}
             {@const visibleMatches = catalogueShowAll ? catalogueMatches : catalogueMatches.slice(0, 3)}
             <div class="mt-3" aria-live="polite">
               <p class="text-sm font-medium text-obsidian dark:text-quartz">
-                Near-duplicate{catalogueMatches.length === 1 ? '' : 's'} in your catalogue
+                Near-duplicate{catalogueMatches.length === 1 ? '' : 's'} in your library
               </p>
               <p class="text-xs text-flint-dark dark:text-flint-light mt-1 leading-relaxed max-w-prose">
-                A previously catalogued image is visually similar to this one. It does not indicate authenticity,
-                confirm origin, or verify provenance.
+                An image in your library is visually similar to this one. That does not show the image is genuine
+                or where it came from.
               </p>
               <ul
                 class="mt-3 space-y-2"
-                aria-label="Catalogue near-duplicates"
+                aria-label="Near-duplicates in your library"
               >
                 {#each visibleMatches as match (match.assetId)}
                   <li class="flex items-center justify-between gap-3 rounded-lg bg-gray-50 dark:bg-obsidian/40 border border-border-light dark:border-border-dark px-3 py-2.5">
@@ -5541,7 +5637,7 @@
          Keyed on the file so results never sit under a different image. -->
     {#if !documentMode && result.contentType === 'image'}
       {#key filePath}
-        <ReverseImageSearch {filePath} {sampleName} />
+        <ReverseImageSearch {filePath} {sampleName} onSearched={() => noteOnlineLookup('reverse-image-search')} />
       {/key}
     {/if}
 
@@ -5552,12 +5648,12 @@
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
         disabled={exportingReport}
         onclick={() => showReportModal = true}
-        aria-label="Export trust report as PDF"
+        aria-label="Export report as PDF"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
         </svg>
-        Export Report
+        Export report
       </button>
 
       <button
@@ -5565,12 +5661,11 @@
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
         disabled={exportingCase}
         onclick={handleExportCase}
-        aria-label="Export case archive as ZIP"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
-        {exportingCase ? 'Exporting…' : 'Export Case'}
+        {exportingCase ? 'Exporting…' : 'Export case files (ZIP)'}
       </button>
 
       <button
@@ -5578,23 +5673,26 @@
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
         disabled={exportingRecord}
         onclick={handleExportRecord}
-        aria-label="Export a signed Verification Record as ZIP"
-        title="A signed, tamper-evident record of the checks that were run, which someone else can check without Jura Trace."
+        aria-describedby="v2-record-hint"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>
         </svg>
-        {exportingRecord ? 'Signing…' : 'Verification Record'}
+        {exportingRecord ? 'Signing…' : 'Export signed record'}
       </button>
 
       <button
         class="flex items-center gap-2 px-4 py-2.5 min-h-[44px] border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light text-sm rounded-lg hover:text-obsidian dark:hover:text-quartz hover:bg-white/5 transition-colors
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
         onclick={() => showFalsePositiveModal = true}
-        aria-label="Report a false positive result"
       >
-        Report False Positive
+        Report a wrong result
       </button>
+
+      <!-- VER-062: the explanation used to sit only in a hover tooltip. -->
+      <p id="v2-record-hint" class="basis-full text-xs muted-help">
+        The signed record lists the checks that were run, and someone else can check it without Jura Trace.
+      </p>
 
       {#if recordExportNote}
         <p

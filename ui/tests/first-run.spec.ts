@@ -8,8 +8,8 @@ test.describe('First run', () => {
     const dialog = page.getByTestId('first-run');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Check a photo on your own computer' })).toBeVisible();
-    await expect(dialog.getByRole('radio', { name: /Allow online features/ })).toBeVisible();
-    await expect(dialog.getByRole('radio', { name: /Stay offline/ })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: /Enhanced: allow online features/ })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: /Standard: stay offline/ })).toBeVisible();
     await page.getByTestId('first-run-own').click();
     await expect(page).toHaveURL(/\/verify$/);
     await expect(dialog).toHaveCount(0);

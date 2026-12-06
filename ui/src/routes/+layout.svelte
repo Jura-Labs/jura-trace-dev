@@ -395,7 +395,7 @@
   const navItems = [
     { href: '/',         label: 'Dashboard', title: 'Overview and statistics' },
     { href: '/protect',  label: 'Protect',   title: 'Sign content with Content Credentials' },
-    { href: '/verify',   label: 'Verify',    title: 'Check content authenticity' },
+    { href: '/verify',   label: 'Verify',    title: 'Check where a file comes from' },
     { href: '/monitor',  label: 'Monitor',   title: 'Activity log and trust landscape' },
     { href: '/settings', label: 'Settings',  title: 'Application preferences' },
     { href: '/help',     label: 'Help',      title: 'Documentation and guidance' },
@@ -434,8 +434,8 @@
             onclick={() => handleNavClick(item.href)}
             class="nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded
                    {currentPath === item.href
-                     ? 'text-lapis dark:text-[#8AABBF]'
-                     : 'text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-[#8AABBF]'}"
+                     ? 'border-b-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
+                     : 'border-b-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"
             title={item.title}
             aria-current={currentPath === item.href ? 'page' : undefined}
           >
@@ -452,7 +452,7 @@
         <!-- Dark mode toggle -->
         <button
           onclick={toggleDarkMode}
-          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded px-2"
+          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded px-2"
           title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-pressed={darkMode}
@@ -466,7 +466,7 @@
         <!-- Dark mode toggle (mobile) -->
         <button
           onclick={toggleDarkMode}
-          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
+          class="min-w-[44px] min-h-[44px] flex items-center justify-center text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
           aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-pressed={darkMode}
         >
@@ -506,8 +506,8 @@
               onclick={() => handleNavClick(item.href)}
               class="flex items-center h-[44px] px-2 text-sm nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded
                      {currentPath === item.href
-                       ? 'text-lapis dark:text-lapis-light'
-                       : 'text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light'}"
+                       ? 'border-l-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
+                       : 'border-l-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"
               aria-current={currentPath === item.href ? 'page' : undefined}
             >
               {item.label}
@@ -627,7 +627,7 @@
         <div class="flex items-center gap-4 text-xs">
           <button
             onclick={() => showFeedback = true}
-            class="text-xs text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
+            class="text-xs text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded"
           >
             Feedback
           </button>
@@ -635,14 +635,14 @@
             href="https://juralabs.org"
             target="_blank"
             rel="noopener noreferrer"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             Jura Labs CIC
             <span class="sr-only">(opens in new tab)</span>
           </a>
           <a
             href="/help/open-source"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             Licences
           </a>
@@ -650,7 +650,7 @@
             href={DONATE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="underline underline-offset-2 hover:no-underline hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             {DONATE_FOOTER_LABEL}
             <span class="sr-only">(opens in new tab)</span>

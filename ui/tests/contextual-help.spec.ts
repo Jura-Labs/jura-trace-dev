@@ -42,7 +42,7 @@ test.describe('ContextualHelpLink component', () => {
     });
 
     test('link is reachable by keyboard Tab', async ({ page }) => {
-      const radiogroup = page.getByRole('radiogroup', { name: 'Verification mode' });
+      const radiogroup = page.getByRole('radiogroup', { name: 'Check depth: Quick or Deep' });
       await expect(radiogroup).toBeVisible();
 
       const link = page.getByRole('link', { name: 'Learn about investigation modes' });

@@ -40,7 +40,7 @@
     if (quality.isModernLossyCodec) {
       w.push({
         id: 'modern-lossy-codec',
-        text: 'This file uses a modern lossy codec (AVIF or WebP) that destroys the compression artefacts forensic detectors rely on. ELA, noise analysis, copy-move detection, and JPEG ghost are significantly degraded. If possible, obtain the original JPEG for a more reliable analysis.',
+        text: 'This file is saved as AVIF or WebP, which removes the traces the editing checks look for. Those checks are much less reliable here. If possible, obtain the original JPEG for a more reliable analysis.',
       });
     } else if (!quality.isJpeg && quality.resolutionCategory !== 'n/a') {
       w.push({
@@ -52,7 +52,7 @@
     if (quality.metadataCompletelyAbsent) {
       w.push({
         id: 'no-metadata',
-        text: 'No metadata found. Camera identification, timestamp verification, and provenance checks are unavailable. This is common for files downloaded from social media or converted between formats. If possible, obtain the original file with metadata intact.',
+        text: 'No metadata found, so the camera and the date taken cannot be read. This is common for files downloaded from social media or converted between formats. If possible, obtain the original file with metadata intact.',
       });
     } else if (!quality.hasGps || !quality.hasTimestamp) {
       w.push({

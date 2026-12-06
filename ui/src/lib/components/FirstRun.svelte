@@ -64,12 +64,12 @@
   const options: { value: NetworkMode; title: string; body: string }[] = [
     {
       value: 'enhanced',
-      title: 'Allow online features',
-      body: 'Jura Trace checks for updates once a day and can look up historical weather for a photo.',
+      title: 'Enhanced: allow online features',
+      body: 'Checks for updates once a day. You can also look up past weather for a photo, and search Google for an image with your own key.',
     },
     {
       value: 'standard',
-      title: 'Stay offline',
+      title: 'Standard: stay offline',
       body: 'No automatic update check and no weather lookup. You can check for updates by hand.',
     },
   ];
@@ -91,9 +91,6 @@
     class="relative w-full max-w-lg mx-4 rounded-xl overflow-hidden px-8 pt-10 pb-8"
     style="background: #272B34; border: 1px solid rgba(122,119,112,0.2);"
   >
-    <p class="text-xs font-medium text-lapis-light uppercase tracking-widest mb-4">
-      Welcome to Jura Trace
-    </p>
     <h2
       id="first-run-heading"
       class="font-heading text-2xl font-semibold text-quartz leading-tight mb-4"

@@ -39,9 +39,11 @@
     filePath: string | null;
     /** Set while a bundled practice image is shown (BL-UX-006). */
     sampleName?: string | null;
+    /** Called after a search completed, so reports can say it went online (VER-083). */
+    onSearched?: () => void;
   }
 
-  let { filePath, sampleName = null }: Props = $props();
+  let { filePath, sampleName = null, onSearched }: Props = $props();
 
   let status = $state<RisStatus | null>(null);
   // Hidden until we know this is not a bundled sample.
@@ -125,6 +127,7 @@
         status = { ...status, callsToday: searchResult.callsToday, dailyCap: searchResult.dailyCap };
       }
       phase = 'done';
+      onSearched?.();
     } catch (e) {
       errorText = risErrorTextFrom(e);
       phase = 'idle';

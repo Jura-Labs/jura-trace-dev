@@ -1275,13 +1275,10 @@
       the signer against the C2PA trust list.
     {:else}
       <strong class="font-semibold">Local Signing.</strong>
-      Signed files carry a valid C2PA v2.x manifest. Our per-install
-      certificate is not on the C2PA public trust list, so third-party validators
-      will display the signer as
-      <code class="font-mono text-[11px]">signingCredential.untrusted</code>.
-      This is expected for Local Signing. The certificate is your own
-      per-install authority rather than a public trust-list CA. The credential
-      still proves the file has not changed since you signed it.
+      Other tools will mark your signature as untrusted, because this
+      computer's certificate is not on the public Content Credentials trust
+      list. That is expected. Your Content Credentials still show whether the
+      file has changed since you signed it.
       <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
       {#if V1_SHOW_CONFORMANT_SIGNING}
       Import a trust-list certificate from
@@ -1295,7 +1292,7 @@
     <div>
       <h1 class="text-2xl font-heading text-text-light dark:text-quartz">Protect</h1>
       <p class="muted-help text-sm mt-1">
-        Import and catalogue your content. Each file is fingerprinted for reuse detection, then you can add Content Credentials to establish provenance.
+        Add your files. Jura Trace fingerprints each one so it can spot copies you bring back. Then you can sign them with Content Credentials.
       </p>
     </div>
 
@@ -1317,7 +1314,7 @@
             {#if signedCount > 0}
               <span class="text-flint-dark/40 dark:text-flint-light/40" aria-hidden="true">,</span>
             {/if}
-            <span class="text-lapis dark:text-lapis-light">{cataloguedCount} catalogued</span>
+            <span class="text-lapis dark:text-lapis-light">{cataloguedCount} not signed</span>
           {/if}
         {/if}
       </div>
@@ -1325,10 +1322,10 @@
         <button
           class="text-xs px-3 py-2.5 min-h-[44px] inline-flex items-center rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
           onclick={exportCsv}
-          title="Download a spreadsheet of all assets in your collection, including protection status, file paths, and metadata."
-          aria-label="Export Asset Database: download all visible assets as a spreadsheet"
+          title="Download a spreadsheet (CSV) of the files shown, with signing status, file paths and metadata."
+          aria-label="Export asset list: download the files shown as a spreadsheet"
         >
-          Export Asset Database
+          Export asset list
         </button>
       {/if}
     </div>
@@ -1408,8 +1405,8 @@
       </svg>
       <div class="flex-1 min-w-0">
         <p class="text-sm text-text-light dark:text-quartz">
-          <strong class="font-semibold">{lastImportCount} {lastImportCount === 1 ? 'file' : 'files'} catalogued.</strong>
-          None are protected yet. To add provenance, sign them with Content Credentials.
+          <strong class="font-semibold">{lastImportCount} {lastImportCount === 1 ? 'file' : 'files'} added.</strong>
+          None are signed yet. To sign them, choose Add Credentials.
         </p>
       </div>
       <button
@@ -1473,7 +1470,7 @@
           </svg>
           <p class="font-heading text-text-light dark:text-quartz">Drop files or folders here</p>
           <p class="text-xs muted-help mt-1">
-            or click to browse. JPEG, PNG, TIFF, WebP supported.
+            or click to browse. Accepts JPEG, PNG, TIFF and WebP.
           </p>
         </div>
       {/if}
@@ -1537,9 +1534,8 @@
       >
         <option value="">All Types</option>
         <option value="image">{CONTENT_TYPE_LABELS['image']}</option>
-        <option value="document">{CONTENT_TYPE_LABELS['document']}</option>
-        <option value="video">{CONTENT_TYPE_LABELS['video']}</option>
-        <option value="audio">{CONTENT_TYPE_LABELS['audio']}</option>
+        <!-- Video, Audio and Document filters hidden until Protect accepts
+             those files (copy review SPM-033); the drop zone takes images only. -->
       </select>
     </div>
 
@@ -1555,7 +1551,7 @@
       >
         <option value="">All Status</option>
         <option value="signed">Signed</option>
-        <option value="catalogued">Catalogued (fingerprinted, unsigned)</option>
+        <option value="catalogued">Fingerprinted, not signed</option>
         {#if V1_SHOW_WATERMARK}
           <option value="watermarked">Watermarked</option>
         {/if}
@@ -1584,7 +1580,7 @@
       >
         <option value="date-desc">Date (newest first)</option>
         <option value="date-asc">Date (oldest first)</option>
-        <option value="name-asc">Name (A–Z)</option>
+        <option value="name-asc">Name (A to Z)</option>
         <option value="size-desc">Size (largest first)</option>
         <option value="size-asc">Size (smallest first)</option>
       </select>
@@ -1687,7 +1683,7 @@
         id="bulk-actions-heading"
         class="text-xs section-label uppercase tracking-wide flex-shrink-0 mr-1"
       >
-        Bulk Actions
+        Bulk actions
       </h2>
 
       {#if unsignedAssets.length > 0}
@@ -1742,7 +1738,7 @@
       <!-- Panel header -->
       <div class="px-5 py-4 border-b border-border-light dark:border-graphite-light/50 flex items-center justify-between gap-4">
         <h2 class="text-base text-text-light dark:text-quartz" tabindex="-1">
-          Add Credentials to All
+          {selectedAssetIds.size > 0 ? 'Sign selected files' : 'Sign all unsigned files'}
         </h2>
         {#if !batchSignRunning}
           <button
@@ -1774,7 +1770,7 @@
                 class="text-xs section-label uppercase tracking-wide"
                 for="batch-sign-creator"
               >
-                Creator / Rights Holder Name
+                Creator
               </label>
               <input
                 id="batch-sign-creator"
@@ -1788,7 +1784,7 @@
                 aria-describedby="batch-sign-creator-hint"
               />
               <p id="batch-sign-creator-hint" class="mt-1 text-xs muted-help leading-relaxed">
-                Written into the manifest as the declared creator. This is a self-attestation: Jura Trace does not verify the name. A third-party validator will display it alongside an "Issuer not trusted" warning until you import a trust-list certificate.
+                Saved in the Content Credentials as the creator. Nobody checks this name, including Jura Trace. Other tools show it next to a warning that the signer is not trusted.
               </p>
             </div>
 
@@ -1830,11 +1826,9 @@
               {#if signingMode === 'conformant'}
                 Conformant: credentials validate against the C2PA trust list.
               {:else}
-                Local Signing: signer shows as
-                <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                in external validators. This is expected for Local Signing. The manifest is
-                cryptographically valid and proves the file has not changed since you signed it.
-                Trust scope is local to this install.
+                Local Signing: other tools show the signer as not trusted.
+                Expected for Local Signing. The Content Credentials are
+                intact, so anyone can see if the file changes after you sign it.
                 <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
                 {#if V1_SHOW_CONFORMANT_SIGNING}
                 <a
@@ -1864,7 +1858,7 @@
                   <span>
                     <span class="font-medium">We created this content</span>
                     <span class="block text-xs muted-help">
-                      <code class="font-mono text-[10px]">c2pa.created</code> for every file in this batch (typical archive-stamping workflow).
+                      <code class="font-mono text-[10px]">c2pa.created</code> for every file in this batch.
                     </span>
                     <span class="block text-[11px] text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
                       Use this for content your organisation originated, including digital scans of physical artefacts in your collection.
@@ -1881,7 +1875,7 @@
                   <span>
                     <span class="font-medium">We are publishing pre-existing content</span>
                     <span class="block text-xs muted-help">
-                      <code class="font-mono text-[10px]">c2pa.opened</code> then <code class="font-mono text-[10px]">c2pa.published</code>. Any existing manifest on each source is preserved as a parent ingredient.
+                      <code class="font-mono text-[10px]">c2pa.opened</code> then <code class="font-mono text-[10px]">c2pa.published</code>. Any Content Credentials each file already has are kept.
                     </span>
                     <span class="block text-[11px] text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
                       Use this for content received from third parties (agency photographs, contributor submissions, syndicated press images) where the original creator stays in the chain.
@@ -1906,7 +1900,7 @@
             <div
               class="px-3 py-2 rounded-md border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 text-xs"
               role="region"
-              aria-label="What will be embedded in each manifest"
+              aria-label="What each signature embeds"
             >
               <p class="font-medium text-text-light dark:text-quartz mb-1.5">
                 What each signature embeds
@@ -1914,13 +1908,13 @@
               <ul class="space-y-0.5 muted-help leading-relaxed">
                 <li>Signing mode:
                   <span class="text-text-light dark:text-quartz">
-                    {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (per-install certificate)'}
+                    {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (a certificate made on this computer)'}
                   </span>
                   {#if signingMode !== 'conformant'}
-                    <span class="block text-[11px] italic">Credential appears as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in third-party validators. This is expected for Local Signing. The credential still proves the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
+                    <span class="block text-[11px] italic">Other tools show the signer as not trusted. Expected for Local Signing. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
                   {/if}
                 </li>
-                <li>Producer: <span class="text-text-light dark:text-quartz">{batchSignCreatorName.trim() || '(blank)'}</span></li>
+                <li>Creator: <span class="text-text-light dark:text-quartz">{batchSignCreatorName.trim() || '(none)'}</span></li>
                 <li>Action: <span class="text-text-light dark:text-quartz">c2pa.{batchSelectedAction}</span>
                   ({batchSelectedAction === 'created' ? 'you created this content' : 'you are publishing pre-existing content'})
                 </li>
@@ -1928,10 +1922,10 @@
                 <li>
                   AI training and data mining:
                   <span class="text-text-light dark:text-quartz">
-                    {batchSignLicense === 'CC0 1.0' ? 'Allowed' : 'Not allowed'}
+                    {batchSignLicense === 'CC0 1.0' ? 'Allowed' : 'You ask that it is not used. This is a request, not a block.'}
                   </span>
                   {#if batchSignLicense === 'CC0 1.0'}
-                    <span class="block mt-0.5 italic">CC0 is a public-domain waiver — it cannot legally prohibit training. The manifest declares this honestly.</span>
+                    <span class="block mt-0.5 italic">CC0 gives up all rights, so it cannot forbid AI training. The Content Credentials say so.</span>
                   {/if}
                 </li>
                 {#if batchSelectedAction === 'created'}
@@ -1941,12 +1935,12 @@
                     {/if}
                   </li>
                 {:else}
-                  <li>Source: described by each file's parent ingredient (preserved from any existing manifest)</li>
+                  <li>Source: any Content Credentials each file already has (kept)</li>
                 {/if}
                 {#if signingDisclosure}
-                  <li>Claim generator: <span class="text-text-light dark:text-quartz">{signingDisclosure.claim_generator}</span></li>
-                  <li>Timestamp authority: <span class="text-text-light dark:text-quartz font-mono text-[11px] break-all">{signingDisclosure.tsa_url ?? 'none. This seal will carry no trusted timestamp, as you chose for Standard mode'}</span></li>
-                  <li>Signing certificate (SHA-256): <span class="text-text-light dark:text-quartz font-mono text-[10px] break-all">{signingDisclosure.cert_sha256_fingerprint}</span></li>
+                  <li>Software that signed: <span class="text-text-light dark:text-quartz">{signingDisclosure.claim_generator}</span></li>
+                  <li>Timestamp authority: <span class="text-text-light dark:text-quartz font-mono text-[11px] break-all">{signingDisclosure.tsa_url ?? 'None. You chose to sign without a trusted timestamp.'}</span></li>
+                  <li>Signing certificate ID (SHA-256): <span class="text-text-light dark:text-quartz font-mono text-[10px] break-all">{signingDisclosure.cert_sha256_fingerprint}</span></li>
                 {:else}
                   <li>Software: <span class="text-text-light dark:text-quartz">Jura Trace</span> + timestamp + content hash</li>
                 {/if}
@@ -1963,7 +1957,7 @@
                 disabled={!batchSignCreatorName.trim() || unsignedAssets.length === 0 || !batchHowReady}
                 aria-label="Begin adding credentials to {unsignedAssets.length} {unsignedAssets.length === 1 ? 'image' : 'images'} in {signingMode === 'conformant' ? 'Conformant' : 'Local'} signing mode"
               >
-                Begin Signing
+                Begin signing
               </button>
               <button
                 class="px-4 py-2.5 min-h-[44px] inline-flex items-center text-flint-dark dark:text-flint-light text-sm rounded hover:text-text-light dark:hover:text-quartz transition-colors
@@ -2080,7 +2074,7 @@
                   }}
                   aria-label="Sign remaining {unsignedAssets.length} {unsignedAssets.length === 1 ? 'image' : 'images'}"
                 >
-                  Sign Remaining
+                  Sign remaining
                   <span class="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-white/20 text-[10px] font-medium px-1">
                     {unsignedAssets.length}
                   </span>
@@ -2360,11 +2354,11 @@
             class="font-heading text-xl font-normal text-text-light dark:text-quartz mb-3"
             style="letter-spacing: -0.01em;"
           >
-            Your collection is empty
+            Your library is empty
           </h2>
           <div class="earth-line mb-5" aria-hidden="true"></div>
           <p class="text-sm muted-help leading-relaxed mb-2">
-            Import images to catalogue them, generate a perceptual fingerprint for reuse detection, and then add Content Credentials to establish provenance.
+            Add images to fingerprint them, then sign them with Content Credentials.
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
             Drop files above or click to browse. JPEG, PNG, TIFF, and WebP are supported.
@@ -2511,8 +2505,8 @@
                   <!-- Lapis dot: catalogued but not signed -->
                   <span
                     class="absolute top-1.5 right-1.5 w-3 h-3 rounded-full bg-lapis/80"
-                    title="Catalogued"
-                    aria-label="Catalogued"
+                    title="Fingerprinted, not signed"
+                    aria-label="Fingerprinted, not signed"
                   ></span>
                 {/if}
               </div>
@@ -2554,7 +2548,7 @@
                   {/if}
                   {#if showWatermarkActions && !asset.watermarked && canWatermark(asset)}
                     <button
-                      class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors
+                      class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 hover:text-lapis dark:hover:text-lapis-light transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1"
                       onclick={() => { watermarkAssetId = asset.assetId; }}
                       aria-label="Watermark {asset.fileName}"
@@ -2567,7 +2561,7 @@
                       class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-cinnabar bg-cinnabar text-white hover:bg-cinnabar/80 transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-1"
                       onclick={() => handleDelete(asset.assetId)}
-                      aria-label="Confirm deletion of {asset.fileName}"
+                      aria-label="Confirm removing {asset.fileName} from the library"
                     >
                       Confirm
                     </button>
@@ -2575,7 +2569,7 @@
                       class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light hover:border-lapis/50 transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1"
                       onclick={() => { confirmDeleteId = null; }}
-                      aria-label="Cancel deletion of {asset.fileName}"
+                      aria-label="Cancel removing {asset.fileName}"
                     >
                       Cancel
                     </button>
@@ -2584,9 +2578,9 @@
                       class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-cinnabar/30 text-cinnabar-dark dark:text-cinnabar-light hover:bg-cinnabar/10 transition-colors
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-1"
                       onclick={() => { confirmDeleteId = asset.assetId; }}
-                      aria-label="Delete {asset.fileName}"
+                      aria-label="Remove {asset.fileName} from library"
                     >
-                      Delete
+                      Remove
                     </button>
                   {/if}
                 </div>
@@ -2812,18 +2806,18 @@
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-malachite/15 text-malachite-dark dark:text-malachite-light leading-tight">Signed</span>
               <span
                 class="text-[10px] px-1.5 py-0.5 rounded bg-lapis/10 text-lapis-dark dark:text-lapis-light leading-tight"
-                title="Signing mode used when this credential was created"
+                title="Current signing mode"
               >
                 {signingMode === 'conformant' ? 'Conformant' : 'Local'}
               </span>
             {:else if asset.fingerprinted}
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light leading-tight">Catalogued</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light leading-tight">Fingerprinted</span>
             {:else if fingerprintPending.has(asset.assetId)}
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-lapis/10 text-lapis dark:text-lapis-light leading-tight italic">Fingerprinting...</span>
             {:else if fingerprintFailed.has(asset.assetId)}
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber/15 text-amber-dark dark:text-amber-light leading-tight">Fingerprint failed</span>
             {:else}
-              <span class="text-[10px] muted-help italic">Not catalogued</span>
+              <span class="text-[10px] muted-help italic">Not fingerprinted</span>
             {/if}
             {#if asset.watermarked}
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light leading-tight">Watermarked</span>
@@ -3163,10 +3157,10 @@
                     <div class="px-3 py-2 rounded border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/30 text-xs muted-help leading-relaxed space-y-1">
                       <p>
                         <strong class="text-text-light dark:text-quartz">Fingerprint stored.</strong>
-                        Algorithm: pHash (perceptual hash). Stored locally in the Jura Trace database.
+                        A visual fingerprint of this image is saved on this computer.
                       </p>
                       <p>
-                        The fingerprint identifies this image by comparison when you bring a candidate to Jura Trace: re-verifying the file, registering a URL in Monitor, or a future reverse-image-search action will check it against candidates you submit. It does not travel with the file and does not search the web on its own. It enables detection of reuse or alteration of copies you bring back to Jura Trace; it does not prevent copying.
+                        Jura Trace compares it with files you bring back to it, for example when you verify a file. It does not travel with the file, does not search the web and does not stop copying.
                       </p>
                       <p>
                         Matching tolerates re-uploads, re-encoding, format conversion, resizing and full-frame screenshots. It may not match heavy crops, rotations or flips, or images that have been edited or regenerated.
@@ -3185,12 +3179,12 @@
                 {#if signingAssetId === asset.assetId}
                   <div class="col-span-full mt-3 p-3 bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark">
                     <div class="flex items-center gap-1.5 mb-2">
-                      <p class="text-sm text-text-light dark:text-quartz">Add Content Credential</p>
+                      <p class="text-sm text-text-light dark:text-quartz">Add Content Credentials</p>
                       <ContextualHelpLink href="/help/protect#c2pa-signing" label="Learn about content credentials" />
                     </div>
 
                     <p class="text-xs text-malachite-dark dark:text-malachite-light mb-2 leading-relaxed">
-                      No data leaves your device. This creates a fully valid content credential embedded in your file.
+                      Your file never leaves this computer. A trusted timestamp sends only a hash of the signature to DigiCert.
                     </p>
 
                     <!-- Active signing-mode badge — JTV-115. -->
@@ -3205,11 +3199,9 @@
                       {#if signingMode === 'conformant'}
                         Conformant: credentials validate against the C2PA trust list.
                       {:else}
-                        Local Signing: signer shows as
-                        <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                        in external validators. This is expected for Local Signing. The manifest is
-                        cryptographically valid and proves the file has not changed since you signed it.
-                        Trust scope is local to this install.
+                        Local Signing: other tools show the signer as not trusted.
+                        Expected for Local Signing. The Content Credentials are
+                        intact, so anyone can see if the file changes after you sign it.
                         <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why does it show "untrusted"?</a>
                         {#if V1_SHOW_CONFORMANT_SIGNING}
                         <a
@@ -3237,7 +3229,7 @@
                         <span class="font-medium">Note:</span>
                         {metadataWarning.warningMessage}
                         {#if metadataWarning.hasExistingC2pa}
-                          The new content credential will be added as an additional assertion layer.
+                          Your Content Credentials will be added on top of the ones already in the file.
                         {/if}
                       </div>
                     {/if}
@@ -3248,7 +3240,7 @@
                           class="text-xs section-label uppercase tracking-wide"
                           for="creator-name"
                         >
-                          Creator Name
+                          Creator
                         </label>
                         <input
                           id="creator-name"
@@ -3260,7 +3252,7 @@
                           aria-describedby="creator-name-hint"
                         />
                         <p id="creator-name-hint" class="mt-1 text-xs muted-help leading-relaxed">
-                          Written into the manifest as the declared creator. This is a self-attestation: Jura Trace does not verify the name. A third-party validator will display it alongside an "Issuer not trusted" warning until you import a trust-list certificate.
+                          Saved in the Content Credentials as the creator. Nobody checks this name, including Jura Trace. Other tools show it next to a warning that the signer is not trusted.
                         </p>
                       </div>
                       <div>
@@ -3312,7 +3304,7 @@
                           <span>
                             <span class="font-medium">I created this content</span>
                             <span class="block text-xs muted-help">
-                              <code class="font-mono text-[10px]">c2pa.created</code> — the standard authorship claim for an original photograph or your own digital work.
+                              <code class="font-mono text-[10px]">c2pa.created</code>: you made this photograph or work yourself.
                             </span>
                             <span class="block text-[11px] text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
                               Use this for content you or your team originated, including digital scans of physical artefacts you own.
@@ -3329,10 +3321,10 @@
                           <span>
                             <span class="font-medium">I am publishing pre-existing content</span>
                             <span class="block text-xs muted-help">
-                              <code class="font-mono text-[10px]">c2pa.opened</code> then <code class="font-mono text-[10px]">c2pa.published</code>: re-distribution of an asset that someone else captured or created. Any existing manifest on the source is preserved as a parent ingredient.
+                              <code class="font-mono text-[10px]">c2pa.opened</code> then <code class="font-mono text-[10px]">c2pa.published</code>: someone else made it. Any Content Credentials it already has are kept, so the first creator stays on record.
                             </span>
                             <span class="block text-[11px] text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
-                              Use this for content you received from another party (e.g. an agency photo, a community contributor's submission, a press image) where you are adding your own signing event on top.
+                              Use this for content you received from another party (e.g. an agency photo, a community contributor's submission, a press image) where you are adding your own signature on top.
                             </span>
                           </span>
                         </label>
@@ -3360,7 +3352,7 @@
                     <div
                       class="mt-3 px-3 py-2 rounded-md border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40 text-xs"
                       role="region"
-                      aria-label="What will be embedded in the manifest"
+                      aria-label="What this signature embeds in the file"
                     >
                       <p class="font-medium text-text-light dark:text-quartz mb-1.5">
                         What this signature embeds in the file
@@ -3368,19 +3360,19 @@
                       <ul class="space-y-0.5 muted-help leading-relaxed">
                         <li>Signing mode:
                           <span class="text-text-light dark:text-quartz">
-                            {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (per-install certificate)'}
+                            {signingMode === 'conformant' ? 'Conformant (trust-list anchored)' : 'Local Signing (a certificate made on this computer)'}
                           </span>
                           {#if signingMode !== 'conformant'}
-                            <span class="block text-[11px] italic">Credential appears as <code class="font-mono text-[10px]">signingCredential.untrusted</code> in third-party validators. This is expected for Local Signing. The credential still proves the file has not changed since you signed it. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
+                            <span class="block text-[11px] italic">Other tools show the signer as not trusted. Expected for Local Signing. <a href="/help/bedrock-signing#untrusted" class="underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Why?</a></span>
                           {/if}
                         </li>
                         <li>Signer shown by other tools:
                           <span class="text-text-light dark:text-quartz">{signingDisclosure?.signer_name ?? 'Jura Trace Local Signing'}</span>
                           {#if !signingDisclosure?.organisation}
-                            <a href="/settings#signing-mode-heading" class="underline underline-offset-2 hover:no-underline">Set your organisation</a>
+                            <a href="/settings#signing-organisation" class="underline underline-offset-2 hover:no-underline">Set your organisation</a>
                           {/if}
                         </li>
-                        <li>Producer: <span class="text-text-light dark:text-quartz">{creatorName.trim() || '(blank)'}</span></li>
+                        <li>Creator: <span class="text-text-light dark:text-quartz">{creatorName.trim() || '(none)'}</span></li>
                         <li>Action: <span class="text-text-light dark:text-quartz">c2pa.{selectedAction}</span>
                           ({selectedAction === 'created' ? 'you created this content' : 'you are publishing pre-existing content'})
                         </li>
@@ -3388,10 +3380,10 @@
                         <li>
                           AI training and data mining:
                           <span class="text-text-light dark:text-quartz">
-                            {selectedLicense === 'CC0 1.0' ? 'Allowed' : 'Not allowed'}
+                            {selectedLicense === 'CC0 1.0' ? 'Allowed' : 'You ask that it is not used. This is a request, not a block.'}
                           </span>
                           {#if selectedLicense === 'CC0 1.0'}
-                            <span class="block mt-0.5 italic">CC0 is a public-domain waiver — it cannot legally prohibit training. The manifest declares this honestly.</span>
+                            <span class="block mt-0.5 italic">CC0 gives up all rights, so it cannot forbid AI training. The Content Credentials say so.</span>
                           {/if}
                         </li>
                         {#if selectedAction === 'created'}
@@ -3401,12 +3393,12 @@
                             {/if}
                           </li>
                         {:else}
-                          <li>Source: described by the parent ingredient (preserved from the source file's existing manifest, if any)</li>
+                          <li>Source: any Content Credentials the file already has (kept)</li>
                         {/if}
                         {#if signingDisclosure}
-                          <li>Claim generator: <span class="text-text-light dark:text-quartz">{signingDisclosure.claim_generator}</span></li>
-                          <li>Timestamp authority: <span class="text-text-light dark:text-quartz font-mono text-[11px] break-all">{signingDisclosure.tsa_url ?? 'none. This seal will carry no trusted timestamp, as you chose for Standard mode'}</span></li>
-                          <li>Signing certificate (SHA-256): <span class="text-text-light dark:text-quartz font-mono text-[10px] break-all">{signingDisclosure.cert_sha256_fingerprint}</span></li>
+                          <li>Software that signed: <span class="text-text-light dark:text-quartz">{signingDisclosure.claim_generator}</span></li>
+                          <li>Timestamp authority: <span class="text-text-light dark:text-quartz font-mono text-[11px] break-all">{signingDisclosure.tsa_url ?? 'None. You chose to sign without a trusted timestamp.'}</span></li>
+                          <li>Signing certificate ID (SHA-256): <span class="text-text-light dark:text-quartz font-mono text-[10px] break-all">{signingDisclosure.cert_sha256_fingerprint}</span></li>
                         {:else}
                           <li>Software: <span class="text-text-light dark:text-quartz">Jura Trace</span> + timestamp + content hash</li>
                         {/if}
@@ -3484,16 +3476,16 @@
                            hover:bg-lapis/10 transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => openSigningPanel(asset.assetId, meta?.artist ?? null)}
-                    aria-label="Update Content Credential for {asset.fileName}: add a new signing event that chains the existing credential as a parent ingredient"
+                    aria-label="Update Content Credentials for {asset.fileName}: add your signature on top and keep the earlier Content Credentials"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                         d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
-                    Update Credential
+                    Update Content Credentials
                   </button>
                   <p class="mt-1 text-[11px] muted-help">
-                    Adds a new signing event. The existing credential is preserved as a parent ingredient in the chain.
+                    Adds your signature on top. The earlier Content Credentials are kept underneath.
                   </p>
                 </div>
               {/if}
@@ -3502,11 +3494,11 @@
               {#if asset.c2paSigned && canSignC2pa(asset) && signingAssetId === asset.assetId}
                 <div class="col-span-full mt-3 p-3 bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20">
                   <div class="flex items-center gap-1.5 mb-2">
-                    <p class="text-sm text-text-light dark:text-quartz">Update Content Credential</p>
+                    <p class="text-sm text-text-light dark:text-quartz">Update Content Credentials</p>
                     <ContextualHelpLink href="/help/protect#c2pa-signing" label="Learn about content credentials" />
                   </div>
                   <p class="text-xs muted-help mb-3 leading-relaxed">
-                    The existing credential will be preserved as a parent ingredient. A new signing event will be added on top, chaining the provenance history.
+                    Adds your signature on top. The earlier Content Credentials are kept underneath.
                   </p>
 
                   <!-- Active signing-mode badge -->
@@ -3520,16 +3512,15 @@
                     {#if signingMode === 'conformant'}
                       Conformant: credentials validate against the C2PA trust list.
                     {:else}
-                      Local Signing: signer shows as
-                      <code class="font-mono text-[10px]">signingCredential.untrusted</code>
-                      in external validators. This is expected for Local Signing.
+                      Local Signing: other tools show the signer as not trusted.
+                      Expected for Local Signing.
                     {/if}
                   </div>
 
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
                       <label class="text-xs section-label uppercase tracking-wide" for="resign-creator-{asset.assetId}">
-                        Creator Name
+                        Creator
                       </label>
                       <input
                         id="resign-creator-{asset.assetId}"
@@ -3562,7 +3553,7 @@
                   <!-- Force c2pa.published for re-sign (item 8 — existing manifest becomes parent ingredient) -->
                   <p class="mt-2 text-xs muted-help leading-relaxed">
                     Action: <span class="text-text-light dark:text-quartz font-mono text-[11px]">c2pa.published</span>
-                    (re-distribution with parent provenance chain preserved).
+                    (you are publishing it; earlier Content Credentials are kept).
                   </p>
 
                   <div class="flex gap-2 mt-3">
@@ -3573,7 +3564,7 @@
                       onclick={handleSign}
                       disabled={signing || !creatorName.trim()}
                     >
-                      {signing ? 'Updating...' : 'Update Credential'}
+                      {signing ? 'Updating...' : 'Update Content Credentials'}
                     </button>
                     <button
                       class="px-4 py-2.5 min-h-[44px] inline-flex items-center text-flint-dark dark:text-flint-light text-sm rounded hover:text-text-light dark:hover:text-quartz transition-colors
@@ -3598,7 +3589,7 @@
                   >
                     <div class="flex items-center gap-1.5 mb-3">
                       <p class="font-heading text-sm text-text-light dark:text-quartz">
-                        Embed Invisible Watermark
+                        Add invisible watermark
                       </p>
                       <ContextualHelpLink href="/help/protect#watermarking" label="Learn about watermarking" />
                     </div>
@@ -3694,7 +3685,7 @@
                       setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName });
                       goto('/verify');
                     }}
-                    aria-label="Verify {asset.fileName}, open in the Verify page and run authenticity analysis"
+                    aria-label="Check {asset.fileName} on the Verify page"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -3714,7 +3705,7 @@
               >
                 <div class="flex items-center justify-between gap-3 flex-wrap">
                   <p class="text-xs section-label uppercase tracking-wide">
-                    Near-duplicates in catalogue
+                    Near-duplicates in library
                   </p>
                   {#if catalogueCheckAssetId !== asset.assetId || catalogueCheckState === 'idle' || catalogueCheckState === 'error'}
                     <button
@@ -3724,7 +3715,7 @@
                       class="text-[10px] px-2 py-1 min-h-[28px] rounded border border-lapis/40 text-lapis dark:text-lapis-light
                              hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1"
-                      aria-label="Check whether {asset.fileName} is visually similar to other assets in your catalogue"
+                      aria-label="Check whether {asset.fileName} is visually similar to other files in your library"
                     >
                       Check
                     </button>
@@ -3738,7 +3729,7 @@
                         class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin flex-shrink-0"
                         aria-hidden="true"
                       ></span>
-                      <p class="text-xs muted-help" aria-live="polite">Checking your catalogue...</p>
+                      <p class="text-xs muted-help" aria-live="polite">Checking your library...</p>
                     </div>
                   {:else if catalogueCheckState === 'error'}
                     <p class="mt-1.5 text-xs text-cinnabar-dark dark:text-cinnabar-light" role="alert">
@@ -3750,7 +3741,7 @@
                         No near-duplicates found.
                       </p>
                     {:else}
-                      <ul class="mt-1.5 space-y-1.5" aria-label="Near-duplicate assets in catalogue" aria-live="polite">
+                      <ul class="mt-1.5 space-y-1.5" aria-label="Near-duplicate files in library" aria-live="polite">
                         {#each catalogueCheckMatches as match (match.assetId)}
                           <li class="flex items-center justify-between gap-2">
                             <div class="min-w-0 flex-1">
@@ -3782,7 +3773,7 @@
                   {/if}
                 {:else}
                   <p class="mt-1 text-[10px] muted-help">
-                    Check whether this asset is visually similar to others in your catalogue.
+                    Check whether this file looks like others in your library.
                   </p>
                 {/if}
               </div>
@@ -3791,7 +3782,7 @@
               <div class="col-span-full mt-3 pt-3 border-t border-border-light/50 dark:border-graphite-light/50 flex items-center justify-end gap-2">
                 {#if confirmDeleteId === asset.assetId}
                   <span class="text-xs muted-help" id="delete-confirm-label-{asset.assetId}">
-                    Permanently delete this asset?
+                    Remove this file from the library? The file on your disk is not deleted.
                   </span>
                   <button
                     class="text-sm px-3 py-1.5 min-h-[44px] inline-flex items-center rounded border border-cinnabar/60 bg-cinnabar text-white
@@ -3799,16 +3790,16 @@
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => handleDelete(asset.assetId)}
                     aria-describedby="delete-confirm-label-{asset.assetId}"
-                    aria-label="Confirm deletion of {asset.fileName}"
+                    aria-label="Confirm removing {asset.fileName} from the library"
                   >
-                    Confirm Delete
+                    Remove
                   </button>
                   <button
                     class="text-sm px-3 py-1.5 min-h-[44px] inline-flex items-center rounded border border-border-light dark:border-border-dark text-flint-dark dark:text-flint-light
                            hover:text-text-light dark:hover:text-quartz hover:border-lapis/50 transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => { confirmDeleteId = null; }}
-                    aria-label="Cancel deletion of {asset.fileName}"
+                    aria-label="Cancel removing {asset.fileName}"
                   >
                     Cancel
                   </button>
@@ -3817,9 +3808,9 @@
                     class="text-sm text-cinnabar-dark dark:text-cinnabar-light hover:text-cinnabar-dark dark:text-cinnabar-light dark:hover:text-cinnabar-light transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded px-2 py-1 min-h-[44px] inline-flex items-center"
                     onclick={() => { confirmDeleteId = asset.assetId; }}
-                    aria-label="Delete asset {asset.fileName}"
+                    aria-label="Remove {asset.fileName} from library"
                   >
-                    Delete Asset
+                    Remove from library
                   </button>
                 {/if}
               </div>
@@ -3844,7 +3835,7 @@
      button is the natural escape hatch. -->
 {#if timestampAskOpen}
   <!-- BL-CLAIM-004 option 3. No backdrop dismiss: an accidental click must
-       not count as an answer. Escape and "Not now" cancel the signing. -->
+       not count as an answer. Escape and "Cancel signing" cancel the signing. -->
   <div
     class="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/70 backdrop-blur-sm px-4"
     role="alertdialog"
@@ -3880,7 +3871,7 @@
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                  disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Not now
+          Cancel signing
         </button>
         <button
           type="button"

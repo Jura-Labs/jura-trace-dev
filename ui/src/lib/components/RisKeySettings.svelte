@@ -125,7 +125,7 @@
 
     {#if !status.enhanced}
       <p class="text-xs muted-help mb-4">
-        Searching also needs Enhanced mode, in Network Access below. You can save a key in either mode.
+        Searching also needs Enhanced mode (<a href="#network-access" class="text-lapis dark:text-lapis-light underline hover:no-underline">Network Access</a>). You can save a key in either mode.
       </p>
     {/if}
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getMonitorOverview, getAuditLog, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
+  import { getAssets, getMonitorOverview, getAuditLog, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
   import type { MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent, NetworkMode } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
@@ -26,6 +26,8 @@
 
   let overview = $state<MonitorOverview | null>(null);
   let auditEntries = $state<AuditLogEntry[]>([]);
+  /** Asset ID to file name, so activity rows show names rather than IDs. */
+  let assetNames = $state<Record<string, string>>({});
   let activeFilter = $state<string>('all');
   let auditOffset = $state(0);
   let loading = $state(true);
@@ -68,6 +70,9 @@
   // ── Lifecycle ──────────────────────────────────────────────────
 
   onMount(async () => {
+    void getAssets().then(list => {
+      assetNames = Object.fromEntries(list.map(a => [a.assetId, a.fileName]));
+    });
     const tasks: [Promise<MonitorOverview>, Promise<AuditLogEntry[]>] = [
       getMonitorOverview(),
       getAuditLog(PAGE_SIZE),
@@ -107,9 +112,24 @@
     false_positive: 'Reported false positive for',
   };
 
+  /** The file name (or Watched Location label) for an activity row; the raw ID goes in a tooltip. */
+  function targetName(entry: AuditLogEntry): string {
+    if (entry.targetType === 'asset' && assetNames[entry.targetId]) {
+      return assetNames[entry.targetId];
+    }
+    const watched = watchlistUrls.find(u => u.urlId === entry.targetId);
+    if (watched) return watched.label || watched.url;
+    if (entry.targetType === 'file') {
+      // Verify rows carry the file path; show its last part.
+      const parts = entry.targetId.split(/[\\/]/);
+      return parts[parts.length - 1] || entry.targetId;
+    }
+    return entry.targetId;
+  }
+
   function formatAction(entry: AuditLogEntry): string {
     const verb = ACTION_VERBS[entry.action] ?? entry.action;
-    return `${verb} ${entry.targetId}`;
+    return `${verb} ${targetName(entry)}`;
   }
 
   function formatDate(iso: string): string {
@@ -127,18 +147,6 @@
       hour: '2-digit',
       minute: '2-digit',
     });
-  }
-
-  function trustColour(score: number): string {
-    if (score >= 0.7) return 'text-malachite-dark dark:text-malachite-light';
-    if (score >= 0.4) return 'text-amber-dark dark:text-amber-light';
-    return 'text-cinnabar-dark dark:text-cinnabar-light';
-  }
-
-  function trustLabel(score: number): string {
-    if (score >= 0.7) return 'High confidence';
-    if (score >= 0.4) return 'Under review';
-    return 'Concern raised';
   }
 
   async function loadMore() {
@@ -350,12 +358,12 @@
       What this machine knows about your content
     </h1>
     <p class="text-base muted-help max-w-xl mx-auto mb-3 leading-relaxed">
-      Monitor shows what Jura Trace has done here: files protected, claims examined, and any
-      image addresses you have asked it to watch. It does not search the web or detect whether
+      Monitor lists what you have done in Jura Trace on this computer, and the image addresses
+      you watch. It does not search the web or detect whether
       your content has been reused without your knowledge.
     </p>
     <p class="text-sm muted-help max-w-sm mx-auto italic leading-relaxed">
-      Everything stored locally. Nothing leaves this machine.
+      Everything here is stored on this computer. Watched Locations connects to the addresses you add.
     </p>
   </section>
 
@@ -420,7 +428,7 @@
                 <span class="text-xs muted-help flex-shrink-0 w-28">
                   <time datetime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
                 </span>
-                <span class="text-sm text-text-light dark:text-quartz leading-relaxed">
+                <span class="text-sm text-text-light dark:text-quartz leading-relaxed" title={entry.targetId}>
                   {formatAction(entry)}
                 </span>
               </div>
@@ -463,7 +471,7 @@
         class="text-xs section-label uppercase tracking-widest flex-shrink-0 w-20"
         aria-hidden="true"
       >
-        Archive
+        Library
       </span>
       <h2
         id="chronicle-heading"
@@ -472,9 +480,9 @@
       >
         <a
           href="/protect"
-          class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          class="hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
         >
-          Your protected collection
+          Your files
         </a>
       </h2>
     </div>
@@ -482,11 +490,11 @@
     {#if overview && overview.protection.totalAssets > 0}
       {@const p = overview.protection}
       <p class="text-sm muted-help leading-relaxed pl-24 max-w-2xl mb-8">
-        {p.totalAssets.toLocaleString()} {p.totalAssets === 1 ? 'file' : 'files'} in your archive,
-        {p.c2paSigned.toLocaleString()} with C2PA provenance,
+        {p.totalAssets.toLocaleString()} {p.totalAssets === 1 ? 'file' : 'files'} in your library,
+        {p.c2paSigned.toLocaleString()} signed with Content Credentials,
         {p.fingerprinted.toLocaleString()} fingerprinted.
         {#if p.earliestAt}
-          First protected {formatDate(p.earliestAt)}.
+          First added {formatDate(p.earliestAt)}.
         {/if}
       </p>
 
@@ -512,12 +520,12 @@
           <p
             class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
             style="letter-spacing: -0.02em;"
-            aria-label="{p.c2paSigned.toLocaleString()} with C2PA provenance"
+            aria-label="{p.c2paSigned.toLocaleString()} signed with Content Credentials"
           >
             {p.c2paSigned.toLocaleString()}
           </p>
           <p class="text-xs muted-help mt-1.5 tracking-wide lowercase">
-            C2PA signed
+            signed
           </p>
         </div>
 
@@ -537,7 +545,7 @@
 
       <!-- Content type breakdown -->
       {#if Object.keys(p.byContentType).length > 0}
-        <div class="pl-24 mt-8 flex flex-wrap gap-2" aria-label="Content types in collection">
+        <div class="pl-24 mt-8 flex flex-wrap gap-2" aria-label="Content types in your library">
           {#each Object.entries(p.byContentType) as [type, count]}
             <span class="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light">
               <span class="font-medium text-text-light dark:text-quartz">{count}</span>
@@ -549,7 +557,7 @@
 
     {:else}
       <p class="text-sm muted-help leading-relaxed pl-24 max-w-2xl">
-        No files protected yet.
+        No files in your library yet.
         <a
           href="/protect"
           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -581,7 +589,7 @@
         class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
         style="letter-spacing: -0.01em;"
       >
-        How verified content is holding up
+        Results of your checks
       </h2>
     </div>
 
@@ -590,9 +598,9 @@
 
       <p class="text-sm muted-help leading-relaxed pl-24 max-w-2xl mb-6">
         Of {t.total.toLocaleString()} {t.total === 1 ? 'verification' : 'verifications'},
-        {t.highCount.toLocaleString()} returned high confidence,
-        {t.mediumCount.toLocaleString()} {t.mediumCount === 1 ? 'was' : 'were'} reviewed,
-        and {t.lowCount.toLocaleString()} raised {t.lowCount === 1 ? 'a concern' : 'concerns'}.
+        {t.highCount.toLocaleString()} {t.highCount === 1 ? 'was' : 'were'} High Trust,
+        {t.mediumCount.toLocaleString()} {t.mediumCount === 1 ? 'was' : 'were'} Uncertain,
+        and {t.lowCount.toLocaleString()} {t.lowCount === 1 ? 'was' : 'were'} Low Trust.
         {#if t.latestAt}
           Last checked {formatDate(t.latestAt)}.
         {/if}
@@ -603,7 +611,7 @@
         <div
           class="flex h-2 rounded-full overflow-hidden mb-3 bg-gray-100 dark:bg-graphite-light/30"
           role="img"
-          aria-label="Trust distribution: {t.highCount} high, {t.mediumCount} medium, {t.lowCount} low"
+          aria-label="Results: {t.highCount} High Trust, {t.mediumCount} Uncertain, {t.lowCount} Low Trust"
         >
           {#if t.highCount > 0}
             <div
@@ -629,31 +637,17 @@
         <div class="flex gap-4 text-xs muted-help" aria-hidden="true">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-malachite dark:bg-malachite-light flex-shrink-0"></span>
-            High ({t.highCount})
+            High Trust ({t.highCount})
           </span>
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-amber dark:bg-amber-light flex-shrink-0"></span>
-            Review ({t.mediumCount})
+            Uncertain ({t.mediumCount})
           </span>
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-cinnabar dark:bg-cinnabar-light flex-shrink-0"></span>
-            Concern ({t.lowCount})
+            Low Trust ({t.lowCount})
           </span>
         </div>
-      </div>
-
-      <!-- Average trust -->
-      <div class="pl-24 mt-8">
-        <p
-          class="font-heading text-4xl font-normal tracking-tight {trustColour(t.averageTrust)}"
-          style="letter-spacing: -0.02em;"
-          aria-label="Average trust score: {Math.round(t.averageTrust * 100)} per cent"
-        >
-          {Math.round(t.averageTrust * 100)}%
-        </p>
-        <p class="text-xs muted-help mt-1.5 tracking-wide lowercase">
-          average trust score
-        </p>
       </div>
 
     {:else}
@@ -708,7 +702,7 @@
         >
           Watched locations
         </h2>
-        <ContextualHelpLink href="/help/monitor#url-watchlist" label="Learn about watched locations" />
+        <ContextualHelpLink href="/help/monitor#watched-locations" label="Learn about watched locations" />
       </div>
     </div>
 
@@ -853,7 +847,7 @@
           <div class="earth-line mb-5" aria-hidden="true"></div>
           <p class="text-sm muted-help leading-relaxed mb-2">
             Add the address of an image you have published with Content Credentials.
-            Jura Trace will tell you if they are removed or changed at that address.
+            Jura Trace will tell you if its Content Credentials are removed or changed.
           </p>
           <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
             Use the button above to add your first address.

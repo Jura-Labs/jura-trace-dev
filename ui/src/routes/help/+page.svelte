@@ -10,9 +10,14 @@
   // phases are complete.
   const cards = [
     {
+      href: '/help/how-it-works',
+      title: 'Start here: how it works',
+      description: 'A plain-English walk-through of what Jura Trace checks, why there are two AI checks, and what "Experimental" means. Written for non-technical users.',
+    },
+    {
       href: '/help/protect',
       title: 'Protect',
-      description: 'Sign your work with Content Credentials using Local Signing (per-install certificate). Conformant signing is under evaluation for a future release.',
+      description: 'Sign your work with Content Credentials using Local Signing (per-install certificate).',
     },
     {
       href: '/help/verify',
@@ -30,48 +35,43 @@
       description: 'Choose a deployment profile, manage data storage, review service status, and configure updates.',
     },
     {
-      href: '/help/how-it-works',
-      title: 'How It Works — Start Here',
-      description: 'A plain-English walk-through of what Jura Trace checks, why there are two AI checks, and what "Experimental" means. Written for non-technical users.',
-    },
-    {
       href: '/help/methodology',
-      title: 'How Analysis Works',
-      description: 'Transparency on every detector, how scores are weighted, composite signal amplification, and known limitations.',
+      title: 'How analysis works',
+      description: 'What each check looks for, how the score is worked out, the caps that hold it down, and what a result cannot show.',
     },
     {
       href: '/help/format-support',
-      title: 'Format Support',
-      description: 'Which file formats Jura Trace can verify and protect, what each format gets in the pipeline, and what is explicitly out of scope.',
+      title: 'Format support',
+      description: 'Which file formats Jura Trace can check and protect, what each format gets in the pipeline, and what is explicitly out of scope.',
     },
     {
       href: '/help/glossary',
       title: 'Glossary',
-      description: 'Definitions of technical terms used throughout the application — from ELA and C2PA to perceptual hashing.',
+      description: 'Definitions of technical terms used in the app, from ELA and C2PA to perceptual hashing.',
     },
     {
       href: '/help/personas',
-      title: 'Usage Guides',
+      title: 'Usage guides',
       description: 'Practical workflows tailored for museum curators, investigative journalists, fact-checkers, and IT administrators.',
     },
     {
       href: '/help/model-cards',
-      title: 'Model Cards',
-      description: 'Training data, performance metrics, known limitations, and version history for the GBM and UnivFD classifiers.',
+      title: 'Model cards',
+      description: 'What the two AI-image models were trained on, how accurate they are, and where they go wrong.',
     },
     {
       href: '/help/continuity',
-      title: 'Continuity Promise',
+      title: 'Continuity promise',
       description: 'Our commitments to data portability, source code release, and long-term availability.',
     },
     {
       href: '/help/compliance',
-      title: 'IT and Compliance',
+      title: 'IT and compliance',
       description: 'Information security, data protection, and regulatory compliance for institutional deployment.',
     },
     {
       href: '/help/open-source',
-      title: 'Open Source Licences',
+      title: 'Open source licences',
       description: 'Jura Trace’s own licence notice and the attributions for the open source software it is built with.',
     },
   ] as const;
@@ -111,11 +111,13 @@
 <!-- Page heading -->
 <header class="mb-8">
   <h1 class="text-3xl font-heading text-text-light dark:text-text-dark tracking-heading mb-3">
-    Documentation and Guidance
+    Documentation and guidance
   </h1>
   <p class="text-base text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace runs 13 forensic detectors to verify content authenticity and embeds
-    tamper-evident credentials to protect your digital assets. These guides explain how
+    Jura Trace runs up to 13 forensic checks to show where a file comes from and whether
+    it shows signs of editing or AI generation: 10 that run by themselves (5 in Quick
+    mode, all 10 in Deep mode) and 3 you start yourself. It can
+    also add Content Credentials to your own images. These guides explain how
     each feature works, the methodology behind our analysis, and practical workflows for
     different use cases.
   </p>
@@ -132,11 +134,11 @@
   <ol class="space-y-3">
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian text-xs font-semibold flex items-center justify-center">1</span>
-      <span>Confirm the <strong class="text-text-light dark:text-text-dark">Analysis Engine</strong> is online during the brief first-launch wizard. The core forensic pipeline is fully available once the Analysis Engine is running.</span>
+      <span>Confirm the <strong class="text-text-light dark:text-text-dark">Analysis Engine</strong> is running on the setup screen when you first open Jura Trace. Most image checks need it.</span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian text-xs font-semibold flex items-center justify-center">2</span>
-      <span>Run your first verification on the <a href="/help/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"><strong class="text-text-light dark:text-text-dark">Verify</strong> page</a> to see the forensic pipeline in action.</span>
+      <span>Open the <a href="/verify" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"><strong class="text-text-light dark:text-text-dark">Verify</strong> page</a> to check your first file.</span>
     </li>
   </ol>
 </section>
@@ -150,7 +152,7 @@
     for="help-search"
     class="block text-xs section-label uppercase tracking-widest mb-2"
   >
-    Search Help
+    Search help
   </label>
   <input
     bind:this={searchInput}
@@ -198,7 +200,7 @@
           focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
         "
       >
-        <h2 class="text-base font-heading font-semibold text-text-light dark:text-text-dark mb-2 tracking-heading group-hover:text-lapis dark:group-hover:text-lapis dark:text-lapis-light motion-safe:transition-colors motion-safe:duration-150">
+        <h2 class="text-base font-heading font-semibold text-text-light dark:text-text-dark mb-2 tracking-heading group-hover:text-lapis dark:group-hover:text-lapis-light motion-safe:transition-colors motion-safe:duration-150">
           {card.title}
         </h2>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -215,16 +217,13 @@
 <!-- Equity positioning -->
 <section aria-labelledby="equity-heading" class="mb-8">
   <h2 id="equity-heading" class="font-heading text-lg text-text-light dark:text-quartz mb-3 tracking-heading">
-    Built for Those Who Need It Most
+    Free, and works offline
   </h2>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace is designed to work where verification is most urgent and resources
-    are most constrained — offline, on-device, without sending sensitive content to
-    any server. It is free for journalists, fact-checkers, and human rights
-    organisations, because the communities facing the greatest threat from synthetic
-    media should not face a paywall to verify it. The local-first architecture means
-    no internet connection is required, no data leaves your machine, and no cloud
-    account is needed.
+    Jura Trace runs on your computer and works offline. It is free and designed for those
+    who need it the most: journalists, fact-checkers, artists and human rights groups, who
+    should not have to pay to check what they publish. You need no account. Your files stay
+    on your computer unless you choose a feature that goes online, such as reverse image search.
   </p>
 </section>
 

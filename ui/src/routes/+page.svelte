@@ -58,15 +58,14 @@
 
   <!-- Hero -->
   <section class="text-center py-16 pb-12">
-    <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] uppercase tracking-widest mb-5">Ten forensic detectors plus three on-demand investigation tools. Your files stay on your device unless you choose to send one.</p>
     <h1
       class="text-4xl font-heading text-text-light dark:text-quartz mb-5 font-normal"
       style="letter-spacing: -0.01em; line-height: 1.3;"
     >
-      Know What's Real
+      See where it comes from
     </h1>
     <p class="text-base text-flint-dark dark:text-flint-light dark:text-[#9B9890] max-w-md mx-auto mb-3 leading-relaxed">
-      AI-generated content has made verification essential. Jura Trace gives you a forensic-detector ensemble and C2PA Validator-Conformant provenance verification, all running locally, with no cloud and no accounts.
+      Jura Trace reads a file's Content Credentials and looks for signs of editing and AI generation. The checks run on your computer, with no account.
     </p>
   </section>
 
@@ -82,33 +81,33 @@
       <p
         class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
         style="letter-spacing: -0.02em;"
-        aria-label="{stats.totalAssets.toLocaleString()} assets protected"
+        aria-label="{stats.totalAssets.toLocaleString()} files in your library"
       >
         {stats.totalAssets.toLocaleString()}
       </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">assets protected</p>
+      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">files in your library</p>
     </div>
 
     <div class="text-center">
       <p
         class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
         style="letter-spacing: -0.02em;"
-        aria-label="{stats.c2paSignedCount.toLocaleString()} C2PA-signed files"
+        aria-label="{stats.c2paSignedCount.toLocaleString()} files signed"
       >
         {stats.c2paSignedCount.toLocaleString()}
       </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">C2PA-signed files</p>
+      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">files signed</p>
     </div>
 
     <div class="text-center">
       <p
         class="font-heading text-3xl font-normal text-lapis dark:text-lapis-light dark:text-[#8AABBF] tracking-tight"
         style="letter-spacing: -0.02em;"
-        aria-label="{stats.totalFingerprints.toLocaleString()} fingerprints"
+        aria-label="{stats.totalFingerprints.toLocaleString()} image fingerprints stored"
       >
         {stats.totalFingerprints.toLocaleString()}
       </p>
-      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">fingerprints</p>
+      <p class="text-xs text-flint-dark dark:text-flint-light dark:text-[#A09D95] mt-1.5 tracking-wide lowercase">image fingerprints stored</p>
     </div>
 
     <div class="text-center">
@@ -170,7 +169,7 @@
     </section>
   {/if}
 
-  <!-- Analysis services status -->
+  <!-- Analysis Engine status -->
   <div class="py-8 text-center" aria-live="polite" aria-atomic="true">
     {#if sidecarAvailable}
       <span
@@ -179,14 +178,14 @@
                bg-malachite/5 dark:bg-malachite/10 border-malachite/20"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-malachite" aria-hidden="true"></span>
-        Analysis services connected
+        Analysis Engine running
       </span>
     {:else}
       <span
         class="inline-flex items-center gap-2 text-xs px-5 py-2 rounded-full border text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark"
       >
         <span class="w-1.5 h-1.5 rounded-full bg-flint/40" aria-hidden="true"></span>
-        Analysis services offline
+        Analysis Engine not running
       </span>
     {/if}
   </div>
@@ -251,16 +250,16 @@
         >
           <a
             href="/protect"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
-            Sign your work with a C2PA provenance manifest
+            Sign your work with Content Credentials
           </a>
         </h2>
       </div>
       <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Embed a cryptographically signed C2PA provenance manifest in your image,
-        signed with a per-install local certificate (Local Signing). The provenance
-        follows the file wherever it goes. Verification is C2PA Validator-Conformant.
+        Add signed Content Credentials to your image,
+        signed with a per-install local certificate (Local Signing). Credentials stay
+        with the file unless a site or app removes them, which many do. Its Content Credentials check passed the C2PA conformance programme (Validator, specification 2.2).
       </p>
     </div>
 
@@ -274,16 +273,15 @@
         >
           <a
             href="/verify"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             Check what you're looking at
           </a>
         </h2>
       </div>
       <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Drop an image or paste a URL. Jura Trace examines the evidence layer by layer
-        — forensic analysis, metadata inspection, region-based composite detection — and
-        tells you what it finds. Honestly. No certainty where none exists.
+        Drop an image or paste a URL. Jura Trace checks the file's credentials, metadata
+        and pixels. It tells you what it found and what it could not check.
       </p>
     </div>
 
@@ -297,16 +295,15 @@
         >
           <a
             href="/monitor"
-            class="hover:text-lapis dark:hover:text-lapis dark:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+            class="hover:text-lapis dark:hover:text-lapis-light transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >
             See what has happened to your work
           </a>
         </h2>
       </div>
       <p class="text-sm text-flint-dark dark:text-flint-light dark:text-[#9B9890] leading-relaxed pl-24 max-w-2xl">
-        Review your content's protection history, track verification outcomes, and follow
-        the complete audit trail of every action taken. A narrative record of your archive,
-        kept entirely on your machine.
+        See what you have signed and checked, and what Watched Locations found. The record
+        stays on this computer.
       </p>
     </div>
 
