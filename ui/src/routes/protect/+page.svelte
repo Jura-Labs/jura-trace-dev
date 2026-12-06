@@ -29,6 +29,8 @@
     failed: number;
   }
   import { setVerifyHandoff } from '$lib/stores/verifyHandoff';
+  import ProtectSteps from '$lib/components/ProtectSteps.svelte';
+  import { currentProtectStep } from '$lib/protectSteps';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Banner from '$lib/components/ui/Banner.svelte';
@@ -265,6 +267,7 @@
   let metadataWarningLoading = $state(false);
   let lastSignedAssetId: string | null = $state(null); // tracks which asset was most recently signed
 
+
   // Active signing mode (Local/Sovereign vs Conformant). The value is a
   // per-install setting managed in /settings; surfaced read-only here
   // so users see which mode they will sign in BEFORE clicking Sign.
@@ -419,6 +422,28 @@
   let loadingMediaMeta = $state(false);
 
   // ── Selected asset ────────────────────────────────────────────────
+  // ── Protect steps (W48-17 P12) ──────────────────────────────────────
+  // Marks where the person is; no signing logic reads it.
+  let protectChosen = $state<2 | 3 | 4 | null>(null);
+  $effect(() => {
+    if (!signingAssetId && !showBatchSign) protectChosen = null;
+  });
+  const protectStep = $derived(
+    currentProtectStep({
+      signedDone: !!lastSignedAssetId || batchSignDone,
+      signing: signing || batchSignRunning,
+      formOpen: !!signingAssetId || (showBatchSign && !batchSignDone),
+      chosen: protectChosen,
+    }),
+  );
+  const lastSignedAsset = $derived(assets.find((a) => a.assetId === lastSignedAssetId) ?? null);
+  function checkSignedCopy() {
+    const a = lastSignedAsset;
+    if (!a) return;
+    setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName });
+    goto('/verify');
+  }
+
   let selectedAsset: Asset | null = $state(null);
 
   // ── Catalogue check (per-asset, on-demand, non-scoring) ──────────
@@ -1335,6 +1360,9 @@
       {/if}
     </Banner>
   {/if}
+
+  <!-- W48-17 P12 (item 6): Protect as steps, over the panels below. -->
+  <ProtectSteps current={protectStep} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? checkSignedCopy : null} />
 
   <!-- Error banner -->
   {#if error}
