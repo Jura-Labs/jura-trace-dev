@@ -8,10 +8,20 @@ have to reverse-engineer the rationale from grep output.
 Pair with `default.json`. Update both files in the same commit when adding
 or removing permissions.
 
-## `core:default` + `updater:default`
+## `core:default`
 
-Tauri-baseline event / window / path / app permissions and the Tauri
-updater plugin. Required for the application to function.
+Tauri-baseline event / window / path / app permissions. Required for the
+application to function.
+
+## No `updater:*` permission (BL-NET-001, December 2026)
+
+The updater plugin is still loaded, but its frontend commands are not
+granted. The interface checks for and installs updates through the app's
+own `check_for_update` and `install_update` commands
+(`src/update_check.rs`), which record each connection in the network
+activity list. Granting `updater:default` again would give the interface a
+way to connect that the list does not see; a unit test in
+`update_check.rs` fails if it comes back.
 
 ## `shell:allow-open`
 

@@ -49,9 +49,13 @@ use std::path::Path;
 
 /// Controls whether the application may make outbound HTTP calls.
 ///
-/// `Enhanced` (default): outbound calls allowed (FP telemetry, Watched Locations
-/// HTTP checks, remote Content Credentials from v1.3.0). OCSP/CRL revocation
-/// is not implemented, so this mode does not enable it.
+/// `Enhanced` (default): automatic outbound calls allowed (the daily update
+/// check at launch, Watched Locations HTTP checks, remote Content
+/// Credentials from v1.3.0, the weather lookup and reverse image search).
+/// False-positive reports go by email, not over the network, and OCSP/CRL
+/// revocation is not implemented, so this mode enables neither. Every
+/// outbound call is recorded in the network activity list (`net_log`,
+/// BL-NET-001).
 ///
 /// `Standard`: explicit user opt-in to turn off automatic outbound calls.
 /// Calls a person explicitly asks for still happen; see the module header.

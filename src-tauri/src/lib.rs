@@ -68,6 +68,7 @@ mod startup;
 mod state;
 mod sun_position;
 pub mod telemetry;
+mod update_check;
 pub mod verification_record;
 mod verify;
 mod watermark;
@@ -4684,6 +4685,8 @@ pub fn run() {
             // Reverse image search pause between searches (B3). Its own
             // state, so a search never takes the AppState lock to check it.
             app.manage(ris::RisCooldowns::default());
+            // The update found by the last check, for install_update.
+            app.manage(update_check::PendingUpdate::default());
 
             // ── Watched Locations scheduler (Monitor tab) ────────────────────
             // Spawns a background task that wakes every 60 s and checks any
@@ -4874,6 +4877,8 @@ pub fn run() {
             clear_asset_library,
             list_network_events,
             clear_network_events,
+            update_check::check_for_update,
+            update_check::install_update,
             verify_content,
             verify_sample,
             get_sample_image_path,

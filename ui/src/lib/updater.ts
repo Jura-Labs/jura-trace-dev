@@ -48,13 +48,45 @@ export interface UpdaterDeps {
  * Real Tauri-backed deps — imported lazily inside the function so the
  * plugin never loads in a browser bundle.
  */
+/** What `check_for_update` returns when an update is available. */
+interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+}
+
+type DownloadEvent = { event: 'Started' | 'Progress' | 'Finished' };
+
+/**
+ * Check for an update through the app's own Rust command, which asks each
+ * update address in turn and records it in the network activity list
+ * (BL-NET-001). `automatic` is true for the check at launch; Rust refuses
+ * that one in Standard mode. The returned object installs through
+ * `install_update`, which records the download's host before installing.
+ * The updater plugin's own frontend commands are not granted.
+ */
+export async function checkViaApp(automatic: boolean): Promise<{
+  version: string;
+  downloadAndInstall: (cb: (event: DownloadEvent) => void) => Promise<void>;
+} | null> {
+  const { invoke, Channel } = await import('@tauri-apps/api/core');
+  const info = await invoke<UpdateInfo | null>('check_for_update', { automatic });
+  if (!info) return null;
+  return {
+    version: info.version,
+    downloadAndInstall: async (cb) => {
+      const onEvent = new Channel<DownloadEvent>();
+      onEvent.onmessage = cb;
+      await invoke('install_update', { onEvent });
+    },
+  };
+}
+
 export async function makeTauriDeps(): Promise<UpdaterDeps> {
-  const { check } = await import('@tauri-apps/plugin-updater');
   const { relaunch } = await import('@tauri-apps/plugin-process');
   const { autoBackupBeforeUpdate } = await import('$lib/api');
   return {
     isTauri: () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window,
-    checkPlugin: check,
+    checkPlugin: () => checkViaApp(false),
     backup: autoBackupBeforeUpdate,
     relaunch,
   };
@@ -169,7 +201,9 @@ export async function checkForUpdate(
 //      launch, where it would spend an 800 MB download and restart the app
 //      without anyone asking for it. This path only ever reports.
 //   2. It respects Standard (offline) mode. A user who chose fully local
-//      operation must not get silent outbound traffic at startup.
+//      operation must not get silent outbound traffic at startup. Since
+//      BL-NET-001 the Rust command refuses an automatic check in Standard
+//      mode as well, so this gate is no longer the only one.
 //   3. It is throttled and quiet. At most one check per interval, and a
 //      failure is reported to the caller but never nagged at the user.
 
@@ -283,12 +317,11 @@ export async function runStartupUpdateCheck(
  * should still get a working check rather than an exception at launch.
  */
 export async function makeStartupCheckDeps(): Promise<StartupCheckDeps> {
-  const { check } = await import('@tauri-apps/plugin-updater');
   const { getNetworkMode } = await import('$lib/api');
   return {
     isTauri: () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window,
     getNetworkMode,
-    checkPlugin: check,
+    checkPlugin: () => checkViaApp(true),
     now: () => Date.now(),
     readLastCheck: () => {
       try {
