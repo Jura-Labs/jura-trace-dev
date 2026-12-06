@@ -25,7 +25,7 @@
       protect:
         'Content Credentials, perceptual fingerprint, full metadata',
       verify:
-        'Full forensic stack. Standard mode: EXIF anomaly, Content Credentials, ELA, AI detection (GBM v4 + UnivFD v10onnx) and CLIP. Deep mode adds noise analysis, copy-move, JPEG Ghost, segmented ELA and colour temperature.',
+        'Full forensic stack. Standard mode: EXIF anomaly, Content Credentials, ELA, AI detection (GBM v4 + AI image probe) and CLIP. Deep mode adds noise analysis, copy-move, JPEG Ghost, segmented ELA and colour temperature.',
       coverage: 'full',
     },
     {

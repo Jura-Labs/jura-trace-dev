@@ -57,7 +57,7 @@
     {
       href: '/help/model-cards',
       title: 'Model Cards',
-      description: 'Training data, performance metrics, known limitations, and version history for the GBM and UnivFD classifiers.',
+      description: 'Training data, performance metrics, known limitations, and version history for the GBM classifier and the AI image probe.',
     },
     {
       href: '/help/continuity',

@@ -5237,7 +5237,7 @@
                     suspicious={clip.verdictLevel === 'synthetic'}
                   >
                     <p class="text-[10px] text-lapis dark:text-lapis-light leading-snug mb-1">
-                      Trained on over 50,000 samples across multiple image formats (JPEG, PNG, TIFF, WebP, HEIC).
+                      A trained probe on image features from CLIP, PE-Core and Community Forensics.
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{clip.summary}</p>
                     <!-- Class probability distribution (JTV-86).

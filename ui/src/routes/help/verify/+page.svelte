@@ -262,8 +262,8 @@
           <td class="py-3 pr-4 align-top whitespace-nowrap">~15 s</td>
           <td class="py-3">
             EXIF anomaly analysis, C2PA credential check, ELA (Error Level Analysis),
-            AI-generation detection (GBM v4 + UnivFD v10onnx ensemble), and CLIP
-            zero-shot AI detection
+            AI-generation detection (GBM v4 + AI image probe ensemble), and CLIP
+            detection, which shows the probe&#8217;s score
           </td>
         </tr>
         <tr>

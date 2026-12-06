@@ -294,7 +294,7 @@ uvicorn main:app --host 127.0.0.1 --port 8200 --reload
 | Feature                        | Dependency                        | Approximate size |
 |--------------------------------|-----------------------------------|-----------------|
 | Video/audio metadata           | FFmpeg + ffprobe                  | ~100 MB         |
-| CLIP zero-shot AI detection    | open_clip ViT-B/32 (lazy-loaded)  | ~350 MB         |
+| AI image probe                 | CLIP ViT-B/32, PE-Core-B16 and Community Forensics ONNX encoders (lazy-loaded) | ~350 MB CLIP, plus ~219 MB for the other two |
 
 CLIP loads on first use and is ~350 MB. If unavailable, the CLIP detector is skipped gracefully — all other detectors continue to run.
 

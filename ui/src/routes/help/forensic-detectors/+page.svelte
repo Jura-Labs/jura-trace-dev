@@ -237,9 +237,10 @@
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What a high score means:</strong>
-      The detector found matching blocks that appear to have been cloned from
-      within the same image, suggesting internal duplication rather than
-      external splicing.
+      The detector found two or more regions of matching features, in a
+      consistent arrangement, that appear to have been cloned from within the
+      same image, suggesting internal duplication rather than external
+      splicing.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
