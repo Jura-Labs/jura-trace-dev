@@ -284,7 +284,30 @@ only differences are the manifest labels of the freshly signed files,
 which are new on every signing. Every state, code, explanation and Trace
 field is identical.
 
-Not re-run here: the 217-image golden set (it needs the analysis engine and
-the corpus drive) and the evidence-bundle signed files, which are not in
-the repository. Neither touches anything 0.92.4 or 0.92.5 changed for the
-formats Trace reads, but both should be run before the v1.3.0 tag.
+Not re-run here: the evidence-bundle signed files, which are not in the
+repository. Nothing 0.92.4 or 0.92.5 changed touches the formats Trace
+reads, but they should be run before the v1.3.0 tag.
+
+**Golden set, 6 December 2026.** The 217-image golden set (the 213 images
+in the corpus `test_set` and the 4 in the sample pack) was run twice on
+the same Mac from the same source, `main` at `748fdc47`, once with
+Cargo.lock held at c2pa 0.92.3 and once at 0.92.5. Each run used
+`jura-trace-api --ephemeral` with the sidecar from source (Python 3.13,
+`sidecar/requirements-ci.txt`) and `jura verify --mode deep --format
+ndjson` per image. The two `jura-trace-api` binaries differ and each
+carries only its own c2pa version string.
+
+- `golden_verdicts.py compare --expect 217` at tolerance 0: every verdict,
+  band, score and CLIP readout is unchanged, and CLIP ran on every image
+  in both runs.
+- The whole result for each image was also flattened and diffed. The only
+  fields that differ are `provenance.timestampUtc` and
+  `methodology.analysedAt`. `c2paValid`, `c2paManifest`, `c2paChain` and
+  `credentials` are identical on all 217.
+- Only 2 of the 217 images carry a manifest, so this set adds little C2PA
+  coverage beyond the test vectors and freshly signed files above.
+
+The RUSTSEC-2026-0620 ignore in `src-tauri/.cargo/audit.toml` is removed:
+on 0.92.5 `cargo tree -i curve25519-dalek@4.1.3` finds nothing, which was
+its exit condition, and `cargo audit` reports no vulnerabilities without
+it.

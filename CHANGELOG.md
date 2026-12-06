@@ -233,6 +233,14 @@ The probe's hash in results:
   installed, otherwise `univfd_probe.joblib`. It had kept naming the older
   file's hash after the B2 probe was added.
 
+C2PA library (SR-34):
+
+- Trace now uses c2pa-rs 0.92.5 (was 0.92.3). The patch releases move
+  ed25519-dalek to 3.0, which clears RUSTSEC-2026-0620, and fix ZIP and
+  Office signing, which Trace does not use. Validation results and the
+  217-image golden set are unchanged
+  (`docs/c2pa-conformance/sr-34-recheck-c2pa-0.92.md`).
+
 Current C2PA trust lists:
 
 - The C2PA trust lists are refreshed (fetched 1 December 2026, were
