@@ -104,7 +104,7 @@
   });
 
   const pillClasses =
-    'inline-flex items-center text-[11px] text-flint-dark dark:text-flint-light ' +
+    'inline-flex items-center text-xs text-flint-dark dark:text-flint-light ' +
     'underline decoration-dotted underline-offset-2 cursor-help ' +
     'whitespace-nowrap select-none';
 

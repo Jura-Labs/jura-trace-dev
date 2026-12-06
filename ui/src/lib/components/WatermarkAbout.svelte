@@ -38,7 +38,7 @@
     has Content Credentials cannot be watermarked, because new pixels would
     remove them.
   </p>
-  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-[11px] text-amber-dark dark:text-amber-light space-y-2">
+  <div class="px-3 py-2 rounded border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light space-y-2">
     <p>
       <strong class="font-semibold">Limits.</strong>
       In our tests the watermark usually survived saving again as a JPEG,

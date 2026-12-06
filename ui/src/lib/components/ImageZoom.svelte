@@ -38,7 +38,7 @@
 >
   <img {src} {alt} class="{thumbClass} group-hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-150" />
   {#if caption}
-    <span class="block text-[10px] text-flint-dark dark:text-flint-light mt-1 italic">{caption}</span>
+    <span class="block text-xs text-flint-dark dark:text-flint-light mt-1 italic">{caption}</span>
   {/if}
 </button>
 

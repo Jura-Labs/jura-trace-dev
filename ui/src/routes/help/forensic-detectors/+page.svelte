@@ -343,7 +343,7 @@
   <section id="shadow-consistency" aria-labelledby="shadow-consistency-heading" class="mb-12 scroll-mt-24">
     <h2 id="shadow-consistency-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Shadow consistency
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -378,7 +378,7 @@
   <section id="splice-boundary" aria-labelledby="splice-boundary-heading" class="mb-12 scroll-mt-24">
     <h2 id="splice-boundary-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Splice boundary
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>
@@ -414,7 +414,7 @@
   <section id="npr" aria-labelledby="npr-heading" class="mb-12 scroll-mt-24">
     <h2 id="npr-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3 leading-tight tracking-heading">
       Neighbouring pixels (NPR)
-      <span class="ml-2 text-[10px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
+      <span class="ml-2 text-xs uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-amber/10 text-amber-dark dark:text-amber-light border border-amber/30 align-middle">On-demand</span>
     </h2>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What it does:</strong>

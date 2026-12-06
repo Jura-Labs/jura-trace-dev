@@ -126,7 +126,7 @@
 
           <div class="grid grid-cols-2 gap-3 mt-3" data-testid="watermark-compare">
             <figure class="min-w-0">
-              <figcaption class="text-[11px] font-medium text-flint-dark dark:text-flint-light mb-1">{WATERMARK_THIS_FILE}</figcaption>
+              <figcaption class="text-xs font-medium text-flint-dark dark:text-flint-light mb-1">{WATERMARK_THIS_FILE}</figcaption>
               {#if checkedSrc}
                 <ImageZoom
                   src={checkedSrc}
@@ -139,7 +139,7 @@
               {/if}
             </figure>
             <figure class="min-w-0">
-              <figcaption class="text-[11px] font-medium text-flint-dark dark:text-flint-light mb-1">{WATERMARK_REGISTER_THUMBNAIL}</figcaption>
+              <figcaption class="text-xs font-medium text-flint-dark dark:text-flint-light mb-1">{WATERMARK_REGISTER_THUMBNAIL}</figcaption>
               {#if thumbUrl}
                 <ImageZoom
                   src={thumbUrl}

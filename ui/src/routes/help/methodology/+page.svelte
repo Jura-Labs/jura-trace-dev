@@ -1085,7 +1085,7 @@
             <span class="text-xs font-mono tabular-nums muted-help w-5 flex-shrink-0" aria-hidden="true">11</span>
             <span class="font-medium text-sm text-text-light dark:text-quartz">Video deepfake analysis</span>
             <span
-              class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20"
+              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-lapis/10 text-lapis dark:text-lapis-light border border-lapis/20"
             >
               Under evaluation
             </span>

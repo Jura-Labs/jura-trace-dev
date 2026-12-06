@@ -153,7 +153,7 @@
           <h2 id="ris-heading" class="font-serif text-base text-obsidian dark:text-quartz">
             Reverse image search
           </h2>
-          <p class="text-[11px] text-flint-dark dark:text-flint-light mt-0.5">
+          <p class="text-xs text-flint-dark dark:text-flint-light mt-0.5">
             Informational. Does not affect the trust score.
           </p>
         </div>
@@ -254,7 +254,7 @@
               </ul>
             {/if}
           {/each}
-          <p class="mt-3 text-[11px] text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
+          <p class="mt-3 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose border-t border-border-light dark:border-border-dark/60 pt-3">
             Page addresses open in your browser when you choose them. Nothing on these pages is loaded here.
           </p>
         </div>

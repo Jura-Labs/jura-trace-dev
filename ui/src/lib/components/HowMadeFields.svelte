@@ -87,7 +87,7 @@
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
         />
       {/if}
-      <p class="mt-1 text-[11px] muted-help leading-relaxed">
+      <p class="mt-1 text-xs muted-help leading-relaxed">
         Shown to anyone who checks the file as the AI tool you named.
       </p>
     </div>

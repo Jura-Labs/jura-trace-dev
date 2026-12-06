@@ -178,7 +178,7 @@
                 <p class="text-xs muted-help mt-0.5">{row.formats}</p>
               </td>
               <td class="px-4 py-4 whitespace-nowrap">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
+                <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
                   {badgeLabel(row.coverage)}
                 </span>
               </td>
@@ -188,7 +188,7 @@
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-[11px] italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
                 {/if}
               </td>
             </tr>
@@ -227,14 +227,14 @@
                 <p class="text-xs muted-help mt-0.5">{row.formats}</p>
               </td>
               <td class="px-4 py-4 whitespace-nowrap">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
+                <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border {badgeClass(row.coverage)}">
                   {badgeLabel(row.coverage)}
                 </span>
               </td>
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-[11px] italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
                 {/if}
               </td>
             </tr>
