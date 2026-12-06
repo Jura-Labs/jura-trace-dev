@@ -1693,3 +1693,35 @@ export async function risSearch(
     ],
   };
 }
+
+// ── Network activity (W48-17 P13/P14) ──────────────────────────────────
+
+/** One connection the app made to the internet. Host names and codes only. */
+export interface NetworkEvent {
+  id: number;
+  at: string;
+  purpose: string;
+  host: string;
+  hops: string[];
+  startedBy: string;
+  sent: string;
+  outcome: string;
+  bytesIn: number | null;
+  mode: string;
+}
+
+/** Newest first. Outside the desktop app there is no list. */
+export async function listNetworkEvents(
+  limit: number,
+  offset: number,
+  purpose: string | null = null,
+): Promise<NetworkEvent[]> {
+  if (!isTauri) return [];
+  return await invoke<NetworkEvent[]>('list_network_events', { limit, offset, purpose });
+}
+
+/** "Clear this list". Returns the number of rows removed. */
+export async function clearNetworkEvents(): Promise<number> {
+  if (!isTauri) return 0;
+  return await invoke<number>('clear_network_events');
+}

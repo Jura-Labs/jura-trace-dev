@@ -12,6 +12,7 @@
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import RisKeySettings from '$lib/components/RisKeySettings.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
+  import NetworkActivityCard from '$lib/components/NetworkActivityCard.svelte';
   import { DETECTOR_ID_LABELS } from '$lib/detectorLabels';
   import { DONATE_URL, DONATE_BODY_SETTINGS, DONATE_BUTTON_LABEL } from '$lib/donate';
   import {
@@ -1813,6 +1814,9 @@
           {/if}
         </fieldset>
       </Card>
+
+      <!-- Network activity (W48-17 P14): every connection the app made. -->
+      <NetworkActivityCard />
 
       <!-- Reverse image search (B3): bring your own Google Cloud Vision key.
            Shown to every tier; the key is entered in either network mode, and

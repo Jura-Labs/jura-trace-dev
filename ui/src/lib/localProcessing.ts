@@ -10,8 +10,8 @@ export const LOCAL_PROCESSING_TEXT =
 
 export const LOCAL_PROCESSING_LINK_TEXT = 'See what connects';
 
-/** Settings, Privacy and network. P14 points this at the Network activity card. */
-export const LOCAL_PROCESSING_HREF = '/settings#privacy-and-network';
+/** Settings, Privacy and network, the Network activity card (P14). */
+export const LOCAL_PROCESSING_HREF = '/settings#network-activity';
 
 /** Home cards for someone with no checks of their own yet (approved 5.1 to 5.3). */
 export const NEW_USER_CARDS = [
