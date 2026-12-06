@@ -6,7 +6,7 @@ This is a request and a public statement of position. It is not a condition of t
 
 ## Why this position is held
 
-Jura Trace is a forensic verification tool. The detection logic IS the product. Embedding that detection logic into the training corpus of a foundation model would actively undermine the tool's purpose — a generative model that has internalised the logic of a deepfake detector is, by construction, better positioned to evade that detector.
+Jura Trace is a forensic checking tool, and its detection logic is the core of it. Putting that logic into the training corpus of a foundation model would work against the tool's purpose: a generative model that has absorbed how a detector works is better placed to evade it.
 
 This position therefore protects:
 
@@ -46,7 +46,7 @@ Permission may be granted, refused, or granted with conditions on a case-by-case
 
 ## Crawler defence
 
-A `robots.txt` file at the repository root and at juralabs.org disallows known AI training crawlers, and juralabs.org also refuses several of them at its network edge (Cloudflare). On juralabs.org, search engines and the fetchers that AI assistants use to read a page when someone asks them a question (for example OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User and PerplexityBot) are allowed, so that people can find the project; that permission does not extend to training. The lists are non-exhaustive and are maintained on a best-effort basis. Failure of a crawler to honour `robots.txt` does not constitute permission under the licence — it constitutes evidence of infringement.
+A `robots.txt` file at the repository root and at juralabs.org disallows known AI training crawlers, and juralabs.org also refuses several of them at its network edge (Cloudflare). On juralabs.org, search engines and the fetchers that AI assistants use to read a page when someone asks them a question (for example OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User and PerplexityBot) are allowed, so that people can find the project; that permission does not extend to training. The lists are non-exhaustive and are maintained on a best-effort basis. A crawler that ignores `robots.txt` is ignoring the copyright holder's request. That is recorded as a matter of fact; it is not a breach of the licence, which adds no terms to the AGPL.
 
 ## Documentary record
 
