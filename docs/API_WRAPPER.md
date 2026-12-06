@@ -27,6 +27,7 @@ and are marked **(v1.2.0)** where they matter to a caller.
 - [How the server runs](#how-the-server-runs)
 - [Authentication](#authentication)
 - [Investigation modes](#investigation-modes)
+- [Keeping a check out of history: `record`](#keeping-a-check-out-of-history-record)
 - [Response envelope](#response-envelope)
 - [Endpoints](#endpoints)
 - [The verification result](#the-verification-result)
@@ -205,6 +206,27 @@ Three behaviours a caller needs to know:
    is read. If the query and the body both carry a mode they must be the same
    value; if they differ the request is refused with `400 InvalidParameter`.
 
+## Keeping a check out of history: `record`
+
+**(v1.3.0)** The three verify routes take an optional `record` parameter that
+says what is kept of the check. Send it as a query parameter, or as a form
+field on the upload routes or a JSON field on `/api/v1/verify/url`. If both
+are sent they must be the same value.
+
+| Value | What is kept |
+|---|---|
+| `history` | The default. The check is written to Verify history, and the audit log records the file's path and the detector scores, as before |
+| `none` | No Verify history row. The audit log keeps one line saying a check was made through the API, with the mode and nothing else: no file name, path, hash, score or finding. Nothing of the file is kept: no thumbnail and no copy. The uploaded or downloaded file is deleted when the check ends, as with `history` |
+
+Use `none` for checks a person has not chosen to keep, such as those sent by
+a browser extension or a phone app. The result returned is the same either
+way. A check made with `none` is not counted in `totalVerifications` from
+`GET /api/v1/stats`. Any other value, including `None` in capitals, is
+refused with `400 InvalidParameter` before the file is analysed.
+Servers before v1.3.0 ignore the parameter and keep every check, so a caller
+that depends on it should check the server version from
+`GET /api/v1/health` first.
+
 ---
 
 ## Response envelope
@@ -284,6 +306,7 @@ Multipart fields:
 |---|---|---|
 | `file` | yes | The media file. The type is detected from its content, not its name |
 | `mode` | no | See [modes](#investigation-modes). Default `deep` |
+| `record` | no | **(v1.3.0)** `history` (default) or `none`. See [`record`](#keeping-a-check-out-of-history-record) |
 
 Other fields are ignored. Returns the envelope with a
 [verification result](#the-verification-result) in `data`.
@@ -307,6 +330,9 @@ JSON body:
 { "url": "https://example.org/photo.jpg", "mode": "deep" }
 ```
 
+`mode` is optional. **(v1.3.0)** So is `record`, which may be added to the same body; see
+[`record`](#keeping-a-check-out-of-history-record).
+
 The server downloads the URL itself, then verifies it as above. Only `http`
 and `https` are accepted. A URL whose host is written as a loopback or
 private address (`localhost`, `127.0.0.1`, `10.x`, `192.168.x`, `172.16.x` to
@@ -327,8 +353,9 @@ Default mode **`standard`**. Statuses as for `POST /api/v1/verify`.
 ### POST /api/v1/verify/batch
 
 Multipart fields: one or more files, each in a field named `files` (a field
-named `file` is also accepted), and an optional `mode` (default `deep`)
-applied to all of them.
+named `file` is also accepted), an optional `mode` (default `deep`) and
+**(v1.3.0)** an optional `record` (default `history`), both applied to all of
+them.
 
 - At most **20** files per request; more is `400`. Empty file parts are
   skipped.
@@ -518,6 +545,7 @@ fixed for 1.x.
 | `ingredients` | object or null | `count` (ingredient manifests behind the active one) and `notValid` (how many of those fail validation). `null` when nothing was read |
 | `aiDeclared` | boolean | The credential or one of its ingredients says AI made or helped make the content. This is the signer's claim |
 | `probablyStripped` | boolean | A JPEG photo with no credentials and no EXIF block, which is what a copy from a messaging app or platform looks like. Always `false` for PNG, WebP and other formats, which often never carried camera details |
+| `signedAfterInterimFreeze` | boolean | **(v1.3.0, B7)** Same as `c2paManifest.signedAfterInterimFreeze`; see [`c2paManifest.trustSource`](#c2pamanifesttrustsource). `false` when nothing was read. Reporting only |
 | `summary` | string | One or two plain-English sentences, ready to show. Signers' claims are attributed; only a trust-listed signer is named |
 
 Only `signer` `trustListed` or `ownInstall` on credentials carried in the
@@ -555,6 +583,19 @@ reported nothing about the signer's trust.
 | `interim-trust-list` | The chain reaches only the Interim Trust List, which closed in January 2026. Still trusted |
 | `other` | c2pa-rs accepted the signer, but the chain matched neither list. Does not count as evidence |
 | `none` | Not trusted (`signingCredential.untrusted`) |
+
+**(v1.3.0, B7)** `c2paManifest.signedAfterInterimFreeze` is `true`, and
+otherwise absent, when `trustSource` is `interim-trust-list`, the manifest
+has a trusted time-stamp (`timeStamp.trusted` or `timeStamp.validated`
+passed), and the time-stamp's time, `signedAt`, is on or after 1 January
+2026, when the CAI froze the Interim Trust List. The CAI keeps interim
+certificates valid for content signed before then and asks readers to show
+later credentials apart, so the `credentials.summary` then adds: "Signed
+after the Interim Trust List was frozen (1 January 2026); the CAI keeps
+interim certificates valid for older content and asks readers to show them
+apart." The signer stays trusted and the score does not change. Without a
+trusted time-stamp nothing is said, because the signing time is then the
+signer's own claim.
 
 ### `watermarkCheck`
 
@@ -753,7 +794,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`.
 | `BadRequest` | 400 | Malformed request, too many batch files, unsafe URL, or a validation failure. In v1.1.0 also a missing field and an empty file |
 | `MissingField` | 400 | **(v1.2.0)** A required multipart field was not sent, or a batch had no files |
 | `EmptyFile` | 400 | **(v1.2.0)** The uploaded file had no bytes |
-| `InvalidParameter` | 400 | **(v1.2.0)** `mode` is not a known value, or the query and the body give different ones |
+| `InvalidParameter` | 400 | **(v1.2.0)** `mode` is not a known value, or the query and the body give different ones. **(v1.3.0)** The same for `record` |
 | `UnsupportedParameter` | 400 | **(v1.2.0)** `mime_type` or `concurrency` was sent; neither is implemented |
 | `PayloadTooLarge` | 413 | **(v1.2.0)** The request body is over 200 MB |
 | `Unauthorized` | 401 | No usable key |

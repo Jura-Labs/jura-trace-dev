@@ -5,7 +5,11 @@
 //! All types that appear in the OpenAPI spec derive [`utoipa::ToSchema`].
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use utoipa::ToSchema;
+
+use super::error::ApiError;
+use crate::verify::pipeline::Record;
 
 /// Request body for `POST /api/v1/verify/url`.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -16,6 +20,39 @@ pub struct VerifyUrlRequest {
     /// Investigation mode: `"quick"`, `"standard"` (default), `"deep"`.
     #[schema(example = "standard")]
     pub mode: Option<String>,
+    /// What is kept of the check: `"history"` (default) or `"none"`. May be
+    /// sent as a query parameter instead; if both are sent they must agree.
+    #[schema(example = "history")]
+    pub record: Option<String>,
+}
+
+/// Settle the `record` parameter of the verify routes from the query string
+/// and the request body (v1.3.0). `history`, the default, keeps the check in
+/// Verify history as before; `none` keeps nothing of its content (see
+/// [`Record::None`]). Any other value is refused, so a typing slip never
+/// leaves a private check in history without warning.
+pub fn resolve_record(
+    query: &HashMap<String, String>,
+    body: Option<String>,
+) -> Result<Record, ApiError> {
+    let value = match (query.get("record"), body) {
+        (Some(q), Some(b)) if *q != b => {
+            return Err(ApiError::invalid_parameter(format!(
+                "The 'record' query parameter ('{q}') and the 'record' in the request body \
+                 ('{b}') disagree. Send one, or make them match."
+            )))
+        }
+        (_, Some(b)) => Some(b),
+        (Some(q), None) => Some(q.clone()),
+        (None, None) => None,
+    };
+    match value.as_deref() {
+        None | Some("history") => Ok(Record::History),
+        Some("none") => Ok(Record::None),
+        Some(other) => Err(ApiError::invalid_parameter(format!(
+            "Unknown record '{other}'. Use history or none, in lower case."
+        ))),
+    }
 }
 
 /// Wrapper applied to all successful API responses.
@@ -189,4 +226,43 @@ pub struct FingerprintEntry {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FingerprintResponse {
     pub hashes: Vec<FingerprintEntry>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn record_defaults_to_history_and_accepts_none() {
+        assert_eq!(resolve_record(&q(&[]), None).unwrap(), Record::History);
+        assert_eq!(
+            resolve_record(&q(&[("record", "history")]), None).unwrap(),
+            Record::History
+        );
+        assert_eq!(
+            resolve_record(&q(&[("record", "none")]), None).unwrap(),
+            Record::None
+        );
+        assert_eq!(
+            resolve_record(&q(&[]), Some("none".into())).unwrap(),
+            Record::None
+        );
+    }
+
+    #[test]
+    fn an_unknown_or_conflicting_record_is_refused() {
+        for bad in ["None", "off", "", "false"] {
+            let err = resolve_record(&q(&[("record", bad)]), None).unwrap_err();
+            assert_eq!(err.status, axum::http::StatusCode::BAD_REQUEST, "{bad}");
+        }
+        let err = resolve_record(&q(&[("record", "none")]), Some("history".into())).unwrap_err();
+        assert_eq!(err.status, axum::http::StatusCode::BAD_REQUEST);
+    }
 }

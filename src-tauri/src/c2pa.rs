@@ -59,6 +59,15 @@ pub struct ManifestInfo {
     /// vouches for the signer.
     #[serde(default)]
     pub signed_by_this_install: bool,
+    /// True when the signer chains to the Interim Trust List only and a
+    /// trusted time-stamp puts the signing on or after 1 January 2026, when
+    /// that list was frozen (B7, option 1). The CAI keeps interim
+    /// certificates valid for older content and asks validators to show
+    /// such credentials apart. Reporting only: the signer stays trusted and
+    /// nothing in the score reads this. Without a trusted time-stamp the
+    /// signing time is the signer's own claim, so this stays `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub signed_after_interim_freeze: bool,
     /// True when the leaf signing certificate's `notAfter` is in the past at
     /// the time of this verification.  Independent of `is_valid`: a manifest
     /// can be fully valid (trusted chain + trusted timestamp) AND have a
@@ -1772,6 +1781,7 @@ fn extract_manifest_info(
         trust_source: None,
         signer_chain_pem: None,
         signed_by_this_install: false,
+        signed_after_interim_freeze: false,
         // Populated in `read_manifest` / `read_manifest_chain` from the
         // typed Reader API — the reader JSON omits `cert_chain`, so the
         // info constructed here leaves this as `None` and the caller
@@ -1955,6 +1965,39 @@ pub enum TrustSource {
     Other,
     /// Not trusted (`signingCredential.untrusted`).
     None,
+}
+
+/// When the CAI froze the Interim Trust List: "As of January 1, 2026, the
+/// ITL has been frozen" (opensource.contentauthenticity.org, conformance,
+/// trust lists). Interim certificates stay valid for content signed before.
+pub const INTERIM_TRUST_LIST_FROZEN: &str = "2026-01-01T00:00:00Z";
+
+/// The sentence shown with a credential [`signed_after_interim_freeze`]
+/// marks. Neutral: the signer is still trusted.
+pub const INTERIM_FREEZE_LINE: &str = "Signed after the Interim Trust List was frozen \
+(1 January 2026); the CAI keeps interim certificates valid for older content and asks readers \
+to show them apart.";
+
+/// True when `m` chains to the Interim Trust List only, carries a trusted
+/// time-stamp (`timeStamp.trusted` or `timeStamp.validated` passed), and
+/// that time-stamp's time, `signed_at`, is on or after
+/// [`INTERIM_TRUST_LIST_FROZEN`]. Reporting only (B7, option 1).
+pub fn signed_after_interim_freeze(m: &ManifestInfo) -> bool {
+    if m.trust_source != Some(TrustSource::InterimTrustList) {
+        return false;
+    }
+    let trusted_time_stamp = m.validation_checks.iter().any(|c| {
+        c.outcome == "pass" && (c.code == "timeStamp.trusted" || c.code == "timeStamp.validated")
+    });
+    if !trusted_time_stamp {
+        return false;
+    }
+    let frozen = chrono::DateTime::parse_from_rfc3339(INTERIM_TRUST_LIST_FROZEN)
+        .expect("constant is RFC 3339");
+    m.signed_at
+        .as_deref()
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .is_some_and(|t| t >= frozen)
 }
 
 /// DER bytes of every certificate in a PEM bundle.
@@ -2550,6 +2593,7 @@ pub fn read_manifest(path: &Path, enhanced: bool) -> Result<Option<ManifestInfo>
         info.trust_source = trust_source(si.cert_chain(), &info.validation_checks);
         info.signer_chain_pem = Some(si.cert_chain().to_string());
     }
+    info.signed_after_interim_freeze = signed_after_interim_freeze(&info);
 
     Ok(Some(info))
 }
@@ -2743,6 +2787,7 @@ fn manifest_chain_from_reader(
         active.trust_source = trust_source(si.cert_chain(), &active.validation_checks);
         active.signer_chain_pem = Some(si.cert_chain().to_string());
     }
+    active.signed_after_interim_freeze = signed_after_interim_freeze(&active);
 
     // Build a lookup map from ingredient assertion URI → validationDeltas so
     // we can enrich ingredient manifests with their actual validation results.
@@ -3896,6 +3941,7 @@ mod tests {
             trust_source: None,
             signer_chain_pem: None,
             signed_by_this_install: false,
+            signed_after_interim_freeze: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -4615,6 +4661,7 @@ mod tests {
             trust_source: None,
             signer_chain_pem: None,
             signed_by_this_install: false,
+            signed_after_interim_freeze: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6181,6 +6228,7 @@ mod tests {
             trust_source: None,
             signer_chain_pem: None,
             signed_by_this_install: false,
+            signed_after_interim_freeze: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6222,6 +6270,7 @@ mod tests {
             trust_source: None,
             signer_chain_pem: None,
             signed_by_this_install: false,
+            signed_after_interim_freeze: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -6260,6 +6309,7 @@ mod tests {
                 trust_source: None,
                 signer_chain_pem: None,
                 signed_by_this_install: false,
+                signed_after_interim_freeze: false,
                 certificate_expired: None,
                 cert_not_before: None,
                 cert_not_after: None,
@@ -6417,6 +6467,7 @@ mod tests {
             trust_source: None,
             signer_chain_pem: None,
             signed_by_this_install: false,
+            signed_after_interim_freeze: false,
             certificate_expired: None,
             cert_not_before: None,
             cert_not_after: None,
@@ -7728,5 +7779,100 @@ mod pdf_tests {
             signing_refusal(&gif).as_deref(),
             Some("Jura Trace cannot sign image/gif files.")
         );
+    }
+}
+
+/// B7, option 1: an Interim Trust List credential time-stamped on or after
+/// the list was frozen is marked, and nothing else is.
+#[cfg(test)]
+mod interim_freeze_tests {
+    use super::*;
+
+    fn manifest(trust: &str, signed_at: Option<&str>, ts_code: Option<&str>) -> ManifestInfo {
+        let mut checks = vec![serde_json::json!({
+            "code": "claimSignature.validated", "outcome": "pass"
+        })];
+        if let Some(code) = ts_code {
+            checks.push(serde_json::json!({ "code": code, "outcome": "pass" }));
+        }
+        serde_json::from_value(serde_json::json!({
+            "assertions": [],
+            "isValid": true,
+            "validAtSigning": true,
+            "trustSource": trust,
+            "signedAt": signed_at,
+            "validationChecks": checks,
+        }))
+        .expect("manifest json")
+    }
+
+    #[test]
+    fn interim_signer_time_stamped_after_the_freeze_is_marked() {
+        for code in ["timeStamp.trusted", "timeStamp.validated"] {
+            let m = manifest(
+                "interim-trust-list",
+                Some("2026-03-02T10:00:00+00:00"),
+                Some(code),
+            );
+            assert!(signed_after_interim_freeze(&m), "{code}");
+        }
+        // The freeze instant itself counts.
+        let m = manifest(
+            "interim-trust-list",
+            Some("2026-01-01T00:00:00Z"),
+            Some("timeStamp.trusted"),
+        );
+        assert!(signed_after_interim_freeze(&m));
+    }
+
+    #[test]
+    fn signed_before_the_freeze_is_not_marked() {
+        let m = manifest(
+            "interim-trust-list",
+            Some("2025-12-31T23:59:59+00:00"),
+            Some("timeStamp.trusted"),
+        );
+        assert!(!signed_after_interim_freeze(&m));
+        // An offset that puts it before midnight UTC.
+        let m = manifest(
+            "interim-trust-list",
+            Some("2026-01-01T00:30:00+01:00"),
+            Some("timeStamp.trusted"),
+        );
+        assert!(!signed_after_interim_freeze(&m));
+    }
+
+    #[test]
+    fn without_a_trusted_time_stamp_nothing_is_said() {
+        let m = manifest(
+            "interim-trust-list",
+            Some("2026-03-02T10:00:00+00:00"),
+            None,
+        );
+        assert!(!signed_after_interim_freeze(&m));
+        let m = manifest("interim-trust-list", None, Some("timeStamp.trusted"));
+        assert!(!signed_after_interim_freeze(&m));
+    }
+
+    #[test]
+    fn other_trust_sources_are_not_marked() {
+        for trust in ["c2pa-trust-list", "other", "none"] {
+            let m = manifest(
+                trust,
+                Some("2026-03-02T10:00:00+00:00"),
+                Some("timeStamp.trusted"),
+            );
+            assert!(!signed_after_interim_freeze(&m), "{trust}");
+        }
+    }
+
+    #[test]
+    fn the_flag_is_serialised_only_when_set() {
+        let mut m = manifest("interim-trust-list", None, None);
+        let json = serde_json::to_value(&m).unwrap();
+        assert!(json.get("signedAfterInterimFreeze").is_none());
+        m.signed_after_interim_freeze = true;
+        let json = serde_json::to_value(&m).unwrap();
+        assert_eq!(json["signedAfterInterimFreeze"], true);
     }
 }

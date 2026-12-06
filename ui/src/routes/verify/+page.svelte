@@ -46,6 +46,7 @@
     effectiveTrustSource,
     UNKNOWN_SIGNER_TRUST_LINE,
     SHARED_COPY_NOTE,
+    INTERIM_FREEZE_LINE,
     looksLikeSharedCopy,
     provenanceCountLine,
     untrustedSignerLine,
@@ -973,6 +974,7 @@
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
               : result.c2paValid === false ? C2PA_STATUS_INVALID
               : result.credentials?.remoteUrl ? remoteSealLabel(result.credentials.state)
+              : result.c2paReadError ? 'Could not be read'
               : 'Not attached',
         },
         // Watermark dot (B1 phase 5). Provenance, like its row in the
@@ -3780,6 +3782,13 @@
                           Content Credentials attached and intact.
                         {/if}
                       </p>
+                      {#if manifest.signedAfterInterimFreeze === true}
+                        <!-- B7, option 1: neutral amber, never "invalid". The
+                             signer is still trusted. -->
+                        <p class="text-xs text-amber-dark dark:text-amber-light leading-relaxed mt-1" data-testid="c2pa-interim-freeze">
+                          {INTERIM_FREEZE_LINE}
+                        </p>
+                      {/if}
                       {/if}
 
                       <!-- Content summary — plain-language description like Adobe's tool -->
@@ -3821,6 +3830,13 @@
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
                         No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
+                      </p>
+                    {/if}
+                    {#if looksLikeSharedCopy(result.credentials)}
+                      <!-- Provenance review A5 follow-up: whatever the score,
+                           say why a shared copy shows nothing and what to ask for. -->
+                      <p class="text-xs text-obsidian/80 dark:text-quartz/80 leading-relaxed mt-1" data-testid="shared-copy-row-note">
+                        {SHARED_COPY_NOTE}
                       </p>
                     {/if}
 

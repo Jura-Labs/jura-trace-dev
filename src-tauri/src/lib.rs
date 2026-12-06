@@ -84,7 +84,9 @@ use verify::pipeline::{apply_heatmaps_to_result, compute_file_sha256, VERIFY_GAT
 // Re-export the public pipeline functions so `crate::verify_content_inner`
 // and `crate::verify_url_inner` continue to resolve from the crate root
 // (api/routes.rs, monitor_scheduler.rs, and integration tests call them this way).
-pub use verify::pipeline::{verify_content_inner, verify_url_inner};
+pub use verify::pipeline::{
+    verify_content_inner, verify_content_inner_with, verify_url_inner, Record, UNRECORDED_TARGET,
+};
 
 // Re-export shared result types so existing call sites in api/, monitor_scheduler.rs,
 // and tests/api_integration.rs continue to resolve from the crate root.

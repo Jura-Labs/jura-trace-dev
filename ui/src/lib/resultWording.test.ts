@@ -138,6 +138,25 @@ describe('shared copies (provenance review A5)', () => {
 });
 
 describe('signer trust (provenance review A1)', () => {
+  it('the interim freeze line is neutral (B7)', () => {
+    expect(W.INTERIM_FREEZE_LINE).toMatch(/^Signed after the Interim Trust List was frozen \(1 January 2026\);/);
+    expect(W.INTERIM_FREEZE_LINE).not.toMatch(/invalid|verif|prove|guarantee|authentic|—| - /i);
+  });
+
+  it('the PDF summary never passes an unvouched signature plainly', () => {
+    expect(W.untrustedSignatureLine('none')).toMatch(/^Signature intact, but no trust list vouches for the signer/);
+    expect(W.untrustedSignatureLine('other')).toMatch(/could not match the signer to the C2PA or Interim trust list/);
+    expect(W.untrustedSignatureLine(undefined)).toMatch(/could not tell whether a trust list vouches/);
+    for (const s of [
+      W.untrustedSignatureLine('none'),
+      W.untrustedSignatureLine('other'),
+      W.untrustedSignatureLine(undefined),
+      W.OWN_INSTALL_SIGNATURE_LINE,
+    ]) {
+      expect(s).not.toMatch(/verif|prove|guarantee|authentic|valid|—| - /i);
+    }
+  });
+
   it('only a trust list makes the seal green', () => {
     expect(W.c2paSealState(true, 'c2pa-trust-list')).toBe('valid');
     expect(W.c2paSealState(true, 'interim-trust-list')).toBe('valid');

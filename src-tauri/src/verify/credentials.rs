@@ -86,6 +86,10 @@ pub struct CredentialsSummary {
     /// for PNG, WebP or other formats, which often carry no camera details
     /// in the first place (Paul, 5 Dec).
     pub probably_stripped: bool,
+    /// (B7) The signer chains to the Interim Trust List only, and a trusted
+    /// time-stamp puts the signing on or after 1 January 2026, when the CAI
+    /// froze that list. Reporting only: the signer is still trusted.
+    pub signed_after_interim_freeze: bool,
     /// One or two plain-English sentences, ready to show.
     pub summary: String,
 }
@@ -154,7 +158,8 @@ or AI-made, so this says nothing either way.";
 
 const STRIPPED_LINE: &str = "This file carries no Content Credentials and no camera details, \
 which is what a shared copy looks like: messaging apps and platforms usually remove both. Their \
-absence says nothing about where the file came from.";
+absence says nothing about where the file came from; if the source matters, ask the sender for the \
+original file, or for the photo sent as a document, which many apps send unchanged.";
 
 const INVALID_LINE: &str = "This file carries Content Credentials that do not pass validation. \
 The file or its credentials may have been changed after signing, so they cannot vouch for it.";
@@ -211,6 +216,10 @@ fn read_summary(
         (CredentialsState::Valid, SignerStatus::Untrusted) => UNTRUSTED_LINE.to_string(),
         _ => INVALID_LINE.to_string(),
     };
+    if state == CredentialsState::Valid && m.signed_after_interim_freeze {
+        out.push(' ');
+        out.push_str(c2pa::INTERIM_FREEZE_LINE);
+    }
     if ai_declared {
         out.push(' ');
         out.push_str(AI_LINE);
@@ -236,6 +245,7 @@ pub(crate) fn summarise(i: &CredentialInputs<'_>) -> CredentialsSummary {
             ingredients: Some(ingredient_summary(chain)),
             ai_declared,
             probably_stripped: false,
+            signed_after_interim_freeze: chain.active.signed_after_interim_freeze,
             summary: read_summary(state, &chain.active, ai_declared, fetched),
         }
     };
@@ -247,6 +257,7 @@ pub(crate) fn summarise(i: &CredentialInputs<'_>) -> CredentialsSummary {
         ingredients: None,
         ai_declared: false,
         probably_stripped: false,
+        signed_after_interim_freeze: false,
         summary,
     };
 
@@ -514,6 +525,7 @@ mod tests {
             c2pa::REMOTE_UNAVAILABLE,
             c2pa::REMOTE_READ,
             c2pa::REMOTE_DAMAGED,
+            c2pa::INTERIM_FREEZE_LINE,
         ];
         let listed = trust_listed_line(&manifest(true, Some(TrustSource::C2paTrustList), false));
         for line in all.iter().copied().chain([listed.as_str()]) {
@@ -568,6 +580,13 @@ mod tests {
         });
         assert!(got.probably_stripped);
         assert_eq!(got.summary, STRIPPED_LINE);
+        assert!(
+            got.summary.contains(
+                "ask the sender for the original file, or for the photo sent as a document"
+            ),
+            "{}",
+            got.summary
+        );
         assert!(!summarise(&inputs()).probably_stripped);
         assert!(
             !summarise(&CredentialInputs {
@@ -642,6 +661,37 @@ mod tests {
         assert!(got["ingredients"].is_null());
     }
 
+    #[test]
+    fn an_interim_credential_signed_after_the_freeze_says_so() {
+        let mut m = manifest(true, Some(TrustSource::InterimTrustList), false);
+        m.signed_after_interim_freeze = true;
+        let c = chain(m, vec![]);
+        let got = summarise(&CredentialInputs {
+            chain: Some(&c),
+            c2pa_valid: Some(true),
+            ..inputs()
+        });
+        assert_eq!(got.signer, Some(SignerStatus::TrustListed));
+        assert!(got.signed_after_interim_freeze);
+        assert!(
+            got.summary.contains(c2pa::INTERIM_FREEZE_LINE),
+            "{}",
+            got.summary
+        );
+
+        let c = chain(
+            manifest(true, Some(TrustSource::InterimTrustList), false),
+            vec![],
+        );
+        let got = summarise(&CredentialInputs {
+            chain: Some(&c),
+            c2pa_valid: Some(true),
+            ..inputs()
+        });
+        assert!(!got.signed_after_interim_freeze);
+        assert!(!got.summary.contains("frozen"), "{}", got.summary);
+    }
+
     /// The 1.x contract (Paul, 5 Dec: camelCase, fixed once merged). Any
     /// change to a key or a value here is a breaking API change.
     #[test]
@@ -657,6 +707,7 @@ mod tests {
             }),
             ai_declared: false,
             probably_stripped: false,
+            signed_after_interim_freeze: false,
             summary: String::new(),
         };
         let got = serde_json::to_value(&block).unwrap();
@@ -675,6 +726,7 @@ mod tests {
                 "probablyStripped",
                 "readError",
                 "remoteUrl",
+                "signedAfterInterimFreeze",
                 "signer",
                 "state",
                 "summary"
