@@ -134,7 +134,7 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Looks like a camera photo <span class="font-normal muted-help">(AI check reading)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The AI check's own reading when its score falls below its lower threshold (0.25).
+          The AI check's own reading when its score is low enough to look like a camera photo.
           It is not the headline result, and it does not mean the content is genuine. It
           means the AI check found no strong signs of AI generation, within the limits of
           current methods.
@@ -873,8 +873,7 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Combined signal score</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A percentage from 0% to 100% indicating how strongly the combined forensic
-          signals support authentic content. It is built from forensic signal analysis
+          A number from 0 to 100. Higher means the checks found fewer signs of editing or AI. It is built from forensic signal analysis
           (primary), EXIF metadata consistency (corroborating, 20% weight because EXIF is
           trivially editable) and a C2PA provenance adjustment, then limited by caps: a
           composite-evidence cap at 55 when both regional detectors agree, an AI
@@ -884,8 +883,7 @@
           Full breakdown on the
           <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">methodology page</a>.
           A high combined signal score means few anomalies were detected; a low score means
-          multiple detectors raised concerns or a ceiling has been applied. The trust
-          score is a forensic confidence indicator, not a guarantee of authenticity. The
+          multiple detectors raised concerns or a ceiling has been applied. The combined signal score is a summary of the checks. It does not tell you a file is real. The
           <a href="#term-verdict" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Verdict</a>
           is the primary classification output.
         </dd>
@@ -973,7 +971,7 @@
           open <a href="#term-trustmark" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">TrustMark</a>
           method (since v1.3.0). The ID carries no name. This computer's watermark register
           links it to the file, and when you mark first and then sign, the Content
-          Credentials record it too. Check reports a watermark only when it matches one of
+          Credentials record it too. Jura Trace reports a watermark only when it matches one of
           those two. Watermarks can be lost through heavy cropping, editing or deliberate
           removal, so a missing watermark tells you nothing. A watermark never changes the
           combined signal score.

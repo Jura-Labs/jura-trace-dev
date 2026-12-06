@@ -5,7 +5,7 @@
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
-<PageHeader title="Checking a file" description="The Check page checks a file and gives a combined signal score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
+<PageHeader title="Checking a file" description="The Check page looks at a file and gives a combined signal score, a band and the findings behind them. The checks run on your computer. Your file is sent nowhere unless you choose reverse image search." />
 
 <!-- Earth-line divider -->
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
     <li>
       <a href="#what-verify-does"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. What Check does
+        1. What the Check page does
       </a>
     </li>
     <li>
@@ -80,11 +80,11 @@
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. What Check does
+     1. What the Check page does
      ══════════════════════════════════════════════════════════════════ -->
 <section id="what-verify-does" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. What Check does
+    1. What the Check page does
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -162,7 +162,7 @@
         Drag a file onto the drop area, or click <strong class="text-text-light dark:text-text-dark">Browse</strong>
         to open the file picker. Jura Trace detects the format from the file's magic bytes,
         not the extension, so a JPEG saved as <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">.png</span>
-        will still be handled correctly. Check accepts JPEG, PNG, TIFF, WebP, HEIC and
+        will still be handled correctly. Jura Trace accepts JPEG, PNG, TIFF, WebP, HEIC and
         AVIF images, and PDF files in a read only document mode (see
         <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
         below). Video and audio files are not supported in this release.
@@ -376,9 +376,9 @@
   <!-- Important caveat -->
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">The combined signal score is not a guarantee.</strong>
-      A score of 85 does not mean the content is definitely authentic. A score of 20 does
-      not mean it is definitely synthetic. The score reflects the weight of available
+      <strong class="text-text-light dark:text-text-dark">The combined signal score does not decide for you.</strong>
+      A score of 85 does not mean the content is real. A score of 20 does
+      not mean it was made with AI. The score reflects the weight of available
       evidence, which is always incomplete. Use it alongside your own professional judgement
       and additional investigation where appropriate.
     </p>
@@ -529,7 +529,7 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         Jura Trace looks for an invisible TrustMark watermark of the kind the Protect page adds.
-        The watermark is a random ID that carries no name. Check reports it only when it
+        The watermark is a random ID that carries no name. Jura Trace reports it only when it
         matches the file's own Content Credentials or this computer's watermark register.
         It never shows the ID itself.
       </p>
@@ -706,8 +706,7 @@
         The results list the pages Google found, grouped as the same image, part of it, or
         similar images. Each shows the site, the page title and its address as text. Nothing
         from those pages is loaded in Jura Trace; a page opens in your browser only when you
-        choose it. The results show where else an image appears. They do not show whether it
-        is authentic or who made it, and they do not change the combined signal score.
+        choose it. The results show where else an image appears. They do not show whether it is real or who made it, and they do not change the combined signal score.
       </p>
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">

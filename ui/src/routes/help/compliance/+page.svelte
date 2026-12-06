@@ -194,7 +194,7 @@
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Watched Locations:</strong>
-        in Enhanced mode, while Jura Trace is open, each image address on your History list
+        in Enhanced mode, while Jura Trace is open, each image address on your Watched Locations list
         is downloaded hourly, daily or weekly, as you choose, up to 50 MB, and read on this
         computer. Check now downloads one address in either mode. Nothing is sent anywhere
         else.

@@ -385,9 +385,7 @@
       Every detector that runs on a file casts a weighted vote. Detectors with
       a strong accuracy record on diverse content contribute more. JPEG ghost, which is
       still being measured (marked Experimental), counts at half weight. The votes are
-      combined and clipped to a final score between 0 and 100, where a higher
-      score means the evidence is more consistent with authentic, unmanipulated
-      content.
+      combined and clipped to a final score between 0 and 100, where a higher score means fewer signs of editing or AI were found.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">

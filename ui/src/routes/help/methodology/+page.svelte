@@ -57,9 +57,7 @@
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      Every analysis produces a combined signal score between 0 and 100. The score
-      summarises how consistent the available evidence is with an unmanipulated,
-      authentically captured piece of content. The stronger and more consistent the
+      Every analysis produces a combined signal score between 0 and 100. The score sums up how far the checks found signs of editing or AI. Higher means fewer signs were found. The stronger and more consistent the
       signals, the higher the score.
     </p>
 
@@ -87,7 +85,7 @@
               </span>
             </td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">70% to 100%</td>
-            <td class="py-2.5 muted-help">No detectors flagged anomalies, and at least one positive sign of authenticity was found (see below).</td>
+            <td class="py-2.5 muted-help">No check flagged anything, and at least one positive sign was found, such as camera details or valid credentials (see below).</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6">
@@ -328,9 +326,7 @@
       role="note"
     >
       <span class="font-medium text-text-light dark:text-quartz">Important: </span>
-      The combined signal score is a confidence indicator, not legal proof. A score of 100
-      means no detectors found anomalies. It does not mean the content is
-      definitively authentic. See
+      The combined signal score is a confidence indicator, not legal proof. A score of 100 means no check found anything to flag. It does not mean the content is real. See
       <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What this does not prove</a>
       below.
     </div>
@@ -369,7 +365,7 @@
             <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Quick</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">~15 s</td>
             <td class="py-2.5 pr-6 muted-help">Camera metadata, Content Credentials, ELA (JPEG only), AI classifier, AI image comparison</td>
-            <td class="py-2.5 muted-help">Routine triage and quick authenticity checks</td>
+            <td class="py-2.5 muted-help">Routine triage and quick first checks</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Deep</td>
@@ -428,8 +424,8 @@
       DCT Analysis and Fourier Analysis are shown in the results for information
       only and are explained on the
       <a href="/help/forensic-detectors" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Detector reference</a> page.
-      These detectors run on still images only. Video files are not supported in
-      the Check pipeline, and PDFs take document mode (see
+      These detectors run on still images only. Video files are not checked on
+      the Check page, and PDFs take document mode (see
       <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document mode</a>). Below the automatic detectors, a separate panel
       lists the three
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:
@@ -533,7 +529,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known false positive triggers</dt>
               <dd class="muted-help leading-relaxed">
-                Intentional EXIF stripping for privacy (common before sharing images online), CMS or social media platforms that remove or rewrite metadata, and screenshots (which lack camera data by design). The injection sub-checks can also fire on legitimate scientific or archival workflows that re-encode images through Pillow or ImageMagick, on timer-triggered or time-lapse rigs that produce round-second timestamps, on third-party iPhone camera apps that write sRGB intentionally, and on images that have been through Google Photos, WhatsApp or similar platforms which strip MakerNote data. XMP provenance is a self-declaration: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in its XMP even if the pixels were in fact generated, and an AI-generated file whose XMP packet has been stripped will never trigger the XMP checks. Treat the absence of an AI-provenance declaration as inconclusive, never as confirmation of authenticity. The multi-save history compound check only triggers on phone-vendor captures with three or more save actions from a desktop editor. Multiple saves from Photoshop on a DSLR capture is a normal RAW workflow and does not trigger.
+                Intentional EXIF stripping for privacy (common before sharing images online), CMS or social media platforms that remove or rewrite metadata, and screenshots (which lack camera data by design). The injection sub-checks can also fire on legitimate scientific or archival workflows that re-encode images through Pillow or ImageMagick, on timer-triggered or time-lapse rigs that produce round-second timestamps, on third-party iPhone camera apps that write sRGB intentionally, and on images that have been through Google Photos, WhatsApp or similar platforms which strip MakerNote data. XMP provenance is a self-declaration: a file can assert <code class="text-xs text-text-light dark:text-quartz">digitalCapture</code> in its XMP even if the pixels were in fact generated, and an AI-generated file whose XMP packet has been stripped will never trigger the XMP checks. A file that does not say it was made with AI tells you nothing either way. The multi-save history compound check only triggers on phone-vendor captures with three or more save actions from a desktop editor. Multiple saves from Photoshop on a DSLR capture is a normal RAW workflow and does not trigger.
               </dd>
             </div>
             <div>
@@ -576,13 +572,13 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Reads the embedded Content Credentials and checks their signature. If valid, extracts the claim generator field to detect whether a known AI creation tool signed the credentials. An AI-generated image signed by its creator will carry valid credentials. Those credentials are then treated as evidence of AI origin rather than evidence of authenticity.
+                Reads the embedded Content Credentials and checks their signature. If valid, extracts the claim generator field to detect whether a known AI creation tool signed the credentials. An AI-generated image signed by its creator will carry valid credentials. Those credentials are then read as saying AI was used, not as a sign of where a camera photo came from.
               </dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                Valid credentials mean the file has not changed since signing. Invalid or absent credentials mean this standard tells you nothing about the file. It does not mean the content is inauthentic.
+                Valid credentials mean the file has not changed since signing. Invalid or absent credentials mean this standard tells you nothing about the file. It does not mean the content is false.
               </dd>
             </div>
             <div>
@@ -708,7 +704,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                May flag authentic images with intentional grain (film scans, night photography, high-ISO captures) as anomalous. Cannot distinguish artistic noise from manipulation-related noise inconsistency.
+                May flag unedited images with deliberate grain (film scans, night photography, high-ISO captures) Cannot distinguish artistic noise from manipulation-related noise inconsistency.
               </dd>
             </div>
           </dl>
@@ -873,7 +869,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with a rough quality band worked out from file size per pixel (<code class="text-xs">effective_weight = 0.5 × max(band / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, making the signal indistinguishable from authentic content at those quality levels).
+                Only applicable to JPEG files. Produces no signal on PNG, WebP, TIFF, or other non-JPEG formats. The detector section is greyed out for non-JPEG inputs. Quality-adaptive weight applied: the effective trust-score contribution scales with a rough quality band worked out from file size per pixel (<code class="text-xs">effective_weight = 0.5 × max(band / 100, 0.3)</code>) to mitigate a structural blind spot on platform-forwarded content (Twitter/WhatsApp re-encoding wipes differential ghost signatures entirely, so at those quality levels the signal looks the same as an unedited file).
               </dd>
             </div>
             <div id="jpeg-ghost-calibration">
@@ -1031,7 +1027,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                The image's visual semantics are more consistent with AI-generated content than with authentic photography. This is a complementary signal that operates at a different level of abstraction to the statistical detectors.
+                What the image shows is closer to AI images than to camera photos. This is a complementary signal that operates at a different level of abstraction to the statistical detectors.
               </dd>
             </div>
             <div>
@@ -1101,7 +1097,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What a positive finding means</dt>
               <dd class="muted-help leading-relaxed">
-                Either individual frames exhibit AI-generation patterns, or the statistical properties of the video change over time in ways inconsistent with natural camera footage. High temporal drift alongside clean individual frames can indicate face-swap manipulation applied to otherwise authentic footage.
+                Either individual frames exhibit AI-generation patterns, or the statistical properties of the video change over time in ways inconsistent with natural camera footage. High temporal drift alongside clean individual frames can indicate a face swap added to footage that was otherwise unedited.
               </dd>
             </div>
             <div>
@@ -1171,7 +1167,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
                 <dd class="muted-help leading-relaxed">
-                  Computes horizontal and vertical pixel correlation coefficients, the variance of pixel differences, and high-frequency energy ratios. These values are compared against empirical distributions from authentic photographs.
+                  Computes horizontal and vertical pixel correlation coefficients, the variance of pixel differences, and high-frequency energy ratios. These values are compared with the same measurements from camera photos.
                 </dd>
               </div>
               <div>
@@ -1219,7 +1215,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">What it measures</dt>
                 <dd class="muted-help leading-relaxed">
-                  Whether the implied direction of light is consistent across different regions of the image. In an authentic photograph, shadows and highlights all point away from the same light source. Composite images (where elements were photographed under different lighting conditions) frequently fail this check.
+                  Whether the implied direction of light is consistent across different regions of the image. In a single unedited photograph, shadows and highlights all point away from the same light source. Composite images (where elements were photographed under different lighting conditions) frequently fail this check.
                 </dd>
               </div>
               <div>
@@ -1338,11 +1334,9 @@
           aria-hidden="true"
         >&#215;</span>
         <div>
-          <p class="font-medium text-text-light dark:text-quartz mb-1">Automated analysis cannot prove authenticity.</p>
+          <p class="font-medium text-text-light dark:text-quartz mb-1">Automated checks cannot tell you a file is real.</p>
           <p class="muted-help leading-relaxed">
-            A high combined signal score means no detectors found anomalies. It does not mean the
-            content is definitively authentic. It means analysis found nothing to indicate
-            otherwise.
+            A high combined signal score means no detectors found anomalies. It does not mean the content is real. It means the checks found nothing to flag.
           </p>
         </div>
       </li>

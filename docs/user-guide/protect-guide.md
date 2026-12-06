@@ -98,9 +98,9 @@ Add the watermark before you add Content Credentials, then sign the marked copy.
 
 The marked copy is saved beside the original, which is not changed. JPEG stays JPEG; other formats are saved as PNG, which may be larger. If the watermark changed the picture more than usual, or the picture is long and narrow so only the centre is marked, Protect says so.
 
-### What Check reports
+### What Jura Trace reports
 
-Check reports a watermark only when it matches the file's own Content Credentials or this computer's register. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture. A watermark never changes the trust score.
+Jura Trace reports a watermark only when it matches the file's own Content Credentials or this computer's register. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture. A watermark never changes the trust score.
 
 ### Supported formats for watermarking
 
@@ -165,7 +165,7 @@ The catalogue is available from the PROTECT section. You can search by filename,
 
 ### For independent creators and photographers
 
-- A watermark on work you publish online is not visible to viewers. If a copy turns up without credit, Check on this computer can match it to your register, as long as the watermark has not been lost.
+- A watermark on work you publish online is not visible to viewers. If a copy turns up without credit, Jura Trace on this computer can match it to your register, as long as the watermark has not been lost.
 - Sign files before sharing with clients or publishers. If a dispute arises about the original content, the C2PA credential provides evidence.
 
 ---

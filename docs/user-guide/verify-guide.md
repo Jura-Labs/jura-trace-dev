@@ -14,7 +14,7 @@ The VERIFY section of Jura Trace analyses a file and gives you a structured pict
 ## Table of Contents
 
 1. [Investigation modes](#investigation-modes)
-2. [Trust scores and verdicts](#trust-scores-and-verdicts)
+2. [The combined signal score and the band](#the-combined-signal-score-and-the-band)
 3. [Metadata analysis](#metadata-analysis)
 4. [Forensic signals](#forensic-signals)
 5. [C2PA provenance](#c2pa-provenance-in-verification)
@@ -43,31 +43,28 @@ For video files, the mode also determines how many frames are sampled for deepfa
 
 ---
 
-## Trust scores and verdicts
+## The combined signal score and the band
 
-After analysis, Jura Trace presents a trust score and a verdict.
+After a check, Jura Trace shows four rows (Content Credentials, Signs of editing, Signs of AI, File details), a combined signal score and a band.
 
-### Trust score
+### Combined signal score
 
-The trust score is a number from 0 to 100. It represents how consistent the file's technical signals are with an unmanipulated, authentic source.
+One number from 0 to 100, from the automatic checks and the camera details. Higher means fewer signs of editing or AI were found. It does not decide for you.
 
-- A score of 80–100 indicates few or no red flags.
-- A score of 50–79 indicates some anomalies that may warrant closer examination.
-- A score below 50 indicates significant concerns.
+Some findings hold the score down whatever the other checks say. For example, when two regional checks flag the same image the score is held at 55 or below, and a small image is held at 55 or below because the checks see less in it. The result says when this has happened.
 
-The score is calculated by combining the findings from all detectors that ran, weighted by the investigation mode. Detectors that fire multiple red flags amplify each other — the scoring applies a composite amplification penalty when several regional detectors flag the same file simultaneously.
+### Bands
 
-### Verdicts
+- **High Trust**: 70 or more, with at least one positive sign (such as camera details or valid Content Credentials) and no strong concern.
+- **Uncertain**: 40 to 69, or mixed results. Look at the rows to see why.
+- **Low Trust**: below 40. Several checks found something.
+- **Inconclusive**: there was too little to go on, for example a screenshot or a file the checks could not read.
 
-Jura Trace returns one of three verdicts:
+An Inconclusive result does not mean anything is wrong with the file. It means the checks cannot say either way.
 
-**Authentic** — the evidence is consistent with a genuine, unmanipulated file. The trust score is typically above 70 and no individual detector has raised a significant flag.
+If Content Credentials say AI was used, the Signs of AI row is flagged and the score is held low, whatever the detectors say.
 
-**Inconclusive** — the evidence is mixed. Some detectors found anomalies; others found none. This often occurs with heavily compressed images, files that have been resaved multiple times, or files where the ML analysis service was unavailable. An inconclusive result does not mean the file is fake — it means the available evidence cannot support a firm conclusion.
-
-**Synthetic** — the evidence strongly suggests the file was generated or significantly manipulated by AI. This may be triggered by a high deepfake score, the detection of an AI watermark embedded by a generative model, a valid C2PA credential explicitly stating the file is AI-generated, or several forensic detectors firing simultaneously.
-
-A verdict is the starting point for your judgement, not a substitute for it.
+The band is a starting point for your own judgement, not a replacement for it.
 
 ---
 
@@ -166,7 +163,7 @@ A valid credential shows that the file you are looking at has not changed since 
 
 ### Watermark check (images)
 
-Since v1.3.0, Check looks for an invisible TrustMark watermark of the kind the Protect page adds. The watermark is a random ID that carries no name. Verify reports it only when it matches the file's own Content Credentials or this computer's watermark register, and it never shows the ID itself.
+Since v1.3.0, Jura Trace looks for an invisible TrustMark watermark of the kind the Protect page adds. The watermark is a random ID that carries no name. Jura Trace reports it only when it matches the file's own Content Credentials or this computer's watermark register, and it never shows the ID itself.
 
 - **Matched**: the row says where the match came from. A register match shows the file beside the register's thumbnail so you can compare them, because someone could copy a watermark onto a different picture.
 - **Possible watermark, not linked**: something was read, but it matches neither the credentials nor the register.
@@ -304,8 +301,8 @@ The 'Investigate further' section also links to relevant in-app resources: the M
 
 Jura Trace is a forensic tool, not an oracle. Understanding its limitations is essential to using it responsibly.
 
-**A clean result is not proof of authenticity.**
-A trust score of 90 and an 'Authentic' verdict means the file shows no technical signs of manipulation. It does not mean the events depicted occurred, that the file was captured when or where it is claimed, or that the original source is trustworthy. Forensic analysis tells you about the technical history of a file — not about the world it depicts.
+**A clean result does not mean the file is real.**
+A score of 90 in the High Trust band means the checks found no sign of editing or AI. It does not mean the events shown happened, that the file was made when or where it is said to have been, or that the source can be trusted. These checks tell you about the file's technical history, not about the world it shows.
 
 **AI-generated images are improving rapidly.**
 The deepfake classifier was trained on a corpus of images from tools available up to early 2026. New generative models may produce images that show fewer of the technical signatures the classifier looks for. Detection accuracy will be lower for images generated by tools that post-date the training corpus.

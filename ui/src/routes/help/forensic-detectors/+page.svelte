@@ -151,8 +151,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
       Heavy JPEG compression, portrait-mode software blur, or high-ISO
-      correction applied in-camera can produce noise irregularities that are
-      entirely authentic.
+      correction applied in-camera can produce uneven noise in a photo nobody has edited.
     </p>
   </section>
 
@@ -496,7 +495,7 @@
       <strong class="text-text-light dark:text-quartz">Limitation:</strong>
       Scanned images, images captured through patterned glass or fabric, and
       screenshots of content with regular grid layouts (tables, tile
-      interfaces) can all produce elevated peak counts on authentic content.
+      interfaces) can all produce raised peak counts on unedited content.
     </p>
     <div
       class="rounded-xl border border-lapis/30 bg-lapis/5 p-4 text-sm text-text-light dark:text-quartz leading-relaxed"

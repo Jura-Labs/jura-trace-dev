@@ -139,8 +139,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You verify images received from sources or found online.
-    You need to assess authenticity quickly and document your findings clearly. Each
+    You check images received from sources or found online. You need to judge quickly where they came from and whether they were changed, and record what you found. Each
     analysis is saved so you can cite it in your records.
   </p>
 
@@ -227,8 +226,7 @@
         in legitimate web-distributed content. Treat it as a signal, not a conclusion.
       </li>
       <li>
-        The combined signal score is a forensic indicator. It is not proof of fabrication or
-        authenticity. Use it to prioritise further investigation, not to end it.
+        The combined signal score is a forensic indicator. It does not show that a file is real or that it was made up. Use it to prioritise further investigation, not to end it.
       </li>
       <li>
         Be aware of source protection when using reverse image search. The confirmation
@@ -351,7 +349,7 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     You conduct systematic analysis of media content: misinformation research, digital
-    forensics, or content authenticity studies. You need detailed, reproducible results
+    forensics, or content provenance studies. You need detailed, reproducible results
     with full visibility into each detector's methodology. Jura Trace exposes every layer
     of the analysis pipeline, giving you the strata of evidence needed to support
     rigorous academic or professional work.
@@ -673,8 +671,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    You need to verify whether content purporting to show company executives or official
-    communications is authentic, and respond rapidly to potential deepfake incidents.
+    You need to check whether content said to show company executives or official communications is what it claims to be, and respond rapidly to potential deepfake incidents.
     Jura Trace gives a result level and the signals behind it, to help you decide what to
     check next.
   </p>
@@ -739,8 +736,7 @@
     </p>
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
-        "Inconclusive" means automated analysis could not confirm authenticity. Do not
-        treat it as clearance to declare the content genuine.
+        "Inconclusive" means the checks could not tell either way. Do not treat it as a sign that the content is real.
       </li>
       <li>
         If C2PA credentials declare AI generation (for example, content originating

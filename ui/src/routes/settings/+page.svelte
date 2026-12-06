@@ -1209,7 +1209,7 @@
                   </div>
                   <div>
                     <span class="font-medium text-text-light dark:text-quartz">Backup:</span>
-                    Not required. The certificate proves <em>which device</em> signed a file, not <em>whether</em> the file is authentic. Checking works without the original signing device.
+                    Not required. The certificate shows <em>which device</em> signed a file, not <em>whether</em> what the file shows is true. Checking works without the original signing device.
                   </div>
                 </div>
               {/if}

@@ -76,7 +76,7 @@ export const RIS_DIALOG_CANCEL = 'Cancel';
 export const RIS_DIALOG_CONFIRM = 'Send to Google and search';
 
 export const RIS_RESULTS_CAVEAT =
-  'These are pages where Google found this image or similar ones. They show where else it appears. They do not show whether it is authentic or who made it.';
+  'These are pages where Google found this image or similar ones. They show where else it appears. They do not show whether it is real or who made it.';
 
 export const RIS_NO_KEY_TEXT =
   'Reverse image search needs your own Google Cloud Vision API key. Add one in Settings, Reverse image search.';

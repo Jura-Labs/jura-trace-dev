@@ -395,13 +395,13 @@
   </ul>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    What Check says
+    What Jura Trace says
   </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Check reports a watermark only when it matches the file's own Content Credentials or this
+    Jura Trace reports a watermark only when it matches the file's own Content Credentials or this
     computer's register. A match never changes the combined signal score. For a register match,
-    Check shows the file beside the register's thumbnail so you can compare them, because
+    Jura Trace shows the file beside the register's thumbnail so you can compare them, because
     someone could copy a watermark onto a different picture. Heavy editing, cropping or deliberate removal can take
     a watermark out, so a missing watermark tells you nothing.
   </p>

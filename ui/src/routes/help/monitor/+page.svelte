@@ -19,7 +19,7 @@
     <li>
       <a href="#what-monitor-does"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        1. What History does
+        1. What the History page does
       </a>
     </li>
     <li>
@@ -49,7 +49,7 @@
     <li>
       <a href="#ai-training"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
-        6. What History cannot detect: AI training
+        6. What Jura Trace cannot detect: AI training
       </a>
     </li>
     <li>
@@ -68,16 +68,16 @@
 </nav>
 
 <!-- ══════════════════════════════════════════════════════════════════
-     1. What History Does
+     1. What the History page does
      ══════════════════════════════════════════════════════════════════ -->
 <section id="what-monitor-does" class="mb-12" aria-labelledby="heading-what-monitor-does">
   <h2 id="heading-what-monitor-does" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    1. What History does
+    1. What the History page does
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    History is the observational layer of Jura Trace. While Protect and Check are active
-    operations, History gives you a view of what has already happened across your entire
+    The History page is the observational layer of Jura Trace. While Protect and Check are active
+    operations, the History page gives you a view of what has already happened across your entire
     collection and over time. It answers four questions at a glance:
   </p>
 
@@ -119,7 +119,7 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">All data is local.</strong>
-      History reads from the database on this computer. Its figures and the activity log are
+      The History page reads from the database on this computer. Its figures and the activity log are
       not sent anywhere. Watched Locations downloads only the addresses you list.
     </p>
   </div>
@@ -378,7 +378,7 @@
       <strong class="text-text-light dark:text-text-dark">Using the chain as evidence.</strong>
       The hash chain shows careless edits to the activity log, not deliberate ones by
       someone with access to the database. If you need to show your verification history
-      (for example, in a dispute or institutional review), export the reports from Check
+      (for example, in a dispute or institutional review), export the reports from the Check page
       and keep copies somewhere else.
     </p>
   </div>
@@ -403,7 +403,7 @@
      ══════════════════════════════════════════════════════════════════ -->
 <section id="ai-training" class="mb-12" aria-labelledby="heading-ai-training">
   <h2 id="heading-ai-training" class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
-    6. What History cannot detect: AI training
+    6. What Jura Trace cannot detect: AI training
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -451,7 +451,7 @@
   </ul>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    What History can and cannot detect
+    What Jura Trace can and cannot detect
   </h3>
 
   <div class="overflow-x-auto mb-6">
@@ -459,7 +459,7 @@
       <thead>
         <tr class="border-b border-border-light dark:border-border-dark">
           <th class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">Scenario</th>
-          <th class="text-left py-2 text-text-light dark:text-text-dark font-semibold">Can History detect it?</th>
+          <th class="text-left py-2 text-text-light dark:text-text-dark font-semibold">Can Jura Trace detect it?</th>
         </tr>
       </thead>
       <tbody class="muted-help">
@@ -473,7 +473,7 @@
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Metadata stripping before redistribution</td>
-          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Check shows the Content Credentials are missing from a file you open</td>
+          <td class="py-2 text-flint-dark dark:text-flint-light">✓ Jura Trace shows the Content Credentials are missing from a file you open</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4">Use of your image to train an AI model</td>
