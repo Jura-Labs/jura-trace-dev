@@ -294,6 +294,28 @@ test.describe('Provenance card — header', () => {
     const note = page.getByTestId('shared-copy-note');
     await expect(note).toContainText('This looks like a shared copy.');
     await expect(note).toContainText('ask the sender for the original file');
+    await expect(page.getByTestId('shared-copy-row-note')).toContainText('This looks like a shared copy.');
+  });
+
+  test('a stripped JPEG with a low score still asks for the original file (A5 follow-up)', async ({ page }) => {
+    const r = baseResult();
+    r.overallTrust = 0.3;
+    r.exifAnalysis = { ...exifAnalysisFixture({ findings: [], trustScore: 0.4 }), hasExif: false };
+    r.credentials = strippedBlock(true);
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
+    const note = page.getByTestId('shared-copy-row-note');
+    await expect(note).toContainText('This looks like a shared copy.');
+    await expect(note).toContainText('or for the photo sent as a document');
+  });
+
+  test('a credential read error is not announced as "Not attached"', async ({ page }) => {
+    const r = baseResult();
+    r.c2paValid = null;
+    (r as any).c2paReadError = 'The Content Credentials in this file could not be read.';
+    await injectAndOpenProvenanceCard(page, r);
+    await expect(page.locator('[aria-label^="Content Credentials: Could not be read."]')).toHaveCount(1);
+    await expect(page.locator('[aria-label^="Content Credentials: Not attached."]')).toHaveCount(0);
   });
 
   test('a shared copy with no EXIF still shows its JPEG quality (A6)', async ({ page }) => {
@@ -314,6 +336,7 @@ test.describe('Provenance card — header', () => {
     await injectAndOpenProvenanceCard(page, r);
     await expect(page.getByText('No positive provenance signal.')).toBeVisible();
     await expect(page.getByTestId('shared-copy-note')).toHaveCount(0);
+    await expect(page.getByTestId('shared-copy-row-note')).toHaveCount(0);
   });
 
   test('no shared-copy note when the file has EXIF (A5)', async ({ page }) => {

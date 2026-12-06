@@ -154,7 +154,8 @@ or AI-made, so this says nothing either way.";
 
 const STRIPPED_LINE: &str = "This file carries no Content Credentials and no camera details, \
 which is what a shared copy looks like: messaging apps and platforms usually remove both. Their \
-absence says nothing about where the file came from.";
+absence says nothing about where the file came from; if the source matters, ask the sender for the \
+original file, or for the photo sent as a document, which many apps send unchanged.";
 
 const INVALID_LINE: &str = "This file carries Content Credentials that do not pass validation. \
 The file or its credentials may have been changed after signing, so they cannot vouch for it.";
@@ -568,6 +569,13 @@ mod tests {
         });
         assert!(got.probably_stripped);
         assert_eq!(got.summary, STRIPPED_LINE);
+        assert!(
+            got.summary.contains(
+                "ask the sender for the original file, or for the photo sent as a document"
+            ),
+            "{}",
+            got.summary
+        );
         assert!(!summarise(&inputs()).probably_stripped);
         assert!(
             !summarise(&CredentialInputs {

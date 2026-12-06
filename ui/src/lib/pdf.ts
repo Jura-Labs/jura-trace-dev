@@ -27,9 +27,11 @@ import { failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
   OWN_INSTALL_SIGNATURE_LINE,
+  SHARED_COPY_NOTE,
   c2paSealState,
   c2paStatusText,
   effectiveTrustSource,
+  looksLikeSharedCopy,
   revocationLine,
   scoreCapLines,
   signerTrusted,
@@ -1103,6 +1105,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         (result.contentType === 'image' ? ` ${NO_CREDENTIALS_NOTE}` : '')
     );
   }
+  // Provenance review A5 follow-up: a shared copy has lost what could show
+  // where it came from, so the report says what to ask for.
+  if (looksLikeSharedCopy(result.credentials)) paragraph(SHARED_COPY_NOTE);
   if (documentMode) paragraph(PDF_CONFORMANCE_NOTE, 7);
   y += SECTION_GAP;
 

@@ -973,6 +973,7 @@
               ? (result.c2paManifest?.certificateExpired === true ? C2PA_STATUS_VALID_AT_SIGNING : 'Valid')
               : result.c2paValid === false ? C2PA_STATUS_INVALID
               : result.credentials?.remoteUrl ? remoteSealLabel(result.credentials.state)
+              : result.c2paReadError ? 'Could not be read'
               : 'Not attached',
         },
         // Watermark dot (B1 phase 5). Provenance, like its row in the
@@ -3821,6 +3822,13 @@
                     {:else}
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed">
                         No Content Credentials attached.{#if result.contentType === 'image'} {NO_CREDENTIALS_NOTE}{/if}
+                      </p>
+                    {/if}
+                    {#if looksLikeSharedCopy(result.credentials)}
+                      <!-- Provenance review A5 follow-up: whatever the score,
+                           say why a shared copy shows nothing and what to ask for. -->
+                      <p class="text-xs text-obsidian/80 dark:text-quartz/80 leading-relaxed mt-1" data-testid="shared-copy-row-note">
+                        {SHARED_COPY_NOTE}
                       </p>
                     {/if}
 

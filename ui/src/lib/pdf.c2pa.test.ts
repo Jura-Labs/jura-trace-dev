@@ -225,6 +225,31 @@ describe('C2PA section of the trust report', () => {
     expect(all).not.toContain('honest disclosure is not penalised');
   });
 
+  it('a shared copy asks for the original file, whatever the score', async () => {
+    const r = imageResult({});
+    r.c2paValid = undefined;
+    r.c2paManifest = undefined;
+    r.overallTrust = 0.3;
+    r.credentials = {
+      state: 'none',
+      signer: null,
+      remoteUrl: null,
+      readError: null,
+      ingredients: null,
+      aiDeclared: false,
+      probablyStripped: true,
+      summary: 'x',
+    };
+    await generateTrustReport(r, meta);
+    expect(written.join('\n')).toContain('This looks like a shared copy.');
+    expect(written.join('\n')).toContain('ask the sender for the original file, or for the photo sent as a document');
+
+    written.length = 0;
+    r.credentials.probablyStripped = false;
+    await generateTrustReport(r, meta);
+    expect(written.join('\n')).not.toContain('This looks like a shared copy.');
+  });
+
   it('a trusted signer keeps "Issued by"', async () => {
     await generateTrustReport(imageResult({ trustSource: 'c2pa-trust-list' }), meta);
     const all = written.join('\n');
