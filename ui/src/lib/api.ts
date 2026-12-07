@@ -432,6 +432,7 @@ export async function signAsset(
   license?: string,
   action: SignAction = 'created',
   howMade: HowMade | null = null,
+  removeLocationAndSerial = false,
 ): Promise<Asset> {
   return invoke<Asset>('sign_asset', {
     assetId,
@@ -440,6 +441,8 @@ export async function signAsset(
     action,
     // Required by the backend for 'created' (v1.3.0).
     howMade,
+    // Off keeps every metadata field in the signed copy (W48-17).
+    removeLocationAndSerial,
   });
 }
 

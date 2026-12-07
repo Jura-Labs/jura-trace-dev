@@ -1361,6 +1361,10 @@ export interface MetadataSigningWarning {
   existingDescription: string | null;
   hasExistingC2pa: boolean;
   warningMessage: string | null;
+  /** The file carries a GPS location that signing can leave out. */
+  hasLocation: boolean;
+  /** The file carries a camera or lens serial number, owner name or maker note. */
+  hasCameraSerial: boolean;
 }
 
 /** Trust level derived from overall trust score */

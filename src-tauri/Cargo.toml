@@ -82,6 +82,9 @@ rusqlite = { version = "0.42", features = ["bundled", "fallible_uint"] }
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 sha2 = "0.10"
+# PNG chunk checksums when signing removes location (sign_privacy.rs).
+# Already in the build through img-parts.
+crc32fast = "1"
 csv = "1"
 thiserror = "1"
 log = "0.4"

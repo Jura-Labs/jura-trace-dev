@@ -829,7 +829,11 @@ pub fn sign_file(
 ///
 /// `soft_binding` is the watermark the source already carries, if any (see
 /// [`SoftBindingValue`]).
+///
+/// Keeps every metadata field. Production paths call
+/// [`sign_file_how_with`] with the signer's choice.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn sign_file_how(
     source: &Path,
     output: &Path,
@@ -841,6 +845,46 @@ pub fn sign_file_how(
     cert: &[u8],
     key: &[u8],
     tsa_url: Option<&str>,
+) -> Result<ManifestInfo, String> {
+    sign_file_how_with(
+        source,
+        output,
+        creator_name,
+        license,
+        action,
+        how_made,
+        soft_binding,
+        cert,
+        key,
+        tsa_url,
+        false,
+    )
+}
+
+/// The `c2pa.edited.metadata` action Trace records when it leaves location
+/// or camera serial numbers out of a signed copy.
+pub const METADATA_REMOVED_ACTION: &str = "c2pa.edited.metadata";
+
+/// [`sign_file_how`], with the signer's choice to leave the picture's
+/// location and camera serial numbers out of the signed copy (W48-17,
+/// Paul 7 Dec 2026). Off by default: the copy keeps every field, as
+/// evidence teams may need. On, the values are blanked in a temporary copy
+/// (see [`crate::sign_privacy`]) and that copy is signed; the original file
+/// is never changed. When something was removed, the credential says so
+/// with a `c2pa.edited.metadata` action.
+#[allow(clippy::too_many_arguments)]
+pub fn sign_file_how_with(
+    source: &Path,
+    output: &Path,
+    creator_name: &str,
+    license: Option<&str>,
+    action: SignAction,
+    how_made: Option<&HowMade>,
+    soft_binding: Option<&SoftBindingValue>,
+    cert: &[u8],
+    key: &[u8],
+    tsa_url: Option<&str>,
+    remove_location_and_serial: bool,
 ) -> Result<ManifestInfo, String> {
     // Every signing path comes through here: Protect, watermark signing,
     // POST /api/v1/protect/sign and `jura sign`. c2pa-rs 0.92 with the `pdf`
@@ -942,6 +986,43 @@ pub fn sign_file_how(
     // `c2pa.opened`. Marked, the `c2pa.opened` that intent adds goes in front
     // of our own action in this one assertion, as it did on 0.91.
     let mut actions = vec![action_obj];
+
+    // The signer chose to leave location and camera serials out. The
+    // values are blanked in a copy with the same file name (the name can
+    // reach the manifest), in a private temporary folder that is removed
+    // when signing ends.
+    let mut scrubbed_dir = None;
+    let mut sign_source = source.to_path_buf();
+    if remove_location_and_serial {
+        let mut bytes =
+            std::fs::read(source).map_err(|e| format!("Failed to read the file to sign: {e}"))?;
+        let removed = crate::sign_privacy::scrub(&mut bytes);
+        if removed.any() {
+            let dir = tempfile::tempdir()
+                .map_err(|e| format!("Failed to make a temporary folder for signing: {e}"))?;
+            let name = if file_name.is_empty() {
+                "image".to_string()
+            } else {
+                file_name.clone()
+            };
+            let copy = dir.path().join(name);
+            std::fs::write(&copy, &bytes)
+                .map_err(|e| format!("Failed to write the copy to sign: {e}"))?;
+            let what = match (removed.location, removed.camera_serial) {
+                (true, true) => "Location and camera serial numbers removed",
+                (true, false) => "Location removed",
+                _ => "Camera serial numbers removed",
+            };
+            actions.push(serde_json::json!({
+                "action": METADATA_REMOVED_ACTION,
+                "softwareAgent": software_agent_map.clone(),
+                "description": what,
+            }));
+            sign_source = copy;
+            scrubbed_dir = Some(dir);
+        }
+    }
+
     if soft_binding.is_some() {
         // Trace added the mark, so Trace is the agent here even when an AI
         // tool made the picture.
@@ -1049,7 +1130,8 @@ pub fn sign_file_how(
     )
     .map_err(|e| format!("Failed to create signer: {e}"))?;
 
-    let signed = builder.sign_file(&*signer, source, output);
+    let signed = builder.sign_file(&*signer, &sign_source, output);
+    drop(scrubbed_dir);
     // Network activity log (W48-17 P13): c2pa-rs makes the time-stamp
     // request itself, so the row's result is the signing result. When
     // signing failed, Settings says the request was attempted.
@@ -3726,12 +3808,13 @@ pub fn sign_file_with_active_mode(
     soft_binding: Option<&SoftBindingValue>,
     data_dir: &Path,
     tsa_url: Option<&str>,
+    remove_location_and_serial: bool,
 ) -> Result<ManifestInfo, String> {
     let mode = get_active_signing_mode(data_dir);
     match mode {
         SigningMode::Bedrock => {
             let (cert, key) = ensure_certificate(data_dir)?;
-            sign_file_how(
+            sign_file_how_with(
                 source,
                 output,
                 creator_name,
@@ -3742,6 +3825,7 @@ pub fn sign_file_with_active_mode(
                 &cert,
                 &key,
                 tsa_url,
+                remove_location_and_serial,
             )
         }
         SigningMode::Conformant => {
@@ -3779,7 +3863,7 @@ pub fn sign_file_with_active_mode(
                 ));
             }
 
-            sign_file_how(
+            sign_file_how_with(
                 source,
                 output,
                 creator_name,
@@ -3790,6 +3874,7 @@ pub fn sign_file_with_active_mode(
                 &cert,
                 &key,
                 tsa_url,
+                remove_location_and_serial,
             )
         }
     }
@@ -5125,6 +5210,152 @@ mod tests {
         );
     }
 
+    /// A JPEG with an EXIF block that carries GPS and a body serial.
+    fn jpeg_with_gps_and_serial(path: &Path) {
+        let mut jpg = Vec::new();
+        image::RgbImage::from_pixel(32, 32, image::Rgb([90, 120, 150]))
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpg),
+                image::ImageFormat::Jpeg,
+            )
+            .expect("encode JPEG");
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend_from_slice(&crate::sign_privacy::tests::sample_tiff());
+        let mut out = jpg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&((app1.len() + 2) as u16).to_be_bytes());
+        out.extend_from_slice(&app1);
+        out.extend_from_slice(&jpg[2..]);
+        std::fs::write(path, out).expect("write JPEG");
+    }
+
+    fn exif_has(path: &Path, tag: ::exif::Tag) -> bool {
+        let file = std::fs::File::open(path).expect("open");
+        let exif = ::exif::Reader::new()
+            .read_from_container(&mut std::io::BufReader::new(file))
+            .expect("EXIF present");
+        exif.get_field(tag, ::exif::In::PRIMARY)
+            .map(|f| match &f.value {
+                ::exif::Value::Ascii(v) => v.iter().any(|s| s.iter().any(|&c| c != 0)),
+                ::exif::Value::Rational(v) => v.iter().any(|r| r.num != 0),
+                _ => true,
+            })
+            .unwrap_or(false)
+    }
+
+    /// W48-17 (Paul, 7 Dec 2026): by default the signed copy keeps GPS and
+    /// the camera serial; with the choice made, they are blanked, the
+    /// credential records it and still validates, and the original is
+    /// unchanged.
+    #[test]
+    fn signed_copy_keeps_or_leaves_out_location_and_serial() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let data_dir = tmp.path().join("data");
+        let (cert, key) = ensure_certificate(&data_dir).expect("cert");
+        let source = tmp.path().join("field.jpg");
+        jpeg_with_gps_and_serial(&source);
+        let original = std::fs::read(&source).unwrap();
+        assert!(exif_has(&source, ::exif::Tag::GPSLatitude));
+        assert!(exif_has(&source, ::exif::Tag::BodySerialNumber));
+        let how = HowMade::new(SourceKind::Capture, None);
+
+        let kept = tmp.path().join("kept.jpg");
+        let info = sign_file_how_with(
+            &source,
+            &kept,
+            "T",
+            None,
+            SignAction::Created,
+            Some(&how),
+            None,
+            &cert,
+            &key,
+            None,
+            false,
+        )
+        .expect("sign, keeping");
+        assert!(
+            exif_has(&kept, ::exif::Tag::GPSLatitude),
+            "default keeps GPS"
+        );
+        assert!(
+            exif_has(&kept, ::exif::Tag::BodySerialNumber),
+            "default keeps serial"
+        );
+        let actions = info
+            .assertions
+            .iter()
+            .find(|a| a.label.starts_with("c2pa.actions"))
+            .unwrap();
+        assert!(!actions.value.contains(METADATA_REMOVED_ACTION));
+
+        let cleaned = tmp.path().join("cleaned.jpg");
+        let info = sign_file_how_with(
+            &source,
+            &cleaned,
+            "T",
+            None,
+            SignAction::Created,
+            Some(&how),
+            None,
+            &cert,
+            &key,
+            None,
+            true,
+        )
+        .expect("sign, leaving out");
+        assert!(
+            !exif_has(&cleaned, ::exif::Tag::GPSLatitude),
+            "GPS left out"
+        );
+        assert!(
+            !exif_has(&cleaned, ::exif::Tag::BodySerialNumber),
+            "serial left out"
+        );
+        assert!(exif_has(&cleaned, ::exif::Tag::Make), "camera make kept");
+        assert!(info.is_valid, "{:?}", info.validation_checks);
+        assert_eq!(
+            info.title.as_deref(),
+            Some("field.jpg"),
+            "temporary name not leaked"
+        );
+        let actions = info
+            .assertions
+            .iter()
+            .find(|a| a.label.starts_with("c2pa.actions"))
+            .unwrap();
+        assert!(
+            actions.value.contains(METADATA_REMOVED_ACTION),
+            "{}",
+            actions.value
+        );
+        let read = read_manifest(&cleaned, false).unwrap().unwrap();
+        assert!(read.is_valid, "{:?}", read.validation_checks);
+        assert_eq!(
+            std::fs::read(&source).unwrap(),
+            original,
+            "original unchanged"
+        );
+
+        // Published, over the cleaned copy's own credential: still valid.
+        let republished = tmp.path().join("republished.jpg");
+        let info = sign_file_how_with(
+            &cleaned,
+            &republished,
+            "T",
+            None,
+            SignAction::Published,
+            None,
+            None,
+            &cert,
+            &key,
+            None,
+            true,
+        )
+        .expect("publish");
+        assert!(info.is_valid, "{:?}", info.validation_checks);
+    }
+
     /// Integration test: generate certificates, create a test PNG, sign it, read back the manifest.
     #[test]
     fn sign_and_read_back_png_integration() {
@@ -5863,6 +6094,7 @@ mod tests {
             None,
             &data_dir,
             Some(TSA_URL),
+            false,
         )
         .expect("Bedrock signing should succeed");
 
@@ -5896,6 +6128,7 @@ mod tests {
             None,
             &data_dir,
             Some(TSA_URL),
+            false,
         )
         .expect("Conformant signing should succeed");
 

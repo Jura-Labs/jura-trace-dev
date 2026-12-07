@@ -201,6 +201,24 @@ Signing time-stamps (#313):
   note on the limits of time-stamps, and the result and the PDF read
   "Timestamp signature valid".
 
+Location and camera serial numbers in signed copies (W48-17):
+
+- When a picture carries where it was taken or the camera's serial
+  number, the signing panel offers to leave them out of the signed copy.
+  The switch is off unless you turn it on, so the signed copy keeps every
+  field by default, as before. The batch panel, the REST API
+  (`remove_location=yes`) and `jura sign --remove-location` have the same
+  choice.
+- Left out: the GPS block, camera and lens serial numbers, the camera
+  owner's name and the maker note, in EXIF and XMP. Values are overwritten
+  in a temporary copy at the same length, so pixels, other metadata and
+  any Content Credentials already in the file stay as they were. The
+  original file is not changed. The credential records the removal as a
+  `c2pa.edited.metadata` action.
+- Not covered: place names in captions or keywords, the file name, and
+  anything inside Content Credentials the file already had. PDFs are not
+  signed, so they are not affected.
+
 Method text (#312, #314):
 
 - The Methodology page describes the B2 AI image check as the code runs

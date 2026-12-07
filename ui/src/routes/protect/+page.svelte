@@ -257,6 +257,8 @@
   // c2pa.published). Defaults to 'created' to match pre-2026-05-22
   // behaviour for the most common authorship workflow.
   let selectedAction = $state<SignAction>('created');
+  // W48-17: off keeps every metadata field in the signed copy.
+  let removeLocationAndSerial = $state(false);
   // How this was made (v1.3.0). No default: the signer must choose.
   let howKind = $state<SourceKind | null>(null);
   let howTool = $state('');
@@ -391,6 +393,7 @@
   // single-asset default and the most common batch workflow (an
   // institution stamping its own photo archive).
   let batchSelectedAction = $state<SignAction>('created');
+  let batchRemoveLocationAndSerial = $state(false);
   let batchHowKind = $state<SourceKind | null>(null);
   let batchHowTool = $state('');
   let batchHowOther = $state('');
@@ -805,6 +808,7 @@
     creatorName = existingArtist ?? '';
     void refreshTimestampEffective();
     metadataWarning = null;
+    removeLocationAndSerial = false;
     metadataWarningLoading = true;
     try {
       metadataWarning = await checkMetadataBeforeSign(assetId);
@@ -832,6 +836,7 @@
         selectedLicense,
         selectedAction,
         selectedAction === 'created' && howKind ? toHowMade(howKind, howTool, howOther) : null,
+        removeLocationAndSerial,
       );
       assets = assets.map(a => a.assetId === updated.assetId ? updated : a);
       selectedAsset = updated;
@@ -1136,6 +1141,7 @@
           batchSelectedAction === 'created' && batchHowKind
             ? toHowMade(batchHowKind, batchHowTool, batchHowOther)
             : null,
+          batchRemoveLocationAndSerial,
         );
         assets = assets.map(a => a.assetId === updated.assetId ? updated : a);
         if (selectedAsset?.assetId === updated.assetId) selectedAsset = updated;
@@ -1941,6 +1947,21 @@
               />
             {/if}
 
+            <label class="flex items-start gap-2 cursor-pointer text-sm text-text-light dark:text-quartz leading-snug">
+              <input
+                type="checkbox"
+                bind:checked={batchRemoveLocationAndSerial}
+                class="mt-0.5 accent-lapis dark:accent-lapis-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                aria-describedby="batch-remove-location-hint"
+              />
+              <span>
+                <span class="font-medium">Leave locations and camera serial numbers out of the signed copies</span>
+                <span id="batch-remove-location-hint" class="block text-xs muted-help leading-relaxed">
+                  Pictures often carry where they were taken and the serial number of the camera, and anyone you share a signed copy with can read them. Your original files keep everything. Leave this off if locations are part of your evidence.
+                </span>
+              </span>
+            </label>
+
             <!-- Pre-seal disclosure (Generator-track audit recommendation #10).
                  Mirrors the single-asset panel so batch signers get the same
                  transparency before sealing many files at once. -->
@@ -1966,6 +1987,9 @@
                   ({batchSelectedAction === 'created' ? 'you created this content' : 'you are publishing pre-existing content'})
                 </li>
                 <li>Licence: <span class="text-text-light dark:text-quartz">{batchSignLicense}</span></li>
+                <li>Location and camera serial number:
+                  <span class="text-text-light dark:text-quartz">{batchRemoveLocationAndSerial ? 'left out' : 'kept, if the picture has them'}</span>
+                </li>
                 <li>
                   AI training and data mining:
                   <span class="text-text-light dark:text-quartz">
@@ -3234,6 +3258,31 @@
                           Your Content Credentials will be added on top of the ones already in the file.
                         {/if}
                       </div>
+                    {/if}
+
+                    {#if metadataWarning && (metadataWarning.hasLocation || metadataWarning.hasCameraSerial)}
+                      <label class="mb-3 flex items-start gap-2 cursor-pointer text-sm text-text-light dark:text-quartz leading-snug">
+                        <input
+                          type="checkbox"
+                          bind:checked={removeLocationAndSerial}
+                          class="mt-0.5 accent-lapis dark:accent-lapis-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                          aria-describedby="remove-location-hint"
+                        />
+                        <span>
+                          <span class="font-medium">
+                            Leave {metadataWarning.hasLocation && metadataWarning.hasCameraSerial
+                              ? 'the location and camera serial number'
+                              : metadataWarning.hasLocation ? 'the location' : 'the camera serial number'} out of the signed copy
+                          </span>
+                          <span id="remove-location-hint" class="block text-xs muted-help leading-relaxed">
+                            This picture carries {metadataWarning.hasLocation && metadataWarning.hasCameraSerial
+                              ? 'where it was taken and the serial number of the camera'
+                              : metadataWarning.hasLocation ? 'where it was taken' : 'the serial number of the camera'}.
+                            Anyone you share the signed copy with can read it. Your original file keeps everything.
+                            Leave this off if the location is part of your evidence.
+                          </span>
+                        </span>
+                      </label>
                     {/if}
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
