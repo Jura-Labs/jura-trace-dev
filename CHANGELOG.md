@@ -20,6 +20,12 @@ Better AI image detection (B2):
   metadata, and only when the rules said photograph. When it fires, the AI
   checks are set aside for that image, as they already were for
   screenshots, and the result says why.
+- A photograph at a screen size (for example 1920x1080) with no camera
+  metadata is no longer treated as a screenshot on its size alone. Shared
+  and resized copies often end up at these sizes, and their AI check was
+  being set aside. The size now counts only alongside a sign seen in the
+  pixels (few colours, straight-edged interface lines) or a
+  screenshot-tool tag.
 - How well it works: accuracy figures, against v1.2.0, are published with
   the sealed test results, from one sealed run on generator families held
   out of training. Figures from the 4 December build are superseded and
