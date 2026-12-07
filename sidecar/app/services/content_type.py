@@ -47,6 +47,7 @@ import numpy as np
 from PIL import Image, ImageCms  # type: ignore[import-untyped]
 
 from app.models.content_type import ContentTypeResult
+from app.services.component_export import export as _component_export
 
 
 # ── Known device/screen resolutions ────────────────────────────────────────
@@ -359,6 +360,9 @@ def _learned_gate(image_bytes: bytes) -> tuple[str, float] | None:
     except Exception:
         return None
     p_not_photo = 1.0 - float(p[0])
+    _component_export(
+        "gate", image_bytes, p=[float(x) for x in p], p_not_photo=p_not_photo
+    )
     if p_not_photo < _GATE_THRESHOLD:
         return None
     return ("screenshot" if p[1] >= p[2] else "document"), p_not_photo
@@ -369,18 +373,36 @@ def classify_content(image_bytes: bytes) -> ContentTypeResult:
     """Heuristic classification, then the learned scan and screenshot check."""
     result = _classify_heuristic(image_bytes)
     if result.category != "photograph" or result.signals.get("has_camera_exif"):
+        _x_content(image_bytes, result, gate_ran=False)
         return result
     routed = _learned_gate(image_bytes)
     if routed is None:
+        _x_content(image_bytes, result, gate_ran=True)
         return result
     category, p_not_photo = routed
     label = "a scanned document" if category == "document" else "a screenshot"
-    return ContentTypeResult(
+    final = ContentTypeResult(
         category=category,  # type: ignore[arg-type]
         confidence=round(p_not_photo, 3),
         ai_detection_suitable=False,
         signals={**result.signals, "learned_gate_p_not_photo": round(p_not_photo, 3)},
         reasoning=f"{category}: learned content check says this looks like {label}",
+    )
+    _x_content(image_bytes, final, gate_ran=True, heuristic_category=result.category)
+    return final
+
+
+def _x_content(image_bytes, res, gate_ran, heuristic_category=None):
+    _component_export(
+        "content_type",
+        image_bytes,
+        category=res.category,
+        heuristic_category=heuristic_category or res.category,
+        confidence=res.confidence,
+        ai_detection_suitable=res.ai_detection_suitable,
+        gate_ran=gate_ran,
+        signals=res.signals,
+        reasoning=res.reasoning,
     )
 
 
