@@ -1416,6 +1416,17 @@ jobs:
           bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
           dmg=$(find "$bundle_dir/dmg" -maxdepth 1 -name "*.dmg" | head -1)
           app_path=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app" -type d | head -1)
+          # Secrets pasted into the GitHub form can carry a trailing space or
+          # newline, which Apple rejects as HTTP 401 (seen 4 Oct and 7 Dec
+          # 2026: the log showed a space after APPLE_ID's mask). Say whether
+          # any was there, never the value, then strip it.
+          for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            val="${!v}"
+            trimmed="$(printf '%s' "$val" | tr -d '[:space:]')"
+            if [ "$val" != "$trimmed" ]; then echo "::warning::$v contained whitespace; stripped before notarisation."; fi
+            if [ -z "$trimmed" ]; then echo "::error::$v is empty."; exit 1; fi
+            printf -v "$v" '%s' "$trimmed"
+          done
           echo "Submitting DMG to Apple notarytool (this can take 1–10 min)..."
           xcrun notarytool submit "$dmg" \
             --apple-id "$APPLE_ID" \
