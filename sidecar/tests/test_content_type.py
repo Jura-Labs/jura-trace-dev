@@ -199,6 +199,48 @@ class TestPhotograph:
         assert r.ai_detection_suitable is True
 
 
+class TestScreenSizeAlone:
+    """A screen size with no EXIF is not screenshot evidence on its own.
+
+    A real photograph cropped to 1920x1080 with its EXIF stripped (a
+    messaging copy or a web export) used to be routed as a screenshot on
+    "no camera EXIF" + "screen size" alone, setting its AI check aside.
+    """
+
+    @staticmethod
+    def _photo_at(size: tuple[int, int], fmt: str) -> bytes:
+        png = _make_photo_png_no_exif(size)
+        if fmt == "PNG":
+            return png
+        buf = io.BytesIO()
+        Image.open(io.BytesIO(png)).convert("RGB").save(buf, format="JPEG", quality=90)
+        return buf.getvalue()
+
+    def test_1920x1080_no_exif_jpeg_photo_is_not_a_screenshot(self):
+        r = classify_content(self._photo_at((1920, 1080), "JPEG"))
+        assert r.signals["matches_device_resolution"] is True
+        assert r.signals["has_camera_exif"] is False
+        assert r.signals["screen_size_counted"] is False
+        assert r.category != "screenshot"
+        assert r.ai_detection_suitable is True
+
+    def test_1920x1080_no_exif_png_photo_is_not_a_screenshot(self):
+        r = classify_content(self._photo_at((1920, 1080), "PNG"))
+        assert r.signals["screen_size_counted"] is False
+        assert r.category != "screenshot"
+        assert r.ai_detection_suitable is True
+
+    def test_other_list_sizes_no_exif_photo_not_screenshot(self):
+        for size in ((1280, 720), (1366, 768), (2048, 1152)):
+            r = classify_content(self._photo_at(size, "JPEG"))
+            assert r.category != "screenshot", size
+
+    def test_screen_size_still_counts_with_a_screenshot_sign(self):
+        r = classify_content(_make_screenshot((1920, 1080)))
+        assert r.signals["screen_size_counted"] is True
+        assert r.category == "screenshot"
+
+
 class TestScreenshot:
     def test_device_resolution_png_detected(self):
         r = classify_content(_make_screenshot((1920, 1080)))

@@ -472,10 +472,29 @@ def _classify_heuristic(image_bytes: bytes) -> ContentTypeResult:
     # exceed 0.55 (otherwise we fall back to `photograph`).
 
     # Screenshot score
+    # A screen size on its own is not screenshot evidence: a photograph
+    # cropped or resized to 1920x1080 with its EXIF stripped (a messaging
+    # copy, a wallpaper, a web export) used to reach the 0.55 floor on
+    # "no camera EXIF" + "screen size" alone and had its AI check set aside
+    # (v1.3.0 blend-fix plan, candidate S1). The size now counts only when
+    # at least one pixel-level screenshot sign, or a screenshot-tool tag, is
+    # also present. A display ICC profile does not unlock the size: iPhone
+    # photographs carry Display P3, and a stripped iPhone photo re-saved as
+    # PNG at 1920x1080 was still routed when it did (step 2, 7 Dec 2026).
+    display_icc_png = (
+        icc in ("display p3", "srgb iec61966-2.1")
+        and not has_camera_make_model
+        and is_png
+    )
+    few_colours = megapixels >= 0.5 and unique_colours < 5000
+    has_screenshot_sign = few_colours or axis_edge_ratio > 0.15 or screenshot_software
+    size_counts = matches_device_res and has_screenshot_sign
+    signals["screen_size_counted"] = size_counts
+
     ss_score = 0.0
     if not has_camera_make_model:
         ss_score += 0.20
-    if matches_device_res:
+    if size_counts:
         ss_score += 0.35
     if is_png:
         ss_score += 0.10
@@ -483,15 +502,11 @@ def _classify_heuristic(image_bytes: bytes) -> ContentTypeResult:
         ss_score += 0.40
     if megapixels >= 0.5 and unique_colours < 1000:
         ss_score += 0.25
-    elif megapixels >= 0.5 and unique_colours < 5000:
+    elif few_colours:
         ss_score += 0.10
     if axis_edge_ratio > 0.15:
         ss_score += 0.15
-    if (
-        icc in ("display p3", "srgb iec61966-2.1")
-        and not has_camera_make_model
-        and is_png
-    ):
+    if display_icc_png:
         ss_score += 0.10
     ss_score = min(ss_score, 1.0)
 
@@ -572,7 +587,7 @@ def _classify_heuristic(image_bytes: bytes) -> ContentTypeResult:
     # Build reasoning string
     reasoning_parts: list[str] = []
     if top_category == "screenshot":
-        if matches_device_res:
+        if size_counts:
             reasoning_parts.append(f"resolution {w}×{h} matches a known device")
         if screenshot_software:
             reasoning_parts.append("screenshot tool software fingerprint present")
