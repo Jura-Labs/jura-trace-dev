@@ -133,6 +133,11 @@ struct SignArgs {
     /// conditions as --timestamp.
     #[arg(long)]
     no_timestamp: bool,
+    /// Leave the picture's GPS location and camera serial numbers out of
+    /// the signed copy. Off by default: the copy keeps every field. The
+    /// original file is never changed.
+    #[arg(long)]
+    remove_location: bool,
 }
 
 /// How the signed file was made.
@@ -423,6 +428,7 @@ fn sign(ctx: &Ctx, args: SignArgs) -> Result<Exit, Failure> {
         args.model.as_deref(),
         args.license.as_deref(),
         timestamp,
+        args.remove_location,
     )?;
     // The server names the copy from the format it detected, which can
     // correct a wrong extension; keep it, in the original's directory.

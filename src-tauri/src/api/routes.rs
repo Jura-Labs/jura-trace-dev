@@ -475,6 +475,9 @@ pub async fn verify_url(
 ///   carry a trusted timestamp, for a caller that cannot answer the question
 ///   in the app (v1.2.0). It answers for this request only, and only when
 ///   nobody has chosen; it never overrides a choice already made.
+/// - `remove_location` (optional): `yes` or `no` (default `no`): leave the
+///   picture's GPS location and camera serial numbers out of the signed
+///   copy (v1.3.0). The upload is not otherwise changed.
 ///
 /// Returns the signed file as an `application/octet-stream` binary response.
 #[utoipa::path(
@@ -490,8 +493,10 @@ pub async fn verify_url(
         description = "Multipart form with 'file' (binary), 'creator_name' (string), \
                        'made_with' ('capture', 'digital_creation', 'ai_assisted' or \
                        'ai_generated'), optional 'model' (AI tool name, for the two AI \
-                       answers), optional 'license' (SPDX identifier string) and optional \
-                       'timestamp' ('yes' or 'no') fields"
+                       answers), optional 'license' (SPDX identifier string), optional \
+                       'timestamp' ('yes' or 'no') and optional 'remove_location' ('yes' \
+                       or 'no', default no: leave GPS location and camera serial numbers \
+                       out of the signed copy) fields"
     ),
     responses(
         (status = 200, description = "Signed file (application/octet-stream)"),
@@ -517,6 +522,7 @@ pub async fn protect_sign(
     let mut creator_name = String::new();
     let mut license: Option<String> = None;
     let mut timestamp: Option<bool> = None;
+    let mut remove_location = false;
     let mut made_with: Option<crate::c2pa::SourceKind> = None;
     let mut model: Option<String> = None;
     let mut original_filename: Option<String> = None;
@@ -598,6 +604,20 @@ pub async fn protect_sign(
                         )))
                     }
                 });
+            }
+            "remove_location" => {
+                let text = field.text().await.map_err(|e| {
+                    ApiError::bad_request(format!("Failed to read remove_location: {e}"))
+                })?;
+                remove_location = match text.trim() {
+                    "yes" => true,
+                    "no" => false,
+                    other => {
+                        return Err(ApiError::invalid_parameter(format!(
+                            "'remove_location' must be yes or no, not '{other}'"
+                        )))
+                    }
+                };
             }
             // How the signer says the content was made (v1.3.0). Required:
             // C2PA 2.x needs a source type on the created action.
@@ -741,7 +761,7 @@ pub async fn protect_sign(
         // callers can declare
         // publication rather than authorship. Tracked alongside Generator-
         // track audit item #9 follow-up.
-        let info = crate::c2pa::sign_file_how(
+        let info = crate::c2pa::sign_file_how_with(
             &src_path,
             &out_path,
             &creator_name,
@@ -755,6 +775,7 @@ pub async fn protect_sign(
             &cert_bytes,
             &key_bytes,
             tsa_url,
+            remove_location,
         )
         .map_err(|e| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "C2pa", e))?;
         if let Some((entry, _)) = &watermark {

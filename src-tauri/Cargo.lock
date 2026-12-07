@@ -3416,6 +3416,7 @@ dependencies = [
  "c2pa",
  "chrono",
  "clap",
+ "crc32fast",
  "csv",
  "dashmap",
  "env_logger",

@@ -326,11 +326,42 @@
     </li>
     <li class="flex gap-2">
       <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
-      <span>All original EXIF fields are carried through into the signed output file.</span>
+      <span>All original EXIF fields are carried through into the signed output file, unless you choose to leave the location and camera serial number out (below).</span>
     </li>
     <li class="flex gap-2">
       <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span>Both the original and the signed copy remain in your care, neither is sent to any external service.</span>
+    </li>
+  </ul>
+
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3 mt-6">
+    Leaving out the location and camera serial number
+  </h3>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Many pictures carry where they were taken (GPS) and the serial number of the camera or lens.
+    Anyone you share the signed copy with can read them, and they can point to you or to the
+    people in the picture. When a picture carries them, the signing panel offers to leave them
+    out of the signed copy. The switch is off unless you turn it on, because for evidence work
+    the location is often the point.
+  </p>
+
+  <ul class="space-y-3 mb-6 text-sm text-text-light dark:text-quartz leading-relaxed">
+    <li class="flex gap-2">
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
+      <span>Left out: the GPS block, camera and lens serial numbers, the camera owner's name, and the maker note (where camera makers keep their own serial numbers), in EXIF and XMP.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
+      <span>Kept: the pixels, capture date, camera make and model, colour profile and any Content Credentials already in the file.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
+      <span>The Content Credentials record that metadata was removed (<code class="font-mono text-xs">c2pa.edited.metadata</code>). Your original file is not changed and keeps everything.</span>
+    </li>
+    <li class="flex gap-2">
+      <span class="text-flint-dark dark:text-flint-light flex-none">!</span>
+      <span>Not covered: place names typed into captions or keywords, the file name, and anything inside Content Credentials the file already had. Read these before you share.</span>
     </li>
   </ul>
 

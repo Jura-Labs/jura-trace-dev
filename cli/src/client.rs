@@ -107,6 +107,7 @@ impl Client {
 
     /// Upload one file to `POST /api/v1/protect/sign`. Returns the signed
     /// file's bytes and the filename the server suggests.
+    #[allow(clippy::too_many_arguments)]
     pub fn sign_file(
         &self,
         path: &Path,
@@ -115,6 +116,7 @@ impl Client {
         model: Option<&str>,
         license: Option<&str>,
         timestamp: Option<bool>,
+        remove_location: bool,
     ) -> Result<(Vec<u8>, Option<String>), Failure> {
         check_local_file(path)?;
         let part = reqwest::blocking::multipart::Part::file(path).map_err(|e| {
@@ -132,6 +134,9 @@ impl Client {
         }
         if let Some(t) = timestamp {
             form = form.text("timestamp", if t { "yes" } else { "no" });
+        }
+        if remove_location {
+            form = form.text("remove_location", "yes");
         }
         let req = self.authorised(
             self.http

@@ -2461,6 +2461,32 @@ async fn test_sign_requires_made_with() {
     assert!(resp.status().is_client_error(), "{}", resp.status());
 }
 
+/// W48-17: `remove_location` takes yes or no, and signing with yes works.
+/// What it removes is tested in `c2pa` and `sign_privacy`.
+#[tokio::test]
+async fn test_sign_remove_location_field() {
+    let (base_url, auth, state) = server_with_key().await;
+    set_standard_mode(&state, None);
+    let send = |value: &'static str| {
+        let form = reqwest::multipart::Form::new()
+            .part("file", png_part())
+            .text("creator_name", "Test Creator")
+            .text("timestamp", "no")
+            .text("made_with", "capture")
+            .text("remove_location", value);
+        reqwest::Client::new()
+            .post(format!("{base_url}/api/v1/protect/sign"))
+            .header("Authorization", auth.clone())
+            .multipart(form)
+            .send()
+    };
+    let resp = send("maybe").await.expect("request");
+    assert!(resp.status().is_client_error(), "{}", resp.status());
+    assert!(resp.text().await.unwrap().contains("remove_location"));
+    let resp = send("yes").await.expect("request");
+    assert!(resp.status().is_success(), "{}", resp.status());
+}
+
 // ── B5: PDFs are read, never signed; other documents are refused ────────────
 
 /// A one-page PDF, built with lopdf.

@@ -64,6 +64,7 @@ mod pdf_provenance;
 mod ris;
 pub mod sidecar;
 pub mod sidecar_supervisor;
+mod sign_privacy;
 mod startup;
 mod state;
 mod sun_position;
@@ -1050,6 +1051,7 @@ fn set_signing_timestamp_choice(
 
 /// Sign an asset with a C2PA provenance manifest.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn sign_asset(
     asset_id: String,
     creator_name: String,
@@ -1063,6 +1065,10 @@ fn sign_asset(
     // (v1.3.0). Required to sign as "created": Jura Trace no longer assumes
     // a camera.
     how_made: Option<c2pa::HowMade>,
+    // Leave the picture's location and camera serial numbers out of the
+    // signed copy (W48-17, Paul 7 Dec 2026). Absent or false keeps every
+    // field, as before.
+    remove_location_and_serial: Option<bool>,
     state: State<'_, Arc<Mutex<AppState>>>,
     app_handle: tauri::AppHandle,
 ) -> Result<Asset, AppError> {
@@ -1168,6 +1174,7 @@ fn sign_asset(
         watermark.as_ref().map(|(_, b)| b),
         &data_dir,
         tsa_url,
+        remove_location_and_serial.unwrap_or(false),
     )
     .map_err(|e| {
         log::error!("C2PA sign_file_with_active_mode failed for asset {asset_id}: {e}");
@@ -2364,6 +2371,12 @@ pub struct MetadataSigningWarning {
     pub existing_description: Option<String>,
     pub has_existing_c2pa: bool,
     pub warning_message: Option<String>,
+    /// The file carries a GPS location that signing could leave out
+    /// (W48-17). Signing keeps it unless the signer chooses otherwise.
+    pub has_location: bool,
+    /// The file carries a camera or lens serial number, an owner name or a
+    /// maker note that signing could leave out.
+    pub has_camera_serial: bool,
 }
 
 /// Check for existing metadata before C2PA signing.
@@ -2395,6 +2408,12 @@ fn check_metadata_before_sign(
     // Check for existing C2PA manifest (standard mode — no OCSP needed here)
     let has_existing_c2pa = c2pa::read_manifest(&path, false).ok().flatten().is_some();
 
+    // What "leave location and camera serial out" would remove: the same
+    // scrub signing runs, on a copy in memory.
+    let removable = std::fs::read(&path)
+        .map(|mut bytes| sign_privacy::scrub(&mut bytes))
+        .unwrap_or_default();
+
     // Build a human-readable summary
     let mut warnings: Vec<String> = Vec::new();
     if let Some(ref artist) = existing_artist {
@@ -2425,6 +2444,8 @@ fn check_metadata_before_sign(
         existing_description,
         has_existing_c2pa,
         warning_message,
+        has_location: removable.location,
+        has_camera_serial: removable.camera_serial,
     })
 }
 
@@ -5589,10 +5610,14 @@ mod tests {
             existing_description: None,
             has_existing_c2pa: false,
             warning_message: Some("Artist field: \"Jane Smith\".".to_string()),
+            has_location: true,
+            has_camera_serial: false,
         };
         let json = serde_json::to_string(&warning).unwrap();
         assert!(json.contains("\"hasExistingArtist\""));
         assert!(json.contains("\"existingArtist\""));
+        assert!(json.contains("\"hasLocation\":true"));
+        assert!(json.contains("\"hasCameraSerial\":false"));
         assert!(json.contains("\"warningMessage\""));
         assert!(!json.contains("\"has_existing_artist\""));
     }

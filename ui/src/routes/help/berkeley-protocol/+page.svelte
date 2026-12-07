@@ -602,7 +602,9 @@
         <strong class="text-text-light dark:text-text-dark">Existing metadata is preserved during signing.</strong>
         Signing preserves all existing IPTC, XMP, and EXIF metadata
         fields in the signed copy. No pre-existing provenance information is stripped
-        or overwritten.
+        or overwritten. The one exception is your choice: the signing panel can leave the
+        location and camera serial number out of the signed copy, for sharing. Leave it off
+        for the evidence copy; the original keeps everything either way.
       </span>
     </li>
   </ul>
