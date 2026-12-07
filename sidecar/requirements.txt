@@ -90,6 +90,6 @@ python-dotenv==1.2.4
 pydantic==2.13.5
 
 # Testing
-pytest>=9.1.1
+pytest>=9.2.0
 pytest-asyncio>=1.4.0
 httpx  # also used for async test client
