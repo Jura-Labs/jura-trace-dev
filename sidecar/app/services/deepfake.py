@@ -469,6 +469,9 @@ _SCREEN_RESOLUTIONS: set[tuple[int, int]] = {
 }
 
 
+from app.services.component_export import export as _component_export  # noqa: E402
+
+
 def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, float]]:
     """Detect whether an image is likely a screenshot (UI render, not a photograph).
 
@@ -863,6 +866,8 @@ def _perform_deepfake_detection_impl(
     screenshot_flag, screenshot_conf, screenshot_signals = is_likely_screenshot(
         image_bytes
     )
+    _x_override: bool | None = None
+    _x_texture: float | None = None
     if screenshot_flag and screenshot_conf > 0.70:
         # Before bypassing, check for AI-specific signals that override
         # the screenshot classification. AI-generated PNGs can look like
@@ -939,6 +944,8 @@ def _perform_deepfake_detection_impl(
                 _unique_ratio,
             )
 
+        _x_override = bool(override_screenshot)
+        _x_texture = float(_texture_complexity)
         if not override_screenshot:
             logger.info(
                 "Screenshot pre-classifier triggered (confidence=%.2f, "
@@ -997,6 +1004,20 @@ def _perform_deepfake_detection_impl(
                 name: float("nan") for name in FEATURE_NAMES
             }
             bypass_features["screenshot_confidence"] = float(screenshot_conf)
+            _component_export(
+                "deepfake",
+                image_bytes,
+                bypass=True,
+                mime_type=mime_type,
+                has_camera_exif=has_camera_exif,
+                camera_authenticity_bonus=camera_authenticity_bonus,
+                screenshot_flag=bool(screenshot_flag),
+                screenshot_conf=float(screenshot_conf),
+                screenshot_signals=screenshot_signals,
+                screenshot_override=False,
+                texture_complexity=float(_texture_complexity),
+                score=0.15,
+            )
             return response, bypass_features
         else:
             logger.info(
@@ -1050,6 +1071,7 @@ def _perform_deepfake_detection_impl(
     # ── Classifier blending ────────────────────────────────────────────
     classifier_score = None
     classifier_available = False
+    _x_gbm_raw: float | None = None
     clf = _load_classifier()
     if clf is not None:
         try:
@@ -1069,6 +1091,7 @@ def _perform_deepfake_detection_impl(
             proba = clf.predict_proba([vec_clean])[0]
             # proba[1] = probability of class 1 (ai_generated)
             classifier_score = float(proba[1])
+            _x_gbm_raw = classifier_score
             classifier_available = True
             # v1.0 format-aware confidence floor — GBM v4 was trained on
             # JPEG-only features. On any non-JPEG codec (lossless PNG/GIF,
@@ -1128,6 +1151,7 @@ def _perform_deepfake_detection_impl(
             score = min(score, heuristic_score + 0.10)
     else:
         score = heuristic_score
+    _x_blend_pre_caps = float(score)
 
     # ── EXIF-based false positive reduction ───────────────────────────
     # Images with genuine camera EXIF (make, model, exposure) are very
@@ -1243,6 +1267,38 @@ def _perform_deepfake_detection_impl(
         verdict_level = "authentic"
     else:
         verdict_level = "inconclusive"
+
+    try:
+        from app.services.clip_detector import _active_model_version as _x_probe_ver
+
+        _x_probe_version = _x_probe_ver()
+    except Exception:
+        _x_probe_version = None
+    _component_export(
+        "deepfake",
+        image_bytes,
+        bypass=False,
+        mime_type=mime_type,
+        codec_class=codec_class,
+        has_camera_exif=has_camera_exif,
+        camera_authenticity_bonus=camera_authenticity_bonus,
+        screenshot_flag=bool(screenshot_flag),
+        screenshot_conf=float(screenshot_conf),
+        screenshot_signals=screenshot_signals,
+        screenshot_override=_x_override,
+        texture_complexity=_x_texture,
+        heuristic=float(heuristic_score),
+        gbm_raw=_x_gbm_raw,
+        gbm_used=classifier_score,
+        gbm_available=classifier_available,
+        probe=univfd_score,
+        probe_available=univfd_available,
+        probe_version=_x_probe_version,
+        blend_pre_caps=_x_blend_pre_caps,
+        watermark_detected=any(w.detected for w in watermarks),
+        score=float(score),
+        verdict_level=verdict_level,
+    )
 
     response = DeepfakeResponse(
         score=round(score, 4),
