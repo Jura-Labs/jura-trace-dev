@@ -35,7 +35,7 @@ idna==3.19
 Pillow==13.0.0
 imagehash==4.3.2
 numpy==2.5.5
-opencv-python-headless==5.0.0.93
+opencv-python-headless==5.1.0.95
 scikit-learn==1.8.0
 scikit-image==0.26.0
 scipy==1.18.1
