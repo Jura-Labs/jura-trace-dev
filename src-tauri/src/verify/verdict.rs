@@ -246,25 +246,41 @@ fn has_positive_authenticity_signal(i: &VerdictInputs<'_>) -> bool {
     {
         return true;
     }
-    // (c) A recognised camera make, a model, and no high-severity EXIF
-    // finding (added 22 May 2026 for phone photos whose MakerNote was
-    // stripped in sharing).
+    // (c) A recognised camera make, a model, the exposure record a camera
+    // writes, and no high-severity EXIF finding (added 22 May 2026 for
+    // phone photos with no MakerNote; most budget Android phones never
+    // write one). Since v1.3.0 (Paul, 7 Dec 2026) make and model alone are
+    // not enough: two fields typed with exiftool met that. Copying a whole
+    // EXIF block from a real photo still passes this, as it passes (a).
     if let (Some(exif), Some(meta)) = (i.exif_analysis, i.image_metadata) {
         let has_model = meta
             .camera_model
             .as_deref()
             .is_some_and(|m| !m.trim().is_empty());
+        let has_exposure_record = has_camera_exposure_record(meta);
         let has_severe_finding = exif.findings.iter().any(|f| {
             matches!(
                 f.severity,
                 exif_anomaly::Severity::High | exif_anomaly::Severity::Critical
             )
         });
-        if exif.is_known_camera_make && has_model && !has_severe_finding {
+        if exif.is_known_camera_make && has_model && has_exposure_record && !has_severe_finding {
             return true;
         }
     }
     false
+}
+
+/// The exposure record a camera writes with every capture: exposure time,
+/// aperture, ISO, focal length and capture time, each present and not
+/// blank. Used by route (c) of the positive-signal check.
+fn has_camera_exposure_record(meta: &metadata::ImageMetadata) -> bool {
+    let filled = |v: &Option<String>| v.as_deref().is_some_and(|s| !s.trim().is_empty());
+    filled(&meta.exposure_time)
+        && filled(&meta.f_number)
+        && meta.iso.is_some_and(|n| n > 0)
+        && filled(&meta.focal_length)
+        && filled(&meta.datetime_original)
 }
 
 /// Whether the active manifest's signer can make valid Content Credentials
@@ -357,7 +373,9 @@ mod tests {
 
     fn meta(model: &str) -> metadata::ImageMetadata {
         serde_json::from_value(serde_json::json!({
-            "cameraModel": model, "hasMakerNote": false, "makerNoteLength": 0, "xmp": {}
+            "cameraModel": model, "hasMakerNote": false, "makerNoteLength": 0, "xmp": {},
+            "exposureTime": "1/120", "fNumber": "f/1.8", "iso": 100,
+            "focalLength": "4.7 mm", "datetimeOriginal": "2025:03:14 10:22:31"
         }))
         .unwrap()
     }
@@ -625,6 +643,24 @@ mod tests {
         i.exif_analysis = Some(&clean);
         i.image_metadata = Some(&blank);
         assert_eq!(compute_verdict(&i).band, Band::Uncertain);
+
+        // Paul, 7 Dec 2026: make and model typed into a file, without the
+        // exposure record a camera writes, no longer count.
+        for field in [
+            "exposureTime",
+            "fNumber",
+            "iso",
+            "focalLength",
+            "datetimeOriginal",
+        ] {
+            let mut v = serde_json::to_value(meta("SM-G900F")).unwrap();
+            v[field] = serde_json::Value::Null;
+            let thin: metadata::ImageMetadata = serde_json::from_value(v).unwrap();
+            let mut j = inputs(0.8, IMAGE_RUN);
+            j.exif_analysis = Some(&clean);
+            j.image_metadata = Some(&thin);
+            assert_eq!(compute_verdict(&j).band, Band::Uncertain, "missing {field}");
+        }
     }
 
     /// B1, Paul's decision F1 (5 Dec 2026): valid credentials are positive

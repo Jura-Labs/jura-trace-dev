@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock('$lib/api', () => ({
   ...api,
-  SAMPLE_IMAGES: ['ai-generated-openai.png', 'resaved-uncertain.jpg', 'authentic.jpg', 'jura-trace-signed.jpg'],
+  SAMPLE_IMAGES: ['ai-generated-openai.png', 'resaved-uncertain.jpg', 'camera-photo.jpg', 'jura-trace-signed.jpg'],
 }));
 
 import ReverseImageSearch from './ReverseImageSearch.svelte';
@@ -66,19 +66,19 @@ describe('ReverseImageSearch', () => {
   });
 
   it('renders nothing for a practice image, named or restored by path', async () => {
-    const named = render(ReverseImageSearch, { props: { filePath: '/x/authentic.jpg', sampleName: 'authentic.jpg' } });
+    const named = render(ReverseImageSearch, { props: { filePath: '/x/camera-photo.jpg', sampleName: 'camera-photo.jpg' } });
     await waitFor(() => expect(api.risGetStatus).toHaveBeenCalled());
     expect(named.queryByTestId('reverse-image-search')).toBeNull();
     named.unmount();
 
-    const restored = render(ReverseImageSearch, { props: { filePath: '/app/Resources/samples/authentic.jpg' } });
+    const restored = render(ReverseImageSearch, { props: { filePath: '/app/Resources/samples/camera-photo.jpg' } });
     await waitFor(() => expect(api.getSampleImagePath).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
     expect(restored.queryByTestId('reverse-image-search')).toBeNull();
   });
 
   it('shows for a user file that shares a sample name', async () => {
-    const { findByTestId } = render(ReverseImageSearch, { props: { filePath: '/home/me/samples/authentic.jpg' } });
+    const { findByTestId } = render(ReverseImageSearch, { props: { filePath: '/home/me/samples/camera-photo.jpg' } });
     expect(await findByTestId('reverse-image-search')).toBeInTheDocument();
   });
 

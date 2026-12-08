@@ -22,7 +22,7 @@ from app.services.trustmark import bch, codec, payload
 
 FIXTURES = Path(__file__).parent / "fixtures" / "trustmark"
 SAMPLE_PHOTO = (
-    Path(__file__).resolve().parents[2] / "src-tauri" / "samples" / "authentic.jpg"
+    Path(__file__).resolve().parents[2] / "src-tauri" / "samples" / "camera-photo.jpg"
 )
 
 

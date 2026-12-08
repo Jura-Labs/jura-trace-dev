@@ -194,12 +194,39 @@ Reverse image search costs (#311):
 - Each search is a paid Google API call. The app says so plainly and
   shows how many searches were made this month.
 
+AI image check summaries (W48-17):
+
+- The summary line now changes at the same score as the reading. A score
+  between 0.25 and 0.35 used to show "Inconclusive" beside a low summary.
+- Low summaries say "Few synthetic indicators", and the probe and CLIP
+  summaries say the score is in the range seen for camera photos, instead
+  of naming the picture real.
+
 Signing time-stamps (#313):
 
 - The time-stamp request goes to DigiCert over plain HTTP, and the
   time-stamp service is not on the C2PA trust list. Help says so in a
   note on the limits of time-stamps, and the result and the PDF read
   "Timestamp signature valid".
+
+Camera make and model no longer unlock High Trust on their own (W48-17):
+
+- A file needs a positive sign before it can be rated High Trust. One of
+  those signs was a recognised camera make, a model and no serious
+  metadata finding. Two fields typed with a common metadata tool met it,
+  so an AI image could reach High Trust that way. The make and model now
+  count only together with the exposure details a camera records with
+  every photo: exposure time, aperture, ISO, focal length and capture
+  time. Budget phones that never write a maker note keep this route.
+- The metadata row turns green on the same rule.
+- Metadata copied in full from a real photograph can still pass this
+  check, as it can pass the maker note check. The help pages say so.
+
+Practice images (W48-17):
+
+- The camera photo in the practice pack is now called camera-photo.jpg
+  (was authentic.jpg). Its notes and the pack's readme describe each
+  result without approximate percentages, which move with the models.
 
 Location and camera serial numbers in signed copies (W48-17):
 

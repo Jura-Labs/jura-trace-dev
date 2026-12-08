@@ -489,9 +489,15 @@
         routinely when images are shared via messaging platforms). Of those 36 vendors,
         11 are brands whose primary market is in Africa, South and South-East Asia, and
         Latin America: Samsung, Huawei, Xiaomi, Oppo, Vivo, OnePlus, Realme, Tecno,
-        Infinix, Itel, and Honor. When the camera Make field matches one of these
-        vendors and no other anomaly indicators are present, the result is not held
-        to Uncertain for lack of a positive sign.
+        Infinix, Itel, and Honor. Many budget phones from these makers never write a
+        MakerNote. When the camera Make field matches one of these vendors, the Model
+        field is filled, the exposure details a camera records with every photo are
+        present (exposure time, aperture, ISO, focal length and capture time) and no
+        other anomaly indicators are present, the result is not held to Uncertain for
+        lack of a positive sign. Since v1.3.0 the Make and Model fields alone are not
+        enough, because they are easy to type into any file. Metadata copied in full
+        from a real photograph can still pass this check, as it can pass the MakerNote
+        check.
       </li>
     </ul>
 

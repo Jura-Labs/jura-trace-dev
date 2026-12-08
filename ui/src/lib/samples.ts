@@ -31,13 +31,13 @@ export const SAMPLES: SampleInfo[] = [
     name: 'resaved-uncertain.jpg',
     label: 'Re-saved photo',
     note:
-      'Practice image: a real photo, made smaller and re-saved the way a messaging app would, with its metadata removed. Re-saving weakens the signals the checks rely on, so "Uncertain" here does not mean fake. Where you can, check the original file.',
+      'Practice image: the camera photo, made smaller and re-saved the way a messaging app would, with its metadata removed. Re-saving weakens the signals the checks rely on, so "Uncertain" here is not a finding against the picture. Where you can, check the original file.',
   },
   {
-    name: 'authentic.jpg',
+    name: 'camera-photo.jpg',
     label: 'Camera photo',
     note:
-      'Practice image: a real photo from a Google Pixel 8, with location and serial numbers removed and the camera details kept. This is what a clean, camera-original file looks like.',
+      'Practice image: a photo taken on a Google Pixel 8, with location and serial numbers removed and the camera details kept. This is what a file straight from a camera looks like.',
   },
   {
     name: 'jura-trace-signed.jpg',
