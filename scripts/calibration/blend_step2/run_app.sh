@@ -5,7 +5,9 @@
 # on, then `jura verify --mode deep --format ndjson` for each path in LIST.
 # Resumable: paths already in results.ndjson are skipped. A result scored
 # without the sidecar (deepfakeScore null) is dropped and the server is
-# restarted (up to 20 times); verify errors are retried once after 15 s.
+# restarted once; a second sidecar death stops the run (exit 4). On a
+# restart the row scored just before the death is dropped and rescored,
+# since its deep group may have failed. Verify errors are retried once.
 set -u
 E=$1; PORT=$2; LIST=$3; NAME=$4
 case "$PORT" in 8300|8317) echo "refused port $PORT"; exit 1;; esac
@@ -35,7 +37,7 @@ start_server() {
   return 1
 }
 
-for attempt in $(seq 1 20); do
+for attempt in 1 2; do
   sleep 2
   start_server || { echo "server did not start"; exit 2; }
   echo "$(date +%H:%M:%S) server up (attempt $attempt)"
@@ -51,6 +53,7 @@ for attempt in $(seq 1 20); do
     [ -z "$line" ] && continue
     if printf '%s' "$line" | grep -q '"deepfakeScore":null'; then
       echo "$(date +%H:%M:%S) sidecar down at $f; restarting" | tee -a "$OUT/restarts.log"
+      sed -i '' '$d' "$OUT/results.ndjson"
       restart=1; break
     fi
     printf '%s\n' "$line" >> "$OUT/results.ndjson"
@@ -58,4 +61,4 @@ for attempt in $(seq 1 20); do
   kill -INT $SP 2>/dev/null; wait $SP 2>/dev/null
   [ $restart -eq 0 ] && { echo "done $(wc -l < "$OUT/results.ndjson")"; exit 0; }
 done
-echo "gave up after 20 restarts"; exit 4
+echo "sidecar died twice; stopped"; exit 4

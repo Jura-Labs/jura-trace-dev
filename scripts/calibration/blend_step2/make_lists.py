@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Build the step 2 development allowlist and its derived file forms.
 
-Usage: make_lists.py DATA_ROOT GOLDEN_DIR SAMPLE_ZIP OUT_DIR
+Usage: make_lists.py DATA_ROOT GOLDEN_DIR SAMPLE_ZIP OUT_DIR [--full]
+
+--full: every QIB holdout image (PNG originals in the held, q97 and
+q75_1080 forms, all JPEG originals as held), no q90; and any source over
+MAX_PIXELS is skipped and listed in OUT_DIR/skipped.csv.
 
 Writes OUT_DIR/index.csv (one row per image to score) and derived images
 under OUT_DIR/derived/. Reads only the development sources named below;
@@ -33,8 +37,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from allowlist import check  # noqa: E402
 
 SEED = 20261207
-QIB_PER_GEN = 40
-QIB_JPG_PER_GEN = 20
+FULL = "--full" in sys.argv
+QIB_PER_GEN = 10**6 if FULL else 40
+QIB_JPG_PER_GEN = 10**6 if FULL else 20
+QIB_FORMS = ("q97", "q75_1080") if FULL else ("q97", "q90", "q75_1080")
+MAX_PIXELS = 100_000_000  # the sidecar was killed twice on a 133 MP panorama
+Image.MAX_IMAGE_PIXELS = None
 DS_PER_PLATFORM = 60
 LIST_SIZES = [(1280, 720), (1366, 768), (1920, 1080), (2048, 1152)]
 LIST_PER_SIZE = 25
@@ -105,6 +113,18 @@ def main() -> None:
     rows: list[dict] = []
     rng = random.Random(SEED)
 
+    skipped: list[tuple[str, int]] = []
+
+    def too_big(p: Path) -> bool:
+        if not FULL:
+            return False
+        with Image.open(p) as im:
+            px = im.size[0] * im.size[1]
+        if px > MAX_PIXELS:
+            skipped.append((str(p), px))
+            return True
+        return False
+
     def add(slice_, label, family, generator, form, path, source):
         check(path)
         check(source)
@@ -127,7 +147,7 @@ def main() -> None:
             src = Path(check(r["path"]))
             stem = f"{gen}__{src.stem}"
             add("qib-holdout", "ai", FAMILY[gen], gen, "held", src, src)
-            for form in ("q97", "q90", "q75_1080"):
+            for form in QIB_FORMS:
                 dst = derived / "qib" / form / f"{stem}.jpg"
                 save_form(src, dst, form)
                 add("qib-holdout", "ai", FAMILY[gen], gen, form, dst, src)
@@ -167,6 +187,8 @@ def main() -> None:
     for sl, d in (("phone", phone), ("stock", stock)):
         files = sorted(p for p in d.iterdir() if p.is_file() and not p.name.startswith("."))
         for src in files:
+            if too_big(src):
+                continue
             add(sl, "real", "real", sl, "held", src, src)
             for form in ("q97", "q75_1080"):
                 dst = derived / sl / form / f"{src.stem}.jpg"
@@ -210,6 +232,12 @@ def main() -> None:
                 add("golden", "sample-pack", "golden", "sample-pack", "held", dst, dst)
 
     out.mkdir(parents=True, exist_ok=True)
+    if FULL:
+        with open(out / "skipped.csv", "w", newline="") as fh:
+            sw = csv.writer(fh)
+            sw.writerow(["path", "pixels"])
+            sw.writerows(sorted(set(skipped)))
+        print(len(set(skipped)), "skipped over", MAX_PIXELS, "pixels")
     with open(out / "index.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()) + ["sha256"])
         w.writeheader()
