@@ -1475,11 +1475,39 @@ jobs:
             printf -v "$v" '%s' "$trimmed"
           done
           echo "Submitting DMG to Apple notarytool (this can take 1–10 min)..."
-          xcrun notarytool submit "$dmg" \
+          # notarytool exits 0 even when Apple marks the submission Invalid,
+          # and the issue list is only in its log (smoke 48121386544, 8 Dec
+          # 2026, failed at stapling with no reason shown). Read the status,
+          # and on anything but Accepted print Apple's issues and stop.
+          submit_json=$(xcrun notarytool submit "$dmg" \
             --apple-id "$APPLE_ID" \
             --password "$APPLE_PASSWORD" \
             --team-id "$APPLE_TEAM_ID" \
-            --wait
+            --wait --output-format json)
+          echo "$submit_json"
+          sub_id=$(printf '%s' "$submit_json" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))')
+          sub_status=$(printf '%s' "$submit_json" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))')
+          if [ "$sub_status" != "Accepted" ]; then
+            echo "::error::Notarisation status: ${sub_status:-unknown} (submission $sub_id). Apple's issues follow."
+            if [ -n "$sub_id" ]; then
+              xcrun notarytool log "$sub_id" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" > notary-log.json || true
+              python3 - notary-log.json <<'PYLOG' || cat notary-log.json
+          import json, sys
+          from collections import Counter
+          d = json.load(open(sys.argv[1]))
+          print("status:", d.get("status"), "|", d.get("statusSummary"))
+          issues = d.get("issues") or []
+          for (msg, arch), n in Counter((i.get("message"), i.get("architecture")) for i in issues).most_common(20):
+              print(f"{n:4d}  {msg}  [{arch}]")
+          for i in issues[:40]:
+              print("   ", i.get("path"))
+          PYLOG
+            fi
+            exit 1
+          fi
           echo "Stapling notarisation ticket to DMG..."
           xcrun stapler staple "$dmg"
           echo "Stapling notarisation ticket to .app..."
