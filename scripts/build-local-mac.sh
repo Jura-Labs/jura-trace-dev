@@ -473,12 +473,12 @@ while IFS= read -r f; do
     # Show extended attributes that might be blocking
     xattr -l "$f" 2>&1 | head -3
   fi
-done < <(find "$SIDECAR_ROOT" -type f \( -name "*.so" -o -name "*.dylib" \) | sort -r)
+done < <(find "$SIDECAR_ROOT" -type f \( -name "*.so" -o -name "*.dylib" -o ! -name "*.*" \) -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \; | awk '{print length($0) "\t" $0}' | sort -rn | cut -f2-)
 
 if [[ $failed -gt 0 ]]; then
   die "$failed nested file(s) failed codesign. See errors above. Total OK: $count."
 fi
-ok "Per-file signed $count nested .so/.dylib files."
+ok "Per-file signed $count nested Mach-O files."
 
 # Sign bootloader
 sign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$SIDECAR_ROOT/jura-sidecar"
