@@ -194,6 +194,14 @@ Reverse image search costs (#311):
 - Each search is a paid Google API call. The app says so plainly and
   shows how many searches were made this month.
 
+AI image check summaries (W48-17):
+
+- The summary line now changes at the same score as the reading. A score
+  between 0.25 and 0.35 used to show "Inconclusive" beside a low summary.
+- Low summaries say "Few synthetic indicators", and the probe and CLIP
+  summaries say the score is in the range seen for camera photos, instead
+  of naming the picture real.
+
 Signing time-stamps (#313):
 
 - The time-stamp request goes to DigiCert over plain HTTP, and the

@@ -739,8 +739,8 @@ def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
             )
         elif verdict_level == "authentic":
             summary = (
-                f"{_probe_name()} classifies this image as likely a real "
-                f"photograph (probe score={score:.2f}{_probe_auc()}). "
+                f"{_probe_name()} score is in the range seen for camera "
+                f"photos (probe score={score:.2f}{_probe_auc()}). "
                 f"Zero-shot CLIP labels below are auxiliary text-similarity "
                 f"scores and are not arithmetically related to the probe score."
             )
@@ -759,8 +759,7 @@ def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
             )
         elif verdict_level == "authentic":
             summary = (
-                f"CLIP zero-shot classifies this image as likely a real "
-                f"photograph "
+                f"CLIP zero-shot leans towards a camera photo "
                 f"(score={score:.2f}, photograph={class_probs.get('photograph', 0):.2f}, "
                 f"real_scene={class_probs.get('real_scene', 0):.2f})"
             )
