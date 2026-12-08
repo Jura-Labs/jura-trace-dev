@@ -201,6 +201,19 @@ Signing time-stamps (#313):
   note on the limits of time-stamps, and the result and the PDF read
   "Timestamp signature valid".
 
+Camera make and model no longer unlock High Trust on their own (W48-17):
+
+- A file needs a positive sign before it can be rated High Trust. One of
+  those signs was a recognised camera make, a model and no serious
+  metadata finding. Two fields typed with a common metadata tool met it,
+  so an AI image could reach High Trust that way. The make and model now
+  count only together with the exposure details a camera records with
+  every photo: exposure time, aperture, ISO, focal length and capture
+  time. Budget phones that never write a maker note keep this route.
+- The metadata row turns green on the same rule.
+- Metadata copied in full from a real photograph can still pass this
+  check, as it can pass the maker note check. The help pages say so.
+
 Location and camera serial numbers in signed copies (W48-17):
 
 - When a picture carries where it was taken or the camera's serial

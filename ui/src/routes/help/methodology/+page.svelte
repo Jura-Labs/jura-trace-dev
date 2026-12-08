@@ -140,7 +140,7 @@
     <ul class="space-y-1.5 text-sm muted-help mb-6 pl-4 list-disc list-inside">
       <li>the file's Content Credentials failed their check (the file or the signature no longer matches). A signer who is not on a trust list does not count as a failure;</li>
       <li>the file's own Content Credentials leave part of the file outside their signature, so that part could have been changed without the credentials noticing;</li>
-      <li>nothing positive was found. Positive means one of: a camera maker's note (MakerNote) in the metadata, valid Content Credentials that do not declare AI, or a known camera make and model with clean metadata;</li>
+      <li>nothing positive was found. Positive means one of: a camera maker's note (MakerNote) in the metadata, valid Content Credentials that do not declare AI, or a known camera make and model with the exposure details a camera records (exposure time, aperture, ISO, focal length and capture time) and clean metadata;</li>
       <li>AI detection returned "inconclusive"; or</li>
       <li>AI detection returned "synthetic".</li>
     </ul>

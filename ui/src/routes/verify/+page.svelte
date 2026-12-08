@@ -499,10 +499,18 @@
     // detection suite and the high-severity check below would fail.
     const exif = result.exifAnalysis;
     const meta = result.imageMetadata;
+    // Since v1.3.0 (Paul, 7 Dec 2026) the exposure record a camera writes
+    // is also required, as in verify/verdict.rs.
+    const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
     if (
       exif?.isKnownCameraMake &&
       meta?.cameraModel != null &&
       meta.cameraModel.trim().length > 0 &&
+      filled(meta.exposureTime) &&
+      filled(meta.fNumber) &&
+      typeof meta.iso === 'number' && meta.iso > 0 &&
+      filled(meta.focalLength) &&
+      filled(meta.datetimeOriginal) &&
       !(exif.findings ?? []).some((f) => f.severity === 'high' || f.severity === 'critical')
     ) {
       return true;

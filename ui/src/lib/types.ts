@@ -1018,7 +1018,8 @@ export interface ExifAnalysis {
    * whose MakerNote was stripped during sharing but whose camera Make is
    * still intact. Used by `hasPositiveAuthenticitySignal` on the verify
    * page as a softer positive-authenticity signal when combined with a
-   * non-empty Model and no high-severity EXIF anomaly findings.
+   * non-empty Model, the exposure record a camera writes (since v1.3.0)
+   * and no high-severity EXIF anomaly findings.
    *
    * Field name on the Rust side: `is_known_camera_make` on `ExifAnalysis`
    * in `src-tauri/src/exif_anomaly.rs`, serialised via serde camelCase.
