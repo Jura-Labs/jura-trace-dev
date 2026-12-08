@@ -12,8 +12,18 @@ describe('checkState', () => {
   it('never calls thin EXIF clear', () => {
     expect(checkState({ exifAnalysis: { findings: [] } }, 'exif_anomaly', ctx)).toBe('inconclusive');
   });
-  it('calls EXIF with make and model clear', () => {
+  it('does not call EXIF clear on make and model alone (v1.3.0)', () => {
     const r = { exifAnalysis: { findings: [] }, imageMetadata: { cameraMake: 'X', cameraModel: 'Y' } };
+    expect(checkState(r, 'exif_anomaly', ctx)).toBe('inconclusive');
+  });
+  it('calls EXIF with make, model and the exposure record clear', () => {
+    const r = {
+      exifAnalysis: { findings: [] },
+      imageMetadata: {
+        cameraMake: 'X', cameraModel: 'Y', exposureTime: '1/120', fNumber: 'f/1.8',
+        iso: 100, focalLength: '4.7 mm', datetimeOriginal: '2025:03:14 10:22:31'
+      }
+    };
     expect(checkState(r, 'exif_anomaly', ctx)).toBe('clear');
   });
   it('treats valid credentials that declare AI as a concern, shown amber', () => {

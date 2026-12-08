@@ -108,15 +108,24 @@ export function checkState(result: CheckInput | null | undefined, id: string, ct
         (f) => f.severity === 'high' || f.severity === 'critical'
       );
       if (high) return 'concern';
-      // Clear only for positive camera evidence: a recognised MakerNote or
-      // both Make and Model (they live on imageMetadata). Thin or missing
-      // metadata is common on real and AI images alike, so it is
-      // inconclusive, not a concern and never green.
+      // Clear only for positive camera evidence: a recognised MakerNote, or
+      // Make and Model with the exposure record a camera writes (exposure
+      // time, aperture, ISO, focal length, capture time; v1.3.0, Paul,
+      // 7 Dec 2026: make and model alone are two fields anyone can type).
+      // Thin or missing metadata is common on real and AI images alike,
+      // so it is inconclusive, not a concern and never green.
       const meta = result.imageMetadata as Record<string, unknown> | null | undefined;
       const make = meta?.cameraMake ?? meta?.make ?? null;
       const model = meta?.cameraModel ?? meta?.model ?? null;
+      const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+      const exposureRecord =
+        filled(meta?.exposureTime) &&
+        filled(meta?.fNumber) &&
+        typeof meta?.iso === 'number' && (meta.iso as number) > 0 &&
+        filled(meta?.focalLength) &&
+        filled(meta?.datetimeOriginal);
       const cameraBonus = result.exifAnalysis.cameraAuthenticityBonus ?? 0;
-      return cameraBonus > 0 || (make && model) ? 'clear' : 'inconclusive';
+      return cameraBonus > 0 || (make && model && exposureRecord) ? 'clear' : 'inconclusive';
     }
     case 'c2pa':
       if (result.c2paValid === false) return 'concern';
