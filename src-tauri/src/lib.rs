@@ -798,7 +798,7 @@ async fn verify_content(
 /// to read any other file.
 pub(crate) const SAMPLE_IMAGES: [&str; 4] = [
     "ai-generated-openai.png",
-    "authentic.jpg",
+    "camera-photo.jpg",
     "resaved-uncertain.jpg",
     "jura-trace-signed.jpg",
 ];

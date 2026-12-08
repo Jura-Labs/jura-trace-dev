@@ -1163,7 +1163,7 @@ mod tests {
         let db = Database::open(&dir.path().join("t.db")).unwrap();
         let photo = dir.path().join("photo.jpg");
         std::fs::copy(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/authentic.jpg"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/camera-photo.jpg"),
             &photo,
         )
         .unwrap();

@@ -5,7 +5,7 @@ crate (0.5.0). Not run in CI: it needs the spike's probe binary
 (docs/release/spike-trustmark-2026-12-evidence/tmprobe, built against the
 crate with its two raw-bit functions) and the Q weights.
 
-    python make_fixtures.py <tmprobe> <models-dir> <sample authentic.jpg>
+    python make_fixtures.py <tmprobe> <models-dir> <sample camera-photo.jpg>
 
 Writes:
   codewords.json   100-bit packets the crate makes for 23 distinct payloads
