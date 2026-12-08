@@ -2182,7 +2182,7 @@ mod tests {
         // address: different bytes and no manifest.
         let dir = env!("CARGO_MANIFEST_DIR");
         let signed = std::fs::read(format!("{dir}/samples/jura-trace-signed.jpg")).unwrap();
-        let unsigned = std::fs::read(format!("{dir}/samples/authentic.jpg")).unwrap();
+        let unsigned = std::fs::read(format!("{dir}/samples/camera-photo.jpg")).unwrap();
         let (state, _tmp) = test_state();
         let watched = add_url(&state, "https://example.org/photo.jpg");
         let call = Arc::new(std::sync::atomic::AtomicUsize::new(0));

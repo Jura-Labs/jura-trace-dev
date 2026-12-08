@@ -7,7 +7,7 @@
 # source control).
 #
 # Inputs (provide these two source images):
-#   AUTHENTIC  a real camera photograph with intact EXIF (the "authentic" and,
+#   AUTHENTIC  a real camera photograph with intact EXIF (the camera photo and,
 #              once signed, the "signed" samples derive from this)
 #   AI_IMAGE   an AI-generated image. The shipped pack uses an OpenAI image that
 #              carries valid C2PA Content Credentials (digitalSourceType:
@@ -16,7 +16,7 @@
 #
 # Requires:
 #   - python3 with Pillow (for the re-saved variant + EXIF handling)
-#   - exiftool                 (to scrub GPS / serials from the authentic photo)
+#   - exiftool                 (to scrub GPS / serials from the camera photo)
 #   - a running Jura Trace app with the local REST API on 127.0.0.1:8300 and an
 #     API key, exported as JURA_API_KEY (the "jt_..." bearer value). Used to
 #     sign the C2PA sample and to verify every file's verdict.
@@ -44,29 +44,29 @@ verify() { # file -> prints overallTrust + deepfake verdict
   printf '%s' "$response" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',{});print('  trust',round(r.get('overallTrust',-1),3),'deepfake',(r.get('deepfakeResult') or {}).get('verdictLevel'),'c2paValid',r.get('c2paValid'))"
 }
 
-echo "1/4 authentic.jpg (scrub GPS + serials, keep camera identity)"
-exiftool -o "$OUT/authentic.jpg" -GPS:all= -SerialNumber= -InternalSerialNumber= \
+echo "1/4 camera-photo.jpg (scrub GPS + serials, keep camera identity)"
+exiftool -o "$OUT/camera-photo.jpg" -GPS:all= -SerialNumber= -InternalSerialNumber= \
   -LensSerialNumber= -OwnerName= -XMP:all= "$AUTHENTIC" >/dev/null
-verify "$OUT/authentic.jpg"          # expect ~0.84 Authentic
+verify "$OUT/camera-photo.jpg"          # expect High Trust
 
 echo "2/4 ai-generated-openai.png (AI image, Content Credentials preserved)"
 cp "$AI_IMAGE" "$OUT/ai-generated-openai.png"
-verify "$OUT/ai-generated-openai.png"  # expect ~0.15 Low Trust, c2paValid true
+verify "$OUT/ai-generated-openai.png"  # expect Low Trust, c2paValid true
 
 echo "3/4 resaved-uncertain.jpg (downscale + re-save, metadata stripped)"
-python3 - "$OUT/authentic.jpg" "$work/resaved.jpg" <<'PY'
+python3 - "$OUT/camera-photo.jpg" "$work/resaved.jpg" <<'PY'
 import sys; from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB"); w,h = im.size; s = 800/max(w,h)
 im.resize((round(w*s), round(h*s))).save(sys.argv[2], "JPEG", quality=92)  # no EXIF
 PY
 cp "$work/resaved.jpg" "$OUT/resaved-uncertain.jpg"
-verify "$OUT/resaved-uncertain.jpg"  # expect ~0.55 Uncertain
+verify "$OUT/resaved-uncertain.jpg"  # expect Uncertain
 
 echo "4/4 jura-trace-signed.jpg (Local Signing via Protect API)"
 curl -s -m 60 -H "Authorization: Bearer ${JURA_API_KEY}" \
-  -F "file=@$OUT/authentic.jpg" -F "creator_name=Jura Labs" -F "made_with=capture" -F "license=CC0-1.0" \
+  -F "file=@$OUT/camera-photo.jpg" -F "creator_name=Jura Labs" -F "made_with=capture" -F "license=CC0-1.0" \
   "$API/api/v1/protect/sign" -o "$OUT/jura-trace-signed.jpg"
-verify "$OUT/jura-trace-signed.jpg"  # expect ~0.94, Jura Trace Content Credentials
+verify "$OUT/jura-trace-signed.jpg"  # expect High Trust, Jura Trace Content Credentials
 
 # readme.txt is authored alongside this script; keep it in sync if verdicts move.
 cp docs/sample-media/readme.txt "$OUT/readme.txt"

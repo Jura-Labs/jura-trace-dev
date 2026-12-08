@@ -222,6 +222,12 @@ Camera make and model no longer unlock High Trust on their own (W48-17):
 - Metadata copied in full from a real photograph can still pass this
   check, as it can pass the maker note check. The help pages say so.
 
+Practice images (W48-17):
+
+- The camera photo in the practice pack is now called camera-photo.jpg
+  (was authentic.jpg). Its notes and the pack's readme describe each
+  result without approximate percentages, which move with the models.
+
 Location and camera serial numbers in signed copies (W48-17):
 
 - When a picture carries where it was taken or the camera's serial

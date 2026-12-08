@@ -270,7 +270,7 @@ export async function verifyFile(
 export const SAMPLE_IMAGES = [
   'ai-generated-openai.png',
   'resaved-uncertain.jpg',
-  'authentic.jpg',
+  'camera-photo.jpg',
   'jura-trace-signed.jpg',
 ] as const;
 export type SampleImage = (typeof SAMPLE_IMAGES)[number];
