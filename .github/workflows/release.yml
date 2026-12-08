@@ -1266,7 +1266,16 @@ jobs:
             exit 1
           fi
 
+          # Sign the SOURCE tree as well as the copy in the .app. The later
+          # "regenerate DMG + updater payload" step runs `cargo tauri bundle`,
+          # which rebuilds the .app from src-tauri/sidecar-bundle and signs
+          # only the top-level binaries, so signatures made only inside the
+          # .app were lost: notarisation 8 Dec 2026 (dd0ef389) rejected every
+          # nested .so as "not signed with a valid Developer ID certificate"
+          # and "no secure timestamp". build-local-mac.sh signs the source
+          # first (its Phase 0.5) for the same reason.
           count=0
+          for root in src-tauri/sidecar-bundle "$sidecar_root"; do
           while IFS= read -r f; do
             # stderr was previously sent to /dev/null, which under
             # `set -euo pipefail` made this step fail with no message at all —
@@ -1281,10 +1290,10 @@ jobs:
               exit 1
             fi
             count=$((count + 1))
-          done < <(find "$sidecar_root" -type f \( -name "*.so" -o -name "*.dylib" \) | sort -r)
-          echo "Per-file signed $count nested .so/.dylib files."
-          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$sidecar_root/jura-sidecar"
-          echo "Signed bootloader."
+          done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" \) | sort -r)
+          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$root/jura-sidecar"
+          done
+          echo "Per-file signed $count nested .so/.dylib files (source tree and .app), and both bootloaders."
           # The two command-line binaries (v1.2.0 stage 5), signed explicitly
           # rather than trusted to tauri's pass, and required to be present:
           # a release built without --features api,cli would lack them.
@@ -1382,6 +1391,43 @@ jobs:
           ls -la src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/ || true
           ls -la src-tauri/target/aarch64-apple-darwin/release/bundle/macos/ || true
 
+      # The DMG and the updater archive are what users get, and the DMG is
+      # what Apple notarises. Check the nested code inside both, not only
+      # the .app that existed before the regenerate step.
+      - name: Phase 5 — verify nested signing inside the DMG and updater archive (macOS)
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          set -euo pipefail
+          bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
+          check_tree() {
+            local root="$1" label="$2" bad=0 n=0
+            while IFS= read -r f; do
+              n=$((n + 1))
+              info=$(codesign --display --verbose=2 "$f" 2>&1 || true)
+              team=$(printf '%s\n' "$info" | awk -F= '/^TeamIdentifier=/{print $2}')
+              if [ "$team" != "Y82C4P9L7F" ] || ! printf '%s\n' "$info" | grep -q '^Timestamp='; then
+                bad=$((bad + 1))
+                [ "$bad" -le 5 ] && echo "::error::$label: ${f#$root/} team='$team' (needs Y82C4P9L7F and a secure timestamp)"
+              fi
+            done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" \))
+            echo "$label: $n nested files checked, $bad not signed for notarisation."
+            [ "$n" -gt 0 ] && [ "$bad" -eq 0 ]
+          }
+          dmg=$(find "$bundle_dir/dmg" -maxdepth 1 -name "*.dmg" | head -1)
+          mnt=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg" >/dev/null
+          ok=0
+          check_tree "$mnt" "DMG" || ok=1
+          hdiutil detach "$mnt" >/dev/null || true
+          tgz=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app.tar.gz" | head -1)
+          if [ -n "$tgz" ]; then
+            x=$(mktemp -d); tar -xzf "$tgz" -C "$x"
+            check_tree "$x" "Updater archive" || ok=1
+          else
+            echo "::error::No updater .app.tar.gz found"; ok=1
+          fi
+          exit $ok
+
       # ── macOS: codesign the DMG ─────────────────────────────────────────
       - name: Phase 5 — codesign DMG (macOS)
         if: matrix.target == 'aarch64-apple-darwin'
@@ -1416,6 +1462,17 @@ jobs:
           bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
           dmg=$(find "$bundle_dir/dmg" -maxdepth 1 -name "*.dmg" | head -1)
           app_path=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app" -type d | head -1)
+          # Secrets pasted into the GitHub form can carry a trailing space or
+          # newline, which Apple rejects as HTTP 401 (seen 4 Oct and 7 Dec
+          # 2026: the log showed a space after APPLE_ID's mask). Say whether
+          # any was there, never the value, then strip it.
+          for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            val="${!v}"
+            trimmed="$(printf '%s' "$val" | tr -d '[:space:]')"
+            if [ "$val" != "$trimmed" ]; then echo "::warning::$v contained whitespace; stripped before notarisation."; fi
+            if [ -z "$trimmed" ]; then echo "::error::$v is empty."; exit 1; fi
+            printf -v "$v" '%s' "$trimmed"
+          done
           echo "Submitting DMG to Apple notarytool (this can take 1–10 min)..."
           xcrun notarytool submit "$dmg" \
             --apple-id "$APPLE_ID" \
