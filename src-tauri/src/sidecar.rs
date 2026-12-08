@@ -1947,7 +1947,7 @@ mod tests {
             "verdict_level": "authentic",
             "signals": [],
             "heatmap_base64": "iVBOR...",
-            "summary": "Image appears authentic"
+            "summary": "Few synthetic indicators"
         }"#;
         let result: DeepfakeResult = serde_json::from_str(json).unwrap();
         assert_eq!(result.verdict_level, Some("authentic".to_string()));

@@ -1214,13 +1214,15 @@ def _perform_deepfake_detection_impl(
                 f"(0 of {len(signals)} per-feature signals individually triggered; "
                 f"the GBM uses the whole feature vector)"
             )
-    elif score > 0.35:
+    elif score >= AUTHENTIC_THRESHOLD:
+        # Same cut as the three-way reading below, so a score between
+        # 0.25 and 0.35 no longer shows "Inconclusive" beside a low summary.
         summary = (
             f"Mixed indicators ({triggered_count} of {len(signals)} signals triggered)"
         )
     else:
         summary = (
-            f"Image appears authentic "
+            f"Few synthetic indicators "
             f"({triggered_count} of {len(signals)} signals triggered)"
         )
 
