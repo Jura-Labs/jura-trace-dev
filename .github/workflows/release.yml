@@ -1074,7 +1074,7 @@ jobs:
       #   4. Re-create the updater payload now that the .app is correctly
       #      signed (the .app.tar.gz from step 1 references the broken
       #      .app), and create the DMG from the re-signed .app via
-      #      `cargo tauri bundle --bundles dmg,updater`.
+      #      `cargo tauri bundle --bundles app,dmg,updater`.
       #   5. Codesign the DMG, submit to notarytool, staple .app + DMG.
       #
       # The APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID secrets are NOT
@@ -1374,9 +1374,10 @@ jobs:
       # ── macOS: regenerate DMG + updater payload from re-signed .app ─────
       # The updater .app.tar.gz created in the first tauri-action call
       # references the broken-nested-signing .app. Regenerate it now that
-      # the .app is correctly signed. `cargo tauri bundle --bundles
-      # dmg,updater` accepts the existing .app on disk and bundles only
-      # the requested targets without re-signing the .app itself.
+      # the sidecar source tree is signed. `app` must be in the list: with
+      # `dmg,updater` alone Tauri warns "no updater-enabled targets were
+      # built" and leaves the first, unsigned .app.tar.gz in place (smoke
+      # run 48073022263: DMG 0 of 528 unsigned, updater archive 528 of 528).
       - name: Phase 5 — regenerate DMG + updater payload (macOS)
         if: matrix.target == 'aarch64-apple-darwin'
         env:
@@ -1386,7 +1387,7 @@ jobs:
           set -euo pipefail
           # The same features as the build, so the bundler expects the same
           # binaries in the .app.
-          cargo tauri bundle --bundles dmg,updater --target aarch64-apple-darwin --features api,cli
+          cargo tauri bundle --bundles app,dmg,updater --target aarch64-apple-darwin --features api,cli
           echo "--- regenerated bundle contents ---"
           ls -la src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/ || true
           ls -la src-tauri/target/aarch64-apple-darwin/release/bundle/macos/ || true
