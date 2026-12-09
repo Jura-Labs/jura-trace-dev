@@ -18,7 +18,7 @@ import type { RisMatch } from './types';
 
 describe('risErrorText', () => {
   it('has specific copy for every kind in the contract', () => {
-    expect(RIS_ERROR_KINDS).toHaveLength(15);
+    expect(RIS_ERROR_KINDS).toHaveLength(16);
     const seen = new Set<string>();
     for (const kind of RIS_ERROR_KINDS) {
       const text = risErrorText(kind, 3);
@@ -172,5 +172,13 @@ describe('results helpers', () => {
 
   it('fills the dialog body', () => {
     expect(risDialogBody('photo.jpg', '2.4 MB')).toContain('(photo.jpg, 2.4 MB)');
+  });
+
+  it('says what is removed from the copy and what still goes', () => {
+    const body = risDialogBody('photo.jpg', '2.4 MB');
+    expect(body).toContain('removes the location, camera serial numbers and Content Credentials from the copy');
+    expect(body).toContain('any caption, the time it was taken and the camera model still go');
+    expect(body).not.toMatch(/exactly as it is/);
+    expect(body).not.toMatch(/\bauthentic/i);
   });
 });

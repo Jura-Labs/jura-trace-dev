@@ -603,6 +603,10 @@ jura --help                (everything else)</code></pre>
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
       <span><strong class="text-text-light dark:text-text-dark">Searching needs Enhanced mode</strong>, in Settings, Network access. Jura Trace asks before every search, allows 50 searches a day, and Google accepts images up to 7 MB.</span>
     </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">What is sent</strong> is a copy of the image. Jura Trace removes the location, camera serial numbers and Content Credentials from the copy. The picture, any caption, the time it was taken and the camera model still go. If they cannot be removed, nothing is sent. Your file is not changed.</span>
+    </li>
   </ul>
 
   <h3 id="ris-costs" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-24">

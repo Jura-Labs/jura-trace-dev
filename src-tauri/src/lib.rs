@@ -62,6 +62,7 @@ mod net_log;
 mod network_mode;
 mod pdf_provenance;
 mod ris;
+mod ris_copy;
 pub mod sidecar;
 pub mod sidecar_supervisor;
 mod sign_privacy;

@@ -711,8 +711,10 @@
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           <strong class="text-text-light dark:text-text-dark">Privacy note:</strong>
-          A search sends the image to Google, under your Google account, and Google's terms
-          apply. Jura Labs does not see it. If the image is confidential, unpublished, or could
+          A search sends a copy of the image to Google, under your Google account, and Google's
+          terms apply. Jura Trace removes the location, camera serial numbers and Content
+          Credentials from the copy first; the picture, any caption, the time it was taken and
+          the camera model still go. If they cannot be removed, nothing is sent. Jura Labs does not see it. If the image is confidential, unpublished, or could
           put someone at risk, do not search with it.
         </p>
       </div>
