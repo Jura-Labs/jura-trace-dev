@@ -14,7 +14,7 @@
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import Card from '$lib/components/ui/Card.svelte';
   import Button from '$lib/components/ui/Button.svelte';
-  import { RIS_KEYSTORE_TEXT, RIS_COST_TEXT, RIS_COST_LINK_TEXT, RIS_COST_HELP_HREF, risErrorTextFrom } from '$lib/ris';
+  import { risKeystoreText, RIS_COST_TEXT, RIS_COST_LINK_TEXT, RIS_COST_HELP_HREF, risErrorTextFrom } from '$lib/ris';
 
   interface Props {
     /** The page's current network mode, so the status refreshes when it changes. */
@@ -134,7 +134,7 @@
 
     {#if !status.keystoreAvailable}
       <p class="text-xs px-3 py-2 rounded border border-amber/30 bg-amber/5 text-amber-dark dark:text-amber-light mb-4" data-testid="ris-no-keystore">
-        {RIS_KEYSTORE_TEXT}
+        {risKeystoreText()}
       </p>
     {:else}
       <form class="flex flex-wrap items-end gap-2 mb-3" onsubmit={handleSave}>

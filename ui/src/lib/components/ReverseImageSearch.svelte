@@ -20,7 +20,7 @@
     RIS_DIALOG_CONFIRM,
     RIS_DIALOG_TITLE,
     RIS_GROUPS,
-    RIS_KEYSTORE_TEXT,
+    risKeystoreText,
     RIS_NO_KEY_TEXT,
     RIS_RESULTS_CAVEAT,
     RIS_SETTINGS_HREF,
@@ -187,7 +187,7 @@
             <a href={NETWORK_SETTINGS_HREF} class={linkClass}>Open Settings</a>
           </p>
         {:else if !status.keystoreAvailable}
-          <p data-testid="ris-no-keystore">{RIS_KEYSTORE_TEXT}</p>
+          <p data-testid="ris-no-keystore">{risKeystoreText()}</p>
         {:else if !status.configured}
           <p data-testid="ris-no-key">
             {RIS_NO_KEY_TEXT}

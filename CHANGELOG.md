@@ -209,6 +209,10 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- When the key store cannot be used for a reverse image search key, the
+  message names the store on your system (the macOS keychain, Windows
+  Credential Manager, or a Secret Service on Linux). Mac and Windows users
+  no longer see Linux instructions.
 
 Network activity (W48-17):
 
