@@ -108,7 +108,9 @@ def test_ela_picture_is_not_a_black_box(name: str) -> None:
     """An ordinary camera JPEG used to give a picture with a median of 0
     and a mean near 10 out of 255, which looked black on screen."""
     result = perform_ela((_SAMPLES / name).read_bytes())
-    picture = np.asarray(Image.open(io.BytesIO(base64.b64decode(result.ela_image_base64))))
+    picture = np.asarray(
+        Image.open(io.BytesIO(base64.b64decode(result.ela_image_base64)))
+    )
     assert picture.ndim == 3 and picture.shape[2] == 3
     assert float(np.median(picture)) >= 20
     assert float(picture.mean()) >= 50
@@ -120,7 +122,9 @@ def test_ela_picture_of_a_flat_image_is_black_and_does_not_fail() -> None:
     flat = io.BytesIO()
     Image.new("RGB", (64, 64), (128, 128, 128)).save(flat, format="PNG")
     result = perform_ela(flat.getvalue())
-    picture = np.asarray(Image.open(io.BytesIO(base64.b64decode(result.ela_image_base64))))
+    picture = np.asarray(
+        Image.open(io.BytesIO(base64.b64decode(result.ela_image_base64)))
+    )
     assert result.max_difference <= 2
     assert picture.shape[2] == 3
 

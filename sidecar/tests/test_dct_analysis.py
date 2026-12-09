@@ -15,9 +15,16 @@ def test_dct_picture_is_not_a_black_box() -> None:
 
     from app.services.dct_analysis import analyse_dct
 
-    sample = Path(__file__).resolve().parents[2] / "src-tauri" / "samples" / "resaved-uncertain.jpg"
+    sample = (
+        Path(__file__).resolve().parents[2]
+        / "src-tauri"
+        / "samples"
+        / "resaved-uncertain.jpg"
+    )
     result = analyse_dct(sample.read_bytes())
-    picture = np.asarray(Image.open(io.BytesIO(base64.b64decode(result["heatmapBase64"]))))
+    picture = np.asarray(
+        Image.open(io.BytesIO(base64.b64decode(result["heatmapBase64"])))
+    )
     assert float(np.median(picture)) >= 10
     assert float(picture.mean()) >= 40
     assert float(np.percentile(picture, 10)) < 128
@@ -31,7 +38,12 @@ def test_dct_numbers_do_not_move_with_the_display_change() -> None:
 
     from app.services.dct_analysis import analyse_dct
 
-    sample = Path(__file__).resolve().parents[2] / "src-tauri" / "samples" / "resaved-uncertain.jpg"
+    sample = (
+        Path(__file__).resolve().parents[2]
+        / "src-tauri"
+        / "samples"
+        / "resaved-uncertain.jpg"
+    )
     result = analyse_dct(sample.read_bytes())
     assert result["dcStd"] == pytest.approx(403.854147, abs=1e-5)
     assert result["acMean"] == pytest.approx(12497.705765, abs=1e-5)
