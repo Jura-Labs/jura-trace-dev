@@ -1279,6 +1279,25 @@ jobs:
           # has no extension, was skipped, and notarisation 8 Dec 2026
           # (8afc801f) rejected it as unsigned with no secure timestamp.
           # Deepest paths first, so parents are signed after children.
+          #
+          # Symlinks to Mach-O files are made real files first. Tauri copies
+          # every symlink as a copy of its target, so _internal/Python and
+          # Python.framework/Python arrived in the .app as copies of
+          # Versions/3.12/Python, whose signature binds the framework's
+          # Info.plist and is valid only in that place: notarisation 9 Dec
+          # 2026 (78225c70) said "The signature of the binary is invalid" for
+          # exactly those two paths. As real files they are signed where they
+          # sit (Python.framework/Python through the copy fallback below, so
+          # its signature binds nothing outside the file), and Tauri copies
+          # those signatures. Directory symlinks (Versions/Current) are left.
+          while IFS= read -r l; do
+            t=$(readlink -f "$l") || continue
+            [ -f "$t" ] || continue
+            file -b "$t" | grep -q Mach-O || continue
+            cp -p "$t" "$l.materialised"
+            mv -f "$l.materialised" "$l"
+            echo "Made real file from symlink: ${l#src-tauri/sidecar-bundle/}"
+          done < <(find src-tauri/sidecar-bundle -type l)
           count=0
           for root in src-tauri/sidecar-bundle "$sidecar_root"; do
           while IFS= read -r f; do

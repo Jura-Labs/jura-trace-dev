@@ -325,6 +325,19 @@ ok "Staged to $SIDECAR_STAGING -> $SIDECAR_STAGING_REAL ($(du -sh "$SIDECAR_STAG
 log "Phase 0.5: per-file sign nested Mach-O binaries in SOURCE"
 log "(signs $SIDECAR_STAGING/ BEFORE Tauri bundlers copy from it)"
 
+# Symlinks to Mach-O files become real files before signing. Tauri copies
+# each symlink as a copy of its target, so _internal/Python and
+# Python.framework/Python reached the .app as copies of Versions/3.12/Python,
+# whose signature binds the framework's Info.plist and is invalid anywhere
+# else (notarisation 9 Dec 2026, 78225c70). Directory symlinks stay.
+while IFS= read -r l; do
+  t=$(readlink -f "$l") || continue
+  [[ -f "$t" ]] || continue
+  file -b "$t" | grep -q Mach-O || continue
+  cp -p "$t" "$l.materialised" && mv -f "$l.materialised" "$l"
+  log "Made real file from symlink: ${l#$SIDECAR_STAGING/}"
+done < <(find "$SIDECAR_STAGING/" -type l)
+
 sign_count=0
 sign_failed=0
 sign_skipped=0
@@ -333,6 +346,16 @@ while IFS= read -r f; do
   [[ -s "$f" ]] || { sign_skipped=$((sign_skipped + 1)); continue; }
   if sign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$f" 2>/dev/null; then
     sign_count=$((sign_count + 1))
+  elif codesign --display "$f" 2>&1 | grep -q "bundle format is ambiguous"; then
+    # A file at a framework's root (Python.framework/Python): sign a copy
+    # outside the bundle and put it back; the signature is in the Mach-O.
+    tmpd=$(mktemp -d); cp -p "$f" "$tmpd/$(basename "$f")"
+    if sign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$tmpd/$(basename "$f")"; then
+      cp -p "$tmpd/$(basename "$f")" "$f"; sign_count=$((sign_count + 1))
+    else
+      sign_failed=$((sign_failed + 1)); warn "codesign FAILED on: $f (via copy)"
+    fi
+    rm -rf "$tmpd"
   else
     sign_failed=$((sign_failed + 1))
     warn "codesign FAILED on: $f"
