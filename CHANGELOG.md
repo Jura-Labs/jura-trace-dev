@@ -169,6 +169,20 @@ Network activity (W48-17):
 - A test lists every part of the code allowed to connect out, so a new
   connection cannot be added without being reviewed and listed.
 
+Windows updates from the setup .exe (BL-TEST-001):
+
+- A copy installed from the setup .exe is now offered the setup .exe as
+  its update. Before, it was offered the MSI, which installed a second,
+  per-machine copy beside it. The update list has a
+  `windows-x86_64-nsis` entry for it, in the release's `latest.json` and
+  on juralabs.org. MSI installs are unchanged.
+
+Release builds:
+
+- macOS signing now retries a file up to four times when Apple's
+  timestamp service does not answer. A smoke build on 7 December signed
+  498 files and then stopped on the 499th for that reason.
+
 Updates run in Rust:
 
 - The update check and download now run in Rust, not in the web view,

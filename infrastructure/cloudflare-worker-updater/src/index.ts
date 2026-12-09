@@ -363,6 +363,14 @@ const PLATFORM_ASSET_CONFIG: Record<string, PlatformAssetConfig> = {
     urlSuffix: ".msi",
     sigSuffix: ".msi.sig",
   },
+  // Windows, installed from the setup .exe (NSIS, per user). Until v1.3.0
+  // an NSIS install was offered the MSI, which installs a second, per-machine
+  // copy beside it (BL-TEST-001). The setup .exe and its .sig are on every
+  // release since v1.2.0, so it gets its own entry, like linux-x86_64-deb.
+  "windows-x86_64-nsis": {
+    urlSuffix: "-setup.exe",
+    sigSuffix: "-setup.exe.sig",
+  },
 };
 
 // Convenience lookup used by the per-platform route guard.
@@ -376,20 +384,18 @@ const PLATFORM_ASSET_SUFFIXES: Record<string, string> = Object.fromEntries(
  *
  *   app       macOS, from the .dmg or a bare .app. Always "app" on macOS.
  *   msi       Windows WiX installer. The entry already carries the MSI.
- *   nsis      Windows setup .exe. There is no NSIS updater asset, so an NSIS
- *             install is offered the MSI, exactly as it was from latest.json
- *             (the parallel-install consequence is BL-TEST-001, unchanged).
  *   appimage  Linux AppImage. The bare linux-x86_64 entry is the AppImage.
  *   unknown   The plugin's word for a binary that was never bundled, such
  *             as `cargo run`. Resolved rather than rejected so a dev build
  *             still gets a manifest, as it did from latest.json.
  *
- * `deb` is deliberately absent: linux-x86_64-deb is its own entry in
- * PLATFORM_ASSET_CONFIG and must stay so (BL-REL-008). `rpm` is absent
+ * `deb` and `nsis` are deliberately absent: linux-x86_64-deb (BL-REL-008)
+ * and windows-x86_64-nsis (v1.3.0) are their own entries in
+ * PLATFORM_ASSET_CONFIG and must stay so. `rpm` is absent
  * because no RPM is built; an rpm request gets 400, which the plugin treats
  * as "try the next endpoint".
  */
-const BUNDLE_TYPES_WITHOUT_OWN_ASSET = ["app", "msi", "nsis", "appimage", "unknown"];
+const BUNDLE_TYPES_WITHOUT_OWN_ASSET = ["app", "msi", "appimage", "unknown"];
 
 /**
  * Map the platform string a client asked for onto the PLATFORM_ASSET_CONFIG
