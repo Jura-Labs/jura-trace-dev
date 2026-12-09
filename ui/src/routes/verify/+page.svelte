@@ -137,6 +137,7 @@
   import { packVerificationRecord, verificationRecordFileName } from '$lib/verificationRecord';
   import { saveVerifySession, restoreVerifySession, clearVerifySession, saveBatchSession, restoreBatchSession, clearBatchSession } from '$lib/stores/verifySession';
   import { consumeVerifyHandoff } from '$lib/stores/verifyHandoff';
+  import { markProtectStepsDone } from '$lib/protectSteps';
   import { focusTrap } from '$lib/actions/focusTrap';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -1553,7 +1554,10 @@
       void runSampleVerification(requestedSample as SampleImage);
     } else if (handoff) {
       // Don't restore a stale session — the handoff takes priority.
-      void runFileVerification(handoff.filePath, handoff.fileName);
+      // W48-17: Protect step 5 is done once the signed copy has a result.
+      void runFileVerification(handoff.filePath, handoff.fileName).then(() => {
+        if (handoff.signedCopy && checked && result) markProtectStepsDone([5]);
+      });
     } else if (!result) {
       // Restore session
       const saved = restoreVerifySession();
@@ -2195,7 +2199,7 @@
     <img
       src={previewUrl}
       alt="Full-size preview of {fileName}"
-      class="max-w-[90vw] max-h-[90vh] rounded-lg shadow-2xl"
+      class="max-w-[90vw] max-h-[90vh] rounded-lg raised-panel"
       onclick={(e) => e.stopPropagation()}
     />
     <button
@@ -2224,28 +2228,28 @@
     use:focusTrap={{ onEscape: () => { showReportModal = false; } }}
     onclick={(e) => { if (e.target === e.currentTarget) showReportModal = false; }}
   >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
       <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Export report</h2>
       <div class="space-y-3">
         <div>
           <label for="v2-analyst-name" class="block text-xs muted-help mb-1">Analyst name (optional)</label>
           <input id="v2-analyst-name" type="text" bind:value={analystName}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light" />
+            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis" />
         </div>
         <div>
           <label for="v2-analyst-org" class="block text-xs muted-help mb-1">Organisation (optional)</label>
           <input id="v2-analyst-org" type="text" bind:value={analystOrg}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light" />
+            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis" />
         </div>
         <div>
           <label for="v2-case-ref" class="block text-xs muted-help mb-1">Case reference (optional)</label>
           <input id="v2-case-ref" type="text" bind:value={analystCaseRef}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light" />
+            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis" />
         </div>
         <div>
           <label for="v2-report-format" class="block text-xs muted-help mb-1">Format</label>
           <select id="v2-report-format" bind:value={reportFormat}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light">
+            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis">
             <option value="standard">Short</option>
             <option value="detailed">Full</option>
           </select>
@@ -2255,12 +2259,12 @@
       <div class="flex gap-3 justify-end pt-2">
         <button
           class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           onclick={() => showReportModal = false}
         >Cancel</button>
         <button
           class="px-4 py-2 min-h-[44px] text-sm bg-lapis text-white rounded-lg font-medium hover:bg-lapis-dark transition-colors disabled:opacity-50
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           disabled={exportingReport}
           onclick={handleExportReport}
         >{exportingReport ? 'Generating…' : 'Export PDF'}</button>
@@ -2282,7 +2286,7 @@
     use:focusTrap={{ onEscape: () => { handleFpModalClose(); } }}
     onclick={(e) => { if (e.target === e.currentTarget) handleFpModalClose(); }}
   >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
       <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Report a wrong result</h2>
       {#if fpSubmitted}
         <!-- Success state — user has saved locally + a mailto launch was attempted.
@@ -2302,14 +2306,14 @@
           <div class="flex flex-wrap gap-2 items-center pt-1">
             <button
               type="button"
-              class="px-3 py-2 min-h-[44px] text-xs bg-gray-100 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg text-obsidian dark:text-quartz hover:bg-gray-200 dark:hover:bg-graphite-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+              class="px-3 py-2 min-h-[44px] text-xs bg-gray-100 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg text-obsidian dark:text-quartz hover:bg-gray-200 dark:hover:bg-graphite-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
               onclick={handleFpCopyToClipboard}
               aria-live="polite"
             >{fpClipboardCopied ? '✓ Copied' : 'Copy report to clipboard'}</button>
             <span class="text-xs muted-help">Send to</span>
             <a
               href="mailto:{FP_FEEDBACK_EMAIL}"
-              class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+              class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
             >{FP_FEEDBACK_EMAIL}</a>
           </div>
           <p class="text-xs muted-help leading-relaxed pt-2 border-t border-border-light dark:border-border-dark">
@@ -2317,7 +2321,7 @@
           </p>
           <div class="flex justify-end pt-2">
             <button
-              class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+              class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
               onclick={handleFpModalClose}
             >Close</button>
           </div>
@@ -2327,7 +2331,7 @@
           <div>
             <label for="v2-fp-reason" class="block text-xs muted-help mb-1">Reason</label>
             <select id="v2-fp-reason" bind:value={fpReasonCode}
-              class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light">
+              class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis">
               <option value="modern_codec">Modern codec (AVIF/WebP)</option>
               <option value="high_iso">High ISO / grain</option>
               <option value="heavy_editing">Heavy post-processing</option>
@@ -2344,7 +2348,7 @@
             </p>
             <textarea id="v2-fp-note" bind:value={fpReasonNote} rows="3" maxlength="500"
               aria-describedby="v2-fp-note-help"
-              class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 text-sm text-obsidian dark:text-quartz resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"></textarea>
+              class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"></textarea>
           </div>
           <p class="text-xs muted-help leading-relaxed">
             Your report is saved on this device. Clicking <strong>Save &amp; prepare email</strong>
@@ -2354,11 +2358,11 @@
         </div>
         <div class="flex gap-3 justify-end pt-2">
           <button
-            class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+            class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
             onclick={handleFpModalClose}
           >Cancel</button>
           <button
-            class="px-4 py-2 min-h-[44px] text-sm bg-lapis text-white rounded-lg font-medium hover:bg-lapis-dark transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+            class="px-4 py-2 min-h-[44px] text-sm bg-lapis text-white rounded-lg font-medium hover:bg-lapis-dark transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
             disabled={fpSubmitting}
             onclick={handleFalsePositiveSubmit}
           >{fpSubmitting ? 'Saving…' : 'Save & prepare email'}</button>
@@ -2471,7 +2475,7 @@
                    {activeTab === tab.id
                      ? 'text-lapis dark:text-lapis-light border-lapis-light'
                      : 'text-flint-dark dark:text-flint-light border-transparent hover:text-obsidian dark:hover:text-quartz'}
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
             role="tab"
             aria-selected={activeTab === tab.id}
             tabindex={activeTab === tab.id ? 0 : -1}
@@ -2494,7 +2498,7 @@
             class="w-full border-2 border-dashed rounded-lg p-10 text-center transition-all duration-200 cursor-pointer
                    {dragOver ? 'border-lapis-light bg-lapis/5' : 'border-border-light dark:border-border-dark hover:border-lapis/50'}
                    {loading ? 'opacity-60 pointer-events-none' : ''}
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
             ondragover={handleDragOver}
             ondragleave={handleDragLeave}
             ondrop={handleDrop}
@@ -2570,7 +2574,7 @@
             <div class="mt-3 flex justify-center">
               <button
                 class="text-xs text-flint-dark dark:text-flint-light hover:text-cinnabar-dark dark:text-cinnabar-light dark:hover:text-cinnabar-light transition-colors px-3 py-1.5 min-h-[36px]
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
                 onclick={cancelAnalysis}
               >Cancel analysis</button>
             </div>
@@ -2592,8 +2596,8 @@
               placeholder="https://example.com/image.jpg"
               disabled={loading}
               onkeydown={(e) => { if (e.key === 'Enter' && urlInput.trim() && !loading) runUrlVerification(); }}
-              class="flex-1 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg px-3 py-2.5 text-sm text-obsidian dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light disabled:opacity-50"
+              class="flex-1 bg-gray-50 dark:bg-obsidian border border-flint rounded-lg px-3 py-2.5 text-sm text-obsidian dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis disabled:opacity-50"
             />
             <Button
               variant="primary"
@@ -2612,7 +2616,7 @@
             class="w-full border-2 border-dashed rounded-lg p-8 text-center transition-all duration-200 cursor-pointer
                    {batchDragOver ? 'border-lapis-light bg-lapis/5' : 'border-border-light dark:border-border-dark hover:border-lapis/50'}
                    {batchRunning ? 'opacity-60 pointer-events-none' : ''}
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
             ondragover={(e) => { e.preventDefault(); batchDragOver = true; }}
             ondragleave={() => { batchDragOver = false; }}
             ondrop={handleBatchDrop}
@@ -2649,7 +2653,7 @@
                   <button
                     class="text-xs px-3 py-2 min-h-[44px] inline-flex items-center gap-1.5 rounded border border-malachite/50
                            text-malachite-dark dark:text-malachite-light hover:bg-malachite/10 transition-colors
-                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                     onclick={downloadBatchReport}
                     aria-label="Download batch check results as a CSV spreadsheet"
                   >
@@ -2661,7 +2665,7 @@
                 {/if}
                 <button
                   class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz transition-colors px-2 py-1 rounded
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                   onclick={clearBatch}
                   disabled={batchRunning}
                 >Clear all</button>
@@ -2736,8 +2740,8 @@
                       {:else}—{/if}
                     </span>
                     <button
-                      class="w-9 h-9 flex items-center justify-center rounded hover:bg-white/10 text-flint-dark dark:text-flint-light hover:text-cinnabar-light transition-colors self-center
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                      class="w-9 h-9 flex items-center justify-center rounded hover:bg-obsidian/5 dark:hover:bg-white/5 text-flint-dark dark:text-flint-light hover:text-cinnabar-dark dark:hover:text-cinnabar-light transition-colors self-center
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                       onclick={(e) => { e.stopPropagation(); removeBatchItem(item.id); }}
                       aria-label="Remove {item.fileName} from queue"
                       disabled={batchRunning && item.status === 'running'}
@@ -2777,7 +2781,7 @@
                       <button
                         class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded border border-lapis/40
                                text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors font-medium
-                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                         onclick={(e) => { e.stopPropagation(); openBatchResult(item); }}
                       >
                         Investigate further
@@ -2849,7 +2853,7 @@
                  {verifyMode === opt.mode
                    ? 'bg-lapis text-white dark:bg-lapis-light dark:text-obsidian'
                    : 'text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz'}
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light"
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
           role="radio"
           aria-checked={verifyMode === opt.mode}
           tabindex={verifyMode === opt.mode ? 0 : -1}
@@ -2915,7 +2919,7 @@
         {#if currentPreviewKind === 'image' && previewUrl && !previewFailed}
           <button
             class="flex-shrink-0 w-[200px] h-[150px] rounded-lg overflow-hidden border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian relative group
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
             aria-label="Image preview, click to enlarge"
             onclick={() => showImageOverlay = true}
           >
@@ -2926,7 +2930,7 @@
               onerror={() => { previewFailed = true; showImageOverlay = false; }}
             />
             <span
-              class="absolute bottom-2 right-2 bg-black/60 text-obsidian dark:text-quartz text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150"
+              class="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150"
               aria-hidden="true"
             >Enlarge</span>
           </button>
@@ -3903,7 +3907,7 @@
                                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                                              focus-visible:ring-offset-1 dark:focus-visible:ring-offset-obsidian
                                              {isSelected
-                                               ? 'bg-lapis/20 text-lapis dark:bg-lapis/30 dark:text-lapis-light'
+                                               ? 'bg-lapis/15 text-lapis-dark ring-1 ring-inset ring-lapis dark:bg-lapis/15 dark:text-lapis-light dark:ring-lapis-light'
                                                : 'bg-gray-100 dark:bg-graphite-light/40 text-flint-dark dark:text-flint-light hover:bg-gray-200 dark:hover:bg-graphite-light/70 hover:text-obsidian dark:hover:text-quartz'}"
                                       onclick={() => { selectedManifestIndex = idx; }}
                                     >
@@ -4237,8 +4241,8 @@
                       <div class="flex items-center gap-2 mb-1 flex-wrap">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">File name</span>
                         <span class="text-xs px-1.5 py-0.5 rounded-full font-medium border
-                          {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border-malachite/30'
-                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis dark:text-lapis-light border-lapis/30'
+                          {fa.pattern === 'camera' ? 'bg-malachite/15 text-malachite-dark dark:bg-malachite/10 dark:text-malachite-light border-malachite/30'
+                           : fa.pattern === 'ai_generated' ? 'bg-amber/15 text-amber-dark dark:text-amber-light border-amber/30'                           : fa.pattern === 'screenshot' ? 'bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border-lapis/30'
                            : 'bg-gray-100 dark:bg-graphite-light text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark'}">
                           {fa.pattern.replace('_', ' ')}
                         </span>
@@ -4285,7 +4289,7 @@
                           role="note"
                           aria-label="Camera maker's note"
                         >
-                          <span class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30">
+                          <span class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-malachite/15 text-malachite-dark dark:bg-transparent dark:text-malachite-light border border-malachite/30">
                             Camera
                           </span>
                           <div class="flex-1 min-w-0">
@@ -4306,7 +4310,7 @@
                         <ul class="space-y-1.5 mt-1">
                           {#each highestSeverityFindings(result.exifAnalysis.findings).slice(0, 5) as finding}
                             <li class="text-xs leading-relaxed">
-                              <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
+                              <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark dark:text-amber-light' : 'text-flint-dark dark:text-flint-light'}">
                                 [{finding.severity.toUpperCase()}]
                               </span>
                               <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
@@ -4317,14 +4321,14 @@
                             <li>
                               <details class="group">
                                 <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
+                                               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
                                   <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                                   Show {result.exifAnalysis.findings.length - 5} more finding{result.exifAnalysis.findings.length - 5 === 1 ? '' : 's'}
                                 </summary>
                                 <ul class="space-y-1.5 mt-1.5">
                                   {#each highestSeverityFindings(result.exifAnalysis.findings).slice(5) as finding}
                                     <li class="text-xs leading-relaxed">
-                                      <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark/70 dark:text-amber-light/70' : 'text-flint-dark dark:text-flint-light'}">
+                                      <span class="font-medium {finding.severity === 'critical' || finding.severity === 'high' ? 'text-amber-dark dark:text-amber-light' : finding.severity === 'medium' ? 'text-amber-dark dark:text-amber-light' : 'text-flint-dark dark:text-flint-light'}">
                                         [{finding.severity.toUpperCase()}]
                                       </span>
                                       <span class="text-obsidian dark:text-quartz ml-1">{finding.title}</span>
@@ -4490,7 +4494,7 @@
                       <div class="flex items-center gap-2 mb-2">
                         <span class="text-sm font-medium text-obsidian dark:text-quartz">Weather Context</span>
                         <span class="text-xs px-1.5 py-px rounded-full bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Enhanced</span>
-                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30">Does not affect combined signal score</span>
+                        <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border border-lapis/30">Does not affect combined signal score</span>
                       </div>
                       <p class="text-xs text-flint-dark dark:text-flint-light mb-3">
                         Historical weather at {gpsCoords.lat.toFixed(4)}, {gpsCoords.lon.toFixed(4)} on {exifDate()} ~{exifHour()}:00 UTC.
@@ -4591,7 +4595,7 @@
       >
         <button
           class="w-full flex items-center gap-3 px-5 py-4 text-left min-h-[56px] hover:bg-white/[0.02] transition-colors
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light rounded-xl"
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded-xl"
           aria-expanded={openCard === 'integrity'}
           aria-controls="card-integrity-body"
           onclick={() => openCard = openCard === 'integrity' ? null : 'integrity'}
@@ -4630,7 +4634,7 @@
             <button
               type="button"
               class="text-xs text-flint-dark dark:text-flint-light underline underline-offset-2 hover:text-lapis dark:hover:text-lapis-light hover:no-underline transition-colors min-h-[24px]
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
               onclick={() => jumpToCard('integrity')}
               aria-label="Further investigation tools available. Open the integrity card to access them."
             >Further investigation tools available</button>
@@ -4946,7 +4950,7 @@
                   {#if sb.boundaries.length > 0}
                     <details class="mt-2 ml-6 group">
                       <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
+                                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
                         <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                         {sb.suspiciousBoundaries} candidate {sb.suspiciousBoundaries === 1 ? 'boundary' : 'boundaries'}
                       </summary>
@@ -4981,7 +4985,7 @@
                   helpLabel={`What does ${onDemandName('npr')} check?`}
                 >
                   {#snippet badges()}
-                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">On-demand</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border border-lapis/30 font-normal">On-demand</span>
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
@@ -5025,7 +5029,7 @@
                   helpLabel="What does DCT analysis check?"
                 >
                   {#snippet badges()}
-                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
                     <ExperimentalPill variant="not-in-scoring" tooltip="DCT block analysis is informational and does not contribute to the combined signal score." />
                   {/snippet}
                   {#snippet rawScore()}
@@ -5076,7 +5080,7 @@
                   helpLabel="What does Fourier analysis check?"
                 >
                   {#snippet badges()}
-                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
+                    <span class="text-xs px-1.5 py-px rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border border-lapis/30 font-normal">Deep</span>
                     <ExperimentalPill variant="not-in-scoring" tooltip="Fourier analysis is informational and does not contribute to the combined signal score." />
                   {/snippet}
                   {#snippet rawScore()}
@@ -5119,7 +5123,7 @@
                     {sidecarAvailable
                       ? 'Integrity checks could not run for this file type or size.'
                       : 'Integrity checks require the Analysis Engine, which is currently offline.'}
-                    <a href="/settings" class="text-lapis dark:text-lapis-light underline hover:text-obsidian dark:hover:text-quartz ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
+                    <a href="/settings" class="text-lapis dark:text-lapis-light underline hover:text-obsidian dark:hover:text-quartz ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Check service status in Settings.</a>
                   </p>
                 </li>
               {/if}
@@ -5153,7 +5157,7 @@
                     <button
                       type="button"
                       class="text-xs px-3 py-1.5 rounded-md border border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis hover:text-lapis dark:hover:text-lapis-light transition-colors min-h-[32px]
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light disabled:opacity-50 disabled:cursor-not-allowed"
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis disabled:opacity-50 disabled:cursor-not-allowed"
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.npr}
                       onclick={() => runOnDemand('npr')}
                       title="Analyses pixel correlations for AI generation artefacts. Takes 5–15 seconds."
@@ -5166,7 +5170,7 @@
                     <button
                       type="button"
                       class="text-xs px-3 py-1.5 rounded-md border border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis hover:text-lapis dark:hover:text-lapis-light transition-colors min-h-[32px]
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light disabled:opacity-50 disabled:cursor-not-allowed"
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis disabled:opacity-50 disabled:cursor-not-allowed"
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.shadow}
                       onclick={() => runOnDemand('shadow')}
                       title="Checks whether shadows across the image point in the same direction. Takes 5–20 seconds."
@@ -5179,7 +5183,7 @@
                     <button
                       type="button"
                       class="text-xs px-3 py-1.5 rounded-md border border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis hover:text-lapis dark:hover:text-lapis-light transition-colors min-h-[32px]
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light disabled:opacity-50 disabled:cursor-not-allowed"
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis disabled:opacity-50 disabled:cursor-not-allowed"
                       disabled={!filePath || !sidecarAvailable || onDemandLoading.splice}
                       onclick={() => runOnDemand('splice')}
                       title="Looks for cut edges between composited image regions. Takes 5–20 seconds."
@@ -5196,7 +5200,7 @@
                 {/if}
                 {#if !sidecarAvailable}
                   <p class="mt-2 text-xs text-flint-dark dark:text-flint-light">
-                    Analysis Engine not running. <a href="/settings" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
+                    Analysis Engine not running. <a href="/settings" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Check service status in Settings.</a>
                   </p>
                 {/if}
                 {#if !filePath}
@@ -5221,7 +5225,7 @@
         <div class="flex items-center pr-5">
           <button
             class="flex-1 flex items-center gap-3 px-5 py-4 text-left min-h-[56px] hover:bg-white/[0.02] transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis-light rounded-xl"
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded-xl"
             aria-expanded={openCard === 'ai'}
             aria-controls="card-ai-body"
             onclick={() => openCard = openCard === 'ai' ? null : 'ai'}
@@ -5318,7 +5322,7 @@
                          the help page gives about 14 generator families. -->
                     <p class="text-xs text-flint-dark dark:text-flint-light leading-snug mb-1">
                       Trained on more than 10,000 images from about 14 families of AI tools.
-                      <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
+                      <a href="/help/model-cards#gbm-classifier" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">See the model card.</a>
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{gbm.summary}</p>
                     <!-- Verdict text is gated behind raw-scores (JTV-91):
@@ -5343,9 +5347,9 @@
                       </p>
                     {/if}
                     {#if gbmSignals.length > 0}
-                      <details class="mt-2 group {gbmTriggered === 0 ? 'opacity-60' : ''}">
+                      <details class="mt-2 group">
                         <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer hover:text-obsidian dark:hover:text-quartz flex items-center gap-1 min-h-[24px]
-                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
                           <svg class="w-3 h-3 motion-safe:group-open:rotate-90 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                           {#if gbmTriggered === 0}
                             {gbmSignals.length} named measurement{gbmSignals.length === 1 ? '' : 's'} (none flagged)
@@ -5386,7 +5390,7 @@
                   >
                     <p class="text-xs text-flint-dark dark:text-flint-light leading-snug mb-1">
                       A trained probe on image features from CLIP, PE-Core and Community Forensics.
-                      <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">See the model card.</a>
+                      <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">See the model card.</a>
                     </p>
                     <p class="text-xs text-flint-dark dark:text-flint-light">{clip.summary}</p>
                     <!-- Class probability distribution (JTV-86).
@@ -5410,7 +5414,7 @@
                         <button
                           type="button"
                           class="mt-2 text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-obsidian dark:hover:text-quartz min-h-[24px]
-                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+                                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
                           onclick={() => (showClipZeroShot = true)}
                         >
                           Show the label scores (not used in the combined signal score)
@@ -5430,7 +5434,7 @@
                               <button
                                 type="button"
                                 class="text-xs text-flint-dark dark:text-flint-light hover:text-obsidian dark:hover:text-quartz underline underline-offset-2 min-h-[24px]
-                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+                                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
                                 onclick={() => (showClipZeroShot = false)}
                                 aria-label="Hide the label scores"
                               >Hide</button>
@@ -5470,7 +5474,7 @@
                       AI detection requires the Analysis Engine
                       {#if !sidecarAvailable}
                         , which is currently offline.
-                        <a href="/settings" class="text-lapis dark:text-lapis-light underline hover:text-obsidian dark:hover:text-quartz ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded">Check service status in Settings.</a>
+                        <a href="/settings" class="text-lapis dark:text-lapis-light underline hover:text-obsidian dark:hover:text-quartz ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Check service status in Settings.</a>
                       {:else}
                         . No data was returned for this file.
                       {/if}
@@ -5524,7 +5528,7 @@
               disabled={!filePath}
               class="flex-shrink-0 text-xs px-3 py-2 min-h-[44px] rounded border border-lapis/40 text-lapis dark:text-lapis-light
                      hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
               aria-label="Check whether this image is visually similar to anything in your library"
               title={!filePath ? 'No local file path retained. Check the file again to enable this check.' : undefined}
             >
@@ -5587,9 +5591,9 @@
                         </span>
                         <span class="text-xs px-1.5 py-px rounded-full font-medium
                           {match.matchBand === 'exact'
-                            ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light border border-malachite/30'
+                            ? 'bg-malachite/15 text-malachite-dark dark:bg-malachite/10 dark:text-malachite-light border border-malachite/30'
                             : match.matchBand === 'likely'
-                              ? 'bg-lapis/15 text-lapis dark:text-lapis-light border border-lapis/30'
+                              ? 'bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light border border-lapis/30'
                               : 'bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30'}">
                           {match.matchBand === 'exact' ? 'Exact' : match.matchBand === 'likely' ? 'Likely' : 'Near'}
                         </span>
@@ -5599,7 +5603,7 @@
                       href="/protect"
                       class="flex-shrink-0 text-xs px-2.5 py-1.5 min-h-[36px] inline-flex items-center rounded border border-lapis/40 text-lapis dark:text-lapis-light
                              hover:bg-lapis/10 transition-colors
-                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
                       aria-label="View {match.fileName} in Protect"
                     >
                       View in Protect
@@ -5611,7 +5615,7 @@
                 <button
                   type="button"
                   onclick={() => { catalogueShowAll = !catalogueShowAll; }}
-                  class="mt-2 text-xs text-lapis dark:text-lapis-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
+                  class="mt-2 text-xs text-lapis dark:text-lapis-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
                   aria-expanded={catalogueShowAll}
                 >
                   {catalogueShowAll

@@ -222,7 +222,7 @@
       case 'not_run':
       case 'not_present':
       default:
-        return 'bg-gray-100 dark:bg-graphite border-gray-300 dark:border-graphite-light';
+        return 'bg-gray-100 dark:bg-graphite border-border-light dark:border-graphite-light';
     }
   }
 

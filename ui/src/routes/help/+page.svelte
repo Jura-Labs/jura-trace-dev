@@ -224,7 +224,7 @@
     class="
       w-full max-w-sm px-3 py-2 rounded-lg text-sm
       bg-white dark:bg-graphite
-      border border-border-light dark:border-border-dark
+      border border-flint
       text-text-light dark:text-text-dark
       placeholder-flint-dark dark:placeholder-flint-light
       focus:outline-none focus:ring-2 focus:ring-lapis focus:border-transparent

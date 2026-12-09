@@ -427,7 +427,7 @@
         The
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
         >How analysis works</a> page documents every detector's approach, limitations, and
         known false positive triggers. Cite it in your research methodology when
         describing the analysis pipeline.
@@ -542,7 +542,7 @@
         The
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
         >How analysis works</a> page documents every detector. Cite it in your methodology
         statement when describing the analysis pipeline used.
       </li>
@@ -851,7 +851,7 @@
         See
         <a
           href="/help/methodology"
-          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
+          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors"
         >Help → How analysis works</a> for how Jura Trace's methodology aligns with the
         Berkeley Protocol on Digital Open Source Investigations.
       </li>

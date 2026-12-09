@@ -30,7 +30,7 @@
   }
   import { setVerifyHandoff } from '$lib/stores/verifyHandoff';
   import ProtectSteps from '$lib/components/ProtectSteps.svelte';
-  import { currentProtectStep } from '$lib/protectSteps';
+  import { currentProtectStep, markProtectStepsDone, readProtectStepsDone, type ProtectStep } from '$lib/protectSteps';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Banner from '$lib/components/ui/Banner.svelte';
@@ -141,6 +141,7 @@
             importFiles(paths).then((imported) => {
               if (imported.length) {
                 assets = [...imported, ...assets];
+                stepsDone(1);
                 // Track which freshly imported assets still need fingerprinting.
                 const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
                 if (needFingerprint.length > 0) {
@@ -453,11 +454,25 @@
       chosen: protectChosen,
     }),
   );
+  // Steps completed at least once, kept in localStorage. Marked where a
+  // stage succeeds (import, Next past a reading step, a signed copy), never
+  // from page state, so opening a full library ticks nothing. Step 5 is
+  // marked by the Check page once the signed copy has a result.
+  let protectStepsDone = $state<ProtectStep[]>(readProtectStepsDone());
+  function stepsDone(...steps: ProtectStep[]) {
+    // Merged with the list on screen, so ticks hold if storage is blocked.
+    protectStepsDone = [...new Set([...protectStepsDone, ...markProtectStepsDone(steps)])].sort((a, b) => a - b);
+  }
+  function goProtectStep(st: 2 | 3 | 4) {
+    // Next past a reading step (2 or 3) completes it; Back does not.
+    if ((protectStep === 2 || protectStep === 3) && st > protectStep) stepsDone(protectStep);
+    protectChosen = st;
+  }
   const lastSignedAsset = $derived(assets.find((a) => a.assetId === lastSignedAssetId) ?? null);
   function checkSignedCopy(asset: Asset | null = lastSignedAsset) {
     const a = asset;
     if (!a) return;
-    setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName });
+    setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName, signedCopy: true });
     goto('/verify');
   }
 
@@ -647,6 +662,7 @@
       const imported = await openFileDialog();
       if (imported.length) {
         assets = [...imported, ...assets];
+        stepsDone(1);
         const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
         if (needFingerprint.length > 0) {
           const next = new Set(fingerprintPending);
@@ -705,6 +721,7 @@
       const imported = await importFiles(paths);
       if (imported.length) {
         assets = [...imported, ...assets];
+        stepsDone(1);
         const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
         if (needFingerprint.length > 0) {
           const next = new Set(fingerprintPending);
@@ -805,6 +822,7 @@
   // ── C2PA signing ─────────────────────────────────────────────────
   async function openSigningPanel(assetId: string, existingArtist: string | null) {
     signingAssetId = assetId;
+    stepsDone(1); // a file from the library was chosen to sign
     creatorName = existingArtist ?? '';
     void refreshTimestampEffective();
     metadataWarning = null;
@@ -842,6 +860,8 @@
       selectedAsset = updated;
       signingAssetId = null;
       lastSignedAssetId = updated.assetId;
+      // A signed copy means every stage up to Sign has been done.
+      stepsDone(1, 2, 3, 4);
     } catch (e) {
       error = e instanceof Error ? e.message : typeof e === 'string' ? e : 'Signing failed';
     } finally {
@@ -1173,6 +1193,7 @@
 
     batchSignRunning = false;
     batchSignDone = true;
+    if (batchSignSuccessCount > 0) stepsDone(1, 2, 3, 4);
     batchSignCurrentFile = '';
     batchSignEta = null;
   }
@@ -1387,7 +1408,7 @@
   {/if}
 
   <!-- W48-17 P12 (item 6): Protect as steps, over the panels below. -->
-  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? () => checkSignedCopy() : null} />
+  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} done={protectStepsDone} ongo={goProtectStep} oncheck={lastSignedAsset ? () => checkSignedCopy() : null} />
 
   <!-- Error banner -->
   {#if error}
@@ -1563,7 +1584,7 @@
             d="M12 16V4m0 0L8 8m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4" />
         </svg>
         <span class="text-sm muted-help">Import more files</span>
-        <span class="text-xs text-flint-dark/60 dark:text-flint-light/60 hidden sm:inline">(drop here or click to browse)</span>
+        <span class="text-xs text-flint-dark dark:text-flint-light hidden sm:inline">(drop here or click to browse)</span>
       {/if}
     </button>
   {/if}
@@ -1583,8 +1604,8 @@
       <select
         id="filter-content-type"
         bind:value={filterContentType}
-        class="w-full min-h-[44px] px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
-               hover:border-lapis/50 transition-colors
+        class="w-full min-h-[44px] px-3 py-2 rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
+               hover:border-lapis dark:hover:border-lapis-light transition-colors
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
       >
         <option value="">All types</option>
@@ -1600,8 +1621,8 @@
       <select
         id="filter-status"
         bind:value={filterStatus}
-        class="w-full min-h-[44px] px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
-               hover:border-lapis/50 transition-colors
+        class="w-full min-h-[44px] px-3 py-2 rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
+               hover:border-lapis dark:hover:border-lapis-light transition-colors
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
       >
         <option value="">All statuses</option>
@@ -1628,8 +1649,8 @@
           else                          { sortKey = 'createdAt'; sortDir = 'desc'; }
         }}
         value={sortKey === 'fileName' ? 'name-asc' : sortKey === 'fileSize' ? (sortDir === 'desc' ? 'size-desc' : 'size-asc') : (sortDir === 'asc' ? 'date-asc' : 'date-desc')}
-        class="w-full min-h-[44px] px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
-               hover:border-lapis/50 transition-colors
+        class="w-full min-h-[44px] px-3 py-2 rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
+               hover:border-lapis dark:hover:border-lapis-light transition-colors
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
         aria-label="Sort assets by"
       >
@@ -1660,9 +1681,9 @@
           type="search"
           bind:value={searchRaw}
           placeholder="Search files..."
-          class="w-full pl-8 pr-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
+          class="w-full pl-8 pr-3 py-2 rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz text-sm
                  placeholder:text-flint-dark dark:text-flint-light
-                 hover:border-lapis/50 transition-colors
+                 hover:border-lapis dark:hover:border-lapis-light transition-colors
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
           aria-label="Search files by name"
         />
@@ -1691,7 +1712,7 @@
         class="px-2.5 py-1.5 min-h-[36px] flex items-center gap-1.5 transition-colors duration-150
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis
                {viewLayout === 'list'
-                 ? 'bg-lapis/15 text-lapis dark:text-lapis-light'
+                 ? 'bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light'
                  : 'text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz'}"
         aria-pressed={viewLayout === 'list'}
         title="List view"
@@ -1709,7 +1730,7 @@
         class="px-2.5 py-1.5 min-h-[36px] flex items-center gap-1.5 border-l border-border-light dark:border-border-dark transition-colors duration-150
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis
                {viewLayout === 'grid'
-                 ? 'bg-lapis/15 text-lapis dark:text-lapis-light'
+                 ? 'bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light'
                  : 'text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz'}"
         aria-pressed={viewLayout === 'grid'}
         title="Grid view"
@@ -1752,7 +1773,7 @@
               d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           {selectedAssetIds.size > 0 ? 'Add credentials to selected' : 'Add credentials to all'}
-          <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-medium px-1" aria-hidden="true">
+          <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light text-xs font-medium px-1" aria-hidden="true">
             {unsignedAssets.length}
           </span>
           <span class="sr-only">({unsignedAssets.length} eligible)</span>
@@ -1770,7 +1791,7 @@
               d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.955 11.955 0 010 12c0 6.627 5.373 12 12 12s12-5.373 12-12c0-2.416-.714-4.668-1.952-6.56m-8.048.56A4 4 0 0112 8v4m0 0v4m0-4h4m-4 0H8" />
           </svg>
           Watermark Selected
-          <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-medium px-1" aria-hidden="true">
+          <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light text-xs font-medium px-1" aria-hidden="true">
             {unwatermarkedImages.length}
           </span>
           <span class="sr-only">({unwatermarkedImages.length} eligible)</span>
@@ -1783,7 +1804,7 @@
   {#if showBatchSign}
     <div
       bind:this={batchSignPanelEl}
-      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 shadow-sm overflow-hidden"
+      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 overflow-hidden"
       role="region"
       aria-label="Batch content credential signing panel"
       aria-live="polite"
@@ -1831,7 +1852,7 @@
                 bind:value={batchSignCreatorName}
                 placeholder="e.g. Jane Smith / National Archive UK"
                 maxlength={128}
-                class="w-full mt-1.5 px-3 py-2.5 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
+                class="w-full mt-1.5 px-3 py-2.5 rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
                        placeholder:text-flint-dark dark:text-flint-light
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 aria-describedby="batch-sign-creator-hint"
@@ -1852,7 +1873,7 @@
               <select
                 id="batch-sign-licence"
                 bind:value={batchSignLicense}
-                class="mt-1.5 w-full rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm px-3 py-2.5
+                class="mt-1.5 w-full rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm px-3 py-2.5
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
               >
                 <option value="All Rights Reserved">All Rights Reserved</option>
@@ -1913,7 +1934,7 @@
                     <span class="block text-xs muted-help">
                       <code class="font-mono text-xs">c2pa.created</code> for every file in this batch.
                     </span>
-                    <span class="block text-xs text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
+                    <span class="block text-xs text-flint-dark dark:text-flint-light italic mt-0.5">
                       Use this for content your organisation originated, including digital scans of physical artefacts in your collection.
                     </span>
                   </span>
@@ -1930,7 +1951,7 @@
                     <span class="block text-xs muted-help">
                       <code class="font-mono text-xs">c2pa.opened</code> then <code class="font-mono text-xs">c2pa.published</code>. Any Content Credentials each file already has are kept.
                     </span>
-                    <span class="block text-xs text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
+                    <span class="block text-xs text-flint-dark dark:text-flint-light italic mt-0.5">
                       Use this for content received from third parties (agency photographs, contributor submissions, syndicated press images) where the original creator stays in the chain.
                     </span>
                   </span>
@@ -2021,7 +2042,7 @@
             <!-- Action buttons -->
             <div class="flex gap-3 pt-1">
               <button
-                class="px-5 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                class="px-5 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                        disabled:opacity-50 disabled:cursor-not-allowed
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={handleBatchSign}
@@ -2142,7 +2163,7 @@
             <div class="flex gap-3">
               {#if unsignedAssets.length > 0}
                 <button
-                  class="px-4 py-2.5 min-h-[44px] text-sm bg-lapis text-white rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                  class="px-4 py-2.5 min-h-[44px] text-sm bg-lapis text-white rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                   onclick={() => {
                     batchSignDone = false;
@@ -2183,7 +2204,7 @@
   {#if showWatermarkActions && showBatchWatermark}
     <div
       bind:this={batchWatermarkPanelEl}
-      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 shadow-sm overflow-hidden"
+      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 overflow-hidden"
       role="region"
       aria-label="Batch watermark panel"
       aria-live="polite"
@@ -2225,7 +2246,7 @@
             <!-- Action buttons -->
             <div class="flex gap-3 pt-1">
               <button
-                class="px-5 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                class="px-5 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                        disabled:opacity-50 disabled:cursor-not-allowed
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={handleBatchWatermark}
@@ -2306,7 +2327,7 @@
                 <span class="font-medium">Complete.</span>
                 {batchSuccessCount} {batchSuccessCount === 1 ? 'image' : 'images'} watermarked successfully.
                 {#if batchCancelled}
-                  <span class="block mt-0.5 text-xs opacity-80">Stopped early by request.</span>
+                  <span class="block mt-0.5 text-xs">Stopped early by request.</span>
                 {/if}
               </div>
             {:else if batchSuccessCount === 0}
@@ -2327,7 +2348,7 @@
                 <span class="font-medium">Partial success.</span>
                 {batchSuccessCount} succeeded, {batchFailCount} failed.
                 {#if batchCancelled}
-                  <span class="block mt-0.5 text-xs opacity-80">Stopped early by request.</span>
+                  <span class="block mt-0.5 text-xs">Stopped early by request.</span>
                 {/if}
               </div>
             {/if}
@@ -2368,7 +2389,7 @@
                   </ul>
 
                   <button
-                    class="text-xs text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-lapis transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded min-h-[24px]"
+                    class="text-xs text-lapis dark:text-lapis-light hover:text-lapis-dark dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded min-h-[24px]"
                     onclick={exportBatchErrors}
                     aria-label="Export failed watermark files as CSV"
                   >
@@ -2383,7 +2404,7 @@
             <div class="flex gap-3">
               {#if unwatermarkedImages.length > 0}
                 <button
-                  class="px-4 py-2.5 min-h-[44px] text-sm bg-lapis text-white rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                  class="px-4 py-2.5 min-h-[44px] text-sm bg-lapis text-white rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite inline-flex items-center"
                   onclick={() => {
                     batchDone = false;
@@ -2407,7 +2428,7 @@
                 </button>
               {/if}
               <button
-                class="px-5 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                class="px-5 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 onclick={closeBatchWatermark}
               >
@@ -2498,7 +2519,7 @@
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
                      {selectedAsset?.assetId === asset.assetId
                        ? 'border-lapis bg-lapis/5 dark:bg-lapis/10'
-                       : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis/50 hover:shadow-sm'}"
+                       : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis/50'}"
               onclick={() => selectAsset(asset)}
               aria-expanded={selectedAsset?.assetId === asset.assetId}
               aria-label="View details for {asset.fileName}"
@@ -2531,12 +2552,12 @@
                   </span>
                 {:else if fingerprintPending.has(asset.assetId)}
                   <span
-                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-lapis/80 text-white text-xs leading-tight"
+                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-lapis text-white text-xs leading-tight"
                     aria-label="Fingerprinting in progress"
                   >Hashing</span>
                 {:else if fingerprintFailed.has(asset.assetId)}
                   <span
-                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber/80 text-white text-xs leading-tight"
+                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber text-obsidian text-xs leading-tight"
                     aria-label="Fingerprint failed"
                   >FP fail</span>
                 {:else if asset.fingerprinted}
@@ -2740,7 +2761,7 @@
               <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-quartz flex-shrink-0">Signed</span>
             {/if}
             {#if asset.watermarked}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light flex-shrink-0">Watermarked</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light flex-shrink-0">Watermarked</span>
             {/if}
           </div>
           <div class="flex items-center gap-3 mt-1.5 text-xs muted-help">
@@ -2839,7 +2860,7 @@
                 {signingMode === 'conformant' ? 'Conformant' : 'Local'}
               </span>
             {:else if asset.fingerprinted}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light leading-tight">Fingerprinted</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis-dark dark:bg-lapis/5 dark:text-lapis-light leading-tight">Fingerprinted</span>
             {:else if fingerprintPending.has(asset.assetId)}
               <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/10 text-lapis dark:text-lapis-light leading-tight italic">Fingerprinting...</span>
             {:else if fingerprintFailed.has(asset.assetId)}
@@ -2848,7 +2869,7 @@
               <span class="text-xs muted-help italic">Not fingerprinted</span>
             {/if}
             {#if asset.watermarked}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis dark:text-lapis-light leading-tight">Watermarked</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis-dark dark:bg-lapis/5 dark:text-lapis-light leading-tight">Watermarked</span>
             {/if}
           </div>
 
@@ -3297,7 +3318,7 @@
                           id="creator-name"
                           type="text"
                           bind:value={creatorName}
-                          class="w-full mt-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
+                          class="w-full mt-1 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                           placeholder="e.g. Jane Smith / National Archive UK"
                           aria-describedby="creator-name-hint"
@@ -3316,7 +3337,7 @@
                         <select
                           id="license-select"
                           bind:value={selectedLicense}
-                          class="w-full mt-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
+                          class="w-full mt-1 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
                                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         >
                           <!-- Option values MUST match license_to_uri() in src-tauri/src/c2pa.rs.
@@ -3357,7 +3378,7 @@
                             <span class="block text-xs muted-help">
                               <code class="font-mono text-xs">c2pa.created</code>: you made this photograph or work yourself.
                             </span>
-                            <span class="block text-xs text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
+                            <span class="block text-xs text-flint-dark dark:text-flint-light italic mt-0.5">
                               Use this for content you or your team originated, including digital scans of physical artefacts you own.
                             </span>
                           </span>
@@ -3374,7 +3395,7 @@
                             <span class="block text-xs muted-help">
                               <code class="font-mono text-xs">c2pa.opened</code> then <code class="font-mono text-xs">c2pa.published</code>: someone else made it. Any Content Credentials it already has are kept, so the first creator stays on record.
                             </span>
-                            <span class="block text-xs text-flint-dark/80 dark:text-flint-light/80 italic mt-0.5">
+                            <span class="block text-xs text-flint-dark dark:text-flint-light italic mt-0.5">
                               Use this for content you received from another party (e.g. an agency photo, a community contributor's submission, a press image) where you are adding your own signature on top.
                             </span>
                           </span>
@@ -3458,7 +3479,7 @@
 
                     <div class="flex gap-2 mt-3">
                       <button
-                        class="px-4 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                        class="px-4 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                                disabled:opacity-50 disabled:cursor-not-allowed
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         onclick={handleSign}
@@ -3577,7 +3598,7 @@
                         id="resign-creator-{asset.assetId}"
                         type="text"
                         bind:value={creatorName}
-                        class="w-full mt-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
+                        class="w-full mt-1 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         placeholder="e.g. Jane Smith / National Archive UK"
                       />
@@ -3589,7 +3610,7 @@
                       <select
                         id="resign-licence-{asset.assetId}"
                         bind:value={selectedLicense}
-                        class="w-full mt-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
+                        class="w-full mt-1 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian-dark text-text-light dark:text-quartz text-sm
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                       >
                         <option value="All Rights Reserved">All Rights Reserved</option>
@@ -3609,7 +3630,7 @@
 
                   <div class="flex gap-2 mt-3">
                     <button
-                      class="px-4 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                      class="px-4 py-2.5 min-h-[44px] inline-flex items-center bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                              disabled:opacity-50 disabled:cursor-not-allowed
                              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                       onclick={handleSign}
@@ -3676,7 +3697,7 @@
 
                     <div class="flex gap-2 mt-3">
                       <button
-                        class="px-4 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                        class="px-4 py-2.5 min-h-[44px] inline-flex items-center gap-2 bg-lapis text-white text-sm rounded hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                                disabled:opacity-50 disabled:cursor-not-allowed
                                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                         onclick={handleWatermark}
@@ -3733,7 +3754,7 @@
                            hover:bg-lapis/10 transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => {
-                      setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName });
+                      setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName, signedCopy: asset.c2paSigned });
                       goto('/verify');
                     }}
                     aria-label="Check {asset.fileName} on the Check page"
@@ -3806,9 +3827,9 @@
                                 <span class="text-xs muted-help tabular-nums">{Math.round(match.similarity * 100)}% similar</span>
                                 <span class="text-xs px-1 py-px rounded font-medium
                                   {match.matchBand === 'exact'
-                                    ? 'bg-malachite/15 text-malachite-dark dark:text-malachite-light'
+                                    ? 'bg-malachite/15 text-malachite-dark dark:bg-malachite/10 dark:text-malachite-light'
                                     : match.matchBand === 'likely'
-                                      ? 'bg-lapis/15 text-lapis dark:text-lapis-light'
+                                      ? 'bg-lapis/15 text-lapis-dark dark:bg-lapis/10 dark:text-lapis-light'
                                       : 'bg-amber/15 text-amber-dark dark:text-amber-light'}">
                                   {match.matchBand === 'exact' ? 'Exact' : match.matchBand === 'likely' ? 'Likely' : 'Near'}
                                 </span>
@@ -3884,7 +3905,7 @@
     tabindex="-1"
     use:focusTrap={{ onEscape: () => { if (!timestampAskSaving) void answerTimestampAsk(null); } }}
   >
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6 shadow-2xl" role="document">
+    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6 raised-panel" role="document">
       <h3 id="timestamp-ask-heading" class="text-base font-heading text-text-light dark:text-quartz mb-2">
         Add a trusted timestamp to your signatures?
       </h3>
@@ -3961,7 +3982,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- stopPropagation prevents the backdrop dismiss from firing when clicking inside the card; Escape is the keyboard close path. -->
     <div
-      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-md w-full p-6 shadow-2xl"
+      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-md w-full p-6 raised-panel"
       onclick={(e) => e.stopPropagation()}
       role="document"
     >

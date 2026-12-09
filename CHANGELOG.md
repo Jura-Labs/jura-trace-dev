@@ -159,6 +159,12 @@ New layout (design review, W48-17):
   with what it can and cannot show. They are never added up.
 - Protect runs as five steps, ending with "Check the signed copy" for one
   file or each file in a batch.
+- Each Protect step shows a tick and a darker border once you have
+  completed it at least once on this computer: files added, a reading
+  step passed with Next, a copy signed, the signed copy checked. Signing
+  a copy also ticks the steps before it. The ticks are kept between
+  launches. Screen readers hear "done" after the step's name, and the
+  step you are on keeps its own blue box.
 - Settings is in five groups: Analysis; Signing; Privacy and network;
   Data and backups; About. Enhanced mode is marked "Connects to the
   internet". Help opens on three common tasks.
@@ -174,6 +180,30 @@ New layout (design review, W48-17):
 - The app follows your system's light or dark setting until you choose
   one. Text is never smaller than 12px, and labels are no longer in
   capitals.
+
+Easier to read (W48-17):
+
+- Text is drawn at its full weight on macOS. The app had been thinning
+  it, which made body text look pale in light mode and left headings and
+  blue link text with thin strokes in dark mode.
+- The selected menu item has a straight underline. A rounded corner was
+  bending its ends and leaving faint marks around the word.
+- Secondary text (page introductions, the line under a file name, the
+  score line, the note about what connects) is darker in light mode,
+  lighter in dark mode and a little heavier at small sizes.
+- Light mode has clearer blocks, as dark mode does: the page is a shade
+  darker than its white cards, and cards and boxes have a clearly
+  visible grey border. Cards have no shadow. A shadow now marks a
+  dialog or pop-over that sits above the page.
+- Faint text is now clear in both modes: small hints, severity labels,
+  status pills, text on green, red and amber fills, and the white text
+  on a blue button when you hover over it in dark mode. The pairs found
+  below a contrast of 4.5 to 1 were changed, and a test now checks text
+  and background colours in light and dark mode.
+- Text boxes and drop-down lists have a darker outline, and the keyboard
+  focus ring is brighter in dark mode.
+- A revoked API key row is no longer greyed out. Its Revoked badge says
+  what it is.
 
 Network activity (W48-17):
 

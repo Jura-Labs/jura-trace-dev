@@ -97,9 +97,9 @@ The eye-mark is a four-ring concentric mark on a square canvas.
 | Graphite | `#272B34` | Dark surfaces, cards on dark mode |
 | Quartz | `#EDEAE4` | Light surfaces, body text on dark |
 | Quartz dim | `#D8D5CE` | Inner texture, dividers |
-| Bone | `#FAFAF7` | Page background light mode |
-| Flint dark | `#5C5A55` | Secondary text light mode (≥6.7 : 1 on `#FAFAF7`) |
-| Flint light | `#ABA8A0` | Secondary text dark mode (≥5.4 : 1 on `#272B34`) |
+| Bone | `#F4F2ED` | Page background light mode |
+| Flint dark | `#504E49` | Secondary text light mode (≥7.4 : 1 on `#F4F2ED`) |
+| Flint light | `#B9B7B0` | Secondary text dark mode (≥7.0 : 1 on `#272B34`) |
 | Lapis | `#5A85B5` | Primary accent (links, brand mark) |
 | Lapis light | `#7AA0CC` | Dark-mode lapis variant |
 | Malachite | `#7DA771` | Success / verified state |

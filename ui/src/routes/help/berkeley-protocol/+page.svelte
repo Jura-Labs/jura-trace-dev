@@ -367,7 +367,7 @@
         <strong class="text-text-light dark:text-text-dark">Detector reference.</strong>
         The
         <a href="/help/methodology"
-           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+           class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
           How analysis works
         </a>
         page documents all 13 forensic detectors: what each one measures, how it
@@ -419,7 +419,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       When submitting findings to legal proceedings, include a printed copy of the
       <a href="/help/methodology"
-         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
         How analysis works
       </a>
       page alongside the PDF trust report. This gives reviewers a plain-language
@@ -661,7 +661,7 @@
   <ol class="space-y-4 mb-8">
 
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">1</span>
       <span>
@@ -673,7 +673,7 @@
     </li>
 
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">2</span>
       <span>
@@ -686,7 +686,7 @@
 
 
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">3</span>
       <span>
@@ -698,7 +698,7 @@
     </li>
 
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">4</span>
       <span>
@@ -711,7 +711,7 @@
     </li>
 
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">5</span>
       <span>
@@ -729,7 +729,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       Include a printed copy of the
       <a href="/help/methodology"
-         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis/80 dark:hover:text-lapis-light/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
+         class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
         How analysis works
       </a>
       page with every legal submission. It gives the reviewing authority a complete,
