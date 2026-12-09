@@ -6,6 +6,7 @@
 // approved set in new_wording_for_review.md section 1 (Paul, 6 Dec 2026).
 // Pure functions, so every state is unit tested.
 
+import { noScoreNoCameraDetails, noScoreNotLooked, type NoScoreKind } from './documentMode';
 import {
   CREDENTIALS_STATUS,
   DETECTOR_STATUS,
@@ -75,6 +76,8 @@ export interface FileRowInput {
 
 export interface EvidenceInput {
   documentMode: boolean;
+  /** Which no-score kind, for the wording; a PDF when left out. */
+  noScoreKind?: NoScoreKind | null;
   credentials: CredentialsRowInput;
   editing: EditingRowInput;
   ai: AiRowInput;
@@ -88,7 +91,6 @@ export const ROW_LABELS: Record<EvidenceRowId, string> = {
   file: 'File details',
 };
 
-const PDF_NOT_LOOKED = 'Jura Trace does not look for these in PDF files.';
 
 function signerPrefix(signer: string | null | undefined): string {
   return signer ? `Signer: ${signer}. ` : '';
@@ -144,7 +146,7 @@ function credentialsRow(c: CredentialsRowInput): EvidenceRow {
   };
 }
 
-function editingRow(e: EditingRowInput, documentMode: boolean): EvidenceRow {
+function editingRow(e: EditingRowInput, documentMode: boolean, kind: NoScoreKind | null = 'pdf'): EvidenceRow {
   const row = (state: CheckState, subLine: string): EvidenceRow => ({
     id: 'editing',
     label: ROW_LABELS.editing,
@@ -153,7 +155,7 @@ function editingRow(e: EditingRowInput, documentMode: boolean): EvidenceRow {
     subLine,
     secondLines: [],
   });
-  if (documentMode) return row('not-run', PDF_NOT_LOOKED);
+  if (documentMode) return row('not-run', noScoreNotLooked(kind));
   if (e.state === 'not-run' || e.ran === 0) {
     return row(
       'not-run',
@@ -170,7 +172,7 @@ function editingRow(e: EditingRowInput, documentMode: boolean): EvidenceRow {
   return row('clear', `${e.ran} of ${available} checks ran (${e.deep ? 'Deep' : 'Quick'}). None found an area to flag.`);
 }
 
-function aiRow(a: AiRowInput, documentMode: boolean): EvidenceRow {
+function aiRow(a: AiRowInput, documentMode: boolean, kind: NoScoreKind | null = 'pdf'): EvidenceRow {
   const row = (state: CheckState, subLine: string): EvidenceRow => ({
     id: 'ai',
     label: ROW_LABELS.ai,
@@ -179,7 +181,7 @@ function aiRow(a: AiRowInput, documentMode: boolean): EvidenceRow {
     subLine,
     secondLines: [],
   });
-  if (documentMode) return row('not-run', PDF_NOT_LOOKED);
+  if (documentMode) return row('not-run', noScoreNotLooked(kind));
   // D7: credentials that declare AI flag the row, whatever the detectors say.
   if (a.credentialsSayAi) return row('concern', "The file's Content Credentials say AI was used.");
   if (a.metadataSaysAi) return row('concern', "The file's own metadata says it was made with an AI tool.");
@@ -208,7 +210,7 @@ function aiRow(a: AiRowInput, documentMode: boolean): EvidenceRow {
   return row('inconclusive', 'The AI checks could not tell either way.');
 }
 
-function fileRow(f: FileRowInput, documentMode: boolean): EvidenceRow {
+function fileRow(f: FileRowInput, documentMode: boolean, kind: NoScoreKind | null = 'pdf'): EvidenceRow {
   const row = (state: CheckState, subLine: string): EvidenceRow => ({
     id: 'file',
     label: ROW_LABELS.file,
@@ -217,6 +219,7 @@ function fileRow(f: FileRowInput, documentMode: boolean): EvidenceRow {
     subLine,
     secondLines: [],
   });
+  if (documentMode && (kind === 'video' || kind === 'audio')) return row('not-run', noScoreNoCameraDetails(kind));
   if (documentMode) {
     // A PDF has document details, not camera details. The word says whether
     // they were read. It is a neutral word: nothing here is flagged or scored.
@@ -247,9 +250,9 @@ function fileRow(f: FileRowInput, documentMode: boolean): EvidenceRow {
 export function evidenceRows(input: EvidenceInput): EvidenceRow[] {
   return [
     credentialsRow(input.credentials),
-    editingRow(input.editing, input.documentMode),
-    aiRow(input.ai, input.documentMode),
-    fileRow(input.file, input.documentMode),
+    editingRow(input.editing, input.documentMode, input.noScoreKind ?? 'pdf'),
+    aiRow(input.ai, input.documentMode, input.noScoreKind ?? 'pdf'),
+    fileRow(input.file, input.documentMode, input.noScoreKind ?? 'pdf'),
   ];
 }
 

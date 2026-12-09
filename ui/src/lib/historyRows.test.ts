@@ -147,6 +147,15 @@ describe('describeEntry: each known action', () => {
     expect(row.check?.score).toBeNull();
   });
 
+  it('check of a video or audio file: the band, no score (Content Credentials only)', () => {
+    for (const [contentType, fileName] of [['video', 'clip.mp4'], ['audio', 'note.m4a']] as const) {
+      const e = entry('verify', { targetType: 'file', targetId: `/p/${fileName}` });
+      const row = describeEntry(e, ctx({ checks: { [e.logId]: check({ contentType, fileName }) } }));
+      expect(row.summary).toBe(`Checked ${fileName}: Uncertain`);
+      expect(row.check?.score).toBeNull();
+    }
+  });
+
   it('check of a web address: says so, and keeps the temporary path out', () => {
     const e = entry('verify', { targetType: 'file', targetId: '/tmp/jura-dl-123/download.bin' });
     const row = describeEntry(e, ctx({ checks: { [e.logId]: check({ sourceType: 'url', fileName: 'poster.png' }) } }));

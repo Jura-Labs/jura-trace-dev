@@ -424,8 +424,8 @@
       DCT Analysis and Fourier Analysis are shown in the results for information
       only and are explained on the
       <a href="/help/forensic-detectors" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Detector reference</a> page.
-      These detectors run on still images only. Video files are not checked on
-      the Check page, and PDFs take document mode (see
+      These detectors run on still images only. MP4, MOV and M4A files are read
+      for Content Credentials only, and PDFs take document mode (see
       <a href="#document-mode" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Document mode</a>). Below the automatic detectors, a separate panel
       lists the three
       <strong class="text-text-light dark:text-quartz font-medium">on-demand investigation tools</strong>:

@@ -199,6 +199,22 @@ describe('evidence rows', () => {
   });
 });
 
+describe('evidence rows for video and audio (credentials only)', () => {
+  for (const kind of ['video', 'audio'] as const) {
+    it(`${kind}: no row names PDF, and File details says camera details are not read`, () => {
+      const i = base(); i.documentMode = true; i.noScoreKind = kind;
+      for (const r of evidenceRows(i)) expect(r.subLine).not.toMatch(/\bPDF\b/);
+      const f = row(i, 'file');
+      expect(f.status).toBe('Not checked');
+      expect(f.subLine).toBe('Camera details are not read for video or audio files.');
+    });
+  }
+  it('a PDF keeps its document details row', () => {
+    const i = base(); i.documentMode = true; i.noScoreKind = 'pdf';
+    expect(row(i, 'file').status).toBe('Could not be read');
+  });
+});
+
 describe('helpers', () => {
   it('keeps only the host', () => {
     expect(hostOf('https://cdn.example.org/m/1?x=2')).toBe('cdn.example.org');

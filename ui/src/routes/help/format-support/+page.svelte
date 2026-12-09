@@ -64,16 +64,18 @@
       verify: 'Not supported. BMP files are left out of the Check file picker.',
       coverage: 'protect-only',
     },
+    {
+      family: 'Phone video and audio',
+      formats: 'MP4, MOV, M4A',
+      protect: 'Not supported',
+      verify:
+        'Content Credentials only. Jura Trace reads and validates any Content Credentials in the file and does not examine the pictures or sound for AI or editing. No score is shown: the band comes from the Content Credentials alone. Accepted in single and batch checks, the jura command line and the REST API.',
+      coverage: 'provenance-only',
+      note: 'Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, so finding none tells you nothing about the recording itself. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.',
+    },
   ];
 
   const excludedRows: Row[] = [
-    {
-      family: 'Camera video',
-      formats: 'MP4, MOV',
-      protect: 'Not supported',
-      verify: 'Not supported. Video files are left out of the Check file picker. The image checks run on still images only, and video analysis is not in the app.',
-      coverage: 'none',
-    },
     {
       family: 'Other video',
       formats: 'WebM, MKV, AVI',
@@ -83,10 +85,10 @@
     },
     {
       family: 'Audio',
-      formats: 'WAV, MP3, FLAC, OGG, AAC, M4A',
+      formats: 'WAV, MP3, FLAC, OGG, AAC',
       protect: 'Not supported',
       verify:
-        'Not supported. Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
+        'Not supported, apart from M4A (see Phone video and audio above). Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
       coverage: 'none',
     },
     {

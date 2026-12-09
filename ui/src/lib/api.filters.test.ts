@@ -56,7 +56,13 @@ const REQUIRED_VERIFY_V1_0 = [
   'heic', 'heif', 'avif',
   // B5: PDFs are read in document mode (bulk verify uses this list).
   'pdf',
+  // Content Credentials only, no score (credentialsOnly).
+  'mp4', 'mov', 'm4a',
 ];
+
+// What the Check pickers still leave out. MP4, MOV and M4A are read for
+// Content Credentials only, so they are listed for Check, not Protect.
+const PROHIBITED_FOR_VERIFY = PROHIBITED_FOR_V1_0.filter((ext) => !['mp4', 'mov', 'm4a'].includes(ext));
 
 const PROHIBITED_FOR_PROTECT_V1_0 = [
   // B5: Jura Trace does not sign or watermark PDF files.
@@ -101,7 +107,7 @@ describe('PROTECT_FILE_FILTERS', () => {
 describe('VERIFY_FILE_FILTERS', () => {
   const all = flatten(VERIFY_FILE_FILTERS);
 
-  it.each(PROHIBITED_FOR_V1_0)(
+  it.each(PROHIBITED_FOR_VERIFY)(
     'does not list %s (excluded by JTV-105 truth-grid)',
     (ext) => {
       expect(all).not.toContain(ext);

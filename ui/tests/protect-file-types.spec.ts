@@ -59,8 +59,8 @@ test.describe('Protect file types', () => {
     await expect(page.getByTestId('protect-refusal')).toHaveCount(0);
   });
 
-  test('a dropped video is refused, with no Check control', async ({ page }) => {
-    await dropFiles(page.getByRole('button', { name: DROP_ZONE }), ['clip.mp4']);
+  test('a dropped video the Check page does not read is refused, with no Check control', async ({ page }) => {
+    await dropFiles(page.getByRole('button', { name: DROP_ZONE }), ['clip.mkv']);
 
     const refusal = page.getByTestId('protect-refusal');
     await expect(refusal).toHaveText(/^\s*Jura Trace protects images only\.\s*$/);

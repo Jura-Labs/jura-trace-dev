@@ -184,7 +184,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
     Signing follows the formats in Jura Trace's C2PA conformance listing: JPEG, PNG, TIFF and WebP.
     The Analysis Engine reads HEIC and AVIF pictures for their fingerprints, so a fingerprint waits until the engine is running.
-    The Check page does not read video or audio yet.
+    Protect does not take video or audio. The Check page reads Content Credentials in MP4, MOV and M4A files.
   </p>
 </section>
 

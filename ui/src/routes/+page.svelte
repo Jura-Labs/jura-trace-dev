@@ -87,8 +87,15 @@
   /** Home shows the last five checks; the rest are in History. */
   const RECENT_CHECKS = 5;
 
+  // No score for a PDF, video or audio check: its band comes from Content
+  // Credentials alone.
   function isDocument(check: VerificationSummary): boolean {
-    return check.contentType === 'document' || check.contentType === 'application/pdf';
+    const ct = check.contentType.toLowerCase();
+    return (
+      ct === 'document' || ct === 'application/pdf' ||
+      ct === 'video' || ct.startsWith('video/') ||
+      ct === 'audio' || ct.startsWith('audio/')
+    );
   }
 
   // History stores the kind of content (`image`, `document`, `video`,
