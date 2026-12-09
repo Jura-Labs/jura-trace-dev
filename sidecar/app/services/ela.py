@@ -12,7 +12,8 @@ Algorithm:
 1. Load original image as RGB.
 2. Re-save as JPEG at a known quality level (default 90).
 3. Compute pixel-wise absolute difference.
-4. Scale/enhance the difference image for visibility.
+4. Average the difference locally and stretch it for visibility (display
+   only; the statistics come from the raw difference).
 5. Regions with significantly different error levels indicate manipulation.
 """
 
@@ -20,9 +21,10 @@ import base64
 import io
 
 import numpy as np
-from PIL import Image, ImageChops, ImageEnhance
+from PIL import Image, ImageChops
 
 from app.models.schemas import ElaResponse
+from app.services.display_stretch import block_mean, block_size_for, stretch_for_display
 
 
 def perform_ela(image_bytes: bytes, quality: int = 90) -> ElaResponse:
@@ -62,15 +64,17 @@ def perform_ela(image_bytes: bytes, quality: int = 90) -> ElaResponse:
     # the whole image.
     ela_array = np.asarray(ela_image, dtype=np.uint8)
     mean_diff = float(ela_array.sum(dtype=np.uint64)) / ela_array.size
+
+    # The picture a person looks at. Display only: the numbers above are
+    # already worked out and nothing below changes them. Most pixels of an
+    # ordinary JPEG differ by 0 or 1 after the re-save, so scaling by the
+    # largest difference gave a picture that looked black. Take the local
+    # average instead, then stretch it so the bulk of the values is visible.
+    block = block_size_for(ela_array.shape[1], ela_array.shape[0])
+    local = block_mean(ela_array, block)
     del ela_array, recompressed, buffer
-
-    # Scale/enhance for visibility
-    if max_diff > 0:
-        scale = 255.0 / max_diff
-    else:
-        scale = 1.0
-
-    ela_enhanced = ImageEnhance.Brightness(ela_image).enhance(scale)
+    ela_enhanced = Image.fromarray(stretch_for_display(local))
+    del local
 
     # Encode as base64 PNG
     output_buffer = io.BytesIO()

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { PICTURE_GONE_NOTE } from '$lib/detectorVisuals';
+
   interface Props {
     src: string;
     alt: string;
@@ -23,6 +25,12 @@
 
   let open = $state(false);
 
+  // The picture is a file in the app's cache, cleared when another file is
+  // checked or the app closes. A result opened again later can point at a
+  // picture that has gone, which used to show as an empty box.
+  let failedSrc = $state<string | null>(null);
+  const failed = $derived(failedSrc === src);
+
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && open) open = false;
   }
@@ -30,19 +38,23 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
+{#if failed}
+  <p class="text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="image-zoom-failed">{PICTURE_GONE_NOTE}</p>
+{:else}
 <button
   type="button"
   class="block group cursor-zoom-in rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
   aria-label={label ?? `${alt} — click to enlarge`}
   onclick={() => (open = true)}
 >
-  <img {src} {alt} class="{thumbClass} group-hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-150" />
+  <img {src} {alt} onerror={() => { failedSrc = src; open = false; }} class="{thumbClass} group-hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-150" />
   {#if caption}
     <span class="block text-xs text-flint-dark dark:text-flint-light mt-1 italic">{caption}</span>
   {/if}
 </button>
+{/if}
 
-{#if open}
+{#if open && !failed}
   <!-- Backdrop is a button so the click-to-close interaction is exposed as an
        accessible control without an extra noninteractive role attribute. -->
   <button

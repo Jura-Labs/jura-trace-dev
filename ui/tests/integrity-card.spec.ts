@@ -425,6 +425,40 @@ test.describe('Integrity card — detector rows', () => {
     ).toBeVisible();
   });
 
+  // ── Noise picture (9 December 2026: the row showed no picture) ──
+
+  test('Noise Pattern row shows its picture and says how to read it', async ({ page }) => {
+    const fx = pilotFishFixture();
+    fx.noiseResult = { ...fx.noiseResult, heatmapUrl: TINY_PNG_DATA_URL };
+    await injectAndOpenIntegrityCard(page, fx);
+
+    const cardBody = page.locator('#card-integrity-body');
+    await expect(
+      cardBody.getByAltText('Noise picture showing how much fine grain each block of the photo has'),
+    ).toBeVisible();
+    await expect(cardBody.getByText(/Each square is one block of the photo/)).toBeVisible();
+  });
+
+  test('Noise Pattern row says why a very small image has no picture', async ({ page }) => {
+    const fx = pilotFishFixture();
+    fx.noiseResult = { ...fx.noiseResult, heatmapUrl: '', totalBlocks: 0, anomalousBlocks: 0 };
+    await injectAndOpenIntegrityCard(page, fx);
+
+    await expect(page.getByTestId('noise-no-picture-note')).toHaveText(
+      'There is no noise picture for this file. The image is too small to split into blocks.',
+    );
+  });
+
+  test('a picture that cannot be loaded is replaced by a sentence, not an empty box', async ({ page }) => {
+    const fx = pilotFishFixture();
+    fx.elaResult = { ...fx.elaResult, elaImageUrl: 'http://localhost:9/gone/ela.png' };
+    await injectAndOpenIntegrityCard(page, fx);
+
+    await expect(page.locator('#card-integrity-body').getByTestId('image-zoom-failed').first()).toHaveText(
+      'This picture is no longer available. Check the file again to see it.',
+    );
+  });
+
   // ── Segmented ELA copy update ──
 
   test('Segmented ELA flagged copy uses the new "image blocks" wording', async ({ page }) => {

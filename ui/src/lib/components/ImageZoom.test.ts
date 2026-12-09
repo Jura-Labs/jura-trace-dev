@@ -207,4 +207,17 @@ describe('ImageZoom', () => {
 		expect(img.className).toContain('h-10');
 		expect(img.className).not.toContain('max-h-48');
 	});
+
+	it('says the picture has gone when it cannot be loaded, in place of an empty box', async () => {
+		const { getByAltText, queryByAltText, getByTestId } = render(ImageZoom, {
+			props: { src: 'asset://localhost/gone/ela.png', alt: 'ELA heatmap' },
+		});
+
+		await fireEvent.error(getByAltText('ELA heatmap'));
+
+		expect(queryByAltText('ELA heatmap')).toBeNull();
+		expect(getByTestId('image-zoom-failed')).toHaveTextContent(
+			'This picture is no longer available. Check the file again to see it.',
+		);
+	});
 });
