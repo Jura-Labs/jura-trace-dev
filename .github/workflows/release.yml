@@ -1583,6 +1583,36 @@ jobs:
           xcrun stapler validate "$app_path"
           spctl --assess --verbose=2 --type install "$dmg" 2>&1 | tail -3
 
+      # ── Rebuild the updater archive from the stapled .app (macOS) ────────
+      # Stapling writes the ticket into the .app after Tauri made the
+      # updater archive, so the archive held the unstapled app and the
+      # freshness gate below stopped smoke run 48278014110 (9 Dec 2026)
+      # after Apple had accepted the DMG. Pack the stapled .app again, in
+      # Tauri's layout (the .app at the archive root), and sign the new
+      # archive with the updater key, removing the old signature first so a
+      # failure cannot leave it in place.
+      - name: Phase 5 — rebuild updater archive from the stapled .app (macOS)
+        if: matrix.target == 'aarch64-apple-darwin'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY:          ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
+          app_path=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app" -type d | head -1)
+          tgz=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app.tar.gz" | head -1)
+          [ -n "$app_path" ] && [ -n "$tgz" ] || { echo "::error::.app or updater archive missing"; exit 1; }
+          xcrun stapler validate "$app_path"
+          rm -f "$tgz" "$tgz.sig"
+          COPYFILE_DISABLE=1 tar -C "$(dirname "$app_path")" -czf "$tgz" "$(basename "$app_path")"
+          cargo tauri signer sign "$tgz"
+          [ -s "$tgz.sig" ] || { echo "::error::updater signature not written for $tgz"; exit 1; }
+          # The archive must hold the stapled app.
+          check=$(mktemp -d)
+          tar -C "$check" -xzf "$tgz"
+          xcrun stapler validate "$check/$(basename "$app_path")"
+          echo "Rebuilt $(basename "$tgz") ($(du -h "$tgz" | cut -f1)) from the stapled .app and signed it."
+
       # ── Empty-signature and freshness gate (macOS / Linux) ──────────────
       # Fails the build if any updater payload is missing its .sig file,
       # has a zero-byte .sig, or has a .sig older than itself, or (macOS)
