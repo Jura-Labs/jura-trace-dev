@@ -873,6 +873,9 @@ impl SidecarClient {
         }
 
         let client = reqwest::blocking::Client::builder()
+            // The engine is on this machine: never through a proxy (an
+            // HTTP_PROXY without NO_PROXY=localhost would carry every call).
+            .no_proxy()
             .connect_timeout(Duration::from_secs(5))
             .default_headers(headers)
             .build()

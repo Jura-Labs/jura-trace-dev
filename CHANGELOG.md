@@ -235,6 +235,10 @@ High Trust needs every check to finish (Paul, 9 December):
   address cannot be looked up. Trace now stops and says it could not look
   up the address. If you use a proxy, the proxy still looks the address up
   for you, as before.
+- With a proxy set in the environment (`HTTP_PROXY`) and no `NO_PROXY`
+  for localhost, Trace's analysis engine never started, because Trace sent
+  its own calls to the engine through the proxy. Calls to the engine, and
+  `jura` calls to a server on the same machine, now never use a proxy.
 
 Large photos use less memory (8 GB laptops):
 

@@ -289,6 +289,7 @@ fn spawn_readiness_probe(
 ) {
     std::thread::spawn(move || {
         let client = reqwest::blocking::Client::builder()
+            .no_proxy() // loopback only, see SidecarClient::new
             .timeout(Duration::from_secs(2))
             .build()
             .unwrap_or_default();
@@ -732,6 +733,7 @@ pub(crate) fn cleanup_stale_mei_dirs() {
 #[allow(dead_code)]
 pub(crate) fn wait_for_sidecar_ready(max_attempts: u32, port: u16) -> bool {
     let client = reqwest::blocking::Client::builder()
+        .no_proxy() // loopback only, see SidecarClient::new
         .timeout(std::time::Duration::from_secs(2))
         .build()
         .unwrap_or_default();
