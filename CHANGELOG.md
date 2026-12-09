@@ -180,7 +180,8 @@ Easier to read (W48-17):
   lighter in dark mode and a little heavier at small sizes.
 - Light mode has clearer blocks, as dark mode does: the page is a shade
   darker than its white cards, and cards and boxes have a clearly
-  visible grey border.
+  visible grey border. Cards have no shadow. A shadow now marks a
+  dialog or pop-over that sits above the page.
 - Faint text is now clear in both modes: small hints, severity labels,
   status pills, text on green, red and amber fills, and the white text
   on a blue button when you hover over it in dark mode. The pairs found

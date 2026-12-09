@@ -292,7 +292,7 @@
     onclick={(e) => { if (e.target === e.currentTarget) cancelDialog(); }}
     data-testid="ris-confirm-dialog"
   >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
       <h2 id="ris-dialog-title" class="font-serif text-lg text-obsidian dark:text-quartz">{RIS_DIALOG_TITLE}</h2>
       <div id="ris-dialog-body" class="space-y-3">
         <p class="text-sm font-semibold text-obsidian dark:text-quartz" data-testid="ris-sends-to-google">{RIS_SENDS_TO_GOOGLE}</p>

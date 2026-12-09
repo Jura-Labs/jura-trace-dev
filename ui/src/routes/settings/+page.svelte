@@ -2440,7 +2440,7 @@
       aria-modal="true"
       aria-labelledby="restore-modal-heading"
     >
-      <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6">
+      <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6 raised-panel dark:shadow-none">
         <h2 id="restore-modal-heading" class="font-heading text-xl text-text-light dark:text-quartz mb-3">
           Replace database with snapshot?
         </h2>
@@ -2518,7 +2518,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- stopPropagation prevents the backdrop dismiss from firing when clicking inside the card; Escape is the keyboard close path. -->
     <div
-      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-lg w-full p-6 shadow-2xl"
+      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-lg w-full p-6 raised-panel"
       onclick={(e) => e.stopPropagation()}
       role="document"
     >

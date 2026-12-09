@@ -2181,7 +2181,7 @@
     <img
       src={previewUrl}
       alt="Full-size preview of {fileName}"
-      class="max-w-[90vw] max-h-[90vh] rounded-lg shadow-2xl"
+      class="max-w-[90vw] max-h-[90vh] rounded-lg raised-panel"
       onclick={(e) => e.stopPropagation()}
     />
     <button
@@ -2210,7 +2210,7 @@
     use:focusTrap={{ onEscape: () => { showReportModal = false; } }}
     onclick={(e) => { if (e.target === e.currentTarget) showReportModal = false; }}
   >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
       <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Export report</h2>
       <div class="space-y-3">
         <div>
@@ -2268,7 +2268,7 @@
     use:focusTrap={{ onEscape: () => { handleFpModalClose(); } }}
     onclick={(e) => { if (e.target === e.currentTarget) handleFpModalClose(); }}
   >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
+    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
       <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Report a wrong result</h2>
       {#if fpSubmitted}
         <!-- Success state — user has saved locally + a mailto launch was attempted.

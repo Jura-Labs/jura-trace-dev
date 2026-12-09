@@ -60,7 +60,7 @@
     <img
       {src}
       alt="Full-size: {alt}"
-      class="max-w-[90vw] max-h-[85vh] rounded-lg shadow-2xl pointer-events-auto"
+      class="max-w-[90vw] max-h-[85vh] rounded-lg raised-panel pointer-events-auto"
     />
     {#if caption}
       <p class="absolute bottom-6 left-1/2 -translate-x-1/2 max-w-[80vw] text-center text-sm text-quartz bg-black/60 px-3 py-1.5 rounded pointer-events-none">

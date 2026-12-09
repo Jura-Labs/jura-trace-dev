@@ -80,12 +80,21 @@
 
   /* Dual-theme surface card */
   .surface-card {
-    @apply bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-graphite-light shadow-sm dark:shadow-none;
+    @apply bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-graphite-light;
   }
 
   /* Sanctuary section card — warmer, softer */
   .sanctuary-card {
-    @apply bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark shadow-sm dark:shadow-none;
+    @apply bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark;
+  }
+
+  /* Anything that floats above the page: dialog panels and the image
+   * preview. Cards carry no shadow (they are marked by the page colour and
+   * the border), so a shadow always means "above the page". Small pop-overs
+   * and menus that are positioned absolute keep their own shadow class.
+   * contrast.test.ts holds both halves of this rule. */
+  .raised-panel {
+    @apply shadow-2xl;
   }
 
   /* Touch-target-safe primary button */

@@ -357,6 +357,64 @@ describe('text and background pairs in every Svelte source', () => {
   });
 });
 
+describe('cards and raised panels', () => {
+  const SHADOW = /(?:^|[\s"'`])((?:[a-z-]+:)*shadow(?:-(?:sm|md|lg|xl|2xl|inner))?)(?=[\s"'`])/g;
+
+  // Cards are flat: page colour, white card, border. A shadow means the
+  // thing floats, so it is allowed on .raised-panel (dialogs, the image
+  // preview) and on pop-overs positioned absolute or fixed, nowhere else.
+  it('no ordinary card or block carries a shadow class', () => {
+    const shadowed: string[] = [];
+    for (const [path, src] of Object.entries(sources)) {
+      for (const m of src.matchAll(/class(?:="([^"]*)"|=\{`([^`]*)`\})/gs)) {
+        const cls = m[1] ?? m[2];
+        const found = [...cls.matchAll(SHADOW)].map((x) => x[1]).filter((c) => c !== 'dark:shadow-none');
+        if (found.length === 0) continue;
+        if (/(^|[\s"'])((?:[a-z-]+:)*(absolute|fixed))(?=[\s"']|$)/.test(cls)) continue;
+        shadowed.push(`${path}:${lineOf(src, m.index)} ${found.join(' ')}`);
+      }
+      // Class strings built in script, such as the Card component's.
+      src.split('\n').forEach((line, i) => {
+        if (/class=/.test(line)) return;
+        if (!/\b(bg-white|border-border-light)\b/.test(line)) return;
+        const found = [...line.matchAll(SHADOW)].map((x) => x[1]).filter((c) => c !== 'dark:shadow-none');
+        if (found.length) shadowed.push(`${path}:${i + 1} ${found.join(' ')}`);
+      });
+    }
+    expect(shadowed).toEqual([]);
+  });
+
+  it('every modal dialog dims the page and raises its panel', () => {
+    // These four draw their own dark panel on a near-opaque dark backdrop
+    // in both modes, so they need no shadow to read as above the page.
+    const ownBackdrop = /\/(SetupWizard|FirstRun|FeedbackPanel|WhatsNewDialog)\.svelte$/;
+    const flat: string[] = [];
+    for (const [path, src] of Object.entries(sources)) {
+      if (ownBackdrop.test(path)) continue;
+      for (const m of src.matchAll(/\srole="(?:dialog|alertdialog)"/g)) {
+        const start = src.lastIndexOf('<', m.index);
+        if (src.startsWith('<!--', start)) continue;
+        // The backdrop is the dialog element itself or the sibling just before it.
+        const tag = src.slice(Math.max(0, start - 600), src.indexOf('>', m.index));
+        const after = src.slice(m.index, m.index + 2500);
+        if (!/bg-(black|obsidian)\/\d+/.test(tag)) flat.push(`${path}:${lineOf(src, m.index)} no backdrop`);
+        if (!/raised-panel/.test(after)) flat.push(`${path}:${lineOf(src, m.index)} no raised-panel`);
+      }
+    }
+    expect(flat).toEqual([]);
+  });
+
+  it('shared card classes in app.css carry no shadow', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const name of ['surface-card', 'sanctuary-card']) {
+      const rule = css.match(new RegExp(`\\.${name}\\s*\\{[^}]*\\}`))?.[0] ?? '';
+      expect(rule).toContain('@apply');
+      expect(rule).not.toMatch(/shadow/);
+    }
+    expect(css).toMatch(/\.raised-panel\s*\{\s*@apply shadow-2xl;/);
+  });
+});
+
 describe('app.css', () => {
   // vitest runs from ui/. Read from disk: a ?raw import of a stylesheet
   // comes back empty under vitest, which would pass these checks on nothing.

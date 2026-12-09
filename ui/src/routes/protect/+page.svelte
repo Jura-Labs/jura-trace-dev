@@ -1783,7 +1783,7 @@
   {#if showBatchSign}
     <div
       bind:this={batchSignPanelEl}
-      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 shadow-sm overflow-hidden"
+      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 overflow-hidden"
       role="region"
       aria-label="Batch content credential signing panel"
       aria-live="polite"
@@ -2183,7 +2183,7 @@
   {#if showWatermarkActions && showBatchWatermark}
     <div
       bind:this={batchWatermarkPanelEl}
-      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 shadow-sm overflow-hidden"
+      class="bg-white dark:bg-graphite rounded-lg border border-lapis/30 dark:border-lapis/20 overflow-hidden"
       role="region"
       aria-label="Batch watermark panel"
       aria-live="polite"
@@ -2498,7 +2498,7 @@
                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
                      {selectedAsset?.assetId === asset.assetId
                        ? 'border-lapis bg-lapis/5 dark:bg-lapis/10'
-                       : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis/50 hover:shadow-sm'}"
+                       : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis/50'}"
               onclick={() => selectAsset(asset)}
               aria-expanded={selectedAsset?.assetId === asset.assetId}
               aria-label="View details for {asset.fileName}"
@@ -3884,7 +3884,7 @@
     tabindex="-1"
     use:focusTrap={{ onEscape: () => { if (!timestampAskSaving) void answerTimestampAsk(null); } }}
   >
-    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6 shadow-2xl" role="document">
+    <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-lg w-full p-6 raised-panel" role="document">
       <h3 id="timestamp-ask-heading" class="text-base font-heading text-text-light dark:text-quartz mb-2">
         Add a trusted timestamp to your signatures?
       </h3>
@@ -3961,7 +3961,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <!-- stopPropagation prevents the backdrop dismiss from firing when clicking inside the card; Escape is the keyboard close path. -->
     <div
-      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-md w-full p-6 shadow-2xl"
+      class="bg-white dark:bg-graphite rounded-lg border border-cinnabar/40 max-w-md w-full p-6 raised-panel"
       onclick={(e) => e.stopPropagation()}
       role="document"
     >
