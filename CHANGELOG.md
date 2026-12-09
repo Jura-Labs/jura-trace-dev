@@ -193,6 +193,18 @@ Release builds:
   timestamp service does not answer. A smoke build on 7 December signed
   498 files and then stopped on the 499th for that reason.
 
+High Trust needs every check to finish (Paul, 9 December):
+
+- If a check that was asked for does not finish (an error, a timeout, or
+  the analysis engine stopping), a result that would have been High Trust
+  is now held at Uncertain, and the result says so. Before, the score was
+  worked out from the checks that did finish, so a High Trust result could
+  rest on fewer checks, and a file could be made to break a check on
+  purpose. In one development case five checks did not finish and a phone
+  photo read High Trust at 98; with every check it scores 66. Uncertain
+  and Low Trust results are unchanged. The API reports the cap as
+  `checksDidNotFinish`.
+
 Updates run in Rust:
 
 - The update check and download now run in Rust, not in the web view,

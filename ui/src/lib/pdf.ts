@@ -43,7 +43,7 @@ import {
 //   cargo run --bin gen-detectors -- <repo-root>
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
-import { failedDetectorsNote } from './failedDetectors';
+import { CHECKS_DID_NOT_FINISH_NOTE, failedDetectorsNote } from './failedDetectors';
 import {
   NO_CREDENTIALS_NOTE,
   INTERIM_FREEZE_LINE,
@@ -648,7 +648,8 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
           'treating any verdict as definitive evidence.'
         : 'The report is provisional. Re-run with full Analysis Engine availability ' +
           'before treating any verdict as definitive evidence.') +
-      (failedNote ? ` ${failedNote}` : '');
+      (failedNote ? ` ${failedNote}` : '') +
+      (result.verdict?.ceilingApplied === 'checksDidNotFinish' ? ` ${CHECKS_DID_NOT_FINISH_NOTE}` : '');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     const msgLines = doc.splitTextToSize(partialMsg, CONTENT_WIDTH - 6);

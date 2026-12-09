@@ -584,6 +584,8 @@ export type VerdictCeiling =
   | 'insufficientSignal'
   | 'noPositiveAuthenticitySignal'
   | 'credentialRejected'
+  /** A check did not finish, so High Trust is held at Uncertain (9 Dec 2026). */
+  | 'checksDidNotFinish'
   | 'credentialPartlyUnsigned'
   | 'deepfakeInconclusive'
   | 'deepfakeSynthetic'

@@ -1859,6 +1859,7 @@ pub fn verify_content_inner_with(
     let verdict = compute_verdict(&VerdictInputs {
         overall_trust,
         detectors_run: &detectors_run_list,
+        failed_detectors: &failed_detectors,
         exif_analysis: exif_analysis.as_ref(),
         image_metadata: raw_exif_meta.as_ref(),
         c2pa_valid,
