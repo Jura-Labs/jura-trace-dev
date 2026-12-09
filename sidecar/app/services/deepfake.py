@@ -1344,11 +1344,11 @@ def _perform_deepfake_detection_impl(
         summary = f"AI watermark detected ({', '.join(wm_types)}). {summary}"
 
     # Three-way verdict: replaces binary suspicious/clean with honest uncertainty.
-    # Option C thresholds (0.25/0.55) validated on 150-image confusion matrix:
-    #   AI: 100% synthetic, 0% inconclusive, 0% escape
-    #   Auth: 89.3% authentic, 10.7% inconclusive, 0% FP
-    # Narrower inconclusive band (0.30 width vs 0.45) reduces ambiguous results
-    # while maintaining zero escapes and zero false positives.
+    # Thresholds are AUTHENTIC_THRESHOLD (0.25) and SYNTHETIC_THRESHOLD
+    # (0.58). Option C first set them at 0.25/0.55 on a 150-image confusion
+    # matrix (AI 100% synthetic; real 89.3% authentic, 10.7% inconclusive);
+    # the synthetic line was raised to 0.58 on 2026-05-19 (see
+    # SYNTHETIC_THRESHOLD). Those 150-image figures predate the raise.
     if score > SYNTHETIC_THRESHOLD or any(w.detected for w in watermarks):
         verdict_level = "synthetic"
     elif score < AUTHENTIC_THRESHOLD:

@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Better AI image detection (B2):
 
+- The AI image check no longer quotes the older probe's AUC of 0.9929 in its result text. That figure came from a test split that overlaps the training data, and the check's description now says so. Results name the B2 model card as their evaluation reference.
 - Checking a large photo needs less memory: the screenshot pre-check now works in place, and is skipped for camera photos whose result it could never change. Results are unchanged on the 300 development files.
 - A new AI image check replaces the v10onnx probe. It reads each image
   with three image models instead of one (CLIP, as before, plus Meta's
