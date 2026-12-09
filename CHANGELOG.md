@@ -209,6 +209,9 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- The Analysis Engine status on Home and Check is green with the
+  words "Analysis Engine running", and red with "Analysis Engine not
+  running" when it is offline.
 
 Network activity (W48-17):
 
