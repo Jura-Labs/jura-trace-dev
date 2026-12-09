@@ -20,6 +20,8 @@
 export interface VerifyHandoffAsset {
   filePath: string;
   fileName: string;
+  /** Set by Protect step 5, "Check the signed copy" (W48-17). */
+  signedCopy?: boolean;
 }
 
 let _handoff: VerifyHandoffAsset | null = null;

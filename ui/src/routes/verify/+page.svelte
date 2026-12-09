@@ -129,6 +129,7 @@
   import { packVerificationRecord, verificationRecordFileName } from '$lib/verificationRecord';
   import { saveVerifySession, restoreVerifySession, clearVerifySession, saveBatchSession, restoreBatchSession, clearBatchSession } from '$lib/stores/verifySession';
   import { consumeVerifyHandoff } from '$lib/stores/verifyHandoff';
+  import { markProtectStepsDone } from '$lib/protectSteps';
   import { focusTrap } from '$lib/actions/focusTrap';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -1539,7 +1540,10 @@
       void runSampleVerification(requestedSample as SampleImage);
     } else if (handoff) {
       // Don't restore a stale session — the handoff takes priority.
-      void runFileVerification(handoff.filePath, handoff.fileName);
+      // W48-17: Protect step 5 is done once the signed copy has a result.
+      void runFileVerification(handoff.filePath, handoff.fileName).then(() => {
+        if (handoff.signedCopy && checked && result) markProtectStepsDone([5]);
+      });
     } else if (!result) {
       // Restore session
       const saved = restoreVerifySession();

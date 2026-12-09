@@ -152,6 +152,12 @@ New layout (design review, W48-17):
   with what it can and cannot show. They are never added up.
 - Protect runs as five steps, ending with "Check the signed copy" for one
   file or each file in a batch.
+- Each Protect step shows a tick and a darker border once you have
+  completed it at least once on this computer: files added, a reading
+  step passed with Next, a copy signed, the signed copy checked. Signing
+  a copy also ticks the steps before it. The ticks are kept between
+  launches. Screen readers hear "done" after the step's name, and the
+  step you are on keeps its own blue box.
 - Settings is in five groups: Analysis; Signing; Privacy and network;
   Data and backups; About. Enhanced mode is marked "Connects to the
   internet". Help opens on three common tasks.
