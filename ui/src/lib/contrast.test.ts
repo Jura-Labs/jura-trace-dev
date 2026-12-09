@@ -83,6 +83,12 @@ function contrastOn(text: string, ...layers: string[]): number {
 const LIGHT_SURFACES = ['surface-light', 'white', 'gray-50', 'gray-100'];
 const DARK_SURFACES = ['obsidian', 'graphite'];
 
+const sources = import.meta.glob('/src/**/*.svelte', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
 describe('token pairs', () => {
   it('light mode text tokens reach 4.5:1 on every light surface', () => {
     const text = ['text-light', 'obsidian', 'graphite', 'flint-dark', 'lapis', 'lapis-dark', 'malachite-dark', 'amber-dark', 'cinnabar-dark'];
@@ -127,8 +133,19 @@ describe('token pairs', () => {
   // These are decorative edges, so the floor is set by eye, not by 3:1.
   it('light mode cards stand off the page', () => {
     expect(contrastOn('white', 'surface-light')).toBeGreaterThanOrEqual(1.1);
-    expect(contrastOn('border-light', 'white')).toBeGreaterThanOrEqual(1.4);
-    expect(contrastOn('border-light', 'surface-light')).toBeGreaterThanOrEqual(1.25);
+    expect(contrastOn('border-light', 'white')).toBeGreaterThanOrEqual(2);
+    expect(contrastOn('border-light', 'surface-light')).toBeGreaterThanOrEqual(2);
+  });
+
+  // Every card edge comes from the border.light token, so one value moves
+  // them all. Default Tailwind greys would stay faint.
+  it('card borders use the border.light token, not a default grey', () => {
+    const grey: string[] = [];
+    for (const [path, src] of Object.entries(sources))
+      src.split('\n').forEach((line, i) => {
+        if (/(^|[\s"'])(border|divide)-gray-\d+/.test(line)) grey.push(`${path}:${i + 1}`);
+      });
+    expect(grey).toEqual([]);
   });
 
   // The tint each status colour is allowed behind its own text. Light mode
@@ -190,12 +207,6 @@ describe('token pairs', () => {
     expect(low).toEqual([]);
   });
 });
-
-const sources = import.meta.glob('/src/**/*.svelte', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
 
 /** Dialogs that sit on a graphite panel in both modes. */
 const ALWAYS_DARK = /\/(SetupWizard|FirstRun|FeedbackPanel|WhatsNewDialog)\.svelte$/;

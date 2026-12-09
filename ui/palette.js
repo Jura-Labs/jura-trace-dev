@@ -106,9 +106,11 @@ export const colors = {
         },
         border: {
           // Light card border. Moved from #E8E6E0 (1.25:1 on white) to
-          // #D8D5CE, the quartz.dark value (1.47:1 on white), so a card
-          // edge is plainly visible. Decorative, so 3:1 does not apply.
-          light: '#D8D5CE',
+          // #D8D5CE, then to #B0ADA4 on 2026-12-09 after two eye-checks:
+          // 2.24:1 on white and 2.01:1 on the #F4F2ED page, so a card edge
+          // is plainly visible. A warm grey in the flint family.
+          // Decorative, so 3:1 does not apply.
+          light: '#B0ADA4',
           dark: '#33312E'
         }
       };

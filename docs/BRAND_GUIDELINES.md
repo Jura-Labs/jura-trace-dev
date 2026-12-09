@@ -62,7 +62,7 @@ The colours live in `ui/palette.js`, which `tailwind.config.js` reads. This tabl
 | `flint.dark` | #504E49 | Secondary text (light mode) | 1.9:1 | 7.4:1 |
 | `surface.light` | #F4F2ED | Background (light mode) | 14.4:1 | 1.0:1 |
 | `text.light` | #3A3832 | Primary text (light mode) | 1.4:1 | 10.5:1 |
-| `border.light` | #D8D5CE | Card borders (light mode) | 11.0:1 | 1.3:1 |
+| `border.light` | #B0ADA4 | Card borders (light mode) | 7.2:1 | 2.0:1 |
 | `border.dark` | #33312E | Card borders (dark mode) | 1.2:1 | 11.6:1 |
 | `lapis` | #376399 | Links and actions (light mode) | 2.6:1 | 5.5:1 |
 | `lapis.light` | #7AA0CC | Links and actions (dark mode) | 5.9:1 | 2.4:1 |

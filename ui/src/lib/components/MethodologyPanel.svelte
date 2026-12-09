@@ -229,7 +229,7 @@
               class="flex-shrink-0 mt-0.5 w-5 h-5 rounded-full flex items-center justify-center
                      {stage.ran
                        ? 'bg-malachite/15 border border-malachite/30'
-                       : 'bg-gray-100 dark:bg-graphite-light/50 border border-gray-200 dark:border-graphite-light'}"
+                       : 'bg-gray-100 dark:bg-graphite-light/50 border border-border-light dark:border-graphite-light'}"
               aria-label="{stage.label}: {stage.ran ? 'ran' : 'skipped'}"
             >
               {#if stage.ran}
@@ -289,7 +289,7 @@
               class="rounded-md px-3 py-2 text-xs
                      {signal.triggered
                        ? 'bg-amber/10 border border-amber/20'
-                       : 'bg-gray-50 dark:bg-graphite-light/40 border border-gray-200 dark:border-graphite-light/60'}"
+                       : 'bg-gray-50 dark:bg-graphite-light/40 border border-border-light dark:border-graphite-light/60'}"
             >
               <div class="flex items-center justify-between gap-3 mb-0.5">
                 <div class="flex items-center gap-2 min-w-0">
