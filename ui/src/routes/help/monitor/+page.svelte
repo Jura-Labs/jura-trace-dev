@@ -393,7 +393,8 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Use the tabs above the list (All, Import, Check, Sign) to show one type of action.
+    Use the filters above the list (All, Check, Files, Sign, Search, Export) to show one kind of activity.
+    Each row is one sentence. Where there is more to look up, such as where a signed copy was saved, open Details.
   </p>
 
 </section>

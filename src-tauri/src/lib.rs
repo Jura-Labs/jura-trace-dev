@@ -2802,7 +2802,8 @@ fn get_monitor_overview(
 /// Fetch audit log entries with optional filtering by action type.
 ///
 /// `limit` defaults to 50 when omitted and `offset` to 0. `action_filter` is an exact-match
-/// filter on the `action` column (e.g. `"import"`, `"verify"`, `"sign"`).
+/// filter on the `action` column (e.g. `"import"`, `"verify"`, `"sign"`), or several
+/// such actions separated by commas.
 #[tauri::command]
 fn get_audit_log(
     state: State<'_, Arc<Mutex<AppState>>>,

@@ -5,6 +5,7 @@
  * Client-side only — no server calls.
  */
 
+import { scorePercent } from './evidenceRows';
 import JSZip from 'jszip';
 import type { VerificationResult } from './types';
 import { trustLevelLabel } from './types';
@@ -40,7 +41,7 @@ export async function exportCaseZip(
 ): Promise<Blob> {
   const zip = new JSZip();
   const version = meta.appVersion ?? '1.0.0';
-  const trustPercent = Math.round(result.overallTrust * 100);
+  const trustPercent = scorePercent(result.overallTrust);
 
   // ── README.txt ──────────────────────────────────────────────
   const readme = [

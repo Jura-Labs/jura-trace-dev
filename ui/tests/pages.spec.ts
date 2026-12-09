@@ -146,11 +146,10 @@ test.describe('Page smoke tests', () => {
       const filterGroup = page.locator('[role="group"][aria-label="Filter activity by action type"]');
       await expect(filterGroup).toBeVisible();
 
-      // All four filter tabs present
-      await expect(filterGroup.getByRole('button', { name: 'All' })).toBeVisible();
-      await expect(filterGroup.getByRole('button', { name: 'Import' })).toBeVisible();
-      await expect(filterGroup.getByRole('button', { name: 'Check' })).toBeVisible();
-      await expect(filterGroup.getByRole('button', { name: 'Sign' })).toBeVisible();
+      // All six filter chips present
+      for (const name of ['All', 'Check', 'Files', 'Sign', 'Search', 'Export']) {
+        await expect(filterGroup.getByRole('button', { name, exact: true })).toBeVisible();
+      }
 
       // All is pressed by default
       const allBtn = filterGroup.getByRole('button', { name: 'All' });
