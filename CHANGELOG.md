@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Better AI image detection (B2):
 
+- Checking a large photo needs less memory: the screenshot pre-check now works in place, and is skipped for camera photos whose result it could never change. Results are unchanged on the 300 development files.
 - A new AI image check replaces the v10onnx probe. It reads each image
   with three image models instead of one (CLIP, as before, plus Meta's
   PE-Core and the Community Forensics model) and was trained on the
