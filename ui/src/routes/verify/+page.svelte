@@ -95,6 +95,7 @@
     hostOf,
     scoreAriaLabel,
     scoreOutOf,
+    scorePercent,
     SCORE_EXPLAINER,
     SCORE_LABEL,
     SCORE_LINK_TEXT,
@@ -545,7 +546,7 @@
     return rawTrustLevel;
   });
 
-  const trustScorePercent = $derived(result ? Math.round(result.overallTrust * 100) : 0);
+  const trustScorePercent = $derived(result ? scorePercent(result.overallTrust) : 0);
 
   const trustColorClass = $derived(() => {
     const lv = trustLevel();
@@ -899,7 +900,7 @@
     return 'stroke-flint';
   });
   const ringDashoffsetSmall = $derived(
-    result ? RING_CIRC_SMALL * (1 - result.overallTrust) : RING_CIRC_SMALL
+    result ? RING_CIRC_SMALL * (1 - Math.min(1, Math.max(0, result.overallTrust))) : RING_CIRC_SMALL
   );
 
   // ── Finding details (W48-17 P10) ───────────────────────────────────
@@ -2163,7 +2164,7 @@
         ? `document mode, ${trustLevelLabel(r).toLowerCase()}`
         : trustLevelLabel(r);
       const aiCheck = docMode ? '' : (r.deepfakeResult?.verdictLevel ?? '');
-      const trust = docMode ? '' : Math.round(r.overallTrust * 100);
+      const trust = docMode ? '' : scorePercent(r.overallTrust);
       const rawMode = r.mode ?? verifyMode;
       const mode = rawMode === 'standard' ? 'Quick' : 'Deep';
       const date = item.finishedAt ? new Date(item.finishedAt).toISOString().slice(0, 10) : dateStr;
@@ -2728,7 +2729,7 @@
                       {:else if item.status === 'done' && item.overallTrust !== null}
                         {@const lv = batchBand(item).level}
                         <span class="{lv === 'high' ? 'text-malachite-dark dark:text-malachite-light' : lv === 'medium' ? 'text-amber-dark dark:text-amber-light' : lv === 'inconclusive' ? 'text-flint-dark dark:text-flint-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}">
-                          {scoreOutOf(Math.round(item.overallTrust * 100))}
+                          {scoreOutOf(scorePercent(item.overallTrust))}
                         </span>
                       {:else}
                         <span class="text-flint-dark dark:text-flint-light">—</span>

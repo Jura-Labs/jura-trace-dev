@@ -164,3 +164,40 @@ describe('helpers', () => {
     expect(scoreAriaLabel(61, 'Uncertain')).toBe('Combined signal score 61 out of 100. Uncertain.');
   });
 });
+
+describe('scorePercent', () => {
+  it('rounds as the Check page always has, and stays within 0 to 100', async () => {
+    const { scorePercent } = await import('./evidenceRows');
+    for (const t of [0, 0.004, 0.005, 0.25, 0.545, 0.555, 0.67188, 0.995, 1]) {
+      expect(scorePercent(t)).toBe(Math.round(t * 100));
+    }
+    expect(scorePercent(-0.0364)).toBe(0);
+    expect(scorePercent(-0.004)).toBe(0);
+    expect(Object.is(scorePercent(-0.004), -0)).toBe(false);
+    expect(scorePercent(1.02)).toBe(100);
+    expect(scorePercent(NaN)).toBe(0);
+    expect(scorePercent(Infinity)).toBe(0);
+  });
+
+  it('no page or export rounds a score for display any other way', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { resolve, join } = await import('node:path');
+    const root = resolve(__dirname, '..');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(svelte|ts)$/.test(e.name) && !/\.test\.ts$/.test(e.name)) files.push(p);
+      }
+    };
+    walk(root);
+    const found = files.flatMap((f) =>
+      readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((line) => /Math\.round\([^)]*(overallTrust|overall_trust)\s*\*\s*100/.test(line))
+        .map((line) => `${f.replace(root, '')}: ${line.trim()}`),
+    );
+    expect(found).toEqual(['/lib/evidenceRows.ts: return Math.min(100, Math.max(0, Math.round(overallTrust * 100)));']);
+  });
+});
