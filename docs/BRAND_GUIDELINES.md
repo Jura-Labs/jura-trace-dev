@@ -58,8 +58,8 @@ The colours live in `ui/palette.js`, which `tailwind.config.js` reads. This tabl
 | `graphite` | #272B34 | Cards and surfaces (dark mode) | 1.1:1 | 13.6:1 |
 | `graphite.light` | #2E3340 | Raised surfaces and dark borders | 1.3:1 | 12.1:1 |
 | `quartz` | #EDEAE4 | Primary text (dark mode) | 13.4:1 | 1.1:1 |
-| `flint.light` | #ABA8A0 | Secondary text (dark mode) | 6.8:1 | 2.3:1 |
-| `flint.dark` | #5C5A55 | Secondary text (light mode) | 2.3:1 | 6.6:1 |
+| `flint.light` | #B9B7B0 | Secondary text (dark mode) | 8.0:1 | 1.9:1 |
+| `flint.dark` | #504E49 | Secondary text (light mode) | 1.9:1 | 7.9:1 |
 | `surface.light` | #FAFAF7 | Background (light mode) | 15.4:1 | 1.0:1 |
 | `text.light` | #3A3832 | Primary text (light mode) | 1.4:1 | 11.2:1 |
 | `border.light` | #E8E6E0 | Card borders (light mode) | 12.9:1 | 1.2:1 |

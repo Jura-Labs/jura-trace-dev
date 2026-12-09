@@ -175,6 +175,9 @@ Easier to read (W48-17):
   blue link text with thin strokes in dark mode.
 - The selected menu item has a straight underline. A rounded corner was
   bending its ends and leaving faint marks around the word.
+- Secondary text (page introductions, the line under a file name, the
+  score line, the note about what connects) is darker in light mode,
+  lighter in dark mode and a little heavier at small sizes.
 - Faint text is now clear in both modes: small hints, severity labels,
   status pills, text on green, red and amber fills, and the white text
   on a blue button when you hover over it in dark mode. The pairs found

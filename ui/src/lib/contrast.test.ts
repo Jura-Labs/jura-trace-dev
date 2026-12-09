@@ -106,6 +106,22 @@ describe('token pairs', () => {
     expect(low).toEqual([]);
   });
 
+  // Secondary text (intro lines, meta lines, the score line, footers) is
+  // held above the 4.5:1 minimum: it was readable on paper and still read
+  // too light in the app (eye-check, 9 December 2026).
+  it('secondary text reaches 7:1 in both modes', () => {
+    const low: string[] = [];
+    for (const [t, surfaces] of [
+      ['flint-dark', LIGHT_SURFACES],
+      ['flint-light', DARK_SURFACES],
+    ] as [string, string[]][])
+      for (const s of surfaces) {
+        const r = contrastOn(t, s);
+        if (r < 7) low.push(`${t} on ${s} ${r.toFixed(2)}`);
+      }
+    expect(low).toEqual([]);
+  });
+
   // The tint each status colour is allowed behind its own text. Light mode
   // takes /15 on white or cream; dark mode takes /10 on graphite (lapis /15).
   it('status pills reach 4.5:1 on their own tint', () => {
@@ -332,6 +348,12 @@ describe('app.css', () => {
   it('does not override font smoothing', () => {
     expect(code).toContain('@tailwind base');
     expect(code).not.toMatch(/font-smoothing/);
+  });
+
+  it('draws small secondary text at weight 500 without outranking a weight class', () => {
+    expect(code).toMatch(
+      /:where\(\.text-flint-dark, \.text-flint-light\):where\(\.text-xs, \.text-sm\)\s*\{\s*font-weight:\s*500/
+    );
   });
 
   it('draws the lapis focus ring in lapis-light in dark mode', () => {

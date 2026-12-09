@@ -30,12 +30,19 @@ export const colors = {
           // ~6.7:1 (comfortably above AA, approaches AAA) while staying in
           // the mineral family.  Used as `text-flint-dark` in every place
           // that previously used `text-flint` on a light surface.
-          dark: '#5C5A55',
+          // Darkened again from #5C5A55 to #504E49 on 2026-12-09 after an
+          // eye-check of the 1.3.0 build: secondary text passed 4.5:1 but
+          // still read too light. #504E49 gives 8.0:1 on #FAFAF7 and 7.6:1
+          // on gray-100, so body-size secondary text clears 7:1.
+          dark: '#504E49',
           // Brightened from #9B9890 to #ABA8A0 on 2026-04-24 — Setup Wizard
           // (always-dark modal) was hitting 4.35:1 contrast against the
           // graphite-light panel bg, just below WCAG AA.  #ABA8A0 gives
           // ~5.4:1 there and ~7:1 on the standard obsidian dark surface.
-          light: '#ABA8A0'
+          // Lightened again from #ABA8A0 to #B9B7B0 on 2026-12-09, same
+          // eye-check: the grey was hard to read in dark mode. #B9B7B0
+          // gives 8.0:1 on obsidian and 7.1:1 on graphite.
+          light: '#B9B7B0'
         },
         lapis: {
           DEFAULT: '#376399',
