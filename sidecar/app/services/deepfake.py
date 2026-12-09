@@ -469,6 +469,48 @@ _SCREEN_RESOLUTIONS: set[tuple[int, int]] = {
 }
 
 
+_SCREENSHOT_WEIGHTS = {
+    "png_format": 0.10,
+    "no_exif": 0.15,
+    "low_noise": 0.20,
+    "solid_regions": 0.20,
+    "screen_resolution": 0.05,
+    "sharp_edges": 0.15,
+    "limited_palette": 0.15,
+}
+
+# The screenshot bypass needs a confidence above this (see the caller).
+_SCREENSHOT_BYPASS_MIN = 0.70
+
+
+def screenshot_bypass_possible(image_bytes: bytes) -> bool:
+    """Could `is_likely_screenshot` return a confidence the bypass acts on?
+
+    Format, EXIF and screen size are read from the header. The other four
+    signals are taken at their highest (1.0), so this is the most the score
+    can reach. When that cannot pass the bypass line, the pre-check's result
+    is never used, so it need not run (v1.3.0, 8 GB laptops: it holds about
+    3 GB on a 48 MP photo). Most camera photos (JPEG, with EXIF, not a screen
+    size) fall here. Undecodable files return True so nothing changes for
+    them.
+    """
+    try:
+        im = Image.open(io.BytesIO(image_bytes))
+        is_png = im.format == "PNG"
+        has_exif = len(im.getexif()) > 0
+        iw, ih = im.size
+    except Exception:
+        return True
+    is_screen_res = (iw, ih) in _SCREEN_RESOLUTIONS or (ih, iw) in _SCREEN_RESOLUTIONS
+    fixed = {
+        "png_format": 1.0 if is_png else 0.0,
+        "no_exif": 0.0 if has_exif else 1.0,
+        "screen_resolution": 1.0 if is_screen_res else 0.0,
+    }
+    best = sum(w * fixed.get(name, 1.0) for name, w in _SCREENSHOT_WEIGHTS.items())
+    return round(best, 4) > _SCREENSHOT_BYPASS_MIN
+
+
 def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, float]]:
     """Detect whether an image is likely a screenshot (UI render, not a photograph).
 
@@ -512,9 +554,12 @@ def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, flo
     # that dominate variance in screenshots.
     # Screenshots typically: median_abs_lap < 0.5. Photos: > 2.0.
     # AI-generated PNGs: 0.5-3.0 (model-dependent).
+    # In place (v1.3.0, 8 GB laptops): the same median over the same values,
+    # without two more full-size float64 copies.
     lap = laplace(grey)
-    abs_lap = np.abs(lap)
-    median_abs_lap = float(np.median(abs_lap))
+    np.abs(lap, out=lap)
+    median_abs_lap = float(np.median(lap, overwrite_input=True))
+    del lap
     if median_abs_lap < 0.5:
         signals["low_noise"] = 1.0
     elif median_abs_lap < 2.0:
@@ -562,20 +607,30 @@ def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, flo
     # vertical sharp transitions — isolated large gradient pixels where
     # adjacent gradient values are near zero.
     if w > 4 and h > 4:
+        # Counted in bands (v1.3.0, 8 GB laptops). A horizontal gradient and
+        # its neighbours stay within one row, a vertical one within one
+        # column, so row bands for the first and column bands for the second
+        # give exactly the whole-image counts.
+        band = 512
+        sharp_count_i = 0
         # Horizontal gradients
-        h_grad = np.abs(np.diff(grey, axis=1))
-        left_calm = np.pad(h_grad[:, :-1], ((0, 0), (1, 0)), constant_values=0) < 5
-        right_calm = np.pad(h_grad[:, 1:], ((0, 0), (0, 1)), constant_values=0) < 5
-        h_sharp = (h_grad > 20) & left_calm & right_calm
+        for y0 in range(0, h, band):
+            h_grad = np.abs(np.diff(grey[y0 : y0 + band], axis=1))
+            left_calm = np.pad(h_grad[:, :-1], ((0, 0), (1, 0)), constant_values=0) < 5
+            right_calm = np.pad(h_grad[:, 1:], ((0, 0), (0, 1)), constant_values=0) < 5
+            sharp_count_i += int(np.sum((h_grad > 20) & left_calm & right_calm))
+            del h_grad, left_calm, right_calm
 
         # Vertical gradients
-        v_grad = np.abs(np.diff(grey, axis=0))
-        top_calm = np.pad(v_grad[:-1, :], ((1, 0), (0, 0)), constant_values=0) < 5
-        bot_calm = np.pad(v_grad[1:, :], ((0, 1), (0, 0)), constant_values=0) < 5
-        v_sharp = (v_grad > 20) & top_calm & bot_calm
+        for x0 in range(0, w, band):
+            v_grad = np.abs(np.diff(grey[:, x0 : x0 + band], axis=0))
+            top_calm = np.pad(v_grad[:-1, :], ((1, 0), (0, 0)), constant_values=0) < 5
+            bot_calm = np.pad(v_grad[1:, :], ((0, 1), (0, 0)), constant_values=0) < 5
+            sharp_count_i += int(np.sum((v_grad > 20) & top_calm & bot_calm))
+            del v_grad, top_calm, bot_calm
 
-        total_pixels = max(h_grad.size + v_grad.size, 1)
-        sharp_count = float(np.sum(h_sharp) + np.sum(v_sharp))
+        total_pixels = max(h * (w - 1) + (h - 1) * w, 1)
+        sharp_count = float(sharp_count_i)
         sharp_edge_ratio = sharp_count / total_pixels
         # Screenshots: 0.1-2% sharp single-step edges; photos: < 0.02%
         if sharp_edge_ratio > 0.001:
@@ -607,15 +662,7 @@ def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, flo
         signals["limited_palette"] = 0.0
 
     # ── Weighted composite score ─────────────────────────────────────
-    weights = {
-        "png_format": 0.10,
-        "no_exif": 0.15,
-        "low_noise": 0.20,
-        "solid_regions": 0.20,
-        "screen_resolution": 0.05,
-        "sharp_edges": 0.15,
-        "limited_palette": 0.15,
-    }
+    weights = _SCREENSHOT_WEIGHTS
 
     score = sum(weights[name] * signals[name] for name in weights)
     is_screenshot_flag = score > 0.60
@@ -898,10 +945,15 @@ def _perform_deepfake_detection_impl(
     # Screenshots (UI renders) share features with AI images — no EXIF,
     # PNG format, uniform noise, high LBP uniformity — causing false
     # positives. Gate high-confidence screenshots away from the ensemble.
-    screenshot_flag, screenshot_conf, screenshot_signals = is_likely_screenshot(
-        image_bytes
-    )
-    if screenshot_flag and screenshot_conf > 0.70:
+    if screenshot_bypass_possible(image_bytes):
+        screenshot_flag, screenshot_conf, screenshot_signals = is_likely_screenshot(
+            image_bytes
+        )
+    else:
+        # Cannot reach the bypass line: same outcome as a run that does not
+        # bypass, without the full-size arrays.
+        screenshot_flag, screenshot_conf, screenshot_signals = False, 0.0, {}
+    if screenshot_flag and screenshot_conf > _SCREENSHOT_BYPASS_MIN:
         # Before bypassing, check for AI-specific signals that override
         # the screenshot classification. AI-generated PNGs can look like
         # screenshots (no EXIF, uniform noise) but have subtle texture
