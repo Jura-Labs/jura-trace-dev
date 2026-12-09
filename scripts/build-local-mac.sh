@@ -467,6 +467,17 @@ failed=0
 while IFS= read -r f; do
   if sign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$f"; then
     count=$((count + 1))
+  elif codesign --display "$f" 2>&1 | grep -q "bundle format is ambiguous"; then
+    # Tauri copies the framework's symlinks as plain files, so codesign
+    # refuses Python.framework/Python as "ambiguous". Sign a copy outside
+    # the bundle (the signature lives in the Mach-O) and put it back.
+    tmpd=$(mktemp -d); cp -p "$f" "$tmpd/$(basename "$f")"
+    if sign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$tmpd/$(basename "$f")"; then
+      cp -p "$tmpd/$(basename "$f")" "$f"; count=$((count + 1))
+    else
+      failed=$((failed + 1)); warn "codesign FAILED on: $f (via copy)"
+    fi
+    rm -rf "$tmpd"
   else
     failed=$((failed + 1))
     warn "codesign FAILED on: $f"

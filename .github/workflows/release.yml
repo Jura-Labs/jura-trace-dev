@@ -1290,6 +1290,27 @@ jobs:
             # was written. Keep the output.
             if ! err=$(codesign --force --sign "$APPLE_SIGNING_IDENTITY" \
                          --options runtime --timestamp "$f" 2>&1); then
+              # Tauri copies the framework's symlinks as plain files, so the
+              # .app holds Python.framework/Python as a file, and codesign
+              # refuses it: "bundle format is ambiguous (could be app or
+              # framework)" (smoke run 48249257988, 9 Dec 2026). A Mach-O's
+              # signature lives inside the file, so sign a copy outside the
+              # bundle and put it back.
+              case "$err" in
+                *"bundle format is ambiguous"*)
+                  tmpd=$(mktemp -d)
+                  cp -p "$f" "$tmpd/$(basename "$f")"
+                  if err=$(codesign --force --sign "$APPLE_SIGNING_IDENTITY" \
+                             --options runtime --timestamp "$tmpd/$(basename "$f")" 2>&1); then
+                    cp -p "$tmpd/$(basename "$f")" "$f"
+                    rm -rf "$tmpd"
+                    echo "Signed via a copy (ambiguous bundle path): ${f#$root/}"
+                    count=$((count + 1))
+                    continue
+                  fi
+                  rm -rf "$tmpd"
+                  ;;
+              esac
               echo "::error::codesign failed on $f after $count file(s)"
               echo "$err"
               exit 1
@@ -1410,6 +1431,14 @@ jobs:
             while IFS= read -r f; do
               n=$((n + 1))
               info=$(codesign --display --verbose=2 "$f" 2>&1 || true)
+              case "$info" in
+                *"bundle format is ambiguous"*)
+                  # Same plain-file framework binary as in the signing step:
+                  # read the signature from a copy outside the bundle.
+                  tmpd=$(mktemp -d); cp -p "$f" "$tmpd/$(basename "$f")"
+                  info=$(codesign --display --verbose=2 "$tmpd/$(basename "$f")" 2>&1 || true)
+                  rm -rf "$tmpd" ;;
+              esac
               team=$(printf '%s\n' "$info" | awk -F= '/^TeamIdentifier=/{print $2}')
               if [ "$team" != "Y82C4P9L7F" ] || ! printf '%s\n' "$info" | grep -q '^Timestamp='; then
                 bad=$((bad + 1))
