@@ -1,7 +1,8 @@
 # Model card: B2 AI image probe (CLIP, PE-Core and Community Forensics features)
 
-Documentation version 0.1 (draft), 4 December 2026. Describes the probe
-planned for Jura Trace v1.3.0. It replaces the v10onnx probe described in
+Documentation version 0.2 (draft), 9 December 2026. Describes the probe
+in Jura Trace v1.3.0. Results name this card as their evaluation
+reference (`threshold_basis`). It replaces the v10onnx probe described in
 [v10onnx.md](v10onnx.md); the other detection model,
 [GBM v4](gbm-v4.md), is unchanged.
 
@@ -92,7 +93,19 @@ Older laptops will be slower than the runners.
 
 Failure behaviour: if the probe file is present but either encoder is
 missing or fails its hash, the probe reports itself unavailable rather
-than falling back to v10onnx.
+than falling back to v10onnx. If the probe file itself is missing or fails
+its hash, the v10onnx probe is used, and the floor below stays off.
+
+**Floor for small stripped files (new in v1.3.0, W1).** When the B2 probe
+scores 0.90 or more, and the file has no camera EXIF, is at most 2.5
+megapixels and has no ICC profile, the blended score is raised to at least
+0.60. It only raises, and the camera caps still apply after it. It answers
+a measured weakness: on development data the GBM and the heuristic held 57
+to 62% of an unseen family's messaging-size copies under the synthetic line
+while the probe scored about 0.86. The cost accepted on 9 December 2026: 6
+more of 300 shared stock photos at Low Trust. The floor is off when the
+v10onnx probe is in use, because it was chosen on B2 scores
+(`_probe_is_b2` in `deepfake.py`).
 
 ## 5. Training
 

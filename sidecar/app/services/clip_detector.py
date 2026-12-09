@@ -112,7 +112,7 @@ _TEXT_PROMPTS = [
 ]
 
 # Verdict thresholds.  These are the load-bearing decision boundaries
-# for the CLIP/UnivFD verdict; the trained UnivFD probe (AUC 0.9929)
+# for the CLIP/UnivFD verdict; the trained UnivFD probe (AUC 0.9929 on an overlapping split)
 # produces the headline score and these constants determine which
 # verdict_level applies.  Surfaced on every ClipDetectionResponse via
 # `verdict_thresholds` so the UI consumes live values rather than
@@ -125,10 +125,14 @@ _THRESHOLD_BASIS = (
     "UnivFD probe v10onnx: LogisticRegression on CLIP ViT-B/32 embeddings "
     "extracted via the production ONNX runtime (NOT PyTorch+open_clip — "
     "see docs/calibration/univfd-v10onnx-divergence-fix.md). "
-    "AUC 0.9929, FP 3.87% on photographic content, recall 95.77%, "
-    "validated on 56,344 samples including platform-forwarded and "
-    "multi-format augmentation (PNG/TIFF/WebP/HEIC re-encodes). "
-    "Per-format AUC: PNG 0.998, TIFF 0.995, WebP 0.993, HEIC 0.990. "
+    "Held-out figures (AUC 0.9929, FP 3.87% on photographic content, "
+    "recall 95.77%; per-format AUC PNG 0.998, TIFF 0.995, WebP 0.993, "
+    "HEIC 0.990) are likely optimistic: the 10% test split was made by "
+    "file, not by source image, so most test images are re-encoded copies "
+    "of training images, from the same generators "
+    "(docs/model-cards/v10onnx.md, section 6.1). Trained on 56,344 samples "
+    "including platform-forwarded and multi-format augmentation "
+    "(PNG/TIFF/WebP/HEIC re-encodes). "
     "Trained 2026-05-11 after diagnosis of PyTorch↔ONNX preprocess "
     "divergence (mean cos sim ~0.996, fixed by aligning training "
     "embeddings to the production PIL+ONNX path)."
@@ -536,8 +540,10 @@ def _probe_name() -> str:
 
 
 def _probe_auc() -> str:
-    # The v10onnx figure only; the B2 probe's figures go in its model card.
-    return "" if _b2_active() else ", AUC 0.9929"
+    # No AUC in the sentence a person reads: v10onnx's 0.9929 came from a
+    # test split that overlaps training (docs/model-cards/v10onnx.md, 6.1),
+    # and B2's figures are in its model card.
+    return ""
 
 
 _B2_THRESHOLD_BASIS = (
@@ -545,7 +551,7 @@ _B2_THRESHOLD_BASIS = (
     "PE-Core-B16 and Community Forensics ViT-S features, trained on the v10 "
     "set plus images from 2026 generators. Same "
     "0.60 / 0.35 boundaries as v10onnx. Evaluation: "
-    "docs/calibration/b2-sealed-exam-log.md and the model card."
+    "docs/model-cards/b2-probe.md, section 6."
 )
 
 
@@ -722,7 +728,7 @@ def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
     # Summary.
     #
     # When the trained UnivFD probe is available it is the load-bearing
-    # signal: a binary logistic regression on CLIP embeddings (AUC 0.9929)
+    # signal: a binary logistic regression on CLIP embeddings (AUC 0.9929 on an overlapping split)
     # producing the headline `score`.  The zero-shot `class_probs` are
     # softmax over CLIP text-similarity to the label prompts and are not
     # arithmetically related to the probe score — quoting them next to the
