@@ -209,6 +209,15 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- File details in a Check result read as sentences. A file with no
+  camera details says so, reads Inconclusive in place of Flagged, and has
+  no warning tag. Findings start with "Does not fit", "Worth a look" or
+  "Note". The file name line drops the "unknown" label and the confidence
+  figure. Camera details show dates in words, units for shutter speed,
+  aperture and focal length, and a note beside a location that it is
+  stored in the file and that opening the map sends it to OpenStreetMap.
+  JPEG quality says what the figure means. The report no longer says a
+  preview picture matches when it could not be compared.
 
 Network activity (W48-17):
 

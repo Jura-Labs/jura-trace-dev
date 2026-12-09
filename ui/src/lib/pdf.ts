@@ -10,6 +10,14 @@ import type { VerificationResult, VerifyMode } from './types';
 import { trustLevelLabel } from './types';
 import { DETECTOR_ID_LABELS } from './detectorLabels';
 import {
+  FINDING_TONE_WORD,
+  THUMBNAIL_LINES,
+  findingTone,
+  thumbnailNumbers,
+  thumbnailState,
+  tidy,
+} from './fileDetails';
+import {
   AI_CHECKS_METHOD,
   COPY_MOVE_METHOD,
   DETECTOR_CITATIONS,
@@ -1117,20 +1125,21 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     row('EXIF Present', exif.hasExif ? 'Yes' : 'No');
 
     // ── Thumbnail consistency ────────────────────────────────────
-    if (result.thumbnailCheck?.hasThumbnail) {
-      const tc = result.thumbnailCheck;
-      const outcome = tc.mismatch ? 'Mismatch detected' : 'Consistent';
-      const hammingStr = tc.hammingDistance != null ? `pHash distance ${tc.hammingDistance}` : 'pHash N/A';
-      const mseStr = tc.differenceScore != null ? `MSE ${tc.differenceScore.toFixed(4)}` : 'pixel comparison N/A';
-      row('Thumbnail Consistency', `${outcome} (${hammingStr}, ${mseStr})`);
-      if (tc.summary) {
-        checkPage(LINE_HEIGHT * 2);
-        doc.setFontSize(7);
-        doc.setTextColor(80);
-        const summaryLines = doc.splitTextToSize(tc.summary, CONTENT_WIDTH - 4);
-        doc.text(summaryLines, MARGIN + 2, y);
-        y += summaryLines.length * 3 + 1;
-      }
+    // The outcome comes from thumbnailState(), not the engine's summary: a
+    // preview that could not be decoded carries no measurement, and the
+    // summary still called that a match (W48-17, 9 Dec 2026).
+    const thumbState = thumbnailState(result.thumbnailCheck);
+    if (thumbState !== 'none') {
+      const outcome = { 'not-compared': 'Not compared', match: 'Matches', mismatch: 'Does not match' }[thumbState];
+      row('Preview picture in the file', outcome);
+      const numbers = thumbnailNumbers(result.thumbnailCheck);
+      const detail = `${THUMBNAIL_LINES[thumbState]}${numbers ? ` Measured: ${numbers}.` : ''}`;
+      checkPage(LINE_HEIGHT * 2);
+      doc.setFontSize(7);
+      doc.setTextColor(80);
+      const summaryLines = doc.splitTextToSize(detail, CONTENT_WIDTH - 4);
+      doc.text(summaryLines, MARGIN + 2, y);
+      y += summaryLines.length * 3 + 1;
     }
 
     if (exif.findings.length > 0) {
@@ -1142,11 +1151,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       for (const f of exif.findings) {
         checkPage(LINE_HEIGHT * 2);
         doc.setFontSize(8);
-        doc.setTextColor(f.severity === 'critical' || f.severity === 'high' ? 180 : 60);
-        doc.text(`[${f.severity.toUpperCase()}] ${f.title}`, MARGIN + 2, y);
+        // The same words as the File details card, in place of [HIGH].
+        const tone = findingTone(f);
+        doc.setTextColor(tone === 'concern' ? 180 : 60);
+        doc.text(`${FINDING_TONE_WORD[tone]}: ${tidy(f.title)}`, MARGIN + 2, y);
         y += 3.5;
         doc.setTextColor(80);
-        const descLines = doc.splitTextToSize(f.description, CONTENT_WIDTH - 4);
+        const descLines = doc.splitTextToSize(tidy(f.description), CONTENT_WIDTH - 4);
         doc.setFontSize(7);
         doc.text(descLines, MARGIN + 4, y);
         y += descLines.length * 3 + 2;
