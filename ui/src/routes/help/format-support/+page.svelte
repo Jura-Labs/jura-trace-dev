@@ -66,6 +66,15 @@
       coverage: 'provenance-only',
       note: 'Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, so finding none tells you nothing about the recording itself. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.',
     },
+    {
+      family: 'Camera raw',
+      formats: 'DNG',
+      protect: 'Not supported',
+      verify:
+        'Content Credentials and camera details only. Jura Trace reads and validates any Content Credentials and reads the camera details, and does not examine the picture for AI or editing. No score is shown: the band comes from the Content Credentials alone. Accepted in single and bulk Check, the jura command line and the REST API. Other raw formats (CR2, NEF, ARW) are not accepted.',
+      coverage: 'provenance-only',
+      note: 'The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not DNG.',
+    },
   ];
 
   const excludedRows: Row[] = [

@@ -18,6 +18,11 @@ Video and audio, Content Credentials only:
   most video and audio shared through messaging apps arrives with its
   credentials removed. Other video and audio (WebM, MKV, WAV, MP3, Opus)
   are still left out.
+- DNG camera raw files are accepted too, read for Content Credentials
+  and camera details, with no check on the picture and no score. Before,
+  a DNG sent through the API or CLI was taken for a TIFF and every image
+  check ran on whatever preview it carried. Other raw formats are not
+  accepted.
 
 ## Unreleased: v1.3.0
 

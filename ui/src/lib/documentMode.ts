@@ -64,14 +64,18 @@ export function isPdfFile(nameOrPath: string): boolean {
  * (B5), or a video or audio file whose Content Credentials alone were read
  * (`credentialsOnly`). `null` for anything that gets a score.
  */
-export type NoScoreKind = 'pdf' | 'video' | 'audio';
+export type NoScoreKind = 'pdf' | 'video' | 'audio' | 'raw';
 
 export function noScoreKind(
   result: Pick<VerificationResult, 'verdict' | 'contentType'> | null | undefined,
 ): NoScoreKind | null {
   if (!result) return null;
   const ceiling = result.verdict?.ceilingApplied;
-  if (ceiling === 'credentialsOnly') return result.contentType === 'audio' ? 'audio' : 'video';
+  if (ceiling === 'credentialsOnly') {
+    if (result.contentType === 'audio') return 'audio';
+    if (result.contentType === 'image') return 'raw';
+    return 'video';
+  }
   if (ceiling === 'documentMode' || result.contentType === 'document') return 'pdf';
   return null;
 }
@@ -104,7 +108,14 @@ const CREDENTIALS_ONLY_SENTENCE = {
   audio:
     'Not examined for AI or editing. This is an audio file, so Jura Trace read its Content Credentials only. ' +
     'It did not listen to the sound.',
+  raw:
+    'Not examined for AI or editing. This is a camera raw file (DNG), so Jura Trace read its Content Credentials ' +
+    'and camera details only. It did not look at the picture.',
 } as const;
+
+function isCredentialsOnly(kind: NoScoreKind | null): kind is 'video' | 'audio' | 'raw' {
+  return kind === 'video' || kind === 'audio' || kind === 'raw';
+}
 
 /** Shown when a video or audio file carries no Content Credentials. */
 export const MEDIA_NO_CREDENTIALS_NOTE =
@@ -114,6 +125,9 @@ export const MEDIA_NO_CREDENTIALS_NOTE =
 export const MEDIA_CONFORMANCE_NOTE =
   'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover video or audio.';
 
+export const RAW_CONFORMANCE_NOTE =
+  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover camera raw (DNG).';
+
 /** How the band is set for video and audio, for the report's methodology block. */
 export const MEDIA_BAND_RULE =
   'No score. The band comes from Content Credentials alone. ' +
@@ -121,23 +135,25 @@ export const MEDIA_BAND_RULE =
   'Valid credentials from a signer on a C2PA trust list give Uncertain at most. Anything else gives Inconclusive.';
 
 export function noScoreHeadline(kind: NoScoreKind | null): string {
-  return kind === 'video' || kind === 'audio' ? CREDENTIALS_ONLY_HEADLINE : DOCUMENT_MODE_HEADLINE;
+  return isCredentialsOnly(kind) ? CREDENTIALS_ONLY_HEADLINE : DOCUMENT_MODE_HEADLINE;
 }
 
 export function noScoreSentence(kind: NoScoreKind | null): string {
-  return kind === 'video' || kind === 'audio' ? CREDENTIALS_ONLY_SENTENCE[kind] : DOCUMENT_MODE_SENTENCE;
+  return isCredentialsOnly(kind) ? CREDENTIALS_ONLY_SENTENCE[kind] : DOCUMENT_MODE_SENTENCE;
 }
 
 export function noScoreConformanceNote(kind: NoScoreKind | null): string {
+  if (kind === 'raw') return RAW_CONFORMANCE_NOTE;
   return kind === 'video' || kind === 'audio' ? MEDIA_CONFORMANCE_NOTE : PDF_CONFORMANCE_NOTE;
 }
 
 export function noScoreBandRule(kind: NoScoreKind | null): string {
-  return kind === 'video' || kind === 'audio' ? MEDIA_BAND_RULE : DOCUMENT_BAND_RULE;
+  return isCredentialsOnly(kind) ? MEDIA_BAND_RULE : DOCUMENT_BAND_RULE;
 }
 
 /** "Jura Trace does not look for these in …" for the image-check rows. */
 export function noScoreNotLooked(kind: NoScoreKind | null): string {
+  if (kind === 'raw') return 'Jura Trace does not look for these in camera raw files.';
   return kind === 'video' || kind === 'audio'
     ? 'Jura Trace does not look for these in video or audio files.'
     : 'Jura Trace does not look for these in PDF files.';
@@ -192,10 +208,10 @@ export function conformanceMethodologyLines(
   result: Pick<VerificationResult, 'verdict' | 'contentType'>,
 ): string[] {
   const kind = noScoreKind(result);
-  if (kind === 'video' || kind === 'audio') {
+  if (isCredentialsOnly(kind)) {
     return [
       'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP.',
-      'That listing does not cover video or audio.',
+      kind === 'raw' ? 'That listing does not cover camera raw (DNG).' : 'That listing does not cover video or audio.',
     ];
   }
   if (kind === 'pdf' || isPdfFile(fileName)) {

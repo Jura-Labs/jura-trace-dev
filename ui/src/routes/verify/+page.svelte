@@ -1410,6 +1410,8 @@
   // a "preview unavailable" tile rather than a broken <video> element.
   function previewKind(name: string | null, contentType: string | undefined): 'image' | 'video' | 'audio' | 'unsupported' {
     if (!name) return 'unsupported';
+    // A DNG is an image to the backend, but the web view cannot draw it.
+    if (/\.dng$/i.test(name)) return 'unsupported';
     if (contentType === 'image' || /\.(jpe?g|png|webp|tiff?|avif|heic|heif|gif)$/i.test(name)) return 'image';
     if (contentType === 'video' || /\.(mp4|mov|webm|m4v)$/i.test(name)) {
       // mkv and avi are rejected — neither WKWebView (macOS) nor
@@ -2528,7 +2530,7 @@
                 </svg>
                 <p class="text-obsidian dark:text-quartz font-medium">Drop a file to check</p>
                 <p class="text-xs muted-help">or click to browse</p>
-                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A</p>
+                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A · DNG</p>
                 <p class="text-xs muted-help mt-2">
                   Detection accuracy varies by image type and source device. For high-stakes or
                   evidentiary work, read
@@ -2616,7 +2618,7 @@
               </svg>
               <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to check</p>
               <p class="text-xs muted-help">or click to choose files. They are checked one at a time.</p>
-              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A</p>
+              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A · DNG</p>
             </div>
           </button>
 
@@ -2968,6 +2970,8 @@
             <p class="text-xs muted-help leading-tight">
               {#if noScore === 'pdf'}
                 No preview for PDF files.
+              {:else if noScore === 'raw'}
+                No preview for camera raw files.
               {:else}
                 Preview unavailable for this codec.<br />Analysis still ran.
               {/if}

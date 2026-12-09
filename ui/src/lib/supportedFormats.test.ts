@@ -42,8 +42,8 @@ describe('isSupportedFile — PDFs (B5 document mode)', () => {
 });
 
 describe('isSupportedFile — rejects what Jura Trace does not verify', () => {
-  it('accepts MP4, MOV and M4A for a Content Credentials read (v1.3.x)', () => {
-    for (const name of ['clip.mp4', 'CLIP.MOV', 'note.m4a']) {
+  it('accepts MP4, MOV, M4A and DNG for a Content Credentials read (v1.3.x)', () => {
+    for (const name of ['clip.mp4', 'CLIP.MOV', 'note.m4a', 'shot.DNG']) {
       expect(isSupportedFile(name)).toBe(true);
     }
     expect(SUPPORTED_FORMATS_LABEL).toContain('Content Credentials only');

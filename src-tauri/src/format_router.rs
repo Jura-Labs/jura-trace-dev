@@ -49,7 +49,13 @@ pub struct FormatInfo {
 pub fn detect(path: &Path) -> FormatInfo {
     // Try magic-byte detection first
     if let Some(kind) = infer::get_from_path(path).ok().flatten() {
-        let mime = kind.mime_type().to_string();
+        let mut mime = kind.mime_type().to_string();
+        // A DNG is a TIFF inside, so content sniffing says `image/tiff`.
+        // The extension tells them apart (v1.3.x: camera raw gets a Content
+        // Credentials and camera details read only).
+        if mime == "image/tiff" && has_extension(path, "dng") {
+            mime = DNG_MIME.to_string();
+        }
         let content_type = classify_mime(&mime);
         return FormatInfo {
             content_type,
@@ -96,6 +102,21 @@ pub fn document_refusal(info: &FormatInfo) -> Option<String> {
 }
 
 /// True for a PDF.
+/// The MIME type Trace gives a DNG camera raw file.
+pub const DNG_MIME: &str = "image/x-adobe-dng";
+
+fn has_extension(path: &Path, want: &str) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(want))
+}
+
+/// A camera raw file (DNG). Its Content Credentials and camera details are
+/// read; the checks that look at pixels do not run on it (v1.3.x).
+pub fn is_raw(info: &FormatInfo) -> bool {
+    info.content_type == ContentType::Image && info.mime_type == DNG_MIME
+}
+
 pub fn is_pdf(info: &FormatInfo) -> bool {
     info.content_type == ContentType::Document && info.mime_type == "application/pdf"
 }
@@ -166,6 +187,7 @@ fn classify_extension(ext: &str) -> (ContentType, &'static str) {
         "gif" => (ContentType::Image, "image/gif"),
         "webp" => (ContentType::Image, "image/webp"),
         "tiff" | "tif" => (ContentType::Image, "image/tiff"),
+        "dng" => (ContentType::Image, DNG_MIME),
         "bmp" => (ContentType::Image, "image/bmp"),
         "svg" => (ContentType::Image, "image/svg+xml"),
         "avif" => (ContentType::Image, "image/avif"),
@@ -352,6 +374,16 @@ mod tests {
         let info = detect(&path);
         assert_eq!(info.content_type, ContentType::Image);
         assert_eq!(info.mime_type, "image/svg+xml");
+    }
+
+    #[test]
+    fn dng_is_raw_by_extension() {
+        let info = detect(&PathBuf::from("/tmp/nonexistent_test_file.DNG"));
+        assert_eq!(info.content_type, ContentType::Image);
+        assert_eq!(info.mime_type, DNG_MIME);
+        assert!(is_raw(&info));
+        let tiff = detect(&PathBuf::from("/tmp/nonexistent_test_file.tif"));
+        assert!(!is_raw(&tiff));
     }
 
     #[test]

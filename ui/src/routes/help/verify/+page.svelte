@@ -165,7 +165,8 @@
         will still be handled correctly. Jura Trace accepts JPEG, PNG, TIFF, WebP, HEIC and
         AVIF images, and PDF files in a read only document mode (see
         <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
-        below). MP4, MOV and M4A files are read for their Content Credentials only.
+        below). MP4, MOV and M4A files are read for their Content Credentials only, and DNG
+        camera raw files for their Content Credentials and camera details.
       </p>
     </div>
 
@@ -677,6 +678,11 @@
     Most video and audio shared through messaging apps or social media arrives with its
     Content Credentials removed, so finding none tells you nothing about the recording itself.
     The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    DNG camera raw files are handled the same way, except that the camera details are read
+    and shown too. The picture itself is not examined, and there is no score. Other raw
+    formats (CR2, NEF, ARW) are not accepted.
   </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">

@@ -307,6 +307,9 @@ pub async fn verify_file(
         let name = field.name().unwrap_or("").to_string();
         match name.as_str() {
             "file" => {
+                // The name the client gave, used only to tell a DNG from a
+                // plain TIFF (they sniff the same).
+                let upload_name = field.file_name().map(str::to_string);
                 // Read the first chunk synchronously so we can sniff the
                 // extension before opening the temp file. This bounds the
                 // first-chunk allocation to a single multipart frame
@@ -319,7 +322,7 @@ pub async fn verify_file(
                 if first.is_empty() {
                     return Err(ApiError::empty_file());
                 }
-                let ext = infer_extension(&first);
+                let ext = raw_aware_extension(infer_extension(&first), upload_name.as_deref());
 
                 // Create the temp file *with* the correct suffix from the
                 // start. No post-hoc rename, no TOCTOU window.
@@ -1377,11 +1380,39 @@ fn infer_extension(bytes: &[u8]) -> &'static str {
     "bin"
 }
 
+/// A DNG camera raw file is a TIFF inside. When the bytes sniff as TIFF and
+/// the uploaded name ends in `.dng`, keep the `.dng` suffix so the format
+/// router treats it as camera raw (Content Credentials and camera details
+/// only, v1.3.x). The name never turns a non-TIFF into a DNG.
+fn raw_aware_extension(sniffed: &'static str, upload_name: Option<&str>) -> &'static str {
+    let named_dng = upload_name
+        .and_then(|n| n.rsplit('.').next())
+        .is_some_and(|e| e.eq_ignore_ascii_case("dng"));
+    if sniffed == "tiff" && named_dng {
+        "dng"
+    } else {
+        sniffed
+    }
+}
+
 /// Infer a MIME-like content type string for fingerprint support check.
 fn infer_extension_str(bytes: &[u8]) -> String {
     if let Some(kind) = infer::get(bytes) {
         kind.mime_type().to_string()
     } else {
         "application/octet-stream".to_string()
+    }
+}
+
+#[cfg(test)]
+mod raw_extension_tests {
+    use super::raw_aware_extension;
+
+    #[test]
+    fn dng_name_only_relabels_a_tiff() {
+        assert_eq!(raw_aware_extension("tiff", Some("shot.DNG")), "dng");
+        assert_eq!(raw_aware_extension("tiff", Some("scan.tif")), "tiff");
+        assert_eq!(raw_aware_extension("jpg", Some("photo.dng")), "jpg");
+        assert_eq!(raw_aware_extension("tiff", None), "tiff");
     }
 }

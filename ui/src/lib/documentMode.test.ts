@@ -263,6 +263,18 @@ describe('credentials-only video and audio (v1.3.x)', () => {
     }
   });
 
+  it('treats a credentialsOnly image as camera raw (DNG)', () => {
+    const raw = { contentType: 'image', verdict: { ...docVerdict, ceilingApplied: 'credentialsOnly' } } as Pick<
+      VerificationResult,
+      'verdict' | 'contentType'
+    >;
+    expect(noScoreKind(raw)).toBe('raw');
+    expect(noScoreSentence('raw').startsWith('Not examined for AI or editing.')).toBe(true);
+    expect(noScoreSentence('raw')).toContain('camera details');
+    expect(noScoreConformanceNote('raw')).toContain('DNG');
+    expectCopyRules(noScoreSentence('raw'));
+  });
+
   it('keeps the PDF wording for a PDF', () => {
     expect(noScoreHeadline('pdf')).toBe('Document mode');
     expect(noScoreNotLooked('pdf')).toContain('PDF');

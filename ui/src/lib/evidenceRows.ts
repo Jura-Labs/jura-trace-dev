@@ -213,7 +213,7 @@ function fileRow(f: FileRowInput, documentMode: boolean, kind: NoScoreKind | nul
     subLine,
     secondLines: [],
   });
-  if (documentMode) return row('not-run', noScoreNoCameraDetails(kind));
+  if (documentMode && kind !== 'raw') return row('not-run', noScoreNoCameraDetails(kind));
   switch (f.state) {
     case 'concern':
       if (f.highFindings.length === 1) {
