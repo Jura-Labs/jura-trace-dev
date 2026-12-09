@@ -24,7 +24,13 @@ import numpy as np
 from PIL import Image, ImageChops
 
 from app.models.schemas import ElaResponse
-from app.services.display_stretch import block_mean, block_size_for, stretch_for_display
+from app.services.display_stretch import (
+    block_mean,
+    block_size_for,
+    box_smooth,
+    display_step_for,
+    stretch_with_floor,
+)
 
 
 def perform_ela(image_bytes: bytes, quality: int = 90) -> ElaResponse:
@@ -64,16 +70,30 @@ def perform_ela(image_bytes: bytes, quality: int = 90) -> ElaResponse:
     # the whole image.
     ela_array = np.asarray(ela_image, dtype=np.uint8)
     mean_diff = float(ela_array.sum(dtype=np.uint64)) / ela_array.size
+    # Every number is now worked out. Let go of the three full-size images
+    # before the display picture is built, so its temporaries do not sit on
+    # top of them (a 48 MP file is 144 MB for each).
+    del original, recompressed, buffer, ela_image
 
     # The picture a person looks at. Display only: the numbers above are
     # already worked out and nothing below changes them. Most pixels of an
-    # ordinary JPEG differ by 0 or 1 after the re-save, so scaling by the
-    # largest difference gave a picture that looked black. Take the local
-    # average instead, then stretch it so the bulk of the values is visible.
-    block = block_size_for(ela_array.shape[1], ela_array.shape[0])
-    local = block_mean(ela_array, block)
-    del ela_array, recompressed, buffer
-    ela_enhanced = Image.fromarray(stretch_for_display(local))
+    # ordinary JPEG differ by 0 or 1 after the re-save, so the picture shows
+    # a local average, not single pixels.
+    #
+    # Size: up to DISPLAY_MAX_SIDE on the long side and never larger than
+    # the file, so "click to enlarge" shows detail. The average is taken
+    # over the same area of the file as before (4 to 16 pixels across), as
+    # a sliding window on the display grid.
+    #
+    # Brightness: a fixed scale for small differences (see
+    # ELA_DISPLAY_FLOOR), so a clean photo is not drawn in full white.
+    width, height = ela_array.shape[1], ela_array.shape[0]
+    step = display_step_for(width, height)
+    window = max(1, round(block_size_for(width, height) / step))
+    local = block_mean(ela_array, step)
+    del ela_array
+    local = box_smooth(local, window)
+    ela_enhanced = Image.fromarray(stretch_with_floor(local))
     del local
 
     # Encode as base64 PNG

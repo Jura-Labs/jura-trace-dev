@@ -390,7 +390,15 @@ test.describe('Integrity card — detector rows', () => {
 
     const cardBody = page.locator('#card-integrity-body');
     // ELA clean caption
-    await expect(cardBody.getByText(/no significant compression anomalies detected/)).toBeVisible();
+    // It says what the picture shows, and does not claim that nothing
+    // stands out (review of 9 December 2026).
+    await expect(cardBody.getByText(/Click to enlarge: where the file changed when it was saved again/)).toBeVisible();
+    await expect(cardBody.getByTestId('ela-picture-reading')).toHaveText(
+      'Bright areas changed more when the file was saved again. Edges and fine texture are often ' +
+        'bright in an untouched photo. This picture alone cannot show that a file was edited.',
+    );
+    await expect(cardBody.getByText(/No regions stand out/)).toHaveCount(0);
+    await expect(cardBody.getByText(/no significant compression anomalies/)).toHaveCount(0);
     // Copy-Move clean caption (under the visualisation, not the row hint)
     await expect(cardBody.getByText(/no cloned regions detected, image shown unmarked/)).toBeVisible();
     // JPEG Ghost clean caption
@@ -437,6 +445,33 @@ test.describe('Integrity card — detector rows', () => {
       cardBody.getByAltText('Noise picture showing how much fine grain each block of the photo has'),
     ).toBeVisible();
     await expect(cardBody.getByText(/Each square is one block of the photo/)).toBeVisible();
+    // The colours run from this picture's lowest block to its highest.
+    await expect(cardBody.getByTestId('noise-relative-note')).toHaveText(
+      'Colours compare the blocks within this picture. They do not show how much grain the photo has.',
+    );
+  });
+
+  test('ELA row shows a sentence, not a black box, when the differences are too small', async ({ page }) => {
+    // A camera JPEG re-saved at quality 90: largest difference 2, mean 0.00.
+    const fx = allCleanFixture();
+    fx.elaResult = { ...fx.elaResult, maxDifference: 2, meanDifference: 0 };
+    await injectAndOpenIntegrityCard(page, fx);
+
+    const cardBody = page.locator('#card-integrity-body');
+    await expect(cardBody.getByTestId('ela-too-small-note')).toHaveText(
+      'The differences in this file are too small to show as a picture.',
+    );
+    await expect(cardBody.getByAltText('ELA heatmap showing compression artefact distribution')).toHaveCount(0);
+  });
+
+  test('ELA row keeps its picture for an ordinary camera photo', async ({ page }) => {
+    const fx = allCleanFixture();
+    fx.elaResult = { ...fx.elaResult, maxDifference: 14, meanDifference: 0.55 };
+    await injectAndOpenIntegrityCard(page, fx);
+
+    const cardBody = page.locator('#card-integrity-body');
+    await expect(cardBody.getByAltText('ELA heatmap showing compression artefact distribution')).toBeVisible();
+    await expect(cardBody.getByTestId('ela-too-small-note')).toHaveCount(0);
   });
 
   test('Noise Pattern row says why a very small image has no picture', async ({ page }) => {

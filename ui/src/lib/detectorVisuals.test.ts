@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+  ELA_BRIGHTENED_NOTE,
+  ELA_CAPTION_NOT_FLAGGED,
   ELA_FLAT_NOTE,
+  ELA_PICTURE_READING,
+  ELA_TOO_SMALL_NOTE,
+  EXPORT_PICTURE_NOTES,
+  NOISE_RELATIVE_NOTE,
+  elaTooSmallToShow,
+  heatmapsReadme,
   NOISE_NO_PICTURE_NOTE,
   NOISE_PICTURE_GUIDE,
   PICTURE_GONE_NOTE,
@@ -51,6 +59,63 @@ describe('isJpegName', () => {
   });
 });
 
+describe('elaTooSmallToShow', () => {
+  // Numbers measured on the sample images (10 December 2026).
+  it('is true for a camera JPEG re-saved at quality 90', () => {
+    expect(elaTooSmallToShow({ maxDifference: 2, meanDifference: 0 })).toBe(true);
+    expect(elaTooSmallToShow({ maxDifference: 1, meanDifference: 0.01 })).toBe(true);
+  });
+
+  it('is false for files whose picture is readable', () => {
+    expect(elaTooSmallToShow({ maxDifference: 14, meanDifference: 0.55 })).toBe(false); // clean camera photo
+    expect(elaTooSmallToShow({ maxDifference: 12, meanDifference: 0.24 })).toBe(false); // pasted patch
+    expect(elaTooSmallToShow({ maxDifference: 7, meanDifference: 0.24 })).toBe(false); // re-saved at quality 75
+  });
+
+  it('leaves a file with no difference at all to its own sentence', () => {
+    expect(elaTooSmallToShow({ maxDifference: 0, meanDifference: 0 })).toBe(false);
+  });
+
+  it('keeps the picture when the mean is not known', () => {
+    expect(elaTooSmallToShow({ maxDifference: 14 })).toBe(false);
+    expect(elaTooSmallToShow({})).toBe(false);
+    expect(elaTooSmallToShow(null)).toBe(false);
+  });
+});
+
+describe('pictures in the PDF report and the ZIP export', () => {
+  it('says each stretched picture is brightened or scaled, and relative to this file', () => {
+    expect(EXPORT_PICTURE_NOTES.ela).toMatch(/brightened for display/);
+    expect(EXPORT_PICTURE_NOTES.ela).toMatch(/within this file/);
+    expect(EXPORT_PICTURE_NOTES.noise).toMatch(/scaled for display/);
+    expect(EXPORT_PICTURE_NOTES.noise).toMatch(/within this file/);
+    expect(EXPORT_PICTURE_NOTES.deepfake).toMatch(/relative to this file/);
+  });
+
+  it('writes one line for each picture that is in the ZIP, and none for a missing one', () => {
+    const text = heatmapsReadme(['ela.png', 'noise.png']);
+    expect(text).toContain(`ela.png: ${EXPORT_PICTURE_NOTES.ela}`);
+    expect(text).toContain(`noise.png: ${EXPORT_PICTURE_NOTES.noise}`);
+    expect(text).not.toContain('deepfake.png');
+    expect(text).not.toContain('copy_move.png');
+  });
+});
+
+describe('noise and ELA wording', () => {
+  it('says the noise colours are relative to this picture', () => {
+    expect(NOISE_RELATIVE_NOTE).toBe(
+      'Colours compare the blocks within this picture. They do not show how much grain the photo has.',
+    );
+  });
+
+  it('does not claim that nothing stands out in an ELA picture', () => {
+    for (const line of [ELA_PICTURE_READING, ELA_CAPTION_NOT_FLAGGED]) {
+      expect(line).not.toMatch(/stand out|no significant|nothing/i);
+    }
+    expect(ELA_PICTURE_READING).toMatch(/alone cannot show that a file was edited/);
+  });
+});
+
 describe('wording', () => {
   const lines = [
     SCALED_PICTURE_NOTE,
@@ -59,6 +124,13 @@ describe('wording', () => {
     NOISE_PICTURE_GUIDE,
     NOISE_NO_PICTURE_NOTE,
     ELA_FLAT_NOTE,
+    ELA_BRIGHTENED_NOTE,
+    ELA_PICTURE_READING,
+    ELA_CAPTION_NOT_FLAGGED,
+    ELA_TOO_SMALL_NOTE,
+    NOISE_RELATIVE_NOTE,
+    ...Object.values(EXPORT_PICTURE_NOTES),
+    heatmapsReadme(['ela.png', 'noise.png', 'copy_move.png', 'deepfake.png']),
     elaNotRunNote(png, 'a.png') ?? '',
   ];
 

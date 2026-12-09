@@ -44,6 +44,7 @@ import {
 // or let `npm run predev` / `npm run prebuild` regenerate it automatically.
 import { EXPECTED_DETECTORS_BY_MODE } from './generated/expectedDetectors';
 import { CHECKS_DID_NOT_FINISH_NOTE, failedDetectorsNote } from './failedDetectors';
+import { ELA_TOO_SMALL_NOTE, EXPORT_PICTURE_NOTES, elaTooSmallToShow } from './detectorVisuals';
 import {
   NO_CREDENTIALS_NOTE,
   INTERIM_FREEZE_LINE,
@@ -1170,17 +1171,33 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       row('Copy-move score', `${(result.copyMoveScore * 100).toFixed(1)}%`);
     }
 
-    // Embed heatmap images (paths resolved via Tauri asset protocol)
-    const heatmaps: { label: string; data?: string }[] = [
-      { label: 'ELA heatmap', data: result.elaResult?.elaImageUrl },
-      { label: 'Noise heatmap', data: result.noiseResult?.heatmapUrl },
+    // Embed heatmap images (paths resolved via Tauri asset protocol).
+    // Each stretched picture carries one line saying so: a report reader
+    // has none of the on-screen guidance (review of 9 December 2026).
+    const elaTooSmall = elaTooSmallToShow(result.elaResult);
+    const heatmaps: { label: string; data?: string; note?: string }[] = [
+      { label: 'ELA heatmap', data: elaTooSmall ? undefined : result.elaResult?.elaImageUrl, note: EXPORT_PICTURE_NOTES.ela },
+      { label: 'Noise heatmap', data: result.noiseResult?.heatmapUrl, note: EXPORT_PICTURE_NOTES.noise },
       { label: 'Copy-move visualisation', data: result.copyMoveResult?.visualisationUrl },
-      { label: `${DETECTOR_ID_LABELS.deepfake} heatmap`, data: result.deepfakeResult?.heatmapUrl },
+      { label: `${DETECTOR_ID_LABELS.deepfake} heatmap`, data: result.deepfakeResult?.heatmapUrl, note: EXPORT_PICTURE_NOTES.deepfake },
     ];
+
+    if (elaTooSmall) {
+      checkPage(10);
+      doc.setFontSize(8);
+      doc.setTextColor(80);
+      doc.text('ELA heatmap', MARGIN, y);
+      y += 4;
+      doc.setFontSize(7);
+      doc.text(ELA_TOO_SMALL_NOTE, MARGIN, y);
+      y += LINE_HEIGHT;
+    }
 
     for (const hm of heatmaps) {
       if (!hm.data) continue;
-      checkPage(65);
+      doc.setFontSize(7);
+      const noteLines: string[] = hm.note ? doc.splitTextToSize(hm.note, CONTENT_WIDTH) : [];
+      checkPage(65 + noteLines.length * 3.2);
       doc.setFontSize(8);
       doc.setTextColor(80);
       doc.text(hm.label, MARGIN, y);
@@ -1189,6 +1206,12 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         const jpegDataUrl = await transcodePngToJpeg(hm.data);
         doc.addImage(jpegDataUrl, 'JPEG', MARGIN, y, CONTENT_WIDTH * 0.7, 55, undefined, 'FAST');
         y += 58;
+        if (noteLines.length > 0) {
+          doc.setFontSize(7);
+          doc.setTextColor(80);
+          doc.text(noteLines, MARGIN, y);
+          y += noteLines.length * 3.2 + 2;
+        }
       } catch {
         doc.setFontSize(7);
         doc.setTextColor(120);

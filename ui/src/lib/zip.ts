@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import type { VerificationResult } from './types';
 import { trustLevelLabel } from './types';
 import { DETECTOR_ID_LABELS } from './detectorLabels';
+import { heatmapsReadme } from './detectorVisuals';
 import { watermarkReaderRan, withWatermarkOutcomeOnly } from './watermarkExport';
 import {
   AI_CHECKS_METHOD,
@@ -63,7 +64,7 @@ export async function exportCaseZip(
     'report.json          Full verification result as JSON',
     'detectors-run.json   Exact detector lineup and pipeline metadata',
     'methodology.txt      Explanation of each analysis technique',
-    'heatmaps/            Forensic visualisation images (if available)',
+    'heatmaps/            Forensic visualisation images (if available), with a note on how to read them',
     '',
     'Jura Trace does not copy the original file into this archive. Add it yourself if you need it.',
     '',
@@ -102,6 +103,7 @@ export async function exportCaseZip(
       // Not in Tauri context — heatmaps will be skipped
     }
 
+    const included: string[] = [];
     for (const hm of heatmapPaths) {
       if (!hm.path || !convertFileSrc) continue;
       try {
@@ -109,10 +111,16 @@ export async function exportCaseZip(
         if (resp.ok) {
           const bytes = await resp.arrayBuffer();
           heatmapFolder.file(hm.name, bytes);
+          included.push(hm.name);
         }
       } catch {
         // File fetch failed — skip this heatmap silently
       }
+    }
+    // The pictures are stretched for display. Say so beside them: a reader
+    // of the archive has none of the on-screen guidance.
+    if (included.length > 0) {
+      heatmapFolder.file('README.txt', heatmapsReadme(included));
     }
   }
 

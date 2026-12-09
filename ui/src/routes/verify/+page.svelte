@@ -9,9 +9,10 @@
     isSupportedFile,
   } from '$lib/supportedFormats';
   import { onMount, onDestroy } from 'svelte';
+  import { ENGINE_NOT_ASKED, ENGINE_STATUS_LABEL, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
   import { writable } from 'svelte/store';
   import {
-    verifyFile, verifyUrl, verifySample, getSampleImagePath, SAMPLE_IMAGES, checkSidecarHealth, markFalsePositive, exportVerificationRecord,
+    verifyFile, verifyUrl, verifySample, getSampleImagePath, SAMPLE_IMAGES, markFalsePositive, exportVerificationRecord,
     parseAppError, getLicenceTier, getVersion,
     openBatchFileDialog,
     getNetworkMode, getPowerSaverMode,
@@ -110,7 +111,13 @@
   import AiDetectorRow from '$lib/components/AiDetectorRow.svelte';
   import ImageZoom from '$lib/components/ImageZoom.svelte';
   import {
+    ELA_BRIGHTENED_NOTE,
+    ELA_CAPTION_NOT_FLAGGED,
     ELA_FLAT_NOTE,
+    ELA_PICTURE_READING,
+    ELA_TOO_SMALL_NOTE,
+    NOISE_RELATIVE_NOTE,
+    elaTooSmallToShow,
     NOISE_NO_PICTURE_NOTE,
     NOISE_PICTURE_GUIDE,
     PREVIEW_FAILED_NOTE,
@@ -160,6 +167,9 @@
   let errorDetail = $state<string | null>(null);
   let dragOver = $state(false);
   let sidecarHealth = $state<SidecarHealth | null>(null);
+  // Starting, running or not running. Red waits for a failed health reply.
+  let engineView = $state<EngineView>(ENGINE_NOT_ASKED);
+  const engineStatus = $derived(engineState(engineView));
   let verifyMode = $state<VerifyMode>('standard');
   let analysisElapsed = $state(0);
   let analysisStartTime = $state<number | null>(null);
@@ -1597,8 +1607,12 @@
       }
     }
 
+    const stopEngineWatch = watchEngine((view) => {
+      engineView = view;
+      sidecarHealth = view.health;
+    });
+
     (async () => {
-      sidecarHealth = await checkSidecarHealth();
       appVersion = await getVersion();
       licenceTier = await getLicenceTier();
       powerSaverEnabled = await getPowerSaverMode();
@@ -1613,7 +1627,10 @@
       }
     }
     window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+      stopEngineWatch();
+    };
   });
 
   // ── Supported formats ─────────────────────────────────────────────
@@ -2389,15 +2406,15 @@
              banner already says the engine is not running, and after a
              check, where the "Checks run" line in the result says it. -->
         <span
-          class="inline-flex items-center gap-1.5 text-xs font-medium {sidecarAvailable ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
+          class="inline-flex items-center gap-1.5 text-xs font-medium {engineStatus === 'running' ? 'text-malachite-dark dark:text-malachite-light' : engineStatus === 'starting' ? 'text-flint-dark dark:text-flint-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
           data-testid="engine-status-check"
-          data-state={sidecarAvailable ? 'running' : 'not-running'}
+          data-state={engineStatus}
           role="status"
-          aria-label={sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running. Some checks will not run.'}
+          aria-label={ENGINE_STATUS_LABEL[engineStatus]}
         >
-          <span class="w-2 h-2 rounded-full {sidecarAvailable ? 'bg-malachite-dark dark:bg-malachite-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}" aria-hidden="true"></span>
-          {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
-          {#if !sidecarAvailable}
+          <span class="w-2 h-2 rounded-full {engineStatus === 'running' ? 'bg-malachite-dark dark:bg-malachite-light' : engineStatus === 'starting' ? 'bg-flint-dark dark:bg-flint-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}" aria-hidden="true"></span>
+          {ENGINE_STATUS_TEXT[engineStatus]}
+          {#if engineStatus === 'not-running'}
             <a
               href="/settings"
               class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -4671,6 +4688,8 @@
                   {/snippet}
                   {#if ela.maxDifference === 0}
                     <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="ela-flat-note">{ELA_FLAT_NOTE}</p>
+                  {:else if elaTooSmallToShow(ela)}
+                    <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="ela-too-small-note">{ELA_TOO_SMALL_NOTE}</p>
                   {:else if ela.elaImageUrl}
                     <p class="mt-2 ml-6 mb-1 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose">
                       Bright regions show where the image's compression error differs from the rest of the photo.
@@ -4678,7 +4697,7 @@
                       that follow the shape of an object. That suggests something was pasted or edited in.
                       Bright <em>edges and textured areas</em> (hair, foliage, text) are normal and not evidence of tampering.
                       ELA is unreliable on PNGs, screenshots, or images re-saved many times.
-                      {SCALED_PICTURE_NOTE}
+                      {ELA_BRIGHTENED_NOTE}
                     </p>
                     <div class="mt-2 ml-6">
                       <ImageZoom
@@ -4686,7 +4705,7 @@
                         alt="ELA heatmap showing compression artefact distribution"
                         caption={ela.suspicious
                           ? 'Click to enlarge: bright regions indicate higher compression-error mismatch'
-                          : 'Click to enlarge: no significant compression anomalies detected'}
+                          : ELA_CAPTION_NOT_FLAGGED}
                       />
                     </div>
                     {#if ela.suspicious}
@@ -4695,9 +4714,7 @@
                         Common causes: edited areas, pasted objects, or format conversion before the final save.
                       </p>
                     {:else}
-                      <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose">
-                        Compression error is consistent across the image. No regions stand out.
-                      </p>
+                      <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="ela-picture-reading">{ELA_PICTURE_READING}</p>
                     {/if}
                   {/if}
                 </DetectorRow>
@@ -4733,6 +4750,7 @@
                           ? 'Click to enlarge: some blocks have much more or much less grain than the rest'
                           : 'Click to enlarge: grain is spread evenly enough across the photo'}
                       />
+                      <p class="mt-1 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="noise-relative-note">{NOISE_RELATIVE_NOTE}</p>
                     </div>
                   {:else if noise.totalBlocks === 0}
                     <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="noise-no-picture-note">{NOISE_NO_PICTURE_NOTE}</p>

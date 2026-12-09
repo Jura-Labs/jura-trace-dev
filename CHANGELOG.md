@@ -188,6 +188,18 @@ New layout (design review, W48-17):
 
 Easier to read (W48-17):
 
+- The Signs of editing pictures and their words now agree. The error
+  level (ELA) picture no longer draws very small differences in full
+  white, so an untouched photo stays mostly dark, and the words under it
+  say what bright areas mean without saying that nothing stands out. When
+  the differences are too small to show, a sentence takes the place of a
+  black box. The enlarged ELA picture is up to 1600 pixels on its long
+  side. The noise picture says that its colours compare blocks within
+  that picture. Pictures in the PDF report and the ZIP export carry a
+  line saying they are brightened or scaled for display. On Home and
+  Check, the Analysis Engine status reads "Starting the Analysis Engine"
+  in grey until the engine has answered, and turns red when the engine
+  has been reported as not running. No score, flag or result changed.
 - Text is drawn at its full weight on macOS. The app had been thinning
   it, which made body text look pale in light mode and left headings and
   blue link text with thin strokes in dark mode.
