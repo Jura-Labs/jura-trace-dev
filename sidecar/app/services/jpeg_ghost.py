@@ -42,6 +42,9 @@ QUALITY_RANGE = list(range(50, 100, 5))
 # Block size for local analysis
 BLOCK_SIZE = 16
 
+# Rows converted to float64 at a time (a multiple of BLOCK_SIZE).
+_STRIP_ROWS = 32 * BLOCK_SIZE
+
 # Threshold: blocks whose ghost quality deviates by more than this many
 # quality steps from the image mode are considered suspicious.
 QUALITY_DEVIATION_THRESHOLD = 10
@@ -107,7 +110,10 @@ def perform_jpeg_ghost_detection(image_bytes: bytes) -> JpegGhostResponse:
     except Exception as exc:
         raise ValueError(f"Cannot decode image: {exc}") from exc
 
-    orig_array = np.array(original, dtype=np.float64)
+    # Kept as uint8 and converted to float64 one strip of rows at a time:
+    # the arithmetic per block is unchanged, so results are identical, but
+    # a 48 MP photo no longer needs over 6 GB here (v1.3.0).
+    orig_array = np.asarray(original, dtype=np.uint8)
     h, w = orig_array.shape[:2]
 
     # Number of complete blocks in each dimension
@@ -121,7 +127,6 @@ def perform_jpeg_ghost_detection(image_bytes: bytes) -> JpegGhostResponse:
     # Crop to exact block grid
     crop_h = blocks_y * BLOCK_SIZE
     crop_w = blocks_x * BLOCK_SIZE
-    orig_cropped = orig_array[:crop_h, :crop_w]
 
     # ── Step 1: Compute block-wise mean difference at each quality ────
     # Shape: (num_qualities, blocks_y, blocks_x)
@@ -132,20 +137,27 @@ def perform_jpeg_ghost_detection(image_bytes: bytes) -> JpegGhostResponse:
         buf = io.BytesIO()
         original.save(buf, format="JPEG", quality=q)
         buf.seek(0)
-        recompressed = Image.open(buf).convert("RGB")
-        recomp_array = np.array(recompressed, dtype=np.float64)[:crop_h, :crop_w]
+        recompressed = np.asarray(Image.open(buf).convert("RGB"), dtype=np.uint8)
+        del buf
 
-        # Pixel-wise absolute difference, averaged across channels
-        diff = np.abs(orig_cropped - recomp_array).mean(axis=2)
+        for sy in range(0, crop_h, _STRIP_ROWS):
+            ey = min(sy + _STRIP_ROWS, crop_h)
+            # Pixel-wise absolute difference, averaged across channels
+            diff = np.abs(
+                orig_array[sy:ey, :crop_w].astype(np.float64)
+                - recompressed[sy:ey, :crop_w].astype(np.float64)
+            ).mean(axis=2)
 
-        # Block-wise mean difference
-        for by in range(blocks_y):
-            for bx in range(blocks_x):
-                y0 = by * BLOCK_SIZE
-                x0 = bx * BLOCK_SIZE
-                block_diffs[qi, by, bx] = diff[
-                    y0 : y0 + BLOCK_SIZE, x0 : x0 + BLOCK_SIZE
-                ].mean()
+            # Block-wise mean difference
+            for by in range(sy // BLOCK_SIZE, ey // BLOCK_SIZE):
+                y0 = by * BLOCK_SIZE - sy
+                for bx in range(blocks_x):
+                    x0 = bx * BLOCK_SIZE
+                    block_diffs[qi, by, bx] = diff[
+                        y0 : y0 + BLOCK_SIZE, x0 : x0 + BLOCK_SIZE
+                    ].mean()
+            del diff
+        del recompressed
 
     # ── Step 2: Per-block ghost quality (quality that minimises diff) ─
     ghost_quality_indices = np.argmin(block_diffs, axis=0)  # (blocks_y, blocks_x)

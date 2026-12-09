@@ -81,6 +81,26 @@ except ImportError:
     _HAS_SKLEARN = False
 
 
+# Largest image, in pixels, that SIFT runs on at full size. SIFT doubles the
+# image for its first octave, so memory grows fast: a 48 MP photo needed
+# about 9.6 GB here. Larger images are reduced to this size first and the
+# clone regions are scaled back to the original's pixels. The score is an
+# area ratio and the distance limits follow the diagonal, so they carry
+# over. v1.3.0, for the 8 GB laptop target.
+COPY_MOVE_MAX_PIXELS = 12_000_000
+
+
+def _cap_pixels(img_array: np.ndarray) -> tuple[np.ndarray, float]:
+    """Return the image reduced to at most COPY_MOVE_MAX_PIXELS, and the
+    factor from original to working size (1.0 when unchanged)."""
+    h, w = img_array.shape[:2]
+    if h * w <= COPY_MOVE_MAX_PIXELS:
+        return img_array, 1.0
+    scale = math.sqrt(COPY_MOVE_MAX_PIXELS / float(h * w))
+    nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+    return cv2.resize(img_array, (nw, nh), interpolation=cv2.INTER_AREA), scale
+
+
 def perform_copy_move_detection(
     image_bytes: bytes,
     max_features: int = 12000,
@@ -111,6 +131,8 @@ def perform_copy_move_detection(
         img_array = np.array(pil_image)
     except Exception as exc:
         raise ValueError(f"Cannot decode image: {exc}") from exc
+    del pil_image
+    img_array, work_scale = _cap_pixels(img_array)
 
     grey = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
 
@@ -202,6 +224,21 @@ def perform_copy_move_detection(
 
     # Generate visualisation
     vis_base64 = _generate_visualisation(img_array, good_pairs, clone_regions)
+
+    if work_scale != 1.0:
+        inv = 1.0 / work_scale
+        clone_regions = [
+            r.model_copy(
+                update={
+                    "x": int(round(r.x * inv)),
+                    "y": int(round(r.y * inv)),
+                    "width": int(round(r.width * inv)),
+                    "height": int(round(r.height * inv)),
+                    "area": int(round(r.width * inv)) * int(round(r.height * inv)),
+                }
+            )
+            for r in clone_regions
+        ]
 
     return CopyMoveResponse(
         visualisation_base64=vis_base64,

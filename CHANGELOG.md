@@ -205,6 +205,19 @@ High Trust needs every check to finish (Paul, 9 December):
   and Low Trust results are unchanged. The API reports the cap as
   `checksDidNotFinish`.
 
+Large photos use less memory (8 GB laptops):
+
+- The JPEG ghost check now works through a large photo in strips. On a
+  48 MP phone photo it needed about 6.3 GB and now needs about 1.2 GB. Its
+  results are unchanged: on 300 development JPEGs every field was
+  identical.
+- The copy-move check now works on a copy of at most 12 megapixels and
+  reports the regions it finds in the original's pixels. On a 48 MP photo
+  it needed about 9.6 GB. Photos of 12 MP or less are checked as before.
+  Larger ones can get a slightly different copy-move result: on 413
+  development photos over 12 MP, 53 copy-move scores changed, Trust fell
+  by at most 0.09, and no result changed band.
+
 Updates run in Rust:
 
 - The update check and download now run in Rust, not in the web view,
