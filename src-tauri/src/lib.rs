@@ -4738,6 +4738,7 @@ pub fn run() {
                     // `/health` to avoid the lazy-CLIP-load serialisation
                     // cost noted in JTV-142 fix 3.
                     let client = reqwest::Client::builder()
+                        .no_proxy() // loopback only, see SidecarClient::new
                         .timeout(std::time::Duration::from_secs(2))
                         .build()
                         .unwrap_or_default();

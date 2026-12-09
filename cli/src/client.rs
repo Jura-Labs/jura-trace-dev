@@ -27,6 +27,22 @@ pub struct Response {
     pub json: Value,
 }
 
+/// Whether the API address names this machine.
+fn is_loopback(base: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base) else {
+        return false;
+    };
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return ip.is_loopback();
+    }
+    let d = host.trim_end_matches('.').to_ascii_lowercase();
+    d == "localhost" || d.ends_with(".localhost")
+}
+
 impl Client {
     /// `timeout` of `None` waits as long as the server takes.
     pub fn new(
@@ -34,13 +50,18 @@ impl Client {
         key: Option<String>,
         timeout: Option<Duration>,
     ) -> Result<Self, Failure> {
-        let http = reqwest::blocking::Client::builder()
+        let mut builder = reqwest::blocking::Client::builder()
             .timeout(timeout)
-            .user_agent(concat!("jura/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|e| {
-                Failure::new(Exit::Usage, format!("could not start the HTTP client: {e}"))
-            })?;
+            .user_agent(concat!("jura/", env!("CARGO_PKG_VERSION")));
+        if is_loopback(base) {
+            // The usual case, `jura-trace-api` on this machine. A proxy set
+            // in the environment without NO_PROXY=localhost would carry the
+            // call away from it. A remote API keeps the proxy.
+            builder = builder.no_proxy();
+        }
+        let http = builder.build().map_err(|e| {
+            Failure::new(Exit::Usage, format!("could not start the HTTP client: {e}"))
+        })?;
         Ok(Self {
             base: base.trim_end_matches('/').to_string(),
             key,
@@ -335,4 +356,35 @@ pub fn check_local_file(path: &Path) -> Result<(), Failure> {
     std::fs::File::open(path)
         .map(drop)
         .map_err(|e| Failure::new(Exit::File, format!("{}: cannot read: {e}", path.display())))
+}
+
+#[cfg(test)]
+mod loopback_tests {
+    use super::is_loopback;
+
+    #[test]
+    fn this_machine_skips_the_proxy() {
+        for b in [
+            "http://127.0.0.1:8300",
+            "http://127.0.0.2:8300/",
+            "http://[::1]:8300",
+            "http://localhost:8300",
+            "http://LOCALHOST.:8300",
+            "http://api.localhost:8300",
+        ] {
+            assert!(is_loopback(b), "{b}");
+        }
+    }
+
+    #[test]
+    fn other_hosts_keep_the_proxy() {
+        for b in [
+            "https://trace.example.org",
+            "http://192.168.1.10:8300",
+            "http://localhost.example.com:8300",
+            "not a url",
+        ] {
+            assert!(!is_loopback(b), "{b}");
+        }
+    }
 }
