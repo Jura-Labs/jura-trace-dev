@@ -53,6 +53,7 @@ def perform_noise_analysis(
 
     # Convert to greyscale
     grey = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+    del pil_image, img_array  # v1.3.0 memory: only the grey image is used below
 
     # Apply Laplacian filter to isolate high-frequency components
     laplacian = cv2.Laplacian(grey, cv2.CV_64F)

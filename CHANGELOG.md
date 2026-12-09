@@ -217,6 +217,14 @@ Large photos use less memory (8 GB laptops):
   Larger ones can get a slightly different copy-move result: on 413
   development photos over 12 MP, 53 copy-move scores changed, Trust fell
   by at most 0.09, and no result changed band.
+- Error level analysis, segmented error level analysis and colour
+  temperature no longer make a full-size decimal copy of the photo. On a
+  48 MP photo they now need about 1.2 GB, 0.7 GB and 1.6 GB, down from
+  about 2.5 GB, 2.9 GB and 3.5 GB. Their results are unchanged: on 300
+  development files every field was identical. Noise analysis frees the
+  colour image earlier, with results unchanged.
+- With all of these changes, a whole Check of a 48 MP phone photo peaked at
+  about 5.7 GB in testing, and every check finished.
 
 Updates run in Rust:
 
