@@ -88,9 +88,12 @@ def display_step_for(width: int, height: int, max_side: int = DISPLAY_MAX_SIDE) 
     """How many pixels of the file one pixel of the display picture covers.
 
     1 for a file no longer than `max_side`, so its picture is never larger
-    than the file and never smaller than it needs to be.
+    than the file and never smaller than it needs to be. Never more than
+    the short side, so a very thin image still has a row or column to show
+    (its picture is then longer than `max_side`).
     """
-    return max(1, math.ceil(max(width, height) / max_side))
+    step = math.ceil(max(width, height) / max_side)
+    return max(1, min(step, width, height))
 
 
 def box_smooth(arr: np.ndarray, size: int) -> np.ndarray:

@@ -9,7 +9,7 @@ import JSZip from 'jszip';
 import type { VerificationResult } from './types';
 import { trustLevelLabel } from './types';
 import { DETECTOR_ID_LABELS } from './detectorLabels';
-import { heatmapsReadme } from './detectorVisuals';
+import { elaTooSmallToShow, heatmapsReadme } from './detectorVisuals';
 import { watermarkReaderRan, withWatermarkOutcomeOnly } from './watermarkExport';
 import {
   AI_CHECKS_METHOD,
@@ -120,7 +120,7 @@ export async function exportCaseZip(
     // The pictures are stretched for display. Say so beside them: a reader
     // of the archive has none of the on-screen guidance.
     if (included.length > 0) {
-      heatmapFolder.file('README.txt', heatmapsReadme(included));
+      heatmapFolder.file('README.txt', heatmapsReadme(included, elaTooSmallToShow(result.elaResult)));
     }
   }
 

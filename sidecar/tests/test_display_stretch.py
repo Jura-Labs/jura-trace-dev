@@ -113,8 +113,25 @@ def test_jpeg_resaved_at_quality_90_has_no_white_specks() -> None:
     )
     assert int(picture.max()) <= 96
     assert float((picture <= 40).mean()) > 0.99
-    # ui/src/lib/detectorVisuals.ts: elaTooSmallToShow reads this number.
+    # ui/src/lib/detectorVisuals.ts: elaTooSmallToShow reads these numbers.
     assert result.mean_difference < 0.05
+    assert result.max_difference <= 2
+
+
+def test_a_small_textured_patch_on_a_flat_image_keeps_a_readable_picture() -> None:
+    """The mean is tiny here, yet the patch is plain to see. The app must
+    not swap this picture for the too-small sentence, which is why that
+    rule also reads the largest difference."""
+    rng = np.random.default_rng(1)
+    flat = np.full((1000, 1500, 3), 128, dtype=np.uint8)
+    flat[450:525, 700:800] = rng.integers(0, 255, (75, 100, 3), dtype=np.uint8)
+    result = perform_ela(_jpeg(Image.fromarray(flat), 95))
+    picture = np.asarray(
+        Image.open(io.BytesIO(base64.b64decode(result.ela_image_base64)))
+    )
+    assert result.mean_difference < 0.05
+    assert result.max_difference > 2
+    assert int(picture[460:515, 710:790].max()) >= 200
 
 
 def test_pasted_patch_is_brighter_than_the_smooth_area_around_it() -> None:
@@ -153,6 +170,20 @@ def test_display_step() -> None:
     assert display_step_for(3072, 4080) == 3
     # 48 MP: a 1600 x 1200 picture, not a full-size copy.
     assert display_step_for(8000, 6000) == 5
+    # Never more than the short side, or a thin image would have no rows.
+    assert display_step_for(4000, 3) == 3
+    assert display_step_for(4000, 1) == 1
+    assert display_step_for(1, 1) == 1
+
+
+def test_a_very_thin_image_still_gets_a_picture() -> None:
+    """A step larger than the short side left no rows, and ELA failed."""
+    rng = np.random.default_rng(11)
+    for width, height in ((4000, 1), (1, 1700), (4000, 3), (2, 2)):
+        thin = Image.fromarray(rng.integers(0, 255, (height, width, 3), dtype=np.uint8))
+        picture = _picture(_jpeg(thin, 85))
+        assert picture.size > 0
+        assert picture.shape[0] <= height and picture.shape[1] <= width
 
 
 def test_picture_is_large_enough_to_enlarge_and_never_larger_than_the_file() -> None:

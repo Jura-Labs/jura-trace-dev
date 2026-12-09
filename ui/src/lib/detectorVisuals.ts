@@ -59,26 +59,35 @@ export const ELA_CAPTION_NOT_FLAGGED =
 export const ELA_TOO_SMALL_NOTE = 'The differences in this file are too small to show as a picture.';
 
 /**
- * Mean difference (out of 255) below which the ELA picture is not worth
- * showing. Measured on 10 December 2026: a camera JPEG re-saved at quality
- * 90 has 0.00 and a 200 px copy 0.01, while a clean camera photo has 0.55
- * and the lowest file with a readable picture 0.24.
+ * The ELA picture is not worth showing when the mean difference is below
+ * ELA_TOO_SMALL_MEAN and the largest is at most ELA_TOO_SMALL_MAX (both
+ * out of 255): rounding noise and nothing else. Measured on 10 December
+ * 2026: a camera JPEG re-saved at quality 90 has a mean of 0.00 and a
+ * largest of 2, a 200 px copy 0.01 and 1. A clean camera photo has 0.55
+ * and 14.
+ *
+ * The mean alone is not enough. A small pasted or textured patch on an
+ * otherwise unchanged image has a tiny mean (0.04 measured, largest 45) and
+ * a picture that shows the patch plainly, which is the case this check is
+ * for.
  */
 export const ELA_TOO_SMALL_MEAN = 0.05;
+export const ELA_TOO_SMALL_MAX = 2;
 
 /**
  * True when saving the file again changed so little that the ELA picture
  * would be an almost black box. Display only: it reads numbers the check
  * already reported and changes none. A result with no mean (an older saved
  * result) keeps its picture, and a file with no difference at all has its
- * own sentence (ELA_FLAT_NOTE).
+ * own sentence (ELA_FLAT_NOTE). A file with larger differences in a small
+ * area keeps its picture, which the sidecar keeps dim and free of specks.
  */
 export function elaTooSmallToShow(
   ela: { maxDifference?: number | null; meanDifference?: number | null } | null | undefined,
 ): boolean {
   if (!ela || typeof ela.meanDifference !== 'number' || !Number.isFinite(ela.meanDifference)) return false;
-  if (ela.maxDifference === 0) return false;
-  return ela.meanDifference < ELA_TOO_SMALL_MEAN;
+  if (typeof ela.maxDifference !== 'number' || ela.maxDifference === 0) return false;
+  return ela.meanDifference < ELA_TOO_SMALL_MEAN && ela.maxDifference <= ELA_TOO_SMALL_MAX;
 }
 
 /** The noise colours run from this picture's lowest block to its highest. */
@@ -91,10 +100,12 @@ export const NOISE_RELATIVE_NOTE =
  * image itself with marks on it, so it has no note.
  */
 export const EXPORT_PICTURE_NOTES = {
+  // Not "relative to this file": the ELA scale is fixed for small
+  // differences, so that sentence would be wrong here.
   ela:
-    'This picture is brightened for display. Brightness compares areas within this file ' +
-    'and does not show how large the differences are. Edges and fine texture are often bright ' +
-    'in an untouched photo.',
+    'This picture is brightened for display, so that small differences can be seen. A bright ' +
+    'area is not by itself a large difference. Edges and fine texture are often bright in an ' +
+    'untouched photo.',
   noise:
     'The colours in this picture are scaled for display. They compare blocks within this file ' +
     'and do not show how much grain there is.',
@@ -103,9 +114,9 @@ export const EXPORT_PICTURE_NOTES = {
 } as const;
 
 /** heatmaps/README.txt in the ZIP export: one line for each picture in it. */
-export function heatmapsReadme(files: string[]): string {
+export function heatmapsReadme(files: string[], elaTooSmall = false): string {
   const notes: Record<string, string> = {
-    'ela.png': EXPORT_PICTURE_NOTES.ela,
+    'ela.png': elaTooSmall ? ELA_TOO_SMALL_NOTE : EXPORT_PICTURE_NOTES.ela,
     'noise.png': EXPORT_PICTURE_NOTES.noise,
     'deepfake.png': EXPORT_PICTURE_NOTES.deepfake,
     'copy_move.png': 'The image itself, with any matched regions marked.',

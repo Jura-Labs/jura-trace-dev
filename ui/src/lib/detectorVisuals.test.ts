@@ -72,21 +72,29 @@ describe('elaTooSmallToShow', () => {
     expect(elaTooSmallToShow({ maxDifference: 7, meanDifference: 0.24 })).toBe(false); // re-saved at quality 75
   });
 
+  it('is false for a small patch on an unchanged image, where the mean is tiny and the picture is readable', () => {
+    expect(elaTooSmallToShow({ maxDifference: 45, meanDifference: 0.04 })).toBe(false);
+    expect(elaTooSmallToShow({ maxDifference: 7, meanDifference: 0 })).toBe(false);
+    expect(elaTooSmallToShow({ maxDifference: 3, meanDifference: 0.01 })).toBe(false);
+  });
+
   it('leaves a file with no difference at all to its own sentence', () => {
     expect(elaTooSmallToShow({ maxDifference: 0, meanDifference: 0 })).toBe(false);
   });
 
   it('keeps the picture when the mean is not known', () => {
     expect(elaTooSmallToShow({ maxDifference: 14 })).toBe(false);
+    expect(elaTooSmallToShow({ meanDifference: 0 })).toBe(false);
     expect(elaTooSmallToShow({})).toBe(false);
     expect(elaTooSmallToShow(null)).toBe(false);
   });
 });
 
 describe('pictures in the PDF report and the ZIP export', () => {
-  it('says each stretched picture is brightened or scaled, and relative to this file', () => {
+  it('says each stretched picture is brightened or scaled for display', () => {
     expect(EXPORT_PICTURE_NOTES.ela).toMatch(/brightened for display/);
-    expect(EXPORT_PICTURE_NOTES.ela).toMatch(/within this file/);
+    // The ELA scale is fixed for small differences, so it is not relative.
+    expect(EXPORT_PICTURE_NOTES.ela).not.toMatch(/relative|within this file/);
     expect(EXPORT_PICTURE_NOTES.noise).toMatch(/scaled for display/);
     expect(EXPORT_PICTURE_NOTES.noise).toMatch(/within this file/);
     expect(EXPORT_PICTURE_NOTES.deepfake).toMatch(/relative to this file/);
@@ -98,6 +106,12 @@ describe('pictures in the PDF report and the ZIP export', () => {
     expect(text).toContain(`noise.png: ${EXPORT_PICTURE_NOTES.noise}`);
     expect(text).not.toContain('deepfake.png');
     expect(text).not.toContain('copy_move.png');
+  });
+
+  it('says so in the ZIP when the ELA differences are too small to show', () => {
+    const text = heatmapsReadme(['ela.png'], true);
+    expect(text).toContain(`ela.png: ${ELA_TOO_SMALL_NOTE}`);
+    expect(text).not.toContain('brightened');
   });
 });
 
