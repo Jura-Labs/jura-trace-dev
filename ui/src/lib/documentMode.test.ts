@@ -8,6 +8,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  MEDIA_NO_CREDENTIALS_NOTE,
+  noScoreBandRule,
+  noScoreConformanceNote,
+  noScoreHeadline,
+  noScoreKind,
+  noScoreNoCameraDetails,
+  noScoreNotLooked,
+  noScoreSentence,
   DOCUMENT_MODE_SENTENCE,
   PDF_CONFORMANCE_NOTE,
   PDF_SIGNATURE_NOT_CHECKED,
@@ -215,5 +223,48 @@ describe('copy rules', () => {
       'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
         'The image checks did not run, and images inside the PDF were not examined.',
     );
+  });
+});
+
+describe('credentials-only video and audio (v1.3.x)', () => {
+  const media = (contentType: 'video' | 'audio', ceiling: Verdict['ceilingApplied']) =>
+    ({ contentType, verdict: { ...docVerdict, ceilingApplied: ceiling } }) as Pick<
+      VerificationResult,
+      'verdict' | 'contentType'
+    >;
+
+  it('is a no-score result only when the backend says credentialsOnly', () => {
+    expect(noScoreKind(media('video', 'credentialsOnly'))).toBe('video');
+    expect(noScoreKind(media('audio', 'credentialsOnly'))).toBe('audio');
+    expect(isDocumentMode(media('video', 'credentialsOnly'))).toBe(true);
+    // An older video result with a score keeps showing its score.
+    expect(noScoreKind(media('video', null))).toBe(null);
+    expect(noScoreKind(pdfResult)).toBe('pdf');
+    expect(noScoreKind(imageResult)).toBe(null);
+  });
+
+  it('leads with what was not examined and never names PDF', () => {
+    for (const kind of ['video', 'audio'] as const) {
+      const lines = [
+        noScoreHeadline(kind),
+        noScoreSentence(kind),
+        noScoreConformanceNote(kind),
+        noScoreBandRule(kind),
+        noScoreNotLooked(kind),
+        noScoreNoCameraDetails(kind),
+        MEDIA_NO_CREDENTIALS_NOTE,
+      ];
+      expect(noScoreSentence(kind).startsWith('Not examined for AI or editing.')).toBe(true);
+      for (const line of lines) {
+        expect(line).not.toMatch(/\bPDF\b/);
+        expect(line).not.toMatch(/\b(verif|prove|guarantee|authentic|fake)/i);
+        expectCopyRules(line);
+      }
+    }
+  });
+
+  it('keeps the PDF wording for a PDF', () => {
+    expect(noScoreHeadline('pdf')).toBe('Document mode');
+    expect(noScoreNotLooked('pdf')).toContain('PDF');
   });
 });

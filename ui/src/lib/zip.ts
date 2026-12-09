@@ -18,10 +18,11 @@ import {
   type OnlineLookup,
 } from './methodText';
 import {
-  DOCUMENT_MODE_HEADLINE,
-  DOCUMENT_MODE_SENTENCE,
   conformanceMethodologyLines,
   isDocumentMode,
+  noScoreHeadline,
+  noScoreKind,
+  noScoreSentence,
 } from './documentMode';
 
 export interface CaseExportMeta {
@@ -53,7 +54,7 @@ export async function exportCaseZip(
     // A PDF has no score (B5 document mode): its band comes from Content
     // Credentials only.
     isDocumentMode(result)
-      ? `Result: ${DOCUMENT_MODE_HEADLINE}, ${trustLevelLabel(result)}. No score.`
+      ? `Result: ${noScoreHeadline(noScoreKind(result))}, ${trustLevelLabel(result)}. No score.`
       : `Combined signal score: ${trustPercent} out of 100 (${trustLevelLabel(result)})`,
     `Source Type: ${result.sourceType}`,
     `Content Type: ${result.contentType}`,
@@ -194,7 +195,14 @@ export function methodologyText(
   fileName: string,
 ): string {
   const documentLead = isDocumentMode(result)
-    ? [DOCUMENT_MODE_HEADLINE, DOCUMENT_MODE_SENTENCE, 'The techniques below that examine images did not run on this file.', '']
+    ? [
+        noScoreHeadline(noScoreKind(result)),
+        noScoreSentence(noScoreKind(result)),
+        noScoreKind(result) === 'pdf'
+          ? 'The techniques below that examine images did not run on this file.'
+          : 'The techniques below did not run on this file.',
+        '',
+      ]
     : [];
   return [
     'Jura Trace methodology disclosure',

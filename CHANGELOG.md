@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased: after v1.3.0 (v1.3.x)
+
+Video and audio, Content Credentials only:
+
+- The app now accepts MP4 and MOV video and M4A audio. Jura Trace reads
+  and validates any Content Credentials in the file and does not examine
+  the pictures or the sound for AI or editing. The result says that
+  first, shows no score, and takes its band from the Content Credentials
+  alone, as for a PDF. When a file carries none, the result says that
+  most video and audio shared through messaging apps arrives with its
+  credentials removed. Other video and audio (WebM, MKV, WAV, MP3, Opus)
+  are still left out.
+
 ## Unreleased: v1.3.0
 
 Better AI image detection (B2):

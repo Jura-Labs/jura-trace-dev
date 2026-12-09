@@ -21,12 +21,15 @@
   import { getTrustLevel, verdictTrustLevel, trustLevelLabel, formatFileSize, formatDuration } from '$lib/types';
   import {
     DOCUMENT_MODE_HEADLINE,
-    DOCUMENT_MODE_SENTENCE,
-    PDF_CONFORMANCE_NOTE,
+    MEDIA_NO_CREDENTIALS_NOTE,
     PDF_PANEL_SCOPE_NOTE,
     PDF_PRODUCER_NOTE,
     bandLabel,
     isDocumentMode,
+    noScoreConformanceNote,
+    noScoreHeadline,
+    noScoreKind,
+    noScoreSentence,
     pdfProvenanceRows,
   } from '$lib/documentMode';
   import type {
@@ -401,6 +404,9 @@
   // there is no score, and the image checks did not run, so the ring, the
   // Integrity and AI cards and the image-only panels are not shown.
   const documentMode = $derived(isDocumentMode(result));
+  // Which no-score result: a PDF (B5), or video or audio read for Content
+  // Credentials only (v1.3.x). The gates use documentMode; the words use this.
+  const noScore = $derived(noScoreKind(result));
 
   // A deepfake verdict only counts when AI detection was not suppressed for
   // the content type. On a screenshot or document the backend already leaves
@@ -914,6 +920,7 @@
     const engineDown = isDegradedRun();
     return evidenceRows({
       documentMode,
+      noScoreKind: noScore,
       credentials: {
         state: credentialsState(),
         source: effectiveTrustSource(result.c2paManifest) ?? null,
@@ -1359,7 +1366,7 @@
     const lower = message.toLowerCase();
     if (lower.includes('unsupported') || lower.includes('format') || lower.includes('mime')) {
       errorType = 'format';
-      error = `Unsupported file format. Jura Trace supports ${SUPPORTED_FORMATS_LABEL}. Video and audio are not supported yet.`;
+      error = `Unsupported file format. Jura Trace supports ${SUPPORTED_FORMATS_LABEL}.`;
     } else if (lower.includes('sidecar') || lower.includes('connection refused')) {
       errorType = 'sidecar';
       error = 'The Analysis Engine is not running. Core checks are still available.';
@@ -1605,8 +1612,7 @@
     errorType = 'format';
     error =
       `"${name}" is not a format Jura Trace can check. ` +
-      `Supported formats are ${SUPPORTED_FORMATS_LABEL}. ` +
-      'Video and audio are not supported yet.';
+      `Supported formats are ${SUPPORTED_FORMATS_LABEL}.`;
   }
 
   // ── Drag and drop ─────────────────────────────────────────────────
@@ -1663,9 +1669,6 @@
         multiple: false,
         title: 'Select File to Check',
         filters: [
-          // v1.0 = images only. MP4/MOV dropped per JTV-138 (video deepfake
-          // returns in v1.0.x). PDF dropped 2026-05-11 — document-format
-          // forensics are deferred to v1.1+; v1.0 focuses on image verification.
           // Reads SUPPORTED_EXTENSIONS so the picker and the drop handlers
           // cannot drift apart again.
           { name: 'Supported Files', extensions: [...SUPPORTED_EXTENSIONS] },
@@ -2142,7 +2145,7 @@
       // VER-020: the Verdict column is the band shown on screen. The AI
       // check's own reading goes in its own column.
       const verdict = docMode
-        ? `document mode, ${trustLevelLabel(r).toLowerCase()}`
+        ? `${noScoreHeadline(noScoreKind(r)).toLowerCase()}, ${trustLevelLabel(r).toLowerCase()}`
         : trustLevelLabel(r);
       const aiCheck = docMode ? '' : (r.deepfakeResult?.verdictLevel ?? '');
       const trust = docMode ? '' : Math.round(r.overallTrust * 100);
@@ -2525,7 +2528,7 @@
                 </svg>
                 <p class="text-obsidian dark:text-quartz font-medium">Drop a file to check</p>
                 <p class="text-xs muted-help">or click to browse</p>
-                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
+                <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A</p>
                 <p class="text-xs muted-help mt-2">
                   Detection accuracy varies by image type and source device. For high-stakes or
                   evidentiary work, read
@@ -2613,7 +2616,7 @@
               </svg>
               <p class="text-obsidian dark:text-quartz font-medium">Drop multiple files to check</p>
               <p class="text-xs muted-help">or click to choose files. They are checked one at a time.</p>
-              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF</p>
+              <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A</p>
             </div>
           </button>
 
@@ -2688,7 +2691,7 @@
                           <span class="text-lapis dark:text-lapis-light">Running</span>
                         </span>
                       {:else if item.status === 'done' && item.documentMode}
-                        <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">Document mode</span>
+                        <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">{item.result ? noScoreHeadline(noScoreKind(item.result)) : DOCUMENT_MODE_HEADLINE}</span>
                       {:else if item.status === 'done'}
                         <!-- VER-021, VER-022: the band the backend set, by name, with colour as a second cue. -->
                         {@const bb = batchBand(item)}
@@ -2737,7 +2740,7 @@
                   {#if expandedBatchId === item.id}
                     <div class="px-4 py-3 border-t border-border-light dark:border-border-dark/40 bg-gray-50 dark:bg-obsidian/50 text-xs space-y-2">
                       {#if item.result && item.documentMode}
-                        <p class="text-flint-dark dark:text-flint-light">{DOCUMENT_MODE_SENTENCE}</p>
+                        <p class="text-flint-dark dark:text-flint-light">{noScoreSentence(noScoreKind(item.result))}</p>
                         {#if item.result.c2paReadError}
                           <p class="text-flint-dark dark:text-flint-light">{item.result.c2paReadError}</p>
                         {/if}
@@ -2963,7 +2966,7 @@
               <line x1="9" y1="21" x2="9" y2="9" />
             </svg>
             <p class="text-xs muted-help leading-tight">
-              {#if documentMode}
+              {#if noScore === 'pdf'}
                 No preview for PDF files.
               {:else}
                 Preview unavailable for this codec.<br />Analysis still ran.
@@ -2989,7 +2992,7 @@
         >
           {#if scoreRevealVisible && result}
             {#if documentMode}
-              Check complete. {DOCUMENT_MODE_HEADLINE}. {trustLevelLabel(result)}. No score.
+              Check complete. {noScoreHeadline(noScore)}. {trustLevelLabel(result)}. No score.
             {:else}
               Check complete. {trustLabelText() || 'No result'}. {SCORE_LABEL} {scoreOutOf(trustScorePercent)}. {detectorsRun()} of {detectorsAvailable()} automatic checks ran.
             {/if}
@@ -3008,13 +3011,16 @@
           {#if documentMode}
             <!-- B5 document mode: no score, the band from Content Credentials. -->
             <div class="flex items-center gap-2 mb-1 flex-wrap">
-              <h2 class="font-serif text-xl text-obsidian dark:text-quartz" data-testid="document-mode-headline">{DOCUMENT_MODE_HEADLINE}</h2>
+              <h2 class="font-serif text-xl text-obsidian dark:text-quartz" data-testid="document-mode-headline">{noScoreHeadline(noScore)}</h2>
               <!-- The only place a PDF's band shows, so it stays, as plain text (DES-003). -->
               <span class="text-sm font-medium {trustColorClass()}" data-testid="document-mode-band">
                 {trustLevelLabel(result)}
               </span>
             </div>
-            <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="document-mode-sentence">{DOCUMENT_MODE_SENTENCE}</p>
+            <p class="text-sm text-obsidian dark:text-quartz mb-2" data-testid="document-mode-sentence">{noScoreSentence(noScore)}</p>
+            {#if (noScore === 'video' || noScore === 'audio') && !result.c2paManifest}
+              <p class="text-sm text-obsidian/80 dark:text-quartz/80 mb-2" data-testid="media-no-credentials-note">{MEDIA_NO_CREDENTIALS_NOTE}</p>
+            {/if}
           {:else}
           <!-- VER-001, VER-002, DES-003, DES-008: the band name is the
                headline, in the band's colour, with one plain next step under
@@ -3531,9 +3537,9 @@
                     {/if}
 
                     {#if documentMode}
-                      <!-- B5: the conformance listing does not cover PDF. -->
+                      <!-- B5: the conformance listing does not cover PDF, video or audio. -->
                       <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-conformance-note">
-                        {PDF_CONFORMANCE_NOTE}
+                        {noScoreConformanceNote(noScore)}
                       </p>
                     {/if}
 

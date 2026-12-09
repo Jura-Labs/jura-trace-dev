@@ -61,11 +61,13 @@ import {
 } from './resultWording';
 import type { ContentCategory } from './generated/expectedDetectors';
 import {
-  DOCUMENT_BAND_RULE,
   DOCUMENT_MODE_HEADLINE,
-  PDF_CONFORMANCE_NOTE,
   documentReportSection,
   isDocumentMode,
+  noScoreBandRule,
+  noScoreConformanceNote,
+  noScoreHeadline,
+  noScoreKind,
 } from './documentMode';
 
 /**
@@ -579,8 +581,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   row('File Size', formatBytes(meta.fileSize));
   // B5: a PDF has no score. Its band comes from Content Credentials only.
   const documentMode = isDocumentMode(result);
+  const noScore = noScoreKind(result);
   if (documentMode) {
-    row('Result', `${DOCUMENT_MODE_HEADLINE}, ${trustLevelLabel(result)}. No score.`);
+    row('Result', `${noScoreHeadline(noScore)}, ${trustLevelLabel(result)}. No score.`);
   } else {
     row('Combined signal score', `${trustPercent} out of 100 (${trustLevelLabel(result)})`);
   }
@@ -1105,7 +1108,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // Provenance review A5 follow-up: a shared copy has lost what could show
   // where it came from, so the report says what to ask for.
   if (looksLikeSharedCopy(result.credentials)) paragraph(SHARED_COPY_NOTE);
-  if (documentMode) paragraph(PDF_CONFORMANCE_NOTE, 7);
+  if (documentMode) paragraph(noScoreConformanceNote(noScore), 7);
   y += SECTION_GAP;
 
   // ── EXIF Analysis ───────────────────────────────────────────
@@ -1556,9 +1559,9 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // formula, and no classifier or CLIP rows (neither ran).
   const metaRows: [string, string][] = documentMode ? [
     ['Jura Trace version', `v${pipelineVer}`],
-    ['Analysis mode', `${DOCUMENT_MODE_HEADLINE} (PDF)`],
+    ['Analysis mode', noScore === 'pdf' ? `${DOCUMENT_MODE_HEADLINE} (PDF)` : `${noScoreHeadline(noScore)} (${noScore})`],
     ['Analysis completeness', completenessLabel],
-    ['Band rule', DOCUMENT_BAND_RULE],
+    ['Band rule', noScoreBandRule(noScore)],
     ['Detectors run', detectorsRunText],
     ['Analysis date', analysedAtIso],
   ] : [
@@ -1674,7 +1677,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     {
       text:
         `${DETECTOR_ID_LABELS.c2pa}: Reads the signed Content Credentials embedded in the file and checks them against the C2PA Technical Specification, version 2.2.` +
-        (documentMode ? ` ${PDF_CONFORMANCE_NOTE}` : ''),
+        (documentMode ? ` ${noScoreConformanceNote(noScore)}` : ''),
       citationKey: 'c2pa',
     },
     {
