@@ -253,6 +253,16 @@ export const SCORE_EXPLAINER =
   'One number from the automatic checks and the camera details. Higher means fewer signs of editing or AI. It does not decide for you.';
 export const SCORE_LINK_TEXT = 'What goes into this number?';
 
+/**
+ * A stored score (0.0 to 1.0) as the whole number shown out of 100. Rounded
+ * as the Check page rounds it, and held to 0..100: the stored value can sit
+ * a little outside that range, and "-4 out of 100" is not a score.
+ */
+export function scorePercent(overallTrust: number): number {
+  if (!Number.isFinite(overallTrust)) return 0;
+  return Math.min(100, Math.max(0, Math.round(overallTrust * 100)));
+}
+
 export function scoreOutOf(n: number): string {
   return `${n} out of 100`;
 }

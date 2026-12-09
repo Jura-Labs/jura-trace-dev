@@ -14,7 +14,7 @@
   import Card from '$lib/components/ui/Card.svelte';
   import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
   import { NEW_USER_CARDS } from '$lib/localProcessing';
-  import { scoreOutOf } from '$lib/evidenceRows';
+  import { scoreOutOf, scorePercent } from '$lib/evidenceRows';
   import { BAND_TONE } from '$lib/historyRows';
   import {
     NEWSLETTER_HEADING,
@@ -213,7 +213,7 @@
                 {#if check.verdictBand}
                   <Badge tone={BAND_TONE[check.verdictBand]} data-testid="recent-band">{VERDICT_BAND_LABEL[check.verdictBand]}</Badge>
                 {/if}
-                {#if !isDocument(check)}<span>{scoreOutOf(Math.round(check.overallTrust * 100))}</span>{/if}
+                {#if !isDocument(check)}<span>{scoreOutOf(scorePercent(check.overallTrust))}</span>{/if}
               </span>
             </li>
           {/each}

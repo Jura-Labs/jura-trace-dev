@@ -22,6 +22,7 @@ import {
   type HistoryContext,
   type HistoryRow,
 } from './historyRows';
+import { scorePercent } from './evidenceRows';
 import type { AuditLogEntry, VerificationSummary } from './types';
 
 const SHA_A = 'a'.repeat(64);
@@ -109,6 +110,26 @@ describe('describeEntry: each known action', () => {
     expect(band('trusted', 0.9)).toBe('Checked a.jpg: 90 out of 100, High Trust');
     expect(band('untrusted', 0.25)).toBe('Checked a.jpg: 25 out of 100, Low Trust');
     expect(band('inconclusive', 0.5)).toBe('Checked a.jpg: 50 out of 100, Inconclusive');
+  });
+
+  it('a stored score outside 0 to 1 never shows below 0 or above 100', () => {
+    const e = entry('verify', { targetType: 'file', targetId: '/p/a.png' });
+    const row = (t: number, band: VerificationSummary['verdictBand']) =>
+      describeEntry(e, ctx({ checks: { [e.logId]: check({ overallTrust: t, verdictBand: band, fileName: 'a.png' }) } }));
+    const low = row(-0.0364, 'untrusted');
+    expect(low.summary).toBe('Checked a.png: 0 out of 100, Low Trust');
+    expect(low.check).toEqual({ band: 'untrusted', bandLabel: 'Low Trust', score: 0, scoreText: '0 out of 100' });
+    expect(row(1.02, 'trusted').summary).toBe('Checked a.png: 100 out of 100, High Trust');
+    for (const t of [-5, -0.0364, -0.004, 0, 0.004, 0.555, 1, 1.5, NaN]) {
+      const r = row(t, 'untrusted');
+      expect(r.check?.score, String(t)).toBeGreaterThanOrEqual(0);
+      expect(r.check?.score, String(t)).toBeLessThanOrEqual(100);
+      expect(r.summary, String(t)).not.toMatch(/-\d|NaN/);
+    }
+    // In range, the rounding is the Check page's: Math.round of the score times 100.
+    for (const t of [0.004, 0.005, 0.25, 0.545, 0.555, 0.67188, 0.995]) {
+      expect(scorePercent(t)).toBe(Math.round(t * 100));
+    }
   });
 
   it('check from before bands were kept: the score alone, no band worked out', () => {

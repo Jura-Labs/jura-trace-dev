@@ -13,7 +13,7 @@
  * Display only. Nothing here changes what is recorded, scored or sent.
  */
 
-import { scoreOutOf } from './evidenceRows';
+import { scoreOutOf, scorePercent } from './evidenceRows';
 import { VERDICT_BAND_LABEL, formatFileSize } from './types';
 import type { AuditLogEntry, VerdictBand, VerificationSummary } from './types';
 
@@ -229,7 +229,7 @@ export function openResultLogId(
   if (!newest) return null;
   const check = matched[String(newest.logId)];
   if (!check) return null;
-  if (Math.round(check.overallTrust * 100) !== Math.round(open.overallTrust * 100)) return null;
+  if (scorePercent(check.overallTrust) !== scorePercent(open.overallTrust)) return null;
   if ((check.verdictBand ?? null) !== (open.band ?? null)) return null;
   return String(newest.logId);
 }
@@ -360,7 +360,7 @@ function checkRow(entry: AuditLogEntry, ctx: HistoryContext): HistoryRow {
   }
   if (!check) return { summary: lead, lead, details };
 
-  const score = isDocument(check) ? null : Math.round(check.overallTrust * 100);
+  const score = isDocument(check) ? null : scorePercent(check.overallTrust);
   const scoreText = score === null ? null : scoreOutOf(score);
   // The band is the one the result showed. It is never worked out from the
   // score: a check from before bands were kept shows its score alone.
