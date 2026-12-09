@@ -209,6 +209,13 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- The Analysis Engine status on Home and Check is green with the
+  words "Analysis Engine running", and red with "Analysis Engine not
+  running" when it is offline.
+- When the key store cannot be used for a reverse image search key, the
+  message names the store on your system (the macOS keychain, Windows
+  Credential Manager, or a Secret Service on Linux). Mac and Windows users
+  no longer see Linux instructions.
 - History, "Everything that happened here", reads as plain sentences: for
   example "Signed photo.jpg as Sam Lee" or "Searched Google for copies of
   an image". It no longer shows internal action names or blocks of
@@ -218,6 +225,8 @@ Easier to read (W48-17):
   its place in Protect, or says it is no longer in the library. Technical
   values sit under a Details link with labels. The filters are All,
   Check, Files, Sign, Search and Export. What is recorded has not changed.
+  A score is always shown between 0 and 100, on every page and in the PDF
+  report and case ZIP.
 
 Network activity (W48-17):
 

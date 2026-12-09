@@ -200,3 +200,21 @@ describe('results helpers', () => {
     expect(risSentLine(false)).not.toMatch(/ with the location/);
   });
 });
+
+describe('risKeystoreText', () => {
+  it('names the store each platform uses', async () => {
+    const m = await import('./ris');
+    expect(m.risKeystoreText('macOS')).toBe(m.RIS_KEYSTORE_TEXT_MAC);
+    expect(m.risKeystoreText('MacIntel')).toBe(m.RIS_KEYSTORE_TEXT_MAC);
+    expect(m.risKeystoreText('Windows')).toBe(m.RIS_KEYSTORE_TEXT_WINDOWS);
+    expect(m.risKeystoreText('Win32')).toBe(m.RIS_KEYSTORE_TEXT_WINDOWS);
+    expect(m.risKeystoreText('Linux x86_64')).toBe(m.RIS_KEYSTORE_TEXT_LINUX);
+    expect(m.risKeystoreText('Plan9')).toBe(m.RIS_KEYSTORE_TEXT_OTHER);
+  });
+  it('mentions Linux only in the Linux message', async () => {
+    const m = await import('./ris');
+    for (const t of [m.RIS_KEYSTORE_TEXT_MAC, m.RIS_KEYSTORE_TEXT_WINDOWS, m.RIS_KEYSTORE_TEXT_OTHER]) {
+      expect(t).not.toMatch(/Linux|GNOME|KWallet/);
+    }
+  });
+});

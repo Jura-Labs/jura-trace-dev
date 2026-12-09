@@ -103,8 +103,30 @@ export const RIS_RESULTS_CAVEAT =
 export const RIS_NO_KEY_TEXT =
   'Reverse image search needs your own Google Cloud Vision API key. Add one in Settings, Reverse image search.';
 
-export const RIS_KEYSTORE_TEXT =
+/** Key store messages, one per operating system (each names the store that platform uses). */
+export const RIS_KEYSTORE_TEXT_MAC =
+  'Jura Trace cannot use the macOS keychain on this computer, so a key cannot be saved. Check that your login keychain is unlocked, then try again.';
+export const RIS_KEYSTORE_TEXT_WINDOWS =
+  'Jura Trace cannot use Windows Credential Manager on this computer, so a key cannot be saved. Restart Jura Trace and try again.';
+export const RIS_KEYSTORE_TEXT_LINUX =
   "Jura Trace cannot use your operating system's key store on this computer, so a key cannot be saved. On Linux, this needs a Secret Service such as GNOME Keyring or KWallet, installed and unlocked.";
+export const RIS_KEYSTORE_TEXT_OTHER =
+  "Jura Trace cannot use your operating system's key store on this computer, so a key cannot be saved.";
+
+/** The key store message for a platform string (`macOS`, `MacIntel`, `Windows`, `Win32`, `Linux x86_64`, ...). */
+export function risKeystoreText(platform?: string | null): string {
+  const p = (platform ?? currentPlatform()).toLowerCase();
+  if (p.startsWith('mac')) return RIS_KEYSTORE_TEXT_MAC;
+  if (p.startsWith('win')) return RIS_KEYSTORE_TEXT_WINDOWS;
+  if (p.includes('linux')) return RIS_KEYSTORE_TEXT_LINUX;
+  return RIS_KEYSTORE_TEXT_OTHER;
+}
+
+function currentPlatform(): string {
+  if (typeof navigator === 'undefined') return '';
+  const uad = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return uad.userAgentData?.platform ?? navigator.platform ?? '';
+}
 
 /** Fallback for an error that is not a reverse image search error. */
 export const RIS_GENERIC_ERROR = 'The search did not run. Try again, and if it keeps failing, restart Jura Trace.';
@@ -129,7 +151,7 @@ export function risErrorText(
     case 'no_key':
       return RIS_NO_KEY_TEXT;
     case 'keystore_unavailable':
-      return RIS_KEYSTORE_TEXT;
+      return risKeystoreText();
     case 'invalid_key_format':
       return 'That does not look like a Google Cloud API key. Check that you copied the whole key, with no spaces.';
     case 'cooldown':

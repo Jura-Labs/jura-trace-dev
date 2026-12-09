@@ -124,9 +124,9 @@
   description="Check a photo or other file. Jura Trace reads its Content Credentials and looks for signs of editing and AI generation, on this computer."
 >
   {#snippet meta()}
-    <span class="inline-flex items-center gap-2 text-xs" aria-live="polite" aria-atomic="true" data-testid="engine-status">
+    <span class="inline-flex items-center gap-2 text-xs font-medium {sidecarAvailable ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}" aria-live="polite" aria-atomic="true" data-testid="engine-status" data-state={sidecarAvailable ? 'running' : 'not-running'}>
       <span
-        class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-flint' : 'bg-amber'}"
+        class="w-2 h-2 rounded-full {sidecarAvailable ? 'bg-malachite-dark dark:bg-malachite-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}"
         aria-hidden="true"
       ></span>
       {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}

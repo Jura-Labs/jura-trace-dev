@@ -2390,11 +2390,13 @@
              banner already says the engine is not running, and after a
              check, where the "Checks run" line in the result says it. -->
         <span
-          class="inline-flex items-center gap-1.5 text-xs"
+          class="inline-flex items-center gap-1.5 text-xs font-medium {sidecarAvailable ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}"
+          data-testid="engine-status-check"
+          data-state={sidecarAvailable ? 'running' : 'not-running'}
           role="status"
           aria-label={sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running. Some checks will not run.'}
         >
-          <span class="w-1.5 h-1.5 rounded-full {sidecarAvailable ? 'bg-flint dark:bg-flint-light' : 'bg-amber dark:bg-amber-light'}" aria-hidden="true"></span>
+          <span class="w-2 h-2 rounded-full {sidecarAvailable ? 'bg-malachite-dark dark:bg-malachite-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}" aria-hidden="true"></span>
           {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
           {#if !sidecarAvailable}
             <a
