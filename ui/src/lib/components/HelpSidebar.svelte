@@ -77,7 +77,7 @@
               title={item.title}
               aria-current={isHelpActive(item.href, currentPath) ? 'page' : undefined}
               class="
-                flex items-center min-h-[44px] px-2 py-1.5 rounded text-sm border-l-2
+                flex items-center min-h-[44px] px-2 py-1.5 rounded-r text-sm border-l-2
                 transition-colors duration-150
                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian

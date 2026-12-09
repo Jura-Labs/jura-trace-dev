@@ -63,7 +63,7 @@
       maxlength={MAX}
       placeholder="For example: Northfield Community Archive"
       aria-describedby="signing-organisation-hint"
-      class="flex-1 px-3 py-2 min-h-[44px] text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz
+      class="flex-1 px-3 py-2 min-h-[44px] text-sm rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz
              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
     />
     <Button

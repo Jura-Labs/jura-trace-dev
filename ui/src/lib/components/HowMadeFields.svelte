@@ -66,7 +66,7 @@
       <select
         id="{idPrefix}-ai-tool"
         bind:value={toolChoice}
-        class="w-full max-w-xs px-2 py-1.5 min-h-[36px] text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz
+        class="w-full max-w-xs px-2 py-1.5 min-h-[36px] text-sm rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
       >
         <option value="">Not named</option>
@@ -83,7 +83,7 @@
           maxlength={MODEL_NAME_MAX_CHARS}
           placeholder="For example: Krea 2"
           aria-label="Name of the AI tool or model"
-          class="mt-1.5 w-full max-w-xs px-2 py-1.5 min-h-[36px] text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz
+          class="mt-1.5 w-full max-w-xs px-2 py-1.5 min-h-[36px] text-sm rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz
                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
         />
       {/if}

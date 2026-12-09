@@ -410,7 +410,7 @@
   <div class="space-y-4 mb-6">
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
       <div class="flex items-center gap-3 mb-2">
-        <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-malachite text-white dark:bg-malachite-light dark:text-obsidian">
+        <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-malachite-dark text-white dark:bg-malachite-light dark:text-obsidian">
           Looks like a camera photo
         </span>
       </div>
@@ -437,7 +437,7 @@
 
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
       <div class="flex items-center gap-3 mb-2">
-        <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-cinnabar text-white dark:bg-cinnabar-light dark:text-obsidian">
+        <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-cinnabar-dark text-white dark:bg-cinnabar-light dark:text-obsidian">
           Synthetic
         </span>
       </div>

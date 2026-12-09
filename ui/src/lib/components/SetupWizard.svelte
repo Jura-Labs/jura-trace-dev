@@ -220,7 +220,7 @@
               <button
                 onclick={() => goToStep(index)}
                 class="flex items-center justify-center w-6 h-6 rounded-full transition-all duration-200
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                        focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
                 aria-label="Go to step {index + 1}: {label}"
                 aria-current={index === currentStep ? 'step' : undefined}
@@ -325,8 +325,8 @@
                 <button
                   onclick={refreshHealth}
                   disabled={healthChecking}
-                  class="mt-2 text-xs px-2.5 py-1 rounded border border-lapis/40 text-lapis dark:text-lapis-light hover:bg-lapis/10 transition-colors
-                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
+                  class="mt-2 text-xs px-2.5 py-1 rounded border border-lapis/40 text-lapis-light hover:bg-lapis/10 transition-colors
+                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
                          disabled:opacity-50"
                 >
                   {healthChecking ? 'Checking…' : 'Re-check'}
@@ -386,7 +386,7 @@
             onclick={onComplete}
             class="w-full min-h-[44px] py-3 px-6 bg-lapis hover:bg-lapis-dark text-white text-sm font-medium
                    rounded-lg transition-colors duration-150 mt-auto
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                    focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
           >
             All set. Start using Jura Trace
@@ -408,7 +408,7 @@
           <button
             onclick={goBack}
             class="min-h-[44px] px-2 text-xs text-flint-light hover:text-quartz transition-colors duration-150
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                    focus-visible:ring-offset-2 focus-visible:ring-offset-graphite rounded"
             aria-label="Go back to the previous step"
           >
@@ -436,7 +436,7 @@
             onclick={goNext}
             class="min-h-[44px] py-1.5 px-4 bg-lapis hover:bg-lapis-dark text-white text-xs font-medium
                    rounded-md transition-colors duration-150
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                    focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
           >
             Continue

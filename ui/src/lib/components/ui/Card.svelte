@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   One card surface (DES-048, W48-17): white or graphite, one border, one
-  radius. Use plain spacing inside it, not earth lines (DES-051).
+  radius. No shadow: a card is marked by the page colour and its border, and
+  shadows are kept for dialogs and pop-overs (.raised-panel). Use plain spacing inside it, not earth lines (DES-051).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

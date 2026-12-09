@@ -180,7 +180,7 @@
       <button
         bind:this={closeButtonEl}
         onclick={onClose}
-        class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-flint-light hover:text-quartz transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
+        class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-flint-light hover:text-quartz transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
         aria-label="Close feedback panel"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -215,7 +215,7 @@
                 value={option.value}
                 checked={kind === option.value}
                 onchange={() => { kind = option.value; }}
-                class="w-4 h-4 shrink-0 accent-lapis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-graphite"
+                class="w-4 h-4 shrink-0 accent-lapis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-1 focus-visible:ring-offset-graphite"
               />
               <span class="text-sm {kind === option.value ? 'text-quartz' : 'text-flint-light'}">
                 {option.label}
@@ -235,9 +235,9 @@
           bind:value={description}
           rows={4}
           placeholder="Describe what happened, what you expected, or what you'd like to see…"
-          class="w-full rounded-lg px-3 py-2.5 text-sm text-quartz placeholder:text-flint-dark dark:text-flint-light resize-none
-                 bg-obsidian/60 border border-[rgba(122,119,112,0.2)] hover:border-[rgba(122,119,112,0.35)]
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+          class="w-full rounded-lg px-3 py-2.5 text-sm text-quartz placeholder:text-flint-light resize-none
+                 bg-obsidian/60 border border-flint hover:border-flint-light
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                  focus-visible:ring-offset-1 focus-visible:ring-offset-graphite
                  transition-colors duration-150"
         ></textarea>
@@ -255,9 +255,9 @@
           bind:value={email}
           placeholder="your@email.org"
           autocomplete="email"
-          class="w-full rounded-lg px-3 py-2.5 text-sm text-quartz placeholder:text-flint-dark dark:text-flint-light
-                 bg-obsidian/60 border border-[rgba(122,119,112,0.2)] hover:border-[rgba(122,119,112,0.35)]
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+          class="w-full rounded-lg px-3 py-2.5 text-sm text-quartz placeholder:text-flint-light
+                 bg-obsidian/60 border border-flint hover:border-flint-light
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                  focus-visible:ring-offset-1 focus-visible:ring-offset-graphite
                  transition-colors duration-150"
         />
@@ -285,10 +285,10 @@
         <button
           onclick={copyToClipboard}
           class="flex-1 min-h-[44px] py-2.5 px-4 rounded-lg text-sm font-medium transition-colors duration-150
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                  focus-visible:ring-offset-2 focus-visible:ring-offset-graphite
                  {copied
-                   ? 'bg-malachite/20 border border-malachite/30 text-malachite-light'
+                   ? 'bg-malachite/10 border border-malachite/30 text-malachite-light'
                    : 'bg-lapis hover:bg-lapis-dark text-white'}"
           aria-label={copied ? 'Feedback copied to clipboard' : 'Copy feedback to clipboard'}
         >
@@ -303,7 +303,7 @@
           class="min-h-[44px] py-2.5 px-4 rounded-lg text-sm text-flint-light hover:text-quartz
                  border border-[rgba(122,119,112,0.2)] hover:border-[rgba(122,119,112,0.4)]
                  transition-colors duration-150
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                  focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
         >
           Cancel
@@ -315,7 +315,7 @@
         <p
           role="alert"
           aria-live="assertive"
-          class="text-xs text-cinnabar-dark dark:text-cinnabar-light leading-relaxed"
+          class="text-xs text-cinnabar-light leading-relaxed"
         >
           {copyError}
         </p>
@@ -326,8 +326,8 @@
         Paste this into an email to
         <a
           href="mailto:feedback@juralabs.org"
-          class="text-lapis dark:text-lapis-light hover:text-quartz underline underline-offset-2 transition-colors duration-150
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+          class="text-lapis-light hover:text-quartz underline underline-offset-2 transition-colors duration-150
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded"
         >feedback@juralabs.org</a>.
       </p>
 

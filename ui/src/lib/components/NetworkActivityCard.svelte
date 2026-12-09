@@ -105,7 +105,7 @@
       <select
         bind:value={purpose}
         onchange={() => void load(true)}
-        class="min-h-[44px] px-3 text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz
+        class="min-h-[44px] px-3 text-sm rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
         data-testid="network-activity-filter"
       >
@@ -191,7 +191,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
-      class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-md w-full p-6 shadow-2xl"
+      class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark max-w-md w-full p-6 raised-panel"
       onclick={(ev) => ev.stopPropagation()}
       role="document"
     >

@@ -5,11 +5,11 @@
 @layer base {
   :root {
     /* Jura Trace — Sanctuary Palette (light mode) */
-    --color-bg-primary: #FAFAF7;
+    --color-bg-primary: #F4F2ED;
     --color-bg-surface: #FFFFFF;
     --color-text-primary: #3A3832;
     --color-text-secondary: #6B685F;
-    --color-border: #E8E6E0;
+    --color-border: #B0ADA4;
     --color-accent: #376399;
     --color-success: #5B8A5F;
     --color-warning: #D4943A;
@@ -30,8 +30,11 @@
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    /* No font-smoothing override here. `-webkit-font-smoothing: antialiased`
+     * turns off the macOS stroke weighting: measured in WebKit it removed
+     * 11% of the ink from text in light mode and 22% in dark mode, so body
+     * text read too light and the Georgia hairlines in headings broke up.
+     * contrast.test.ts checks it does not come back. */
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -85,12 +88,21 @@
     @apply bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark;
   }
 
+  /* Anything that floats above the page: dialog panels and the image
+   * preview. Cards carry no shadow (they are marked by the page colour and
+   * the border), so a shadow always means "above the page". Small pop-overs
+   * and menus that are positioned absolute keep their own shadow class.
+   * contrast.test.ts holds both halves of this rule. */
+  .raised-panel {
+    @apply shadow-2xl;
+  }
+
   /* Touch-target-safe primary button */
   .btn-primary {
     @apply px-4 py-2.5 min-h-[44px] inline-flex items-center justify-center
-           bg-lapis hover:bg-lapis-dark dark:hover:bg-lapis-light
+           bg-lapis hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian
            text-white text-sm font-medium rounded transition-colors
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis dark:focus-visible:ring-lapis-light
            focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian;
   }
 
@@ -99,20 +111,20 @@
     @apply px-3 py-2.5 min-h-[44px] inline-flex items-center justify-center
            text-sm text-text-light dark:text-quartz
            border border-border-light dark:border-graphite-light rounded transition-colors
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis dark:focus-visible:ring-lapis-light
            focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian;
   }
 
   /*
    * LIGHT-MODE READABILITY — shared text-role utilities
    *
-   * Problem: flint-dark (#5C5A55) at text-xs or text-xs with font-weight 400
+   * Problem: flint-dark (then #5C5A55, now #504E49) at text-xs or text-xs with font-weight 400
    * is perceptually faint on cream surfaces in light mode, even though the
    * colour contrast of 6.59:1 on #FAFAF7 passes WCAG 2.2 AA (4.5:1).
    * At sub-14px sizes, thin strokes read lighter than contrast numbers imply.
    *
    * Fix: font-semibold (600) for uppercase micro-labels; font-medium (500) for
-   * helper/subtitle text. Dark mode is unchanged — flint-light (#ABA8A0) gives
+   * helper/subtitle text. Dark mode is unchanged — flint-light (then #ABA8A0, now #B9B7B0) gave
    * 6.78:1 on obsidian and 5.97:1 on graphite, both passing AA comfortably at
    * existing weights.
    *
@@ -137,6 +149,22 @@
   .muted-help {
     @apply text-graphite dark:text-flint-light font-medium;
   }
+}
+
+/* Small secondary text (12px and 14px in the flint greys) is drawn at
+ * weight 500. At 400 it read faint in both modes even above 7:1. Zero
+ * specificity, so any font-weight class on the element still wins. */
+:where(.text-flint-dark, .text-flint-light):where(.text-xs, .text-sm) {
+  font-weight: 500;
+}
+
+/* Focus ring in dark mode. Components write `focus-visible:ring-lapis`;
+ * lapis (#376399) is 2.6:1 on obsidian and 2.3:1 on graphite, below the 3:1
+ * a focus indicator needs. In dark mode the same class draws lapis-light
+ * (5.9:1 and 5.2:1). Kept outside the layers so it outranks the utility. */
+.dark .focus-visible\:ring-lapis:focus-visible,
+.dark .focus\:ring-lapis:focus {
+  --tw-ring-color: theme('colors.lapis.light');
 }
 
 @layer utilities {

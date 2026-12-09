@@ -174,7 +174,7 @@
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light">{row.note}</p>
                 {/if}
               </td>
             </tr>
@@ -220,7 +220,7 @@
               <td class="px-4 py-4 muted-help leading-relaxed">
                 {row.verify}
                 {#if row.note}
-                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light/80">{row.note}</p>
+                  <p class="text-xs italic mt-1 text-flint-dark dark:text-flint-light">{row.note}</p>
                 {/if}
               </td>
             </tr>
