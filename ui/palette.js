@@ -76,7 +76,10 @@ export const colors = {
           // gives ~5.3:1 on #FAFAF7 and ~4.7:1 on tinted amber/5
           // backgrounds, comfortably above the 4.5:1 threshold while
           // staying recognisably amber.
-          dark: '#8C5F22'
+          // Nudged to #895D21 on 2026-12-09 when the light page background
+          // moved to #F4F2ED: amber-dark on an amber/15 pill placed straight
+          // on the page fell to 4.42:1. #895D21 gives 4.57:1 there.
+          dark: '#895D21'
         },
         cinnabar: {
           DEFAULT: '#C45B52',
@@ -90,7 +93,11 @@ export const colors = {
         },
         // ===== Semantic aliases =====
         surface: {
-          light: '#FAFAF7',
+          // Light page background. Moved from #FAFAF7 to #F4F2ED on
+          // 2026-12-09 so white cards stand off the page (1.12:1, close to
+          // graphite on obsidian at 1.14:1 in dark mode). Same warm hue,
+          // between the old cream and quartz.
+          light: '#F4F2ED',
           dark: '#1E2128'
         },
         text: {
@@ -98,7 +105,10 @@ export const colors = {
           dark: '#EDEAE4'
         },
         border: {
-          light: '#E8E6E0',
+          // Light card border. Moved from #E8E6E0 (1.25:1 on white) to
+          // #D8D5CE, the quartz.dark value (1.47:1 on white), so a card
+          // edge is plainly visible. Decorative, so 3:1 does not apply.
+          light: '#D8D5CE',
           dark: '#33312E'
         }
       };

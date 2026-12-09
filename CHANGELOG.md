@@ -178,6 +178,8 @@ Easier to read (W48-17):
 - Secondary text (page introductions, the line under a file name, the
   score line, the note about what connects) is darker in light mode,
   lighter in dark mode and a little heavier at small sizes.
+- Light mode has clearer blocks, as dark mode does: the page is a shade
+  darker than its white cards, and cards have a more visible border.
 - Faint text is now clear in both modes: small hints, severity labels,
   status pills, text on green, red and amber fills, and the white text
   on a blue button when you hover over it in dark mode. The pairs found

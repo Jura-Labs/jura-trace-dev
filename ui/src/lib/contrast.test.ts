@@ -122,6 +122,15 @@ describe('token pairs', () => {
     expect(low).toEqual([]);
   });
 
+  // Light mode structure: a white card has to stand off the page about as
+  // far as graphite does from obsidian, and its border has to be visible.
+  // These are decorative edges, so the floor is set by eye, not by 3:1.
+  it('light mode cards stand off the page', () => {
+    expect(contrastOn('white', 'surface-light')).toBeGreaterThanOrEqual(1.1);
+    expect(contrastOn('border-light', 'white')).toBeGreaterThanOrEqual(1.4);
+    expect(contrastOn('border-light', 'surface-light')).toBeGreaterThanOrEqual(1.25);
+  });
+
   // The tint each status colour is allowed behind its own text. Light mode
   // takes /15 on white or cream; dark mode takes /10 on graphite (lapis /15).
   it('status pills reach 4.5:1 on their own tint', () => {
