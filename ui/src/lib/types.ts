@@ -40,6 +40,7 @@ export type RisErrorKind =
   | 'image_too_large'
   | 'unsupported_format'
   | 'file_changed'
+  | 'metadata_not_removed'
   | 'key_rejected'
   | 'not_authorised'
   | 'provider_quota'

@@ -26,6 +26,7 @@ export const RIS_ERROR_KINDS: readonly RisErrorKind[] = [
   'image_too_large',
   'unsupported_format',
   'file_changed',
+  'metadata_not_removed',
   'key_rejected',
   'not_authorised',
   'provider_quota',
@@ -51,7 +52,7 @@ export const RIS_STANDARD_MODE_TEXT =
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 
 export function risDialogBody(name: string, size: string): string {
-  return `To search, Jura Trace will send this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The image is sent once, for this search only, exactly as it is, so any location, camera serial number or Content Credentials in the file go too. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+  return `To search, Jura Trace will send a copy of this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The copy is sent once, for this search only. Before it goes, Jura Trace removes the location, camera serial numbers and Content Credentials from the copy. The picture itself, any caption, the time it was taken and the camera model still go. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
 }
 
 /**
@@ -121,7 +122,9 @@ export function risErrorText(
     case 'unsupported_format':
       return 'Google cannot search this type of file. Save a copy as JPEG or PNG and search that.';
     case 'file_changed':
-      return 'The file changed after you confirmed, so nothing was sent. Search again to send the file as it is now.';
+      return 'The file changed after you confirmed, so nothing was sent. Search again to use the file as it is now.';
+    case 'metadata_not_removed':
+      return 'Jura Trace could not remove the location and camera details from this copy, so it was not sent.';
     case 'key_rejected':
       return 'Google did not accept the key. Check it in Settings, Reverse image search, and replace it if needed.';
     case 'not_authorised':

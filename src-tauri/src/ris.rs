@@ -9,9 +9,11 @@
 //! database, not the log, not the audit log, never back over IPC. Jura Trace
 //! ships no key.
 //!
-//! A search sends the image's bytes to `vision.googleapis.com` under that
-//! key. It runs only in Enhanced network mode and only after the person
-//! confirms the send for that one image. The order of checks in
+//! A search sends a copy of the image to `vision.googleapis.com` under that
+//! key, with location, camera serial numbers and Content Credentials
+//! removed (`ris_copy`); it is never the file as it is on disk. It runs
+//! only in Enhanced network mode and only after the person confirms the
+//! send for that one image. The order of checks in
 //! [`run_search`] is part of the design (docs/release/b3-ris-plan-2026-12.md):
 //! nothing is counted against the daily cap and nothing is written to the
 //! audit log until every local check has passed, and the audit entry is
@@ -920,17 +922,22 @@ pub struct SearchInput<'a> {
 ///    SHA-256 with the one the person confirmed (`file_changed`); then
 ///    check Enhanced mode again, since the key store may have waited on a
 ///    prompt, and build the provider and its HTTP client
-/// 8. count the search against today's cap (`daily_cap_reached`)
-/// 9. write its `ris_search` audit entry, in the same database transaction
-///    as step 8
-/// 10. send to the provider
-/// 11. drop duplicate pages
+/// 8. make the copy to send: location, camera serial numbers and Content
+///    Credentials removed, pixels untouched (`ris_copy::prepare`). If that
+///    fails, nothing is sent: the original is never sent in its place
+///    (`metadata_not_removed`)
+/// 9. count the search against today's cap (`daily_cap_reached`)
+/// 10. write its `ris_search` audit entry, in the same database transaction
+///     as step 9. It names the original file's SHA-256, the one the person
+///     confirmed, and records the copy's as `sentSha256`
+/// 11. send the copy to the provider
+/// 12. drop duplicate pages
 ///
-/// Nothing is counted or audited before step 8, and the audit entry exists
+/// Nothing is counted or audited before step 9, and the audit entry exists
 /// before any byte leaves. If the send fails in a way that proves nothing
 /// left (the connection was never made), the count is refunded and a
 /// `ris_search_not_sent` entry is appended: the audit log is hash chained,
-/// so the first entry is never deleted. Any other failure after step 8
+/// so the first entry is never deleted. Any other failure after step 9
 /// keeps the count, because the bytes may have left the machine. A failure
 /// after the cooldown starts clears this search's cooldown.
 pub async fn run_search<S, P, E, K, KF, MP>(
@@ -1008,13 +1015,31 @@ where
         return Err(ris_error(RisErrorKind::NotEnhanced, "switched to Standard"));
     }
     let provider = make_provider(key)?;
-    // 8–9: one transaction, in one lock scope that ends before any `.await`.
-    let details = serde_json::json!({ "provider": PROVIDER, "sizeBytes": size }).to_string();
+    // 8: the copy to send, without location, camera serial numbers or
+    // Content Credentials. Never the original as a fallback.
+    let (copy, sent_sha) = tauri::async_runtime::spawn_blocking(move || {
+        crate::ris_copy::prepare(&bytes).map(|c| {
+            let sha = sha256_hex(&c.bytes);
+            (c, sha)
+        })
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("copy task failed: {e}")))?
+    .map_err(|e| ris_error(RisErrorKind::MetadataNotRemoved, e.to_string()))?;
+    // 9–10: one transaction, in one lock scope that ends before any `.await`.
+    // The audit row names the original file's hash; `sentSha256` is the copy.
+    let details = serde_json::json!({
+        "provider": PROVIDER,
+        "sizeBytes": size,
+        "sentSha256": sent_sha,
+        "metadataRemoved": copy.metadata_removed,
+    })
+    .to_string();
     let (calls_today, day) = store
         .with_db(|db| db.record_ris_search(PROVIDER, DEFAULT_DAILY_CAP, &sha, &details))??
         .ok_or_else(|| ris_error(RisErrorKind::DailyCapReached, "daily cap"))?;
-    // 10
-    let found = match provider.search(&bytes, &file_name).await {
+    // 11
+    let found = match provider.search(&copy.bytes, &file_name).await {
         Ok(found) => found,
         Err(failure) => {
             if failure.not_sent {
@@ -1028,7 +1053,7 @@ where
             return Err(failure.error);
         }
     };
-    // 11
+    // 12
     let matches = dedupe_matches(found);
     let count = |k: MatchKind| matches.iter().filter(|m| m.match_kind == k).count() as u32;
     Ok(RisSearchResult {
@@ -1549,14 +1574,16 @@ mod tests {
 
     struct MockProvider<'a> {
         calls: &'a AtomicUsize,
+        sent: &'a std::sync::Mutex<Vec<u8>>,
         result: Outcome,
     }
 
     type Outcome = fn() -> Result<Vec<RisMatch>, ProviderFailure>;
 
     impl RisProvider for MockProvider<'_> {
-        async fn search(&self, _b: &[u8], _f: &str) -> Result<Vec<RisMatch>, ProviderFailure> {
+        async fn search(&self, b: &[u8], _f: &str) -> Result<Vec<RisMatch>, ProviderFailure> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            *self.sent.lock().unwrap() = b.to_vec();
             (self.result)()
         }
     }
@@ -1596,8 +1623,11 @@ mod tests {
         png_sha: String,
         big: String,
         text: String,
+        jpeg: String,
+        jpeg_sha: String,
         cooldowns: RisCooldowns,
         provider_calls: AtomicUsize,
+        sent: std::sync::Mutex<Vec<u8>>,
         key_loads: AtomicUsize,
     }
 
@@ -1613,8 +1643,13 @@ mod tests {
             std::fs::write(&big, big_bytes).unwrap();
             let text = dir.path().join("notes.txt");
             std::fs::write(&text, "plain text, not an image").unwrap();
+            let jpeg = dir.path().join("signed.jpg");
+            let jpeg_bytes = crate::ris_copy::tests::signed_jpeg_with_gps();
+            std::fs::write(&jpeg, &jpeg_bytes).unwrap();
             let s = |p: PathBuf| p.to_string_lossy().into_owned();
             Self {
+                jpeg: s(jpeg),
+                jpeg_sha: sha256_hex(&jpeg_bytes),
                 png_sha: sha256_hex(PNG),
                 png: s(png),
                 big: s(big),
@@ -1623,6 +1658,7 @@ mod tests {
                 _dir: dir,
                 cooldowns: RisCooldowns::default(),
                 provider_calls: AtomicUsize::new(0),
+                sent: std::sync::Mutex::new(Vec::new()),
                 key_loads: AtomicUsize::new(0),
             }
         }
@@ -1666,6 +1702,7 @@ mod tests {
                 |_k| {
                     Ok(MockProvider {
                         calls: &self.provider_calls,
+                        sent: &self.sent,
                         result,
                     })
                 },
@@ -1779,6 +1816,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sends_a_copy_without_location_serial_or_credentials() {
+        use crate::ris_copy::tests::{decoded, has_gps_or_serial, has_manifest};
+        let r = Rig::new();
+        let original = std::fs::read(&r.jpeg).unwrap();
+        assert!(has_gps_or_serial(&original) && has_manifest(&original));
+        let res = r
+            .search(&r.jpeg, true, true, &r.jpeg_sha, KEY, two_pages)
+            .await
+            .unwrap();
+        let sent = r.sent.lock().unwrap().clone();
+        assert!(!has_gps_or_serial(&sent), "GPS or serial sent");
+        assert!(!has_manifest(&sent), "Content Credentials sent");
+        assert_eq!(decoded(&sent), decoded(&original), "pixels changed");
+        // The file on disk is untouched.
+        assert_eq!(std::fs::read(&r.jpeg).unwrap(), original);
+
+        // Consent and the audit row match the original; the copy's hash is
+        // recorded beside it, and differs.
+        let sent_sha = sha256_hex(&sent);
+        assert_ne!(sent_sha, r.jpeg_sha);
+        assert_eq!(res.image_sha256, r.jpeg_sha);
+        let audit = r.db.get_audit_log(10, Some("ris_search")).unwrap();
+        assert_eq!(audit[0].target_id, r.jpeg_sha);
+        let details: serde_json::Value =
+            serde_json::from_str(audit[0].details.as_deref().unwrap()).unwrap();
+        assert_eq!(details["sentSha256"], sent_sha);
+        assert_eq!(details["metadataRemoved"], true);
+        assert_eq!(details["sizeBytes"], original.len());
+    }
+
+    #[tokio::test]
+    async fn the_copys_hash_does_not_stand_in_for_consent() {
+        // Confirming the hash of the copy, not the file, is a changed file.
+        let r = Rig::new();
+        let copy = crate::ris_copy::prepare(&std::fs::read(&r.jpeg).unwrap()).unwrap();
+        expect_kind(
+            r.search(
+                &r.jpeg,
+                true,
+                true,
+                &sha256_hex(&copy.bytes),
+                KEY,
+                two_pages,
+            )
+            .await,
+            RisErrorKind::FileChanged,
+        )
+        .await;
+        r.assert_nothing_happened();
+    }
+
+    #[tokio::test]
+    async fn a_copy_that_cannot_be_made_is_not_sent() {
+        let r = Rig::new();
+        // A JPEG whose segments cannot be walked to the picture data.
+        let mut bad = std::fs::read(&r.jpeg).unwrap();
+        bad.truncate(40);
+        let path = r._dir.path().join("cut.jpg");
+        std::fs::write(&path, &bad).unwrap();
+        let path = path.to_string_lossy().into_owned();
+        expect_kind(
+            r.search(&path, true, true, &sha256_hex(&bad), KEY, two_pages)
+                .await,
+            RisErrorKind::MetadataNotRemoved,
+        )
+        .await;
+        r.assert_nothing_happened();
+        assert!(r.sent.lock().unwrap().is_empty());
+        // The cooldown was cleared.
+        r.search(&r.png, true, true, &r.png_sha, KEY, two_pages)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
     async fn gate_daily_cap_writes_no_audit() {
         let r = Rig::new();
         for _ in 0..DEFAULT_DAILY_CAP {
@@ -1830,6 +1942,8 @@ mod tests {
             serde_json::from_str(audit[0].details.as_deref().unwrap()).unwrap();
         assert_eq!(details["provider"], "google_vision");
         assert_eq!(details["sizeBytes"], PNG.len());
+        assert_eq!(details["sentSha256"], r.png_sha, "nothing to remove");
+        assert_eq!(details["metadataRemoved"], false);
         // Neither the key nor the path reaches the audit log.
         assert!(!audit[0].details.as_deref().unwrap().contains("AIza"));
         assert!(!audit[0].details.as_deref().unwrap().contains("a.png"));

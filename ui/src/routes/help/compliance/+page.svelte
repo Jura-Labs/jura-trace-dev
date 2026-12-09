@@ -221,8 +221,9 @@
         <strong class="font-semibold text-text-light dark:text-text-dark">Reverse image search:</strong>
         in Enhanced mode only, and only when you ask for it. With your own Google Cloud
         Vision API key, kept in your operating system's key store, and after you confirm
-        each search, the image is sent to <code>vision.googleapis.com</code> under your
-        Google account. Jura Labs does not see it. In Standard mode it is off.
+        each search, a copy of the image is sent to <code>vision.googleapis.com</code> under
+        your Google account, with the location, camera serial numbers and Content Credentials
+        removed. Jura Labs does not see it. In Standard mode it is off.
       </li>
     </ul>
 

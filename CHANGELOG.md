@@ -227,9 +227,11 @@ High Trust needs every check to finish (Paul, 9 December):
 - The screen-size rule for the AI score applies only when the new AI
   image check is the one in use. If its model file is missing, the older
   check's scores are used, as before, with no floor.
-- The reverse image search dialog now says that the image goes to Google
-  exactly as it is, with any location, camera serial number or Content
-  Credentials it carries.
+- Reverse image search now sends Google a copy with the location, camera
+  serial numbers and Content Credentials removed. The picture is not
+  changed or re-encoded. Captions, the capture time and the camera model
+  still go.
+  If they cannot be removed, nothing is sent. The dialog says so.
 - A link, or a file that points to Content Credentials stored online, can
   no longer make Trace contact devices on your own network when an
   address cannot be looked up. Trace now stops and says it could not look
