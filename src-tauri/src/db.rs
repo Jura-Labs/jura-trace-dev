@@ -16,8 +16,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use crate::{
-    ActivityDay, AppStats, Asset, AuditLogEntry, ProtectionSummary, TrustDistribution,
-    VerificationSummary,
+    ActivityDay, AppStats, Asset, AuditLogEntry, HistoryEntry, HistoryPage, HistoryQuery,
+    ProtectionSummary, TrustDistribution, VerificationSummary,
 };
 
 /// The network activity log (schema v12). Host names and codes only; see
@@ -1444,6 +1444,195 @@ impl Database {
         })?;
 
         rows.collect()
+    }
+
+    /// One page of History, with the filters and the count done in SQL.
+    ///
+    /// Read-only. Every value from the caller is bound; only the number of
+    /// `?` and which clauses are present vary.
+    ///
+    /// A check and its result share no ID, so they are paired here by time:
+    /// the result is written just before the activity entry, under one lock,
+    /// so a check's result is the newest one at or before the entry and no
+    /// more than two seconds older. The two tables keep time in different
+    /// forms (`...403Z` and `...403331+00:00`); both sort correctly as text.
+    pub fn get_history_page(&self, q: &HistoryQuery) -> SqliteResult<HistoryPage> {
+        use rusqlite::types::Value;
+
+        const BANDS: [&str; 4] = ["trusted", "uncertain", "untrusted", "inconclusive"];
+        let limit = q.limit.unwrap_or(10).clamp(1, 100);
+        let offset = q.offset.unwrap_or(0);
+
+        // ?1 is always the target of a check whose result was not kept.
+        let mut values: Vec<Value> = vec![crate::verify::pipeline::UNRECORDED_TARGET
+            .to_string()
+            .into()];
+        let mut bind = |v: Value| -> String {
+            values.push(v);
+            format!("?{}", values.len())
+        };
+
+        let mut base_where: Vec<String> = Vec::new();
+        let actions: Vec<&str> = q
+            .actions
+            .as_deref()
+            .map(|f| {
+                f.split(',')
+                    .map(str::trim)
+                    .filter(|a| !a.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !actions.is_empty() {
+            let marks: Vec<String> = actions
+                .iter()
+                .map(|a| bind((*a).to_string().into()))
+                .collect();
+            base_where.push(format!("a.action IN ({})", marks.join(", ")));
+        }
+        // Bounds are cut to whole seconds (`2026-12-01T00:00:00`), so they
+        // compare correctly with either stored form of a time.
+        if let Some(from) = q.from.as_deref().and_then(history_time_bound) {
+            base_where.push(format!("a.created_at >= {}", bind(from.into())));
+        }
+        if let Some(to) = q.to.as_deref().and_then(history_time_bound) {
+            base_where.push(format!("a.created_at < {}", bind(to.into())));
+        }
+
+        let mut outer_where: Vec<String> = Vec::new();
+        if let Some(name) = q.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+            let escaped = name
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            outer_where.push(format!(
+                "n.file_name LIKE {} ESCAPE '\\'",
+                bind(format!("%{escaped}%").into())
+            ));
+        }
+        match q.band.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+            Some(band) if BANDS.contains(&band) => {
+                outer_where.push(format!(
+                    "n.action = 'verify' AND n.verdict_band = {}",
+                    bind(band.to_string().into())
+                ));
+            }
+            // A band this version does not know matches nothing.
+            Some(_) => outer_where.push("0".into()),
+            None => {}
+        }
+
+        let clause = |parts: &[String]| {
+            if parts.is_empty() {
+                String::new()
+            } else {
+                format!("WHERE {}", parts.join(" AND "))
+            }
+        };
+        // The last part of a path, with either kind of slash: trim the
+        // name's own characters off the right to find the folder, then
+        // remove the folder.
+        let base_name = r"replace(b.target_id, rtrim(b.target_id, replace(replace(b.target_id, '/', ''), '\', '')), '')";
+        let cte = format!(
+            "WITH base AS (
+                 SELECT a.rowid AS rid, a.log_id, a.action, a.target_type, a.target_id,
+                        a.details, a.created_at,
+                        CASE WHEN a.action = 'verify' AND a.target_id <> ?1 THEN (
+                            SELECT v.verification_id FROM verifications v
+                            WHERE v.created_at <= a.created_at
+                              AND v.created_at >= strftime('%Y-%m-%dT%H:%M:%f', a.created_at, '-2 seconds')
+                            ORDER BY v.created_at DESC LIMIT 1
+                        ) END AS vid
+                 FROM audit_log a
+                 {base_where}
+             ),
+             named AS (
+                 SELECT b.*, v.verdict_band, v.overall_trust,
+                        v.content_type AS v_content_type, v.source_type AS v_source_type,
+                        CASE
+                            WHEN b.action = 'verify' AND b.target_id = ?1 THEN NULL
+                            WHEN b.action = 'verify' THEN COALESCE(
+                                NULLIF(v.file_name, ''),
+                                CASE WHEN b.target_type = 'file' THEN {base_name} END)
+                            WHEN b.target_type = 'asset' THEN
+                                (SELECT s.file_name FROM assets s WHERE s.asset_id = b.target_id)
+                            WHEN b.target_type = 'image_sha256'
+                                 OR b.action = 'verification_record_exported' THEN
+                                (SELECT s.file_name FROM assets s
+                                 WHERE s.sha256_hash = b.target_id LIMIT 1)
+                        END AS file_name
+                 FROM base b
+                 LEFT JOIN verifications v ON v.verification_id = b.vid
+             )",
+            base_where = clause(&base_where),
+        );
+        let outer = clause(&outer_where);
+
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+        let total: u32 = conn.query_row(
+            &format!("{cte} SELECT COUNT(*) FROM named n {outer}"),
+            rusqlite::params_from_iter(values.iter()),
+            |r| r.get(0),
+        )?;
+
+        // The two flags look at other entries, so they are worked out for
+        // the rows of this page and not for the whole record.
+        let limit_mark = format!("?{}", values.len() + 1);
+        let offset_mark = format!("?{}", values.len() + 2);
+        let sql = format!(
+            "{cte}
+             SELECT n.log_id, n.action, n.target_type, n.target_id, n.details, n.created_at,
+                    n.file_name,
+                    CASE WHEN n.target_type = 'asset' THEN
+                        EXISTS (SELECT 1 FROM assets s WHERE s.asset_id = n.target_id) END,
+                    n.vid, n.verdict_band, n.overall_trust, n.v_content_type, n.v_source_type,
+                    n.action = 'ris_search' AND EXISTS (
+                        SELECT 1 FROM audit_log x
+                        WHERE x.action = 'ris_search_not_sent' AND x.target_id = n.target_id
+                          AND x.rowid > n.rid
+                          AND NOT EXISTS (
+                              SELECT 1 FROM audit_log y
+                              WHERE y.action = 'ris_search' AND y.target_id = n.target_id
+                                AND y.rowid > n.rid AND y.rowid < x.rowid)),
+                    n.action = 'verify' AND NOT EXISTS (
+                        SELECT 1 FROM audit_log x
+                        WHERE x.action = 'verify' AND x.target_id = n.target_id
+                          AND x.rowid > n.rid)
+             FROM named n
+             {outer}
+             ORDER BY n.created_at DESC, n.rid DESC
+             LIMIT {limit_mark} OFFSET {offset_mark}"
+        );
+        let mut page_values = values.clone();
+        page_values.push(i64::from(limit).into());
+        page_values.push(i64::from(offset).into());
+
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(page_values), |row| {
+            Ok(HistoryEntry {
+                log_id: row.get(0)?,
+                action: row.get(1)?,
+                target_type: row.get(2)?,
+                target_id: row.get(3)?,
+                details: row.get(4)?,
+                created_at: row.get(5)?,
+                file_name: row.get(6)?,
+                in_library: row.get(7)?,
+                verification_id: row.get(8)?,
+                verdict_band: row.get(9)?,
+                overall_trust: row.get(10)?,
+                content_type: row.get(11)?,
+                source_type: row.get(12)?,
+                not_sent: row.get(13)?,
+                latest_check_of_file: row.get(14)?,
+            })
+        })?;
+        let entries = rows.collect::<SqliteResult<Vec<_>>>()?;
+        Ok(HistoryPage { entries, total })
     }
 
     /// Retrieve lightweight summaries of past verification runs.
@@ -2931,6 +3120,20 @@ fn column_exists(conn: &Connection, table: &str, column: &str) -> SqliteResult<b
     Ok(false)
 }
 
+/// A History date bound as `YYYY-MM-DDTHH:MM:SS`, or `None` if the value is
+/// not a time in that shape. Cut to whole seconds so it compares correctly,
+/// as text, with either stored form of a time.
+fn history_time_bound(value: &str) -> Option<String> {
+    let head = value.trim().get(..19)?;
+    let ok = head.bytes().enumerate().all(|(i, c)| match i {
+        4 | 7 => c == b'-',
+        10 => c == b'T',
+        13 | 16 => c == b':',
+        _ => c.is_ascii_digit(),
+    });
+    ok.then(|| head.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3825,6 +4028,740 @@ mod tests {
         // An empty list means no filter, as `None` does.
         assert_eq!(db.get_audit_log_page(50, 0, Some(" , ")).unwrap().len(), 12);
         assert_eq!(db.get_audit_log_page(50, 0, None).unwrap().len(), 12);
+    }
+
+    // ── History page (W48-17) ────────────────────────────────────────
+
+    /// An activity entry with a chosen time, as the app would have written it.
+    fn hist_audit(db: &Database, action: &str, target_type: &str, target: &str, at: &str) {
+        hist_audit_details(db, action, target_type, target, None, at);
+    }
+
+    fn hist_audit_details(
+        db: &Database,
+        action: &str,
+        target_type: &str,
+        target: &str,
+        details: Option<&str>,
+        at: &str,
+    ) {
+        let conn = db.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO audit_log (log_id, action, target_type, target_id, details, operator_id, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'local_user', ?6)",
+            params![uuid::Uuid::new_v4().to_string(), action, target_type, target, details, at],
+        )
+        .unwrap();
+    }
+
+    fn hist_check(db: &Database, name: &str, band: &str, trust: f64, at: &str) -> String {
+        let id = uuid::Uuid::new_v4().to_string();
+        let conn = db.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO verifications (verification_id, source_type, content_type, overall_trust,
+                                        file_name, verdict_band, created_at)
+             VALUES (?1, 'file', 'image', ?2, ?3, ?4, ?5)",
+            params![id, trust, name, band, at],
+        )
+        .unwrap();
+        id
+    }
+
+    fn hist_asset(db: &Database, id: &str, name: &str, sha: Option<&str>) {
+        let conn = db.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO assets (asset_id, file_path, file_name, content_type, mime_type, file_size,
+                                 sha256_hash, created_at)
+             VALUES (?1, ?2, ?3, 'image', 'image/jpeg', 10, ?4, '2026-01-01T00:00:00Z')",
+            params![id, format!("/library/{name}"), name, sha],
+        )
+        .unwrap();
+    }
+
+    fn hist(db: &Database, q: HistoryQuery) -> HistoryPage {
+        db.get_history_page(&q).unwrap()
+    }
+
+    fn names(page: &HistoryPage) -> Vec<String> {
+        page.entries
+            .iter()
+            .map(|e| e.file_name.clone().unwrap_or_default())
+            .collect()
+    }
+
+    #[test]
+    fn history_pairs_a_check_with_its_result_by_time() {
+        let db = open_temp_db();
+        // Result written just before its entry: microseconds and +00:00
+        // against milliseconds and Z.
+        let a = hist_check(
+            &db,
+            "a.jpg",
+            "uncertain",
+            0.55,
+            "2026-12-01T10:00:00.403331+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/photos/a.jpg",
+            "2026-12-01T10:00:00.403Z",
+        );
+        // Two seconds apart is still a pair; just over is not.
+        let b = hist_check(
+            &db,
+            "b.jpg",
+            "trusted",
+            0.9,
+            "2026-12-01T11:00:00.000000+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/photos/b.jpg",
+            "2026-12-01T11:00:02.000Z",
+        );
+        hist_check(
+            &db,
+            "c.jpg",
+            "untrusted",
+            0.1,
+            "2026-12-01T12:00:00.000000+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/photos/c.jpg",
+            "2026-12-01T12:00:02.500Z",
+        );
+        // A result written after the entry belongs to a later check.
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/photos/d.jpg",
+            "2026-12-01T13:00:00.000Z",
+        );
+        hist_check(
+            &db,
+            "e.jpg",
+            "trusted",
+            0.9,
+            "2026-12-01T13:00:00.200000+00:00",
+        );
+        // A check through the API with nothing kept never takes a result.
+        hist_check(
+            &db,
+            "f.jpg",
+            "trusted",
+            0.9,
+            "2026-12-01T14:00:00.000000+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            crate::verify::pipeline::UNRECORDED_TARGET,
+            "2026-12-01T14:00:00.100Z",
+        );
+
+        let page = hist(
+            &db,
+            HistoryQuery {
+                limit: Some(50),
+                ..Default::default()
+            },
+        );
+        assert_eq!(page.total, 5);
+        let by_target = |t: &str| {
+            page.entries
+                .iter()
+                .find(|e| e.target_id.ends_with(t))
+                .unwrap()
+        };
+        let ea = by_target("a.jpg");
+        assert_eq!(ea.verification_id.as_deref(), Some(a.as_str()));
+        assert_eq!(ea.verdict_band.as_deref(), Some("uncertain"));
+        assert_eq!(ea.overall_trust, Some(0.55));
+        assert_eq!(ea.content_type.as_deref(), Some("image"));
+        assert_eq!(ea.source_type.as_deref(), Some("file"));
+        assert_eq!(
+            by_target("b.jpg").verification_id.as_deref(),
+            Some(b.as_str())
+        );
+        assert_eq!(by_target("c.jpg").verification_id, None);
+        assert_eq!(by_target("d.jpg").verification_id, None);
+        let api = by_target("record=none)");
+        assert_eq!(api.verification_id, None);
+        assert_eq!(api.file_name, None);
+    }
+
+    #[test]
+    fn history_names_files_and_searches_by_name() {
+        let db = open_temp_db();
+        hist_asset(&db, "asset-1", "Harbour_View.jpg", Some("abc123"));
+        hist_audit(
+            &db,
+            "import",
+            "asset",
+            "asset-1",
+            "2026-12-01T09:00:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "sign",
+            "asset",
+            "asset-gone",
+            "2026-12-01T09:01:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "abc123",
+            "2026-12-01T09:02:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "ffff",
+            "2026-12-01T09:03:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verification_record_exported",
+            "file",
+            "abc123",
+            "2026-12-01T09:04:00.000Z",
+        );
+        // No stored result: the name is the last part of the path.
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/photos/2026/beach day.png",
+            "2026-12-01T09:05:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            r"C:\Users\sam\Pictures\cat.png",
+            "2026-12-01T09:06:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            r"\\?\C:\Users\sam\dog_100%.png",
+            "2026-12-01T09:07:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "plain.png",
+            "2026-12-01T09:08:00.000Z",
+        );
+        // A stored result's name wins over the path (a check of a web address).
+        hist_check(
+            &db,
+            "poster.png",
+            "trusted",
+            0.9,
+            "2026-12-01T09:09:00.000000+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/tmp/dl/download.bin",
+            "2026-12-01T09:09:00.100Z",
+        );
+        hist_audit(
+            &db,
+            "ris_key_set",
+            "ris_provider",
+            "google_vision",
+            "2026-12-01T09:10:00.000Z",
+        );
+
+        let all = hist(
+            &db,
+            HistoryQuery {
+                limit: Some(50),
+                ..Default::default()
+            },
+        );
+        assert_eq!(all.total, 11);
+        assert_eq!(
+            names(&all),
+            vec![
+                "",
+                "poster.png",
+                "plain.png",
+                "dog_100%.png",
+                "cat.png",
+                "beach day.png",
+                "Harbour_View.jpg",
+                "",
+                "Harbour_View.jpg",
+                "",
+                "Harbour_View.jpg"
+            ]
+        );
+        let import = all.entries.last().unwrap();
+        assert_eq!(import.in_library, Some(true));
+        let gone = all
+            .entries
+            .iter()
+            .find(|e| e.target_id == "asset-gone")
+            .unwrap();
+        assert_eq!(gone.in_library, Some(false));
+        assert_eq!(all.entries[0].in_library, None);
+
+        let search = |name: &str| {
+            hist(
+                &db,
+                HistoryQuery {
+                    name: Some(name.into()),
+                    limit: Some(50),
+                    ..Default::default()
+                },
+            )
+        };
+        // Part of a name, any case.
+        assert_eq!(search("harbour").total, 3);
+        assert_eq!(search("  HARBOUR  ").total, 3);
+        assert_eq!(names(&search(".PNG")).len(), 5);
+        // The folder is not the name.
+        assert_eq!(search("photos").total, 0);
+        assert_eq!(search("Users").total, 0);
+        assert_eq!(search("download").total, 0);
+        // % and _ are ordinary characters, not wildcards.
+        assert_eq!(names(&search("%")), vec!["dog_100%.png"]);
+        assert_eq!(names(&search("100%")), vec!["dog_100%.png"]);
+        assert_eq!(
+            names(&search("_")),
+            vec![
+                "dog_100%.png",
+                "Harbour_View.jpg",
+                "Harbour_View.jpg",
+                "Harbour_View.jpg"
+            ]
+        );
+        assert_eq!(search("r_V").total, 3);
+        assert_eq!(search("rXV").total, 0);
+        assert_eq!(search("\\").total, 0);
+        assert_eq!(search("' OR '1'='1").total, 0);
+        // Empty or blank means no search.
+        assert_eq!(search("   ").total, 11);
+        // Combined with a group of actions.
+        let checks = hist(
+            &db,
+            HistoryQuery {
+                name: Some("png".into()),
+                actions: Some("verify,false_positive".into()),
+                limit: Some(50),
+                ..Default::default()
+            },
+        );
+        assert_eq!(checks.total, 5);
+        assert!(checks.entries.iter().all(|e| e.action == "verify"));
+    }
+
+    #[test]
+    fn history_filters_by_band() {
+        let db = open_temp_db();
+        for (i, band) in [
+            "trusted",
+            "uncertain",
+            "uncertain",
+            "untrusted",
+            "inconclusive",
+        ]
+        .iter()
+        .enumerate()
+        {
+            hist_check(
+                &db,
+                &format!("f{i}.jpg"),
+                band,
+                0.5,
+                &format!("2026-12-01T10:0{i}:00.000000+00:00"),
+            );
+            hist_audit(
+                &db,
+                "verify",
+                "file",
+                &format!("/p/f{i}.jpg"),
+                &format!("2026-12-01T10:0{i}:00.100Z"),
+            );
+        }
+        // A check with no stored result, and something that is not a check.
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/p/old.jpg",
+            "2026-12-01T11:00:00.000Z",
+        );
+        hist_audit(&db, "import", "asset", "x", "2026-12-01T11:01:00.000Z");
+
+        let band = |b: &str| {
+            hist(
+                &db,
+                HistoryQuery {
+                    band: Some(b.into()),
+                    ..Default::default()
+                },
+            )
+        };
+        assert_eq!(band("trusted").total, 1);
+        assert_eq!(names(&band("uncertain")), vec!["f2.jpg", "f1.jpg"]);
+        assert_eq!(band("untrusted").total, 1);
+        assert_eq!(band("inconclusive").total, 1);
+        assert_eq!(band("").total, 7);
+        // Not a band: nothing, and never read as SQL.
+        assert_eq!(band("high").total, 0);
+        assert_eq!(band("x' OR '1'='1").total, 0);
+        assert!(band("uncertain")
+            .entries
+            .iter()
+            .all(|e| e.action == "verify"));
+    }
+
+    #[test]
+    fn history_date_range_is_inclusive_from_and_exclusive_to() {
+        let db = open_temp_db();
+        for at in [
+            "2026-11-30T23:59:59.999Z",
+            "2026-12-01T00:00:00.000Z",
+            // An older form of the stored time, a moment after midnight.
+            "2026-12-01T00:00:00.000123+00:00",
+            "2026-12-01T12:00:00.000Z",
+            "2026-12-01T23:59:59.999Z",
+            "2026-12-02T00:00:00.000Z",
+        ] {
+            hist_audit(&db, "import", "asset", at, at);
+        }
+        let range = |from: Option<&str>, to: Option<&str>| {
+            let page = hist(
+                &db,
+                HistoryQuery {
+                    from: from.map(Into::into),
+                    to: to.map(Into::into),
+                    limit: Some(50),
+                    ..Default::default()
+                },
+            );
+            assert_eq!(page.total as usize, page.entries.len());
+            page.total
+        };
+        // The page sends UTC times for local midnights, with milliseconds and Z.
+        assert_eq!(
+            range(
+                Some("2026-12-01T00:00:00.000Z"),
+                Some("2026-12-02T00:00:00.000Z")
+            ),
+            4
+        );
+        assert_eq!(range(Some("2026-12-01T00:00:00.000Z"), None), 5);
+        assert_eq!(range(None, Some("2026-12-01T00:00:00.000Z")), 1);
+        assert_eq!(range(Some("2026-12-02T00:00:00.000Z"), None), 1);
+        assert_eq!(range(Some("2026-12-03T00:00:00.000Z"), None), 0);
+        // Something that is not a time is ignored, not read as SQL.
+        assert_eq!(
+            range(Some("yesterday"), Some("'; DROP TABLE audit_log; --")),
+            6
+        );
+        assert_eq!(
+            history_time_bound("2026-12-01T00:00:00.000Z").as_deref(),
+            Some("2026-12-01T00:00:00")
+        );
+        assert_eq!(history_time_bound("2026-12-01"), None);
+        assert_eq!(history_time_bound("2026-12-01 00:00:00Z"), None);
+    }
+
+    #[test]
+    fn history_pages_add_up_to_the_total() {
+        let db = open_temp_db();
+        for i in 0..23 {
+            let action = if i % 3 == 0 { "sign" } else { "import" };
+            hist_audit(
+                &db,
+                action,
+                "asset",
+                &format!("t{i}"),
+                &format!("2026-12-01T10:{i:02}:00.000Z"),
+            );
+        }
+        for (actions, expected) in [
+            (None, 23u32),
+            (Some("sign"), 8),
+            (Some("sign, watermark"), 8),
+            (Some("import"), 15),
+        ] {
+            let mut seen: Vec<String> = Vec::new();
+            let mut offset = 0;
+            loop {
+                let page = hist(
+                    &db,
+                    HistoryQuery {
+                        actions: actions.map(Into::into),
+                        limit: Some(10),
+                        offset: Some(offset),
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(page.total, expected);
+                if page.entries.is_empty() {
+                    break;
+                }
+                assert!(page.entries.len() <= 10);
+                seen.extend(page.entries.iter().map(|e| e.log_id.clone()));
+                offset += 10;
+            }
+            assert_eq!(seen.len() as u32, expected, "pages hold every entry");
+            let mut unique = seen.clone();
+            unique.sort();
+            unique.dedup();
+            assert_eq!(unique.len(), seen.len(), "no entry on two pages");
+        }
+        // Newest first.
+        let first = hist(&db, HistoryQuery::default());
+        assert_eq!(first.entries.len(), 10, "ten to a page unless asked");
+        assert_eq!(first.entries[0].target_id, "t22");
+        // The page size is held to a sensible range.
+        assert_eq!(
+            hist(
+                &db,
+                HistoryQuery {
+                    limit: Some(0),
+                    ..Default::default()
+                }
+            )
+            .entries
+            .len(),
+            1
+        );
+        assert_eq!(
+            hist(
+                &db,
+                HistoryQuery {
+                    limit: Some(100_000),
+                    ..Default::default()
+                }
+            )
+            .entries
+            .len(),
+            23
+        );
+        // Past the end: no rows, the same total.
+        let past = hist(
+            &db,
+            HistoryQuery {
+                offset: Some(500),
+                ..Default::default()
+            },
+        );
+        assert!(past.entries.is_empty());
+        assert_eq!(past.total, 23);
+    }
+
+    #[test]
+    fn history_flags_unsent_searches_and_the_latest_check_of_a_file() {
+        let db = open_temp_db();
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "aaa",
+            "2026-12-01T10:00:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "aaa",
+            "2026-12-01T10:01:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search_not_sent",
+            "image_sha256",
+            "aaa",
+            "2026-12-01T10:01:01.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "bbb",
+            "2026-12-01T10:02:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "ris_search",
+            "image_sha256",
+            "aaa",
+            "2026-12-01T10:03:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/p/a.jpg",
+            "2026-12-01T10:04:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/p/a.jpg",
+            "2026-12-01T10:05:00.000Z",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/p/b.jpg",
+            "2026-12-01T10:06:00.000Z",
+        );
+
+        // One row to a page: the flags do not depend on what else is on it.
+        let mut not_sent = Vec::new();
+        let mut latest = Vec::new();
+        for offset in 0..8 {
+            let page = hist(
+                &db,
+                HistoryQuery {
+                    limit: Some(1),
+                    offset: Some(offset),
+                    ..Default::default()
+                },
+            );
+            let e = &page.entries[0];
+            if e.not_sent {
+                not_sent.push(e.created_at.clone());
+            }
+            if e.latest_check_of_file {
+                latest.push(e.created_at.clone());
+            }
+        }
+        assert_eq!(not_sent, vec!["2026-12-01T10:01:00.000Z"]);
+        assert_eq!(
+            latest,
+            vec!["2026-12-01T10:06:00.000Z", "2026-12-01T10:05:00.000Z"]
+        );
+    }
+
+    #[test]
+    fn history_stays_fast_with_ten_thousand_entries() {
+        let db = open_temp_db();
+        {
+            let mut conn = db.conn.lock().unwrap();
+            let tx = conn.transaction().unwrap();
+            for i in 0..10_000u32 {
+                let day = 1 + (i / 400);
+                let at = format!(
+                    "2026-{:02}-{:02}T{:02}:{:02}:{:02}",
+                    1 + day / 28,
+                    1 + day % 28,
+                    (i / 60) % 24,
+                    i % 60,
+                    i % 60
+                );
+                let is_check = i % 2 == 0;
+                if is_check {
+                    tx.execute(
+                        "INSERT INTO verifications (verification_id, source_type, content_type, overall_trust,
+                                                    file_name, verdict_band, created_at)
+                         VALUES (?1, 'file', 'image', 0.5, ?2, ?3, ?4)",
+                        params![
+                            format!("v{i}"),
+                            format!("photo-{i}.jpg"),
+                            ["trusted", "uncertain", "untrusted"][(i / 2 % 3) as usize],
+                            format!("{at}.100000+00:00")
+                        ],
+                    )
+                    .unwrap();
+                }
+                tx.execute(
+                    "INSERT INTO audit_log (log_id, action, target_type, target_id, details, operator_id, created_at)
+                     VALUES (?1, ?2, ?3, ?4, NULL, 'local_user', ?5)",
+                    params![
+                        format!("l{i}"),
+                        if is_check { "verify" } else { "import" },
+                        if is_check { "file" } else { "asset" },
+                        format!("/photos/photo-{i}.jpg"),
+                        format!("{at}.200Z")
+                    ],
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+        }
+
+        let started = std::time::Instant::now();
+        let plain = hist(
+            &db,
+            HistoryQuery {
+                limit: Some(50),
+                offset: Some(9_000),
+                ..Default::default()
+            },
+        );
+        assert_eq!(plain.total, 10_000);
+        assert_eq!(plain.entries.len(), 50);
+        let banded = hist(
+            &db,
+            HistoryQuery {
+                band: Some("uncertain".into()),
+                limit: Some(10),
+                ..Default::default()
+            },
+        );
+        assert!(
+            banded.total > 1_500 && banded.total < 1_700,
+            "{}",
+            banded.total
+        );
+        let named = hist(
+            &db,
+            HistoryQuery {
+                name: Some("photo-99".into()),
+                limit: Some(10),
+                ..Default::default()
+            },
+        );
+        // photo-990..999 and photo-9900..9999, checks (even numbers) only: an
+        // import of a file that is not in the library has no name.
+        assert_eq!(named.total, 5 + 50);
+        let everything = hist(
+            &db,
+            HistoryQuery {
+                actions: Some("verify,false_positive".into()),
+                name: Some("PHOTO".into()),
+                band: Some("trusted".into()),
+                from: Some("2026-01-01T00:00:00.000Z".into()),
+                to: Some("2027-01-01T00:00:00.000Z".into()),
+                limit: Some(20),
+                offset: Some(20),
+            },
+        );
+        assert_eq!(everything.entries.len(), 20);
+        let elapsed = started.elapsed();
+        // Four queries. Generous, for a slow shared runner in a debug build.
+        assert!(
+            elapsed < std::time::Duration::from_secs(10),
+            "took {elapsed:?}"
+        );
+        eprintln!("history: four queries over 10,000 entries took {elapsed:?}");
     }
 
     #[test]

@@ -14,16 +14,14 @@ import {
   describeEntry,
   filterActions,
   filterEmptyText,
-  matchChecks,
   openResultLogId,
-  parseTime,
   plainPath,
-  unsentSearches,
+  contextFor,
   type HistoryContext,
   type HistoryRow,
 } from './historyRows';
 import { scorePercent } from './evidenceRows';
-import type { AuditLogEntry, VerificationSummary } from './types';
+import type { AuditLogEntry, HistoryEntry, VerificationSummary } from './types';
 
 const SHA_A = 'a'.repeat(64);
 const SHA_B = 'b'.repeat(64);
@@ -304,7 +302,7 @@ describe('describeEntry: each known action', () => {
   it('a search that was never sent does not read as a search', () => {
     const search = entry('ris_search', { targetType: 'image_sha256', targetId: SHA_A, details: '{"metadataRemoved":true}' });
     const notSent = entry('ris_search_not_sent', { targetType: 'image_sha256', targetId: SHA_A, details: '{"reason":"x"}' });
-    const unsent = unsentSearches([notSent, search]);
+    const unsent = new Set([String(search.logId)]);
     const row = describeEntry(search, ctx({ unsent }));
     expect(row.summary).toBe('Started a Google search for copies of harbour.jpg');
     expect(row.note).toBe('It could not connect, so the image was not sent.');
@@ -453,95 +451,108 @@ describe('filters', () => {
   });
 });
 
-describe('matchChecks', () => {
-  it('reads both stored time formats the same way', () => {
-    expect(parseTime('2026-12-01T10:00:00.500Z')).toBe(parseTime('2026-12-01T10:00:00.500999+00:00'));
-    expect(parseTime('2026-12-01T10:00:00Z')).toBe(Date.UTC(2026, 11, 1, 10, 0, 0));
-    expect(parseTime(undefined)).toBeNaN();
+describe('contextFor: what a page of entries says about itself', () => {
+  function row(action: string, over: Partial<HistoryEntry> = {}): HistoryEntry {
+    return { ...entry(action), ...over };
+  }
+
+  it('a check carries its result, so the row shows band and score', () => {
+    const e = row('verify', {
+      targetType: 'file',
+      targetId: '/tmp/dl/download.bin',
+      fileName: 'poster.png',
+      verificationId: 'v1',
+      verdictBand: 'uncertain',
+      overallTrust: 0.55,
+      contentType: 'image',
+      sourceType: 'url',
+    });
+    const r = describeEntry(e, contextFor([e], null));
+    expect(r.summary).toBe('Checked poster.png from a web address: 55 out of 100, Uncertain');
   });
 
-  it('pairs each check with the result written just before it, each result once', () => {
-    const e1 = entry('verify', { targetId: '/p/a.jpg', createdAt: '2026-12-01T10:00:00.500Z' });
-    const e2 = entry('verify', { targetId: '/p/b.jpg', createdAt: '2026-12-01T10:00:00.900Z' });
-    const other = entry('import', { createdAt: '2026-12-01T10:00:00.500Z' });
-    const c1 = check({ fileName: 'a.jpg', createdAt: '2026-12-01T10:00:00.498000+00:00' });
-    const c2 = check({ fileName: 'b.jpg', createdAt: '2026-12-01T10:00:00.899000+00:00' });
-    const m = matchChecks([e2, e1, other], [c2, c1]);
-    expect(m[e1.logId]).toBe(c1);
-    expect(m[e2.logId]).toBe(c2);
-    expect(Object.keys(m)).toHaveLength(2);
+  it('a check with no stored result shows its name alone', () => {
+    const e = row('verify', { targetType: 'file', targetId: '/p/old.jpg', fileName: 'old.jpg' });
+    const r = describeEntry(e, contextFor([e], null));
+    expect(r.summary).toBe('Checked old.jpg');
+    expect(r.check).toBeUndefined();
   });
 
-  it('the same file checked twice in a row keeps its two results apart', () => {
-    const e1 = entry('verify', { targetId: '/p/a.jpg', createdAt: '2026-12-01T10:00:01.000Z' });
-    const e2 = entry('verify', { targetId: '/p/a.jpg', createdAt: '2026-12-01T10:00:02.000Z' });
-    const c1 = check({ fileName: 'a.jpg', overallTrust: 0.3, createdAt: '2026-12-01T10:00:00.990000+00:00' });
-    const c2 = check({ fileName: 'a.jpg', overallTrust: 0.8, createdAt: '2026-12-01T10:00:01.990000+00:00' });
-    const m = matchChecks([e2, e1], [c2, c1]);
-    expect(m[e1.logId].overallTrust).toBe(0.3);
-    expect(m[e2.logId].overallTrust).toBe(0.8);
+  it('library files: named and linked when there, said to be gone when not', () => {
+    const here = row('sign', { targetId: 'a1', fileName: 'harbour.jpg', inLibrary: true });
+    const gone = row('sign', { targetId: 'a2', fileName: null, inLibrary: false, details: '{"creator":"Sam Lee","output":"/out/old-signed.jpg"}' });
+    const context = contextFor([here, gone], null);
+    expect(describeEntry(here, context).link?.href).toBe('/protect?asset=a1');
+    const r = describeEntry(gone, context);
+    expect(r.summary).toBe('Signed old-signed.jpg as Sam Lee');
+    expect(r.note).toBe('This file is no longer in your Protect library.');
+    expect(r.link).toBeUndefined();
   });
 
-  it('a name is a tie-break, not a requirement', () => {
-    const e = entry('verify', { targetId: '/tmp/download.bin' });
-    const c = check({ sourceType: 'url', fileName: 'poster.png' });
-    expect(matchChecks([e], [c])[e.logId]).toBe(c);
-    const a = entry('verify', { targetId: '/p/a.jpg', createdAt: '2026-12-01T10:00:00.500Z' });
-    const near = check({ fileName: 'zzz.jpg', createdAt: '2026-12-01T10:00:00.490000+00:00' });
-    const named = check({ fileName: 'a.jpg', createdAt: '2026-12-01T10:00:00.300000+00:00' });
-    expect(matchChecks([a], [near, named])[a.logId]).toBe(named);
+  it('a search or an Examination Record is named when the database could name it', () => {
+    const search = row('ris_search', { targetType: 'image_sha256', targetId: SHA_B, fileName: 'harbour.jpg' });
+    const record = row('verification_record_exported', { targetType: 'file', targetId: SHA_B.toUpperCase(), fileName: 'harbour.jpg' });
+    const nameless = row('ris_search', { targetType: 'image_sha256', targetId: SHA_A, fileName: null });
+    const context = contextFor([search, record, nameless], null);
+    expect(describeEntry(search, context).summary).toBe('Searched Google for copies of harbour.jpg');
+    expect(describeEntry(record, context).summary).toBe('Saved an Examination Record for harbour.jpg');
+    expect(describeEntry(nameless, context).summary).toBe('Searched Google for copies of an image');
   });
 
-  it('a result further away than two seconds is not used', () => {
-    const e = entry('verify', { targetId: '/p/a.jpg', createdAt: '2026-12-01T10:00:05.000Z' });
-    expect(matchChecks([e], [check({ fileName: 'a.jpg', createdAt: '2026-12-01T10:00:00.000000+00:00' })])).toEqual({});
-  });
-});
-
-describe('unsentSearches', () => {
-  it('cancels the next older search of the same image, and no other', () => {
-    const older = entry('ris_search', { targetId: SHA_A });
-    const cancelled = entry('ris_search', { targetId: SHA_A });
-    const notSent = entry('ris_search_not_sent', { targetId: SHA_A });
-    const otherImage = entry('ris_search', { targetId: SHA_B });
-    const later = entry('ris_search', { targetId: SHA_A });
-    const unsent = unsentSearches([later, otherImage, notSent, cancelled, older]);
-    expect([...unsent]).toEqual([String(cancelled.logId)]);
+  it('a search the database marks as not sent does not read as a search', () => {
+    const e = row('ris_search', { targetType: 'image_sha256', targetId: SHA_A, notSent: true });
+    const r = describeEntry(e, contextFor([e], null));
+    expect(r.summary).toBe('Started a Google search for copies of an image');
+    expect(r.note).toBe('It could not connect, so the image was not sent.');
   });
 });
 
 describe('openResultLogId', () => {
-  const e = () => entry('verify', { targetType: 'file', targetId: '/p/a.jpg' });
+  const checked = (over: Partial<HistoryEntry> = {}): HistoryEntry => ({
+    ...entry('verify', { targetType: 'file', targetId: '/p/a.jpg' }),
+    fileName: 'a.jpg',
+    verificationId: 'v',
+    verdictBand: 'uncertain',
+    overallTrust: 0.55,
+    latestCheckOfFile: true,
+    ...over,
+  });
+  const open = (filePath: string | null, overallTrust = 0.55, band: 'uncertain' | 'trusted' = 'uncertain') => ({
+    filePath,
+    overallTrust,
+    band,
+  });
 
-  it('the newest check of the open file, when score and band agree', () => {
-    const newest = e();
-    const older = e();
-    const matched = { [newest.logId]: check(), [older.logId]: check() };
-    const open = { filePath: '/p/a.jpg', overallTrust: 0.5501, band: 'uncertain' as const };
-    expect(openResultLogId([newest, older], matched, open)).toBe(String(newest.logId));
+  it('the latest check of the open file, when score and band agree', () => {
+    const older = checked({ latestCheckOfFile: false });
+    const latest = checked();
+    expect(openResultLogId([older, latest], open('/p/a.jpg', 0.5501))).toBe(String(latest.logId));
+    expect(describeEntry(latest, contextFor([older, latest], open('/p/a.jpg'))).link?.label).toBe('Open result');
+    expect(describeEntry(older, contextFor([older, latest], open('/p/a.jpg'))).link).toBeUndefined();
+  });
+
+  it('an older check on its own page is not offered: the database says it is not the latest', () => {
+    expect(openResultLogId([checked({ latestCheckOfFile: false })], open('/p/a.jpg'))).toBeNull();
   });
 
   it('the record keeps the resolved path; the Check page keeps the one that was picked', () => {
-    const open = (filePath: string) => ({ filePath, overallTrust: 0.55, band: 'uncertain' as const });
-    const win = entry('verify', { targetType: 'file', targetId: '\\\\?\\C:\\Users\\sam\\a.jpg' });
-    expect(openResultLogId([win], { [win.logId]: check() }, open('C:\\Users\\sam\\a.jpg'))).toBe(String(win.logId));
-    const mac = entry('verify', { targetType: 'file', targetId: '/private/tmp/shots/a.jpg' });
-    expect(openResultLogId([mac], { [mac.logId]: check() }, open('/tmp/shots/a.jpg'))).toBe(String(mac.logId));
+    const win = checked({ targetId: '\\\\?\\C:\\Users\\sam\\a.jpg' });
+    expect(openResultLogId([win], open('C:\\Users\\sam\\a.jpg'))).toBe(String(win.logId));
+    const mac = checked({ targetId: '/private/tmp/shots/a.jpg' });
+    expect(openResultLogId([mac], open('/tmp/shots/a.jpg'))).toBe(String(mac.logId));
     expect(plainPath('\\\\?\\UNC\\server\\share\\a.jpg')).toBe('\\\\server\\share\\a.jpg');
     expect(plainPath('/private/notes/a.jpg')).toBe('/private/notes/a.jpg');
-    const row = describeEntry(win, ctx());
-    expect(row.summary).toBe('Checked a.jpg');
-    expect(row.details).toEqual([{ label: 'File location', value: 'C:\\Users\\sam\\a.jpg' }]);
+    const r = describeEntry(win, ctx());
+    expect(r.details).toEqual([{ label: 'File location', value: 'C:\\Users\\sam\\a.jpg' }]);
   });
 
   it('nothing when the stored result differs, the file differs or nothing is open', () => {
-    const row = e();
-    const matched = { [row.logId]: check() };
-    expect(openResultLogId([row], matched, { filePath: '/p/a.jpg', overallTrust: 0.9, band: 'uncertain' })).toBeNull();
-    expect(openResultLogId([row], matched, { filePath: '/p/a.jpg', overallTrust: 0.55, band: 'trusted' })).toBeNull();
-    expect(openResultLogId([row], matched, { filePath: '/p/b.jpg', overallTrust: 0.55, band: 'uncertain' })).toBeNull();
-    expect(openResultLogId([row], matched, { filePath: null, overallTrust: 0.55, band: 'uncertain' })).toBeNull();
-    expect(openResultLogId([row], {}, { filePath: '/p/a.jpg', overallTrust: 0.55, band: 'uncertain' })).toBeNull();
-    expect(openResultLogId([row], matched, null)).toBeNull();
+    const e = checked();
+    expect(openResultLogId([e], open('/p/a.jpg', 0.9))).toBeNull();
+    expect(openResultLogId([e], open('/p/a.jpg', 0.55, 'trusted'))).toBeNull();
+    expect(openResultLogId([e], open('/p/b.jpg'))).toBeNull();
+    expect(openResultLogId([e], open(null))).toBeNull();
+    expect(openResultLogId([checked({ verificationId: null, overallTrust: null })], open('/p/a.jpg'))).toBeNull();
+    expect(openResultLogId([e], null)).toBeNull();
   });
 });

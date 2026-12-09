@@ -8,7 +8,7 @@
  * UI can be developed without the Rust backend running.
  */
 
-import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, RisPreflight, RisSearchResult, RisStatus, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
+import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, HistoryPage, HistoryQuery, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, RisPreflight, RisSearchResult, RisStatus, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
 import type { VerificationRecordExport } from './verificationRecord';
 import type { HowMade } from './howMade';
 
@@ -622,6 +622,18 @@ export async function getAuditLog(
     });
   } catch {
     return [];
+  }
+}
+
+/**
+ * One page of History, filtered and counted in the database.
+ * Read-only. Returns no rows if the backend is not there.
+ */
+export async function getHistoryPage(query: HistoryQuery): Promise<HistoryPage> {
+  try {
+    return await invoke<HistoryPage>('get_history_page', { query });
+  } catch {
+    return { entries: [], total: 0 };
   }
 }
 
