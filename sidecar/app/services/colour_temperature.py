@@ -41,16 +41,23 @@ def perform_colour_temperature(image_bytes: bytes) -> dict:
     h, w = img.shape[:2]
 
     # Convert to CIELAB
-    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float64)
-    # OpenCV LAB: L [0,255], A [0,255], B [0,255] — centred at 128
-    # Convert to standard LAB range: L [0,100], A [-128,127], B [-128,127]
-    lab[:, :, 0] = lab[:, :, 0] * 100.0 / 255.0
-    lab[:, :, 1] = lab[:, :, 1] - 128.0
-    lab[:, :, 2] = lab[:, :, 2] - 128.0
+    # OpenCV LAB: L [0,255], A [0,255], B [0,255], A and B centred at 128.
+    # Kept as uint8. A and B are used as value - 128 (standard LAB range
+    # [-128, 127]); L is not used.
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    del img
+
+    # v1.3.0 memory (8 GB laptops): integer sums are exact here, so these
+    # means equal the float64 ones bit for bit, without a float64 copy of
+    # the whole image.
+    def _ab_mean(part: np.ndarray, channel: int) -> float:
+        n = part.shape[0] * part.shape[1]
+        total = int(part[:, :, channel].sum(dtype=np.int64)) - 128 * n
+        return float(total) / n
 
     # Global mean A and B
-    global_a = float(np.mean(lab[:, :, 1]))
-    global_b = float(np.mean(lab[:, :, 2]))
+    global_a = _ab_mean(lab, 1)
+    global_b = _ab_mean(lab, 2)
 
     # 4x4 grid (coarser than ELA — colour temp is scene-level)
     grid_rows, grid_cols = 4, 4
@@ -71,8 +78,8 @@ def perform_colour_temperature(image_bytes: bytes) -> dict:
             x2 = min(x1 + cell_w, w)
 
             cell = lab[y1:y2, x1:x2]
-            mean_a = float(np.mean(cell[:, :, 1]))
-            mean_b = float(np.mean(cell[:, :, 2]))
+            mean_a = _ab_mean(cell, 1)
+            mean_b = _ab_mean(cell, 2)
 
             # Euclidean distance in AB plane from global mean
             deviation = float(
@@ -182,9 +189,14 @@ def _generate_colour_heatmap(
 ) -> str:
     """Visualise colour temperature deviation as heatmap."""
     # Compute per-pixel deviation from global mean in AB plane
-    dev_a = lab[:, :, 1] - global_a
-    dev_b = lab[:, :, 2] - global_b
-    deviation = np.sqrt(dev_a**2 + dev_b**2)
+    # Row strips, with the same per-pixel arithmetic as on a float64 copy.
+    deviation = np.empty((h, w), dtype=np.float64)
+    for sy in range(0, h, 512):
+        part = lab[sy : sy + 512].astype(np.float64)
+        dev_a = (part[:, :, 1] - 128.0) - global_a
+        dev_b = (part[:, :, 2] - 128.0) - global_b
+        deviation[sy : sy + 512] = np.sqrt(dev_a**2 + dev_b**2)
+        del part, dev_a, dev_b
 
     # Normalise to 0-255
     max_dev = np.percentile(deviation, 99) if np.max(deviation) > 0 else 1.0

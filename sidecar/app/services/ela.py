@@ -57,8 +57,12 @@ def perform_ela(image_bytes: bytes, quality: int = 90) -> ElaResponse:
     extrema = ela_image.getextrema()
     max_diff = max(ex[1] for ex in extrema)
 
-    ela_array = np.array(ela_image, dtype=np.float64)
-    mean_diff = float(ela_array.mean())
+    # v1.3.0 memory (8 GB laptops): integer sums are exact here, so these
+    # means equal the float64 ones bit for bit, without a float64 copy of
+    # the whole image.
+    ela_array = np.asarray(ela_image, dtype=np.uint8)
+    mean_diff = float(ela_array.sum(dtype=np.uint64)) / ela_array.size
+    del ela_array, recompressed, buffer
 
     # Scale/enhance for visibility
     if max_diff > 0:

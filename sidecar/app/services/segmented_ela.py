@@ -92,7 +92,11 @@ def perform_segmented_ela(image_bytes: bytes, quality: int = 90) -> dict:
     recompressed = cv2.imdecode(np.frombuffer(encoded, np.uint8), cv2.IMREAD_COLOR)
 
     # Compute absolute difference
-    diff = cv2.absdiff(img, recompressed).astype(np.float64)
+    # v1.3.0 memory (8 GB laptops): integer sums are exact here, so these
+    # means equal the float64 ones bit for bit, without a float64 copy of
+    # the whole image.
+    diff = cv2.absdiff(img, recompressed)
+    del recompressed, encoded
 
     # Grid parameters
     grid_rows, grid_cols = 8, 8
@@ -113,7 +117,7 @@ def perform_segmented_ela(image_bytes: bytes, quality: int = 90) -> dict:
             x2 = min(x1 + cell_w, w)
 
             cell_diff = diff[y1:y2, x1:x2]
-            cell_score = float(np.mean(cell_diff))
+            cell_score = float(cell_diff.sum(dtype=np.uint64)) / cell_diff.size
             ela_scores.append(cell_score)
 
             regions.append(
@@ -210,9 +214,15 @@ def _check_anomalous_clusters(regions: list[dict], rows: int, cols: int) -> bool
 
 def _generate_ela_heatmap(diff: np.ndarray, h: int, w: int) -> str:
     """Generate a heatmap from the ELA difference image."""
-    grey = np.mean(diff, axis=2).astype(np.float64)
-    # Amplify for visibility
-    grey = np.clip(grey * 20, 0, 255).astype(np.uint8)
+    # Row strips: the same per-pixel arithmetic without a float64 copy of
+    # the whole image.
+    grey = np.empty(diff.shape[:2], dtype=np.uint8)
+    for sy in range(0, diff.shape[0], 512):
+        part = np.mean(diff[sy : sy + 512].astype(np.float64), axis=2).astype(
+            np.float64
+        )
+        # Amplify for visibility
+        grey[sy : sy + 512] = np.clip(part * 20, 0, 255).astype(np.uint8)
     heatmap = cv2.applyColorMap(grey, cv2.COLORMAP_JET)
     _, buf = cv2.imencode(".png", heatmap)
     return base64.b64encode(buf).decode("utf-8")
