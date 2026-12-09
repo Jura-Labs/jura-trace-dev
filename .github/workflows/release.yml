@@ -1122,7 +1122,8 @@ jobs:
           # told they were up to date indefinitely. BL-REL-003 fault 2.
           #
           # It is now required rather than optional: the manifest completeness
-          # gate expects darwin-aarch64,linux-x86_64,linux-x86_64-deb,windows-x86_64, so a
+          # gate expects darwin-aarch64,linux-x86_64,linux-x86_64-deb,windows-x86_64
+          # and windows-x86_64-nsis, so a
           # release without an AppImage stops at that gate rather than
           # publishing a manifest that quietly omits a platform.
           #
@@ -1244,6 +1245,27 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           set -euo pipefail
+          # codesign with retries when Apple's timestamp service has a moment's
+          # outage. Smoke run 47862422585 (7 Dec 2026) signed 498 nested files
+          # and then failed file 499 with "A timestamp was expected but was not
+          # found". Other errors fail at once, with codesign's own message.
+          sign() {
+            local out i
+            for i in 1 2 3 4; do
+              if out=$(codesign "$@" 2>&1); then
+                [ -n "$out" ] && printf '%s\n' "$out"
+                return 0
+              fi
+              case "$out" in
+                *"timestamp was expected but was not found"*|*"timestamp service is not available"*)
+                  echo "codesign: timestamp service did not answer (try $i of 4); waiting 20 s" >&2
+                  sleep 20 ;;
+                *) printf '%s\n' "$out"; return 1 ;;
+              esac
+            done
+            printf '%s\n' "$out"
+            return 1
+          }
           bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
           app_path=$(find "$bundle_dir/macos" -maxdepth 1 -name "*.app" -type d | head -1)
           if [ -z "$app_path" ]; then
@@ -1320,7 +1342,7 @@ jobs:
             # the defect class this repository has spent a week removing, and it
             # was sitting in the step that has blocked macOS CI since Phase 5
             # was written. Keep the output.
-            if ! err=$(codesign --force --sign "$APPLE_SIGNING_IDENTITY" \
+            if ! err=$(sign --force --sign "$APPLE_SIGNING_IDENTITY" \
                          --options runtime --timestamp "$f" 2>&1); then
               # Tauri copies the framework's symlinks as plain files, so the
               # .app holds Python.framework/Python as a file, and codesign
@@ -1332,7 +1354,7 @@ jobs:
                 *"bundle format is ambiguous"*)
                   tmpd=$(mktemp -d)
                   cp -p "$f" "$tmpd/$(basename "$f")"
-                  if err=$(codesign --force --sign "$APPLE_SIGNING_IDENTITY" \
+                  if err=$(sign --force --sign "$APPLE_SIGNING_IDENTITY" \
                              --options runtime --timestamp "$tmpd/$(basename "$f")" 2>&1); then
                     cp -p "$tmpd/$(basename "$f")" "$f"
                     rm -rf "$tmpd"
@@ -1349,7 +1371,7 @@ jobs:
             fi
             count=$((count + 1))
           done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" -o ! -name "*.*" \) -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \; | awk '{print length($0) "\t" $0}' | sort -rn | cut -f2-)
-          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$root/jura-sidecar"
+          sign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$root/jura-sidecar"
           done
           echo "Per-file signed $count nested Mach-O files (source tree and .app), and both bootloaders."
           # The two command-line binaries (v1.2.0 stage 5), signed explicitly
@@ -1358,14 +1380,14 @@ jobs:
           for bin in jura-trace-api jura; do
             f="$app_path/Contents/MacOS/$bin"
             [ -x "$f" ] || { echo "::error::$bin is not in Contents/MacOS; was the app built with --features api,cli?"; exit 1; }
-            codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$f"
+            sign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$f"
             team=$(codesign --display --verbose=2 "$f" 2>&1 | awk -F= '/^TeamIdentifier=/{print $2}')
             flags=$(codesign --display --verbose=2 "$f" 2>&1 | grep -o 'flags=0x[0-9a-f]*([^)]*)' || true)
             echo "Signed $bin: team $team, $flags"
             [ "$team" = "Y82C4P9L7F" ] || { echo "::error::$bin is signed by '$team', not Y82C4P9L7F"; exit 1; }
             case "$flags" in *runtime*) ;; *) echo "::error::$bin lacks the hardened runtime: $flags"; exit 1 ;; esac
           done
-          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$app_path"
+          sign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$app_path"
           echo "Re-sealed .app top level."
           codesign --verify --deep --strict --verbose=2 "$app_path" 2>&1 | tail -3
 
@@ -1502,13 +1524,34 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           set -euo pipefail
+          # codesign with retries when Apple's timestamp service has a moment's
+          # outage. Smoke run 47862422585 (7 Dec 2026) signed 498 nested files
+          # and then failed file 499 with "A timestamp was expected but was not
+          # found". Other errors fail at once, with codesign's own message.
+          sign() {
+            local out i
+            for i in 1 2 3 4; do
+              if out=$(codesign "$@" 2>&1); then
+                [ -n "$out" ] && printf '%s\n' "$out"
+                return 0
+              fi
+              case "$out" in
+                *"timestamp was expected but was not found"*|*"timestamp service is not available"*)
+                  echo "codesign: timestamp service did not answer (try $i of 4); waiting 20 s" >&2
+                  sleep 20 ;;
+                *) printf '%s\n' "$out"; return 1 ;;
+              esac
+            done
+            printf '%s\n' "$out"
+            return 1
+          }
           bundle_dir="src-tauri/target/aarch64-apple-darwin/release/bundle"
           dmg=$(find "$bundle_dir/dmg" -maxdepth 1 -name "*.dmg" | head -1)
           if [ -z "$dmg" ]; then
             echo "::error::No DMG found after bundle regenerate"
             exit 1
           fi
-          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$dmg"
+          sign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$dmg"
           codesign --verify --verbose=2 "$dmg" 2>&1 | tail -3
 
       # ── macOS: notarise DMG + staple .app and DMG ───────────────────────
@@ -2846,7 +2889,8 @@ jobs:
       # Platform keys must match what Tauri's updater expects:
       #   darwin-aarch64  — macOS Apple Silicon
       #   linux-x86_64    — Linux
-      #   windows-x86_64  — Windows
+      #   windows-x86_64  — Windows (MSI, and the fallback)
+      #   windows-x86_64-nsis — Windows, installed from the setup .exe
       #
       # darwin-x86_64 (Intel Mac) is omitted — Intel users run the ARM build
       # under Rosetta 2. Re-add when universal binaries are built (Sprint 19).
@@ -2983,10 +3027,18 @@ jobs:
                 sigSuffix: '_amd64.deb.sig',
               },
               'windows-x86_64': {
-                // Use the MSI as the updater target (preferred over the NSIS exe for
-                // enterprise environments; both carry valid .sig files).
+                // The MSI, for MSI installs and as the fallback for any
+                // Windows client that does not name its installer type.
                 urlSuffix: '.msi',
                 sigSuffix: '.msi.sig',
+              },
+              'windows-x86_64-nsis': {
+                // v1.3.0. An install from the setup .exe looks for
+                // windows-x86_64-nsis first. Without it, it took the MSI and
+                // installed a second, per-machine copy (BL-TEST-001). Must
+                // match PLATFORM_ASSET_CONFIG in the Cloudflare worker.
+                urlSuffix: '-setup.exe',
+                sigSuffix: '-setup.exe.sig',
               },
             };
 
@@ -3162,12 +3214,12 @@ jobs:
           MANIFEST_PATH: ${{ steps.manifest.outputs.manifest_path }}
         run: |
           set -euo pipefail
-          EXPECTED="darwin-aarch64,linux-x86_64,linux-x86_64-deb,windows-x86_64"
+          EXPECTED="darwin-aarch64,linux-x86_64,linux-x86_64-deb,windows-x86_64,windows-x86_64-nsis"
           echo "Manifest platforms: ${PLATFORM_KEYS:-<none>}"
           echo "Expected:           ${EXPECTED}"
 
           missing=""
-          for want in darwin-aarch64 linux-x86_64 linux-x86_64-deb windows-x86_64; do
+          for want in darwin-aarch64 linux-x86_64 linux-x86_64-deb windows-x86_64 windows-x86_64-nsis; do
             case ",${PLATFORM_KEYS}," in
               *",${want},"*) ;;
               *) missing="${missing} ${want}" ;;
@@ -3191,7 +3243,7 @@ jobs:
             echo "::error::A signature field contains a URL rather than the signature itself."
             exit 1
           fi
-          echo "OK: all four platform entries present, all signatures inline."
+          echo "OK: all five platform entries present, all signatures inline."
 
       # ── JTV-146: push the manifest to juralabs.org ───────────────────────
       # Tauri's dual-endpoint config (JTV-147) lists juralabs.org first and
@@ -3332,8 +3384,8 @@ jobs:
           # The live manifest must also carry every platform and inline
           # signatures. The gate earlier checked the file we generated; this
           # checks what the world can actually fetch.
-          printf '%s' "${live}" | jq -e '(.platforms | keys | sort) == ["darwin-aarch64","linux-x86_64","linux-x86_64-deb","windows-x86_64"]' >/dev/null || {
-            echo "::error::Live manifest does not carry all four platform entries."
+          printf '%s' "${live}" | jq -e '(.platforms | keys | sort) == ["darwin-aarch64","linux-x86_64","linux-x86_64-deb","windows-x86_64","windows-x86_64-nsis"]' >/dev/null || {
+            echo "::error::Live manifest does not carry all five platform entries."
             exit 1
           }
           printf '%s' "${live}" | jq -e '[.platforms[].signature] | map(select(test("^https?://"))) | length == 0' >/dev/null || {

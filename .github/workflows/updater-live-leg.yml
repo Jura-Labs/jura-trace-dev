@@ -128,9 +128,17 @@ on:
         required: false
         default: "1.1.0"
         type: string
+      installer:
+        description: "Which installer the previous version is installed from. msi (per machine) or nsis (the setup .exe, per user). nsis also checks that the update did not add a second, per-machine copy (BL-TEST-001)."
+        required: false
+        default: "msi"
+        type: choice
+        options:
+          - msi
+          - nsis
 
 concurrency:
-  group: updater-live-leg-${{ github.event.inputs.previous_tag }}
+  group: updater-live-leg-${{ github.event.inputs.previous_tag }}-${{ github.event.inputs.installer || 'msi' }}
   cancel-in-progress: true
 
 permissions:
@@ -138,7 +146,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows, live, from ${{ github.event.inputs.previous_tag }}
+    name: Windows, live, from ${{ github.event.inputs.previous_tag }} (${{ github.event.inputs.installer || 'msi' }})
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -151,15 +159,22 @@ jobs:
           # Jura-Labs/jura-trace and github.token is scoped to this repo.
           GH_TOKEN: ${{ secrets.RELEASE_PAT }}
           PREV: ${{ github.event.inputs.previous_tag || 'v1.0.0' }}
+          INSTALLER: ${{ github.event.inputs.installer || 'msi' }}
         run: |
           set -euo pipefail
           mkdir -p prev
+          case "$INSTALLER" in
+            nsis) pattern="*Windows-x64-setup.exe" ;;
+            *)    pattern="*Windows-x64.msi" ;;
+          esac
           gh release download "$PREV" --repo Jura-Labs/jura-trace \
-            --pattern "*Windows-x64.msi" --dir prev
+            --pattern "$pattern" --dir prev
           ls -lh prev/ | sed 's/^/  /'
 
       - name: Assert this machine is not staging anything
         shell: pwsh
+        env:
+          INSTALLER: ${{ github.event.inputs.installer || 'msi' }}
         run: |
           $ErrorActionPreference = "Stop"
           $fail = $false
@@ -233,13 +248,15 @@ jobs:
           $platforms = @($m.platforms.PSObject.Properties.Name | Sort-Object)
           Write-Host "live manifest version   : $($m.version)"
           Write-Host "live manifest platforms : $($platforms -join ', ')"
-          if ($platforms -notcontains "windows-x86_64") {
-            Write-Host "::error::The live manifest has no windows-x86_64 entry, so there is nothing for this client to be offered."
+          # An NSIS install looks for windows-x86_64-nsis first (v1.3.0).
+          $key = if ($env:INSTALLER -eq "nsis") { "windows-x86_64-nsis" } else { "windows-x86_64" }
+          if ($platforms -notcontains $key) {
+            Write-Host "::error::The live manifest has no $key entry, so there is nothing for this client to be offered."
             $fail = $true
           } else {
-            Write-Host "OK: the live manifest carries a windows-x86_64 entry."
+            Write-Host "OK: the live manifest carries a $key entry."
           }
-          $winSig = $m.platforms."windows-x86_64".signature
+          $winSig = $m.platforms.$key.signature
           if ($winSig -notmatch "^dW50cnVzdGVk") {
             Write-Host "::error::The windows-x86_64 signature field does not contain a minisign signature. First 40 characters: $($winSig.Substring(0, [Math]::Min(40, $winSig.Length)))"
             Write-Host "That is BL-REL-002, and it would mean this release cannot be installed by anyone."
@@ -258,6 +275,7 @@ jobs:
         env:
           EXPECTED: ${{ github.event.inputs.expected_version || '1.1.0' }}
           PREV: ${{ github.event.inputs.previous_tag || 'v1.0.0' }}
+          INSTALLER: ${{ github.event.inputs.installer || 'msi' }}
         run: |
           $ErrorActionPreference = "Stop"
 
@@ -435,10 +453,17 @@ jobs:
           Write-Host "OK: the probe expression carries the interpolated line intact."
 
           # ── install and launch, exactly as a user would ──────────────────
-          $msi = (Get-ChildItem prev/*Windows-x64.msi | Select-Object -First 1).FullName
-          Write-Host "installing $(Split-Path $msi -Leaf)"
-          $p = Start-Process msiexec.exe -ArgumentList "/i","`"$msi`"","/qn","/norestart" -Wait -PassThru
-          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "install failed: $($p.ExitCode)" }
+          if ($env:INSTALLER -eq "nsis") {
+            $setup = (Get-ChildItem prev/*Windows-x64-setup.exe | Select-Object -First 1).FullName
+            Write-Host "installing $(Split-Path $setup -Leaf) (NSIS, silent, per user)"
+            $p = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "install failed: $($p.ExitCode)" }
+          } else {
+            $msi = (Get-ChildItem prev/*Windows-x64.msi | Select-Object -First 1).FullName
+            Write-Host "installing $(Split-Path $msi -Leaf)"
+            $p = Start-Process msiexec.exe -ArgumentList "/i","`"$msi`"","/qn","/norestart" -Wait -PassThru
+            if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "install failed: $($p.ExitCode)" }
+          }
           $exe = Get-ChildItem -Path "$env:LOCALAPPDATA","$env:ProgramFiles" -Filter "jura-trace.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue |
                  Select-Object -First 1 -ExpandProperty FullName
           if (-not $exe) { throw "installed executable not found" }
@@ -751,6 +776,29 @@ jobs:
         run: |
           Get-Process jura-trace, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Write-Host "stopped"
+
+      # BL-TEST-001. Before v1.3.0 an NSIS install was offered the MSI, which
+      # put a second, per-machine copy beside the per-user one. With the
+      # windows-x86_64-nsis entry the update must replace the per-user copy
+      # and add nothing under Program Files.
+      - name: NSIS update added no second copy
+        if: ${{ github.event.inputs.installer == 'nsis' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $machine = Get-ChildItem -Path "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Filter "jura-trace.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue
+          $user = Get-ChildItem -Path "$env:LOCALAPPDATA" -Filter "jura-trace.exe" -Recurse -Depth 4 -ErrorAction SilentlyContinue
+          Write-Host "per-user copies   : $(@($user).Count)"
+          Write-Host "per-machine copies: $(@($machine).Count)"
+          if (@($machine).Count -gt 0) {
+            Write-Host "::error::The update installed a per-machine copy: $($machine.FullName -join ', ')"
+            exit 1
+          }
+          if (@($user).Count -ne 1) {
+            Write-Host "::error::Expected one per-user copy, found $(@($user).Count)."
+            exit 1
+          }
+          Write-Host "OK: one per-user copy and no per-machine copy after the update."
 
       - name: Summary
         if: always()

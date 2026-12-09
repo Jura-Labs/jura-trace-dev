@@ -336,7 +336,7 @@ describe("resolvePlatform", () => {
     // and the PLATFORM_ASSET_CONFIG entry that answers it.
     ["darwin-aarch64-app", "darwin-aarch64"],
     ["windows-x86_64-msi", "windows-x86_64"],
-    ["windows-x86_64-nsis", "windows-x86_64"],
+    ["windows-x86_64-nsis", "windows-x86_64-nsis"],
     ["linux-x86_64-appimage", "linux-x86_64"],
     ["linux-x86_64-deb", "linux-x86_64-deb"],
     // A binary that was never bundled (cargo run) says "unknown".
@@ -391,6 +391,8 @@ describe("GET /api/updates/{os}-{arch}-{bundle_type}/{version}", () => {
       "Jura.Trace_1.2.0_amd64.deb.sig",
       "JuraTrace-1.2.0-Windows-x64.msi",
       "Jura.Trace_1.2.0_x64_en-US.msi.sig",
+      "JuraTrace-1.2.0-Windows-x64-setup.exe",
+      "Jura.Trace_1.2.0_x64-setup.exe.sig",
     ].map((name) => ({
       name,
       browser_download_url: `https://github.com/Jura-Labs/jura-trace/releases/download/v1.2.0/${name}`,
@@ -422,7 +424,7 @@ describe("GET /api/updates/{os}-{arch}-{bundle_type}/{version}", () => {
     // requested platform, manifest key the plugin's lookup finds, asset served
     ["darwin-aarch64-app", "darwin-aarch64", "Jura.Trace.app.tar.gz"],
     ["windows-x86_64-msi", "windows-x86_64", "JuraTrace-1.2.0-Windows-x64.msi"],
-    ["windows-x86_64-nsis", "windows-x86_64", "JuraTrace-1.2.0-Windows-x64.msi"],
+    ["windows-x86_64-nsis", "windows-x86_64-nsis", "JuraTrace-1.2.0-Windows-x64-setup.exe"],
     ["linux-x86_64-appimage", "linux-x86_64", "JuraTrace-1.2.0-Linux-x86_64.AppImage"],
     ["linux-x86_64-deb", "linux-x86_64-deb", "JuraTrace-1.2.0-Linux-x86_64.deb"],
     ["linux-x86_64-unknown", "linux-x86_64", "JuraTrace-1.2.0-Linux-x86_64.AppImage"],
