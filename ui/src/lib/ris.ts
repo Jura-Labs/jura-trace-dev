@@ -51,7 +51,7 @@ export const RIS_STANDARD_MODE_TEXT =
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 
 export function risDialogBody(name: string, size: string): string {
-  return `To search, Jura Trace will send this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The image is sent once, for this search only. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+  return `To search, Jura Trace will send this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The image is sent once, for this search only, exactly as it is, so any location, camera serial number or Content Credentials in the file go too. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
 }
 
 /**

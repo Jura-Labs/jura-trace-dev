@@ -216,6 +216,19 @@ High Trust needs every check to finish (Paul, 9 December):
   than intended. The lighter rule for formats that often carry no
   metadata (AVIF, WebP, HEIC, PNG) missed HEIC when the file's contents
   named it `image/heif`, which is what Trace usually reads.
+- A small PDF built to expand while it is read could take Trace to
+  gigabytes of memory: a 1 MB test file reached 1.4 GB. Each internal
+  stream is now limited to 16 MB as it is read, and the same file stays
+  at the app's normal size.
+- A photo whose editing history names software with an accented or
+  non-Latin name (for example "Café") could stop the Check with an error.
+  It now reads normally.
+- The screen-size rule for the AI score applies only when the new AI
+  image check is the one in use. If its model file is missing, the older
+  check's scores are used, as before, with no floor.
+- The reverse image search dialog now says that the image goes to Google
+  exactly as it is, with any location, camera serial number or Content
+  Credentials it carries.
 
 Large photos use less memory (8 GB laptops):
 

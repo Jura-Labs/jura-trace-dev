@@ -26,6 +26,15 @@ def _jpeg(size=(1024, 1024), icc=False) -> bytes:
     return buf.getvalue()
 
 
+_REAL_PROBE_IS_B2 = D._probe_is_b2
+
+
+@pytest.fixture(autouse=True)
+def _b2_probe(monkeypatch):
+    # The floor applies to B2 probe scores only; these tests are about B2.
+    monkeypatch.setattr(D, "_probe_is_b2", lambda: True)
+
+
 def _score(b: bytes, probe: float, cam: bool = False) -> float:
     resp, _ = D._perform_deepfake_detection_impl(
         b, mime_type="image/jpeg", has_camera_exif=cam, univfd_score=probe
@@ -84,3 +93,26 @@ class TestProbeFloor:
         on = _score(b, 0.99)
         monkeypatch.setattr(D, "PROBE_FLOOR_MIN_PROBE", 2.0)
         assert on >= _score(b, 0.99) - 1e-9
+
+
+def test_floor_is_off_when_the_v10onnx_probe_is_in_use(monkeypatch):
+    """Without the B2 probe the score is exactly the floor-off score."""
+    b = _jpeg((1024, 1024))
+    for probe in (0.91, 0.97, 0.99):
+        monkeypatch.setattr(D, "_probe_is_b2", lambda: False)
+        v10 = _score(b, probe)
+        monkeypatch.setattr(D, "_probe_is_b2", lambda: True)
+        monkeypatch.setattr(D, "PROBE_FLOOR_MIN_PROBE", 2.0)
+        floor_off = _score(b, probe)
+        monkeypatch.undo()
+        assert v10 == floor_off
+
+
+def test_probe_is_b2_is_false_when_clip_detector_fails(monkeypatch):
+    from app.services import clip_detector
+
+    def boom():
+        raise RuntimeError("no B2 file")
+
+    monkeypatch.setattr(clip_detector, "_b2_active", boom)
+    assert _REAL_PROBE_IS_B2() is False

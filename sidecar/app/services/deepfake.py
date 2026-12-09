@@ -656,6 +656,21 @@ PROBE_FLOOR_SCORE = 0.60
 PROBE_FLOOR_MAX_MEGAPIXELS = 2.5
 
 
+def _probe_is_b2() -> bool:
+    """True when the probe score comes from the B2 probe.
+
+    The W1 floor was chosen on B2 scores only. If the B2 file is missing or
+    fails its check, the v10onnx probe is used, whose scores mean something
+    else, so the floor stays off.
+    """
+    try:
+        from app.services import clip_detector
+
+        return clip_detector._b2_active()
+    except Exception:
+        return False
+
+
 def _small_stripped_file(image_bytes: bytes) -> bool:
     """True for a file of at most PROBE_FLOOR_MAX_MEGAPIXELS with no ICC
     profile. Megapixels are rounded to two places and the ICC test is the
@@ -1165,6 +1180,7 @@ def _perform_deepfake_detection_impl(
     if (
         univfd_available
         and univfd_score is not None
+        and _probe_is_b2()
         and univfd_score >= PROBE_FLOOR_MIN_PROBE
         and not has_camera_exif
         and _small_stripped_file(image_bytes)

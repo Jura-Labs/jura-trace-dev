@@ -56,6 +56,11 @@ pub struct PdfProvenance {
     pub summary: String,
 }
 
+/// The most one object or cross-reference stream in a PDF may inflate to
+/// while it is loaded (v1.3.0 security review). Real object streams are far
+/// smaller.
+pub const MAX_PDF_STREAM_BYTES: usize = 16 << 20;
+
 /// Analyse a PDF file and return its provenance signals.
 ///
 /// Returns `None` only when the file cannot be opened or is not a valid PDF.
@@ -70,7 +75,15 @@ pub fn analyse_pdf(path: &std::path::Path) -> Option<PdfProvenance> {
         return None;
     }
     // lopdf::Document::load returns Err for non-PDF / corrupt files.
-    let doc = Document::load(path).ok()?;
+    // Object and cross-reference streams are inflated while loading, with no
+    // limit by default: a 1 MB file took the app to 1.4 GB in testing
+    // (9 Dec 2026). Cap each at MAX_PDF_STREAM_BYTES: lopdf stops inflating
+    // a stream at the cap and leaves that stream's objects out.
+    let doc = Document::load_with_options(
+        path,
+        lopdf::LoadOptions::with_max_decompressed_size(MAX_PDF_STREAM_BYTES),
+    )
+    .ok()?;
 
     let producer = extract_info_string(&doc, b"Producer");
     let creator = extract_info_string(&doc, b"Creator");
@@ -384,6 +397,60 @@ pub fn ai_tool_named(p: &PdfProvenance) -> Option<(&'static str, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A small PDF whose one object stream inflates to `inflated` bytes.
+    fn object_stream_bomb(inflated: usize) -> Vec<u8> {
+        let mut st = lopdf::Stream::new(lopdf::Dictionary::new(), vec![b'0'; inflated]);
+        st.compress().expect("compress");
+        let data = st.content;
+        let mut out = b"%PDF-1.7\n".to_vec();
+        let mut offs = Vec::new();
+        let objs: Vec<Vec<u8>> = vec![
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".to_vec(),
+            b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n".to_vec(),
+            [
+                format!(
+                    "3 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length {} >>\nstream\n",
+                    data.len()
+                )
+                .into_bytes(),
+                data,
+                b"\nendstream\nendobj\n".to_vec(),
+            ]
+            .concat(),
+        ];
+        for o in objs {
+            offs.push(out.len());
+            out.extend(o);
+        }
+        let xref = out.len();
+        out.extend(b"xref\n0 4\n0000000000 65535 f \n");
+        for o in offs {
+            out.extend(format!("{o:010} 00000 n \n").into_bytes());
+        }
+        out.extend(
+            format!("trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").into_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn object_stream_over_the_cap_is_skipped_not_inflated() {
+        let dir = tempfile::tempdir().unwrap();
+        let big = dir.path().join("bomb.pdf");
+        std::fs::write(&big, object_stream_bomb(MAX_PDF_STREAM_BYTES + (1 << 20))).unwrap();
+        assert!(
+            std::fs::metadata(&big).unwrap().len() < 200_000,
+            "the bomb is small on disk"
+        );
+        // Loads (the oversized stream is skipped); memory was measured end
+        // to end: 1.4 GB before the cap on a 1 GB stream.
+        assert!(analyse_pdf(&big).is_some());
+        // The same shape under the cap still loads.
+        let small = dir.path().join("ok.pdf");
+        std::fs::write(&small, object_stream_bomb(1 << 20)).unwrap();
+        assert!(analyse_pdf(&small).is_some());
+    }
 
     fn prov(producer: Option<&str>, creator: Option<&str>) -> PdfProvenance {
         PdfProvenance {
