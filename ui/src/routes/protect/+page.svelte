@@ -30,7 +30,7 @@
   }
   import { setVerifyHandoff } from '$lib/stores/verifyHandoff';
   import ProtectSteps from '$lib/components/ProtectSteps.svelte';
-  import { currentProtectStep } from '$lib/protectSteps';
+  import { currentProtectStep, markProtectStepsDone, readProtectStepsDone, type ProtectStep } from '$lib/protectSteps';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Banner from '$lib/components/ui/Banner.svelte';
@@ -141,6 +141,7 @@
             importFiles(paths).then((imported) => {
               if (imported.length) {
                 assets = [...imported, ...assets];
+                stepsDone(1);
                 // Track which freshly imported assets still need fingerprinting.
                 const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
                 if (needFingerprint.length > 0) {
@@ -453,11 +454,25 @@
       chosen: protectChosen,
     }),
   );
+  // Steps completed at least once, kept in localStorage. Marked where a
+  // stage succeeds (import, Next past a reading step, a signed copy), never
+  // from page state, so opening a full library ticks nothing. Step 5 is
+  // marked by the Check page once the signed copy has a result.
+  let protectStepsDone = $state<ProtectStep[]>(readProtectStepsDone());
+  function stepsDone(...steps: ProtectStep[]) {
+    // Merged with the list on screen, so ticks hold if storage is blocked.
+    protectStepsDone = [...new Set([...protectStepsDone, ...markProtectStepsDone(steps)])].sort((a, b) => a - b);
+  }
+  function goProtectStep(st: 2 | 3 | 4) {
+    // Next past a reading step (2 or 3) completes it; Back does not.
+    if ((protectStep === 2 || protectStep === 3) && st > protectStep) stepsDone(protectStep);
+    protectChosen = st;
+  }
   const lastSignedAsset = $derived(assets.find((a) => a.assetId === lastSignedAssetId) ?? null);
   function checkSignedCopy(asset: Asset | null = lastSignedAsset) {
     const a = asset;
     if (!a) return;
-    setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName });
+    setVerifyHandoff({ filePath: a.filePath, fileName: a.fileName, signedCopy: true });
     goto('/verify');
   }
 
@@ -647,6 +662,7 @@
       const imported = await openFileDialog();
       if (imported.length) {
         assets = [...imported, ...assets];
+        stepsDone(1);
         const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
         if (needFingerprint.length > 0) {
           const next = new Set(fingerprintPending);
@@ -705,6 +721,7 @@
       const imported = await importFiles(paths);
       if (imported.length) {
         assets = [...imported, ...assets];
+        stepsDone(1);
         const needFingerprint = imported.filter(a => !a.fingerprinted).map(a => a.assetId);
         if (needFingerprint.length > 0) {
           const next = new Set(fingerprintPending);
@@ -805,6 +822,7 @@
   // ── C2PA signing ─────────────────────────────────────────────────
   async function openSigningPanel(assetId: string, existingArtist: string | null) {
     signingAssetId = assetId;
+    stepsDone(1); // a file from the library was chosen to sign
     creatorName = existingArtist ?? '';
     void refreshTimestampEffective();
     metadataWarning = null;
@@ -842,6 +860,8 @@
       selectedAsset = updated;
       signingAssetId = null;
       lastSignedAssetId = updated.assetId;
+      // A signed copy means every stage up to Sign has been done.
+      stepsDone(1, 2, 3, 4);
     } catch (e) {
       error = e instanceof Error ? e.message : typeof e === 'string' ? e : 'Signing failed';
     } finally {
@@ -1173,6 +1193,7 @@
 
     batchSignRunning = false;
     batchSignDone = true;
+    if (batchSignSuccessCount > 0) stepsDone(1, 2, 3, 4);
     batchSignCurrentFile = '';
     batchSignEta = null;
   }
@@ -1387,7 +1408,7 @@
   {/if}
 
   <!-- W48-17 P12 (item 6): Protect as steps, over the panels below. -->
-  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} ongo={(st) => (protectChosen = st)} oncheck={lastSignedAsset ? () => checkSignedCopy() : null} />
+  <ProtectSteps current={protectStep} usesTimestamp={timestampEffective === 'use'} done={protectStepsDone} ongo={goProtectStep} oncheck={lastSignedAsset ? () => checkSignedCopy() : null} />
 
   <!-- Error banner -->
   {#if error}
@@ -3733,7 +3754,7 @@
                            hover:bg-lapis/10 transition-colors
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian"
                     onclick={() => {
-                      setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName });
+                      setVerifyHandoff({ filePath: asset.filePath, fileName: asset.fileName, signedCopy: asset.c2paSigned });
                       goto('/verify');
                     }}
                     aria-label="Check {asset.fileName} on the Check page"

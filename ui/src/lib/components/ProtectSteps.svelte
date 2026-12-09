@@ -6,6 +6,14 @@
   text for each step. It does not hold back the signing form: steps 2 and
   3 are for reading, and the page says so. Next and Back move focus to the step heading; the signing panels below are unchanged. Step 3 is
   a placeholder until the signing-privacy research (W50).
+
+  A step the person has completed at least once (the `done` list, kept by
+  the page in localStorage) carries a tick, a solid border and the hidden
+  word "done" in its heading. Current and done can both be true: the
+  current step keeps its lapis box and aria-current, and shows the tick
+  as well. The tick is neutral, not green: green here means a check result.
+  Contrast (palette.js): the tick disc and border are 6.9:1 on white and
+  6.0:1 on graphite; the tick inside the disc is 6.9:1 and 6.8:1.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -14,6 +22,7 @@
     LOCAL_SIGNING_BADGE_LINE,
     LOCAL_SIGNING_EXPLAINER,
     PROTECT_STEPS,
+    STEP_DONE_LABEL,
     SIGN_TIMESTAMP_LINE,
     STEPS_OPTIONAL_LINE,
     type ProtectStep,
@@ -22,6 +31,8 @@
 
   interface Props {
     current: ProtectStep;
+    /** Steps the person has completed at least once. */
+    done?: ProtectStep[];
     /** A time-stamp will be requested when signing. */
     usesTimestamp?: boolean;
     /** Move between steps 2, 3 and 4. */
@@ -30,7 +41,7 @@
     oncheck?: (() => void) | null;
   }
 
-  const { current, usesTimestamp = false, ongo, oncheck = null }: Props = $props();
+  const { current, done = [], usesTimestamp = false, ongo, oncheck = null }: Props = $props();
 
   let headings: HTMLElement[] = $state([]);
 
@@ -47,19 +58,34 @@
   <ol class="grid grid-cols-1 md:grid-cols-5 gap-2">
     {#each PROTECT_STEPS as step (step.n)}
       {@const isCurrent = step.n === current}
+      {@const isDone = done.includes(step.n)}
       <li
         class="rounded-lg border px-3 py-2 {isCurrent
           ? 'border-lapis/40 bg-lapis/5'
-          : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite'}"
+          : isDone
+            ? 'border-flint-dark dark:border-flint-light bg-white dark:bg-graphite'
+            : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite'}"
         aria-current={isCurrent ? 'step' : undefined}
+        data-done={isDone ? 'true' : undefined}
         data-testid="protect-step-{step.n}"
       >
-        <h2
-          bind:this={headings[step.n - 1]}
-          tabindex="-1"
-          class="text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded
-                 {isCurrent ? 'text-obsidian dark:text-quartz' : 'text-flint-dark dark:text-flint-light'}"
-        >{step.n}. {step.heading}</h2>
+        <div class="flex items-start gap-1.5">
+          <h2
+            bind:this={headings[step.n - 1]}
+            tabindex="-1"
+            class="min-w-0 flex-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded
+                   {isCurrent ? 'text-obsidian dark:text-quartz' : 'text-flint-dark dark:text-flint-light'}"
+          >{step.n}. {step.heading}{#if isDone}<span class="sr-only" data-testid="protect-step-{step.n}-done">, {STEP_DONE_LABEL}</span>{/if}</h2>
+          {#if isDone}
+            <span
+              class="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-flint-dark text-white dark:bg-flint-light dark:text-obsidian"
+              aria-hidden="true"
+              data-testid="protect-step-{step.n}-tick"
+            >
+              <svg viewBox="0 0 16 16" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+            </span>
+          {/if}
+        </div>
         <p class="mt-0.5 text-xs text-flint-dark dark:text-flint-light leading-snug">{step.line}</p>
       </li>
     {/each}

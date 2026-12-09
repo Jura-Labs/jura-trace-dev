@@ -51,3 +51,62 @@ export function currentProtectStep(s: {
   if (s.signedDone) return 5;
   return 1;
 }
+
+// ── Steps done at least once (W48-17, Paul 9 Dec 2026) ────────────────
+// Each step box shows a tick once the person has completed that stage at
+// least once on this computer. One localStorage key holds the step numbers
+// as a JSON list, for example "[1,4]". Nothing else is stored and nothing
+// is sent anywhere.
+
+/** localStorage key for the steps completed at least once. */
+export const PROTECT_STEPS_DONE_KEY = 'jura-protect-steps-done';
+
+/** Heard by screen readers after the heading of a completed step. */
+export const STEP_DONE_LABEL = 'done';
+
+type StepStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+function browserStorage(): StepStorage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function isStep(n: unknown): n is ProtectStep {
+  return n === 1 || n === 2 || n === 3 || n === 4 || n === 5;
+}
+
+/** The steps completed at least once, in order. Unreadable values give []. */
+export function readProtectStepsDone(storage: StepStorage | null = browserStorage()): ProtectStep[] {
+  try {
+    const parsed: unknown = JSON.parse(storage?.getItem(PROTECT_STEPS_DONE_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter(isStep))].sort((a, b) => a - b);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Record that these steps were completed, and return the full list. Call
+ * it where a stage really succeeds (files imported, a copy signed, the
+ * signed copy checked), not from page state. If storage is blocked the
+ * returned list still carries the steps for this visit.
+ */
+export function markProtectStepsDone(
+  steps: ProtectStep[],
+  storage: StepStorage | null = browserStorage(),
+): ProtectStep[] {
+  const before = readProtectStepsDone(storage);
+  const next = [...new Set([...before, ...steps.filter(isStep)])].sort((a, b) => a - b);
+  if (next.length !== before.length) {
+    try {
+      storage?.setItem(PROTECT_STEPS_DONE_KEY, JSON.stringify(next));
+    } catch {
+      // Storage blocked: the ticks show for this visit and are not kept.
+    }
+  }
+  return next;
+}
