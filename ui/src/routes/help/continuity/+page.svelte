@@ -16,7 +16,7 @@
 <article aria-labelledby="continuity-heading">
 
   <!-- ── Page heading ──────────────────────────────────────────────────── -->
-  <PageHeader title="Continuity promise" id="continuity-heading" description="Jura Trace is built by Jura Labs CIC (a Community Interest Company), a UK social enterprise. We understand that institutions and organisations need confidence that the tools they depend on will remain available, and that their data will remain accessible regardless of what happens to the company behind the software." />
+  <PageHeader title="Continuity promise" id="continuity-heading" description="Jura Trace is built by Jura Labs CIC, a UK public-interest technology lab and a Community Interest Company. We understand that institutions and organisations need confidence that the tools they depend on will remain available, and that their data will remain accessible regardless of what happens to the company behind the software." />
   <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <!-- ── Our commitments ──────────────────────────────────────────────── -->

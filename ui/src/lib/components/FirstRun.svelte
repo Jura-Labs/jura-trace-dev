@@ -100,7 +100,7 @@
     <p class="text-sm text-quartz leading-relaxed mb-6">
       Jura Trace reads a photo's Content Credentials and looks for signs of editing and AI
       generation. It shows you the evidence and leaves the decision to you, and your files are
-      checked on this computer, not uploaded.
+      checked on this computer, not uploaded. No check can show for certain that a picture is genuine.
     </p>
 
     <fieldset class="mb-6">

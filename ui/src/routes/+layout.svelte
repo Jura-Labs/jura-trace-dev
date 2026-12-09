@@ -595,7 +595,7 @@
           <span class="brand-name text-xs text-text-light dark:text-text-dark">Jura Trace</span>
           <span class="text-xs">v{appVersion}</span>
         </div>
-        <p class="text-xs text-center muted-help">Know What's Real</p>
+        <p class="text-xs text-center muted-help">Made by Jura Labs CIC, a public-interest technology lab.</p>
         <div class="flex items-center gap-4 text-xs">
           <button
             onclick={() => showFeedback = true}
