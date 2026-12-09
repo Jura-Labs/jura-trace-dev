@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import HowMadeFields from '$lib/components/HowMadeFields.svelte';
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
@@ -187,6 +187,8 @@
   }
 
   onMount(() => {
+    // History links here with ?asset=<id> to show one file (W48-17).
+    linkedAssetId = new URLSearchParams(window.location.search).get('asset');
     setupTauriProtectDragDrop();
     setupProtectEventListeners();
     if (V1_SHOW_WATERMARK) refreshWatermarkReady(24);
@@ -578,6 +580,28 @@
 
     getFilteredAssets(contentType, c2paSigned, query).then((result) => {
       assets = result;
+    });
+  });
+
+  // ── A file linked from History (W48-17) ──────────────────────────
+  // Opens that file's details once it is in the list, moves to it and
+  // gives it keyboard focus. One shot: it does not reopen a row the person
+  // has since closed.
+  let linkedAssetId = $state<string | null>(null);
+  $effect(() => {
+    const id = linkedAssetId;
+    if (!id) return;
+    const linked = assets.find(a => a.assetId === id);
+    if (!linked) return;
+    untrack(() => {
+      linkedAssetId = null;
+      if (selectedAsset?.assetId !== id) selectAsset(linked);
+    });
+    void tick().then(() => {
+      const rows = document.querySelectorAll<HTMLElement>(`[data-asset-row="${CSS.escape(id)}"]`);
+      const row = Array.from(rows).find(el => el.offsetParent !== null);
+      row?.scrollIntoView({ block: 'center' });
+      row?.focus({ preventScroll: true });
     });
   });
 
@@ -2521,6 +2545,7 @@
                        ? 'border-lapis bg-lapis/5 dark:bg-lapis/10'
                        : 'border-border-light dark:border-border-dark bg-white dark:bg-graphite hover:border-lapis/50'}"
               onclick={() => selectAsset(asset)}
+              data-asset-row={asset.assetId}
               aria-expanded={selectedAsset?.assetId === asset.assetId}
               aria-label="View details for {asset.fileName}"
             >
@@ -2751,6 +2776,7 @@
           class="flex-1 min-w-0 flex flex-col hover:bg-gray-50 dark:hover:bg-graphite-light/30 transition-colors text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis
                  {selectedAsset?.assetId === asset.assetId ? 'bg-lapis/10 border-l-2 border-l-lapis' : ''}"
           onclick={() => selectAsset(asset)}
+          data-asset-row={asset.assetId}
           aria-expanded={selectedAsset?.assetId === asset.assetId}
           aria-label="View details for {asset.fileName}"
         >
@@ -2796,6 +2822,7 @@
                    ? 'bg-lapis/10 border-l-2 border-l-lapis'
                    : ''}"
           onclick={() => selectAsset(asset)}
+          data-asset-row={asset.assetId}
           aria-expanded={selectedAsset?.assetId === asset.assetId}
           aria-label="View details for {asset.fileName}"
         >

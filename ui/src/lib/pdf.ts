@@ -5,6 +5,7 @@
  * Client-side only — no server calls, no canvas dependency.
  */
 
+import { scorePercent } from './evidenceRows';
 import { jsPDF } from 'jspdf';
 import type { VerificationResult, VerifyMode } from './types';
 import { trustLevelLabel } from './types';
@@ -582,7 +583,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
 
   // ── Summary ─────────────────────────────────────────────────
   heading('Summary');
-  const trustPercent = Math.round(result.overallTrust * 100);
+  const trustPercent = scorePercent(result.overallTrust);
   row('File', meta.fileName);
   row('File Size', formatBytes(meta.fileSize));
   // B5: a PDF has no score. Its band comes from Content Credentials only.
@@ -1120,7 +1121,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   if (result.exifAnalysis) {
     heading(DETECTOR_ID_LABELS.exif_anomaly);
     const exif = result.exifAnalysis;
-    row('File details score', `${Math.round(exif.trustScore * 100)} out of 100`);
+    row('File details score', `${scorePercent(exif.trustScore)} out of 100`);
     row('Fields Populated', `${exif.fieldsPopulated} / ${exif.fieldsTotal}`);
     row('EXIF Present', exif.hasExif ? 'Yes' : 'No');
 

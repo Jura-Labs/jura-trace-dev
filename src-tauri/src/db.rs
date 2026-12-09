@@ -1388,7 +1388,9 @@ impl Database {
 
     /// One page of audit log entries, most recent first, skipping `offset`
     /// rows. Monitor's "Show more" uses this; without the offset it could
-    /// only ever show the newest page.
+    /// only ever show the newest page. `action_filter` is one action or a
+    /// comma-separated list of actions; an entry matches if its action is
+    /// exactly one of them.
     pub fn get_audit_log_page(
         &self,
         limit: u32,
@@ -1400,17 +1402,37 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-        // Use a single parameterised query path.  When no filter is needed we
-        // supply a wildcard that matches every action value via LIKE '%%',
-        // avoiding a split if/else that would cause stmt lifetime issues.
-        let sql = "SELECT log_id, action, target_type, target_id, details, created_at
-                   FROM audit_log
-                   WHERE (?1 IS NULL OR action = ?1)
-                   ORDER BY created_at DESC, rowid DESC
-                   LIMIT ?2 OFFSET ?3";
+        // One action, or several separated by commas (History's grouped
+        // filters, such as "ris_search,ris_search_not_sent"). Every value is
+        // bound, never written into the SQL; only the number of `?` varies.
+        let actions: Vec<&str> = action_filter
+            .map(|f| {
+                f.split(',')
+                    .map(str::trim)
+                    .filter(|a| !a.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let where_clause = if actions.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE action IN ({})", vec!["?"; actions.len()].join(", "))
+        };
+        let sql = format!(
+            "SELECT log_id, action, target_type, target_id, details, created_at
+             FROM audit_log
+             {where_clause}
+             ORDER BY created_at DESC, rowid DESC
+             LIMIT ? OFFSET ?"
+        );
 
-        let mut stmt = conn.prepare(sql)?;
-        let rows = stmt.query_map(params![action_filter, limit, offset], |row| {
+        let mut values: Vec<rusqlite::types::Value> =
+            actions.iter().map(|a| (*a).to_string().into()).collect();
+        values.push(i64::from(limit).into());
+        values.push(i64::from(offset).into());
+
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(values), |row| {
             Ok(AuditLogEntry {
                 log_id: row.get(0)?,
                 action: row.get(1)?,
@@ -3745,6 +3767,64 @@ mod tests {
         let imports = db.get_audit_log_page(5, 5, Some("import")).unwrap();
         assert_eq!(imports.len(), 2);
         assert!(imports.iter().all(|e| e.action == "import"));
+    }
+
+    #[test]
+    fn get_audit_log_page_filters_by_a_group_of_actions() {
+        let db = open_temp_db();
+        for i in 0..4 {
+            db.log_action(
+                "ris_search",
+                "image_sha256",
+                &format!("s{i}"),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            db.log_action("verify", "file", &format!("v{i}"), None, None, None)
+                .unwrap();
+            db.log_action(
+                "ris_key_set",
+                "ris_provider",
+                "google_vision",
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        }
+        let group = Some("ris_search, ris_key_set");
+        let all = db.get_audit_log_page(50, 0, group).unwrap();
+        assert_eq!(all.len(), 8);
+        assert!(all
+            .iter()
+            .all(|e| e.action == "ris_search" || e.action == "ris_key_set"));
+        // Newest first, and paging stays inside the group.
+        assert_eq!(all[0].action, "ris_key_set");
+        let first = db.get_audit_log_page(3, 0, group).unwrap();
+        let second = db.get_audit_log_page(3, 3, group).unwrap();
+        let third = db.get_audit_log_page(3, 6, group).unwrap();
+        let paged: Vec<_> = first
+            .iter()
+            .chain(&second)
+            .chain(&third)
+            .map(|e| e.log_id.clone())
+            .collect();
+        let whole: Vec<_> = all.iter().map(|e| e.log_id.clone()).collect();
+        assert_eq!(paged, whole);
+        // A value is matched exactly and bound, never read as SQL.
+        assert!(db
+            .get_audit_log_page(50, 0, Some("ris"))
+            .unwrap()
+            .is_empty());
+        assert!(db
+            .get_audit_log_page(50, 0, Some("verify' OR '1'='1"))
+            .unwrap()
+            .is_empty());
+        // An empty list means no filter, as `None` does.
+        assert_eq!(db.get_audit_log_page(50, 0, Some(" , ")).unwrap().len(), 12);
+        assert_eq!(db.get_audit_log_page(50, 0, None).unwrap().len(), 12);
     }
 
     #[test]
