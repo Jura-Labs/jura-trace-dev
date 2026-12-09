@@ -117,6 +117,10 @@ pub fn prepare(original: &[u8]) -> Result<SendCopy, StripError> {
             return Err(fail("a manifest store is still in the copy"));
         }
     }
+    // A second, independent reader: `scrub` skips what it cannot parse, so
+    // the copy is read again and refused if anything it should have
+    // blanked is still filled in.
+    left_in_copy(&bytes, format)?;
     Ok(SendCopy {
         bytes,
         metadata_removed: cut || scrubbed.any(),
@@ -172,8 +176,12 @@ fn strip_jpeg_c2pa(b: &[u8]) -> Result<(Vec<u8>, bool), StripError> {
             return Err(fail("JPEG ends before the picture data"));
         }
         if marker == 0xDA {
-            out.extend_from_slice(&b[i..]);
-            return Ok((out, removed));
+            let end = jpeg_image_end(b, i)?;
+            out.extend_from_slice(&b[i..end]);
+            // Anything after the end of the image (a motion photo's video,
+            // another file) is not part of the picture and can carry its
+            // own location, so it is not sent.
+            return Ok((out, removed || end < b.len()));
         }
         if i + 4 > b.len() {
             return Err(fail("JPEG segment header cut short"));
@@ -190,6 +198,110 @@ fn strip_jpeg_c2pa(b: &[u8]) -> Result<(Vec<u8>, bool), StripError> {
         }
         i = end;
     }
+}
+
+/// Where the JPEG image ends: just after the EOI marker, found by walking
+/// the entropy-coded data (where 0xFF is always followed by 0x00 or a
+/// restart marker) and the segments between progressive scans. A file with
+/// no EOI ends at its last byte.
+fn jpeg_image_end(b: &[u8], sos: usize) -> Result<usize, StripError> {
+    let mut i = sos;
+    loop {
+        // `i` is at a marker with a length: SOS, or a table between scans.
+        if i + 4 > b.len() {
+            return Ok(b.len());
+        }
+        let len = u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize;
+        let seg_end = i + 2 + len;
+        if len < 2 || seg_end > b.len() {
+            return Err(fail("JPEG segment runs past the end"));
+        }
+        let is_sos = b[i + 1] == 0xDA;
+        i = seg_end;
+        if !is_sos {
+            // A table segment: the next marker follows directly.
+        } else {
+            // Entropy-coded data until a real marker.
+            loop {
+                match b.get(i..i + 2) {
+                    None => return Ok(b.len()),
+                    Some([0xFF, 0x00]) => i += 2,
+                    Some([0xFF, m]) if (0xD0..=0xD7).contains(m) || *m == 0xFF => i += 1,
+                    Some([0xFF, _]) => break,
+                    Some(_) => i += 1,
+                }
+            }
+        }
+        while b.get(i + 1) == Some(&0xFF) && b.get(i) == Some(&0xFF) {
+            i += 1; // fill bytes
+        }
+        match b.get(i..i + 2) {
+            Some([0xFF, 0xD9]) => return Ok(i + 2),
+            Some([0xFF, _]) => {}
+            _ => return Ok(b.len()),
+        }
+    }
+}
+
+/// Refuse the copy if, read again with kamadak-exif, it still has a GPS
+/// value (other than the format version), a serial number or an owner
+/// name; if it has EXIF that cannot be read; or if an XMP GPS property
+/// still has a value.
+fn left_in_copy(bytes: &[u8], format: Format) -> Result<(), StripError> {
+    use exif::{Context, In, Tag, Value};
+    // kamadak-exif reads these four; for the others it reports an unknown
+    // format, which says nothing about what the file holds.
+    let exif_read = matches!(
+        format,
+        Format::Jpeg | Format::Png | Format::Webp | Format::Tiff
+    );
+    let read = if exif_read {
+        exif::Reader::new().read_from_container(&mut std::io::Cursor::new(bytes))
+    } else {
+        Err(exif::Error::NotFound("not read"))
+    };
+    match read {
+        Err(exif::Error::NotFound(_)) => {}
+        Err(_) => return Err(fail("EXIF in the copy could not be read")),
+        Ok(ex) => {
+            let filled = |v: &Value| match v {
+                Value::Ascii(parts) => parts.iter().any(|p| p.iter().any(|&c| c != 0 && c != b' ')),
+                Value::Undefined(d, _) | Value::Byte(d) => d.iter().any(|&c| c != 0),
+                Value::Rational(r) => r.iter().any(|x| x.num != 0),
+                Value::SRational(r) => r.iter().any(|x| x.num != 0),
+                Value::Short(v) => v.iter().any(|&x| x != 0),
+                Value::Long(v) => v.iter().any(|&x| x != 0),
+                _ => true,
+            };
+            for f in ex.fields() {
+                let gps = f.tag.context() == Context::Gps && f.tag != Tag::GPSVersionID;
+                let person = matches!(
+                    f.tag,
+                    Tag::BodySerialNumber | Tag::LensSerialNumber | Tag::CameraOwnerName
+                );
+                if (gps || person) && f.ifd_num == In::PRIMARY && filled(&f.value) {
+                    return Err(fail("a location or serial number is still in the copy"));
+                }
+            }
+        }
+    }
+    for name in [&b"GPSLatitude"[..], b"GPSLongitude"] {
+        let mut from = 0;
+        while let Some(at) = find(&bytes[from..], name) {
+            let after = from + at + name.len();
+            let rest = &bytes[after..bytes.len().min(after + 4)];
+            let value = match rest {
+                [b'=', b'"', c, ..] | [b'=', b'\'', c, ..] => Some(*c),
+                [b'>', c, ..] => Some(*c),
+                _ => None,
+            };
+            if value.is_some_and(|c| !c.is_ascii_whitespace() && !b"\"'<".contains(&c)) {
+                return Err(fail("an XMP location is still in the copy"));
+            }
+            from = after;
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- PNG
@@ -241,8 +353,8 @@ fn strip_png_chunks(b: &[u8]) -> Result<(Vec<u8>, bool), StripError> {
             out.extend_from_slice(&b[i..end]);
         }
         if kind == b"IEND" {
-            out.extend_from_slice(&b[end..]);
-            return Ok((out, removed));
+            // Nothing after IEND is sent (see `jpeg_image_end`).
+            return Ok((out, removed || end < b.len()));
         }
         i = end;
     }
@@ -281,8 +393,8 @@ fn strip_webp_c2pa(b: &[u8]) -> Result<(Vec<u8>, bool), StripError> {
     }
     let new_size = u32::try_from(riff_size - cut).map_err(|_| fail("RIFF size"))?;
     out[4..8].copy_from_slice(&new_size.to_le_bytes());
-    out.extend_from_slice(&b[riff_end..]);
-    Ok((out, cut > 0))
+    // Nothing after the RIFF end is sent (see `jpeg_image_end`).
+    Ok((out, cut > 0 || riff_end < b.len()))
 }
 
 #[cfg(test)]
@@ -501,6 +613,69 @@ pub(crate) mod tests {
         assert!(find(&copy.bytes, b"Raw profile type icc").is_some());
         assert!(find(&copy.bytes, b"Title\0Harbour").is_some());
         assert_eq!(decoded(&copy.bytes), decoded(&base));
+    }
+
+    #[test]
+    fn nothing_after_the_end_of_the_image_is_sent() {
+        let tail = b"ftypmp42 a motion photo video with its own GPS";
+        for f in [
+            image::ImageFormat::Jpeg,
+            image::ImageFormat::Png,
+            image::ImageFormat::WebP,
+        ] {
+            let clean = encode(f);
+            let mut with_tail = clean.clone();
+            with_tail.extend_from_slice(tail);
+            let copy = prepare(&with_tail).unwrap();
+            assert_eq!(copy.bytes, clean, "{f:?}");
+            assert!(copy.metadata_removed, "{f:?}");
+            assert_eq!(decoded(&copy.bytes), decoded(&with_tail), "{f:?}");
+        }
+    }
+
+    #[test]
+    fn jpeg_end_is_found_past_stuffed_bytes_and_restart_markers() {
+        // SOI, SOS (len 8), entropy data with FF00 and FFD0, EOI, tail.
+        let mut b = vec![0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x08, 1, 1, 0, 0, 0x3F, 0];
+        b.extend_from_slice(&[0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56, 0xFF, 0xD9]);
+        let image_end = b.len();
+        b.extend_from_slice(b"\xFF\xD9 trailing");
+        assert_eq!(jpeg_image_end(&b, 2).unwrap(), image_end);
+    }
+
+    #[test]
+    fn gps_that_scrub_could_not_blank_is_refused() {
+        // A JPEG whose EXIF GPS sits where `scrub` does not look is caught
+        // by the second reader. Simulated by skipping `scrub`: the check
+        // runs on the untouched copy.
+        let b = jpeg_with_exif();
+        assert!(left_in_copy(&b, Format::Jpeg).is_err());
+        let mut done = b.clone();
+        crate::sign_privacy::scrub(&mut done);
+        left_in_copy(&done, Format::Jpeg).unwrap();
+    }
+
+    #[test]
+    fn unreadable_exif_is_refused() {
+        // APP1 Exif header followed by a broken TIFF header.
+        let base = encode(image::ImageFormat::Jpeg);
+        let mut b = base[..2].to_vec();
+        let body = b"Exif\0\0XX\0\x2A\0\0\0\x08";
+        b.extend_from_slice(&[0xFF, 0xE1]);
+        b.extend_from_slice(&((body.len() + 2) as u16).to_be_bytes());
+        b.extend_from_slice(body);
+        b.extend_from_slice(&base[2..]);
+        assert!(prepare(&b).is_err());
+    }
+
+    #[test]
+    fn an_xmp_location_left_in_place_is_refused() {
+        let x = br#"<x:xmpmeta><rdf:Description exif:GPSLatitude="55,40.5N"/></x:xmpmeta>"#;
+        assert!(left_in_copy(x, Format::Gif).is_err());
+        let blanked = br#"<x:xmpmeta><rdf:Description exif:GPSLatitude="         "/></x:xmpmeta>"#;
+        left_in_copy(blanked, Format::Gif).unwrap();
+        let elem = b"<exif:GPSLongitude>12,34E</exif:GPSLongitude>";
+        assert!(left_in_copy(elem, Format::Gif).is_err());
     }
 
     #[test]
