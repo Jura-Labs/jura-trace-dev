@@ -124,6 +124,11 @@ On-screen wording reviewed (copy review, W48-17):
   do not exist are no longer described.
 - Dark mode: links, headings and nav items no longer show as links all
   the time.
+- Jura Trace and Jura Labs are described in the new words: the footer,
+  the app description, the line printed on reports, the help index, the
+  Protect help privacy line, the support text, the continuity page, the
+  first-run screen (which now says no check can show for certain that a
+  picture is genuine) and the user group invitation.
 
 New layout (design review, W48-17):
 

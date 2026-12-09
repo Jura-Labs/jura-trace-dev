@@ -36,9 +36,9 @@
  */
 export const USER_GROUP_URL = 'https://juralabs.org/jura-trace/users';
 
-/** Approved wording (Paul, 17 Nov and 30 Nov 2026). Do not reword. */
+/** Approved wording (Paul, 17 Nov and 30 Nov 2026; brand guide line proposed 9 Dec 2026). Do not reword. */
 export const USER_GROUP_INVITATION =
-  'Using Jura Trace in your organisation? Join the user group and tell us how you use it.';
+  'We are looking for organisations to try Jura Trace in their work. Join the user group and tell us what it needs.';
 
 export const WHATS_NEW_HEADING = "Jura Trace 1.3 is installed";
 
