@@ -228,6 +228,26 @@ Easier to read (W48-17):
   message names the store on your system (the macOS keychain, Windows
   Credential Manager, or a Secret Service on Linux). Mac and Windows users
   no longer see Linux instructions.
+- History, "Everything that happened here", reads as plain sentences: for
+  example "Signed photo.jpg as Sam Lee" or "Searched Google for copies of
+  an image". It no longer shows internal action names or blocks of
+  technical data. A check shows the result it gave (the band in words and
+  "NN out of 100"), and the latest check has an "Open result" link while
+  its full result is still open on the Check page. A signed file links to
+  its place in Protect, or says it is no longer in the library. Technical
+  values sit under a Details link with labels. The filters are All,
+  Check, Files, Sign, Search and Export. What is recorded has not changed.
+  A score is always shown between 0 and 100, on every page and in the PDF
+  report and case ZIP.
+- File details in a Check result read as sentences. A file with no
+  camera details says so, reads Inconclusive in place of Flagged, and has
+  no warning tag. Findings start with "Does not fit", "Worth a look" or
+  "Note". The file name line drops the "unknown" label and the confidence
+  figure. Camera details show dates in words, units for shutter speed,
+  aperture and focal length, and a note beside a location that it is
+  stored in the file and that opening the map sends it to OpenStreetMap.
+  JPEG quality says what the figure means. The report no longer says a
+  preview picture matches when it could not be compared.
 
 Network activity (W48-17):
 

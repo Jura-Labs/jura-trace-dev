@@ -144,3 +144,23 @@ test.describe('Protect steps, round 2', () => {
     await expect(page).toHaveURL(/\/verify/);
   });
 });
+
+// History links a signed file to its place in the library (W48-17).
+test.describe('Protect, a file linked from History', () => {
+  test('?asset=<id> opens that file and gives it keyboard focus', async ({ page }) => {
+    await fakeBackend(page, 'use');
+    await page.goto('/protect?asset=a1');
+    const row = page.locator('[data-asset-row="a1"]:visible');
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toBeFocused();
+  });
+
+  test('an ID that is not in the library opens nothing', async ({ page }) => {
+    await fakeBackend(page, 'use');
+    await page.goto('/protect?asset=not-here');
+    const row = page.locator('[data-asset-row="a1"]:visible');
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+});

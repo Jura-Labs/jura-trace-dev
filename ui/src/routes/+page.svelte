@@ -5,7 +5,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { getStats, getVerificationHistory } from '$lib/api';
   import { ENGINE_NOT_ASKED, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
-  import type { AppStats, VerdictBand, VerificationSummary } from '$lib/types';
+  import type { AppStats, VerificationSummary } from '$lib/types';
   import { VERDICT_BAND_LABEL } from '$lib/types';
   import Badge from '$lib/components/ui/Badge.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
@@ -15,7 +15,8 @@
   import Card from '$lib/components/ui/Card.svelte';
   import LocalProcessingLine from '$lib/components/LocalProcessingLine.svelte';
   import { NEW_USER_CARDS } from '$lib/localProcessing';
-  import { scoreOutOf } from '$lib/evidenceRows';
+  import { scoreOutOf, scorePercent } from '$lib/evidenceRows';
+  import { BAND_TONE } from '$lib/historyRows';
   import {
     NEWSLETTER_HEADING,
     NEWSLETTER_BODY,
@@ -81,14 +82,8 @@
   // Each row shows the band its result showed, read from history (schema
   // v11, W48-17 answers 12 and 13). Checks from before v11 kept no band:
   // they show the neutral score only, never a band worked out from it
-  // (same rule as batch rows, VER-021). A PDF has no score.
-  const BAND_TONE: Record<VerdictBand, 'clear' | 'review' | 'concern' | 'neutral'> = {
-    trusted: 'clear',
-    uncertain: 'review',
-    untrusted: 'concern',
-    inconclusive: 'neutral',
-  };
-
+  // (same rule as batch rows, VER-021). A PDF has no score. The badge tone
+  // for each band is BAND_TONE in historyRows.ts, shared with History.
   function isDocument(check: VerificationSummary): boolean {
     return check.contentType === 'document' || check.contentType === 'application/pdf';
   }
@@ -223,7 +218,7 @@
                 {#if check.verdictBand}
                   <Badge tone={BAND_TONE[check.verdictBand]} data-testid="recent-band">{VERDICT_BAND_LABEL[check.verdictBand]}</Badge>
                 {/if}
-                {#if !isDocument(check)}<span>{scoreOutOf(Math.round(check.overallTrust * 100))}</span>{/if}
+                {#if !isDocument(check)}<span>{scoreOutOf(scorePercent(check.overallTrust))}</span>{/if}
               </span>
             </li>
           {/each}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getAssets, getMonitorOverview, getAuditLog, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
-  import type { MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent, NetworkMode } from '$lib/types';
+  import { getAssets, getMonitorOverview, getAuditLog, getVerificationHistory, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
+  import type { Asset, MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent, NetworkMode, VerificationSummary } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -11,6 +11,20 @@
   import Card from '$lib/components/ui/Card.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
   import { monitorWatermarkLine, MONITOR_WATERMARK_NOTE } from '$lib/resultWording';
+  import { restoreVerifySession } from '$lib/stores/verifySession';
+  import {
+    BAND_TONE,
+    HISTORY_FILTERS,
+    describeEntry,
+    filterActions,
+    filterEmptyText,
+    matchChecks,
+    openResultLogId,
+    parseTime,
+    unsentSearches,
+    type HistoryContext,
+    type OpenResult,
+  } from '$lib/historyRows';
   import {
     CHECK_FREQUENCIES,
     DEFAULT_CHECK_FREQUENCY,
@@ -32,8 +46,14 @@
 
   let overview = $state<MonitorOverview | null>(null);
   let auditEntries = $state<AuditLogEntry[]>([]);
-  /** Asset ID to file name, so activity rows show names rather than IDs. */
-  let assetNames = $state<Record<string, string>>({});
+  /** The library, so activity rows show file names rather than IDs. */
+  let libraryAssets = $state<Asset[]>([]);
+  let libraryLoaded = $state(false);
+  /** Stored check results, newest first, loaded as far back as the rows on screen. */
+  let checkResults = $state<VerificationSummary[]>([]);
+  let checkResultsDone = false;
+  /** The result still open on the Check page, if there is one. */
+  let openResult = $state<OpenResult | null>(null);
   let activeFilter = $state<string>('all');
   let auditOffset = $state(0);
   // True while the last page came back full, so there may be older entries.
@@ -79,8 +99,17 @@
 
   onMount(async () => {
     void getAssets().then(list => {
-      assetNames = Object.fromEntries(list.map(a => [a.assetId, a.fileName]));
+      libraryAssets = list;
+      libraryLoaded = true;
     });
+    const session = restoreVerifySession();
+    if (session?.result) {
+      openResult = {
+        filePath: session.filePath,
+        overallTrust: session.result.overallTrust,
+        band: session.result.verdict?.band ?? null,
+      };
+    }
     const tasks: [Promise<MonitorOverview>, Promise<AuditLogEntry[]>] = [
       getMonitorOverview(),
       getAuditLog(PAGE_SIZE),
@@ -99,6 +128,7 @@
     }
     auditOffset = auditEntries.length;
     auditHasMore = auditEntries.length >= PAGE_SIZE;
+    await loadCheckResultsFor(auditEntries);
     loading = false;
   });
 
@@ -111,34 +141,48 @@
 
   // ── Helpers ────────────────────────────────────────────────────
 
-  const ACTION_VERBS: Record<string, string> = {
-    import: 'Imported',
-    verify: 'Checked',
-    sign: 'Signed',
-    delete: 'Removed',
-    fingerprint: 'Fingerprinted',
-    false_positive: 'Reported false positive for',
-  };
+  // Check rows show the result each check gave. The activity record and the
+  // checks table share no ID, so results are read as far back as the oldest
+  // check on screen and paired by time (see matchChecks).
+  const RESULTS_PAGE = 200;
+  const RESULTS_MAX = 5000;
 
-  /** The file name (or Watched Location label) for an activity row; the raw ID goes in a tooltip. */
-  function targetName(entry: AuditLogEntry): string {
-    if (entry.targetType === 'asset' && assetNames[entry.targetId]) {
-      return assetNames[entry.targetId];
+  async function loadCheckResultsFor(entries: AuditLogEntry[]) {
+    const times = entries.filter(e => e.action === 'verify').map(e => parseTime(e.createdAt)).filter(t => !Number.isNaN(t));
+    if (times.length === 0) return;
+    const oldest = Math.min(...times) - 5000;
+    let results = checkResults;
+    const reaches = () => results.length > 0 && parseTime(results[results.length - 1].createdAt) < oldest;
+    while (!checkResultsDone && !reaches() && results.length < RESULTS_MAX) {
+      const page = await getVerificationHistory(RESULTS_PAGE, results.length);
+      const seen = new Set(results.map(r => r.verificationId));
+      const fresh = page.filter(r => !seen.has(r.verificationId));
+      results = [...results, ...fresh];
+      // A short page is the end; so is a page with nothing new in it.
+      if (page.length < RESULTS_PAGE || fresh.length === 0) checkResultsDone = true;
     }
-    const watched = watchlistUrls.find(u => u.urlId === entry.targetId);
-    if (watched) return watched.label || watched.url;
-    if (entry.targetType === 'file') {
-      // Verify rows carry the file path; show its last part.
-      const parts = entry.targetId.split(/[\\/]/);
-      return parts[parts.length - 1] || entry.targetId;
-    }
-    return entry.targetId;
+    checkResults = results;
   }
 
-  function formatAction(entry: AuditLogEntry): string {
-    const verb = ACTION_VERBS[entry.action] ?? entry.action;
-    return `${verb} ${targetName(entry)}`;
-  }
+  const historyContext = $derived.by((): HistoryContext => {
+    const checks = matchChecks(auditEntries, checkResults);
+    return {
+      assetNames: Object.fromEntries(libraryAssets.map(a => [a.assetId, a.fileName])),
+      assetNamesBySha: Object.fromEntries(
+        libraryAssets.filter(a => a.sha256Hash).map(a => [(a.sha256Hash ?? '').toLowerCase(), a.fileName]),
+      ),
+      // "No longer in your library" is said once the whole library is in
+      // hand: the list is loaded and is as long as the library count.
+      assetsComplete: libraryLoaded && overview !== null && libraryAssets.length >= overview.protection.totalAssets,
+      checks,
+      unsent: unsentSearches(auditEntries),
+      openLogId: openResultLogId(auditEntries, checks, openResult),
+    };
+  });
+
+  const historyRows = $derived(
+    filteredAudit.map(entry => ({ entry, row: describeEntry(entry, historyContext) })),
+  );
 
   function formatDate(iso: string): string {
     return new Date(iso).toLocaleDateString('en-GB', {
@@ -161,9 +205,11 @@
     if (key === activeFilter) return;
     activeFilter = key;
     loadingMore = true;
-    const filter = key === 'all' ? undefined : key;
+    const filter = filterActions(key);
     const page = await getAuditLog(PAGE_SIZE, filter, 0);
     // Ignore a late answer if the user has picked another filter meanwhile.
+    if (activeFilter !== key) return;
+    await loadCheckResultsFor(page);
     if (activeFilter !== key) return;
     auditEntries = page;
     auditOffset = page.length;
@@ -174,8 +220,10 @@
   async function loadMore() {
     loadingMore = true;
     const key = activeFilter;
-    const filter = key === 'all' ? undefined : key;
+    const filter = filterActions(key);
     const more = await getAuditLog(PAGE_SIZE, filter, auditOffset);
+    if (activeFilter !== key) return;
+    await loadCheckResultsFor(more);
     if (activeFilter !== key) return;
     // Entries logged since the last page shift the offset; skip any repeat.
     const existingIds = new Set(auditEntries.map(e => e.logId));
@@ -345,13 +393,8 @@
     return url.slice(0, maxLen - 1) + '…';
   }
 
-  // Filter tab definitions
-  const filterTabs = [
-    { key: 'all',       label: 'All' },
-    { key: 'import',    label: 'Import' },
-    { key: 'verify',    label: 'Check' },
-    { key: 'sign',      label: 'Sign' },
-  ];
+  // Filter chips: each covers a group of recorded actions (historyRows.ts).
+  const filterTabs = HISTORY_FILTERS;
 </script>
 
 <!-- ── Loading skeleton ─────────────────────────────────────────── -->
@@ -404,7 +447,7 @@
       role="group"
       aria-label="Filter activity by action type"
     >
-      {#each filterTabs as tab}
+      {#each filterTabs as tab (tab.key)}
         <Chip pressed={activeFilter === tab.key} onclick={() => { void setFilter(tab.key); }}>
           {tab.label}
         </Chip>
@@ -414,26 +457,69 @@
     <!-- Entries -->
     <div>
       {#if filteredAudit.length === 0}
-        <p class="text-sm muted-help py-4">
-          {activeFilter === 'all' ? 'No activity recorded yet.' : `No ${activeFilter} activity recorded.`}
+        <p class="text-sm muted-help py-4" data-testid="history-empty">
+          {filterEmptyText(activeFilter)}
         </p>
       {:else}
+        <!-- One sentence for each entry (historyRows.ts). The internal
+             action name, the ID and the stored details are never shown as
+             stored; what is worth looking up sits under Details. -->
         <ul aria-label="Activity log entries" class="list-none p-0 m-0">
-          {#each filteredAudit as entry (entry.logId)}
-            <li class="py-3 border-b border-border-light dark:border-border-dark last:border-0">
-              <div class="flex items-baseline gap-3">
-                <span class="text-xs muted-help flex-shrink-0 w-28">
+          {#each historyRows as { entry, row } (entry.logId)}
+            <li
+              class="py-3 border-b border-border-light dark:border-border-dark last:border-0"
+              data-testid="history-row"
+            >
+              <div class="flex items-baseline gap-x-3 gap-y-1 flex-wrap sm:flex-nowrap">
+                <span class="text-xs muted-help flex-shrink-0 w-28 tabular-nums lining-nums">
                   <time datetime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
                 </span>
-                <span class="text-sm text-text-light dark:text-quartz leading-relaxed" title={entry.targetId}>
-                  {formatAction(entry)}
-                </span>
+                <div class="min-w-0 flex-1 basis-64">
+                  <p class="text-sm text-text-light dark:text-quartz leading-relaxed [overflow-wrap:anywhere]">
+                    {#if row.check}
+                      <span data-testid="history-summary">{row.lead}</span>
+                      <!-- The band in words on its badge, never colour alone. -->
+                      <span class="inline-flex items-baseline gap-2 flex-wrap ml-1 align-baseline" data-testid="history-result">
+                        <span class="sr-only">Result:</span>
+                        {#if row.check.band && row.check.bandLabel}
+                          <Badge tone={BAND_TONE[row.check.band]}>{row.check.bandLabel}</Badge>
+                        {/if}
+                        {#if row.check.scoreText}
+                          <span class="text-xs muted-help tabular-nums lining-nums">{row.check.scoreText}</span>
+                        {/if}
+                      </span>
+                    {:else}
+                      <span data-testid="history-summary">{row.summary}</span>
+                    {/if}
+                  </p>
+                  {#if row.note}
+                    <p class="text-xs muted-help mt-0.5 leading-relaxed">{row.note}</p>
+                  {/if}
+                  {#if row.details.length > 0}
+                    <details class="mt-1">
+                      <summary
+                        class="inline-block text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                      >
+                        Details<span class="sr-only">: {row.lead}</span>
+                      </summary>
+                      <dl class="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                        {#each row.details as detail (detail.label)}
+                          <dt class="muted-help">{detail.label}</dt>
+                          <dd class="m-0 text-text-light dark:text-quartz [overflow-wrap:anywhere]">{detail.value}</dd>
+                        {/each}
+                      </dl>
+                    </details>
+                  {/if}
+                </div>
+                {#if row.link}
+                  <a
+                    href={row.link.href}
+                    aria-label={row.link.ariaLabel}
+                    class="flex-shrink-0 text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                    data-testid="history-link"
+                  >{row.link.label}</a>
+                {/if}
               </div>
-              {#if entry.details}
-                <p class="text-xs muted-help mt-1 ml-31 pl-[calc(theme(spacing.28)+theme(spacing.3))] leading-relaxed">
-                  {entry.details}
-                </p>
-              {/if}
             </li>
           {/each}
         </ul>
