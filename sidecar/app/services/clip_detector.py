@@ -44,7 +44,9 @@ import hashlib
 import io
 import logging
 import os
+import threading
 import time
+from collections import OrderedDict
 from typing import Optional
 
 import numpy as np
@@ -162,6 +164,7 @@ def unload_clip_model() -> dict:
         _b2_state
 
     previously_loaded = _vision_session is not None
+    clear_result_cache()
     _b2_state = None  # the B2 encoders reload with the next request
     _vision_session = None
     _text_session = None
@@ -498,7 +501,9 @@ def _short_side_crop(img: Image.Image, short: int, crop: int, resample) -> np.nd
     return np.asarray(img, dtype=np.float32).transpose(2, 0, 1) / 255.0
 
 
-def _b2_features(state: dict, image: Image.Image) -> np.ndarray:
+def _b2_features(
+    state: dict, image: Image.Image, clip: np.ndarray | None = None
+) -> np.ndarray:
     """[CLIP | PE-Core | Community Forensics] features, as the probe was trained on.
 
     Preprocessing matches the training extraction exactly: PE-Core bicubic
@@ -507,7 +512,8 @@ def _b2_features(state: dict, image: Image.Image) -> np.ndarray:
     """
     if image.mode != "RGB":
         image = image.convert("RGB")
-    clip = _encode_image(image)
+    if clip is None:
+        clip = _encode_image(image)
     pe_in = ((_short_side_crop(image, 224, 224, Image.BICUBIC) - 0.5) / 0.5)[None]
     cf_in = (
         (_short_side_crop(image, 440, 384, Image.BILINEAR) - _IMAGENET_MEAN)
@@ -583,7 +589,9 @@ def _encode_text_prompts() -> np.ndarray:
     return _text_prompt_cache
 
 
-def _score_univfd_probe(image: Image.Image) -> float | None:
+def _score_univfd_probe(
+    image: Image.Image, clip: np.ndarray | None = None
+) -> float | None:
     """Score an image with the B2 probe if present, else the v10onnx probe.
 
     Returns the AI-generated probability [0, 1] or None if unavailable.
@@ -595,7 +603,7 @@ def _score_univfd_probe(image: Image.Image) -> float | None:
         if "broken" in b2:
             return None
         try:
-            return float(b2["probe"].predict_proba(_b2_features(b2, image))[0][1])
+            return float(b2["probe"].predict_proba(_b2_features(b2, image, clip))[0][1])
         except Exception:
             logger.exception("B2 candidate probe scoring failed")
             return None
@@ -605,7 +613,7 @@ def _score_univfd_probe(image: Image.Image) -> float | None:
         return None
 
     try:
-        embedding = _encode_image(image).reshape(1, -1)
+        embedding = (clip if clip is not None else _encode_image(image)).reshape(1, -1)
         proba = probe.predict_proba(embedding)[0]
         # proba[1] = probability of class 1 (ai_generated)
         return float(proba[1])
@@ -614,7 +622,9 @@ def _score_univfd_probe(image: Image.Image) -> float | None:
         return None
 
 
-def _classify_zero_shot(image: Image.Image) -> tuple[float, dict[str, float]]:
+def _classify_zero_shot(
+    image: Image.Image, clip: np.ndarray | None = None
+) -> tuple[float, dict[str, float]]:
     """Compare image embedding to text prompts via CLIP zero-shot.
 
     Returns:
@@ -622,7 +632,7 @@ def _classify_zero_shot(image: Image.Image) -> tuple[float, dict[str, float]]:
         float in [0, 1] and class_probabilities maps prompt labels to
         their softmax probabilities.
     """
-    image_features = _encode_image(image)  # (512,)
+    image_features = clip if clip is not None else _encode_image(image)  # (512,)
     text_features = _encode_text_prompts()  # (5, 512)
 
     similarity = text_features @ image_features  # (5,)
@@ -668,6 +678,58 @@ def _unavailable_response() -> ClipDetectionResponse:
     )
 
 
+# ── Per-file cache (v1.3.0) ─────────────────────────────────────────
+# Keyed by the SHA-256 of the file's bytes and the active probe, so a hit is
+# the same input to the same model. Small: it only has to span one Check.
+_CACHE_MAX = 4
+_INFLIGHT_WAIT_S = 300.0
+_cache_lock = threading.Lock()
+_result_cache: "OrderedDict[str, ClipDetectionResponse]" = OrderedDict()
+_embedding_cache: "OrderedDict[str, np.ndarray]" = OrderedDict()
+_inflight: dict[str, threading.Event] = {}
+
+
+def _file_sha(image_bytes: bytes) -> str:
+    return hashlib.sha256(image_bytes).hexdigest()
+
+
+def _result_key(image_bytes: bytes) -> str:
+    return f"{_file_sha(image_bytes)}|{_active_model_version()}"
+
+
+def clear_result_cache() -> None:
+    """Forget cached results and embeddings (on unload, and in tests)."""
+    with _cache_lock:
+        _result_cache.clear()
+        _embedding_cache.clear()
+
+
+def clip_embedding(
+    image_bytes: bytes, pil_image: Image.Image | None = None
+) -> np.ndarray:
+    """The CLIP image embedding of these bytes, decoded as RGB.
+
+    Cached by the file's SHA-256 so the AI check and the content gate encode
+    an image once. Callers must have called ``_ensure_model()``. A copy is
+    returned so no caller can change the cached array.
+    """
+    sha = _file_sha(image_bytes)
+    with _cache_lock:
+        hit = _embedding_cache.get(sha)
+        if hit is not None:
+            _embedding_cache.move_to_end(sha)
+            return hit.copy()
+    if pil_image is None:
+        pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    emb = _encode_image(pil_image)
+    with _cache_lock:
+        _embedding_cache[sha] = emb.copy()
+        _embedding_cache.move_to_end(sha)
+        while len(_embedding_cache) > _CACHE_MAX:
+            _embedding_cache.popitem(last=False)
+    return emb
+
+
 def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
     """Score how closely an image resembles AI-generated images.
 
@@ -692,15 +754,54 @@ def perform_clip_detection(image_bytes: bytes) -> ClipDetectionResponse:
     # about to be invoked — used by the idle-watcher to decide eviction.
     _last_used_ts = time.time()
 
+    # One Check asks for this twice (the AI check endpoint and the deepfake
+    # blend), often at the same moment. The first call computes; a second
+    # call for the same file and model waits for it and gets a copy
+    # (v1.3.0). Only results with a probe score are kept, so a load that
+    # failed is never reused.
+    key = _result_key(image_bytes)
+    while True:
+        with _cache_lock:
+            hit = _result_cache.get(key)
+            if hit is not None:
+                _result_cache.move_to_end(key)
+                return hit.model_copy(deep=True)
+            waiting = _inflight.get(key)
+            if waiting is None:
+                done = threading.Event()
+                _inflight[key] = done
+                break
+        waiting.wait(timeout=_INFLIGHT_WAIT_S)
+        # Loop: take the stored result, or compute if the first call failed.
+
+    try:
+        result = _perform_clip_detection_uncached(image_bytes)
+        if result.univfd_available:
+            with _cache_lock:
+                _result_cache[key] = result.model_copy(deep=True)
+                _result_cache.move_to_end(key)
+                while len(_result_cache) > _CACHE_MAX:
+                    _result_cache.popitem(last=False)
+        return result
+    finally:
+        with _cache_lock:
+            _inflight.pop(key, None)
+        done.set()
+
+
+def _perform_clip_detection_uncached(image_bytes: bytes) -> ClipDetectionResponse:
+    """The CLIP check itself; see perform_clip_detection."""
     try:
         pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     except Exception as exc:
         raise ValueError(f"Cannot decode image: {exc}") from exc
 
-    ai_score, class_probs = _classify_zero_shot(pil_image)
+    # The CLIP embedding once, for zero-shot, the probe and B2.
+    clip = clip_embedding(image_bytes, pil_image)
+    ai_score, class_probs = _classify_zero_shot(pil_image, clip)
 
     # Try the UnivFD probe (trained linear classifier on CLIP embeddings)
-    univfd_score = _score_univfd_probe(pil_image)
+    univfd_score = _score_univfd_probe(pil_image, clip)
     univfd_available = univfd_score is not None
 
     # Use probe score as primary when available; fall back to zero-shot
