@@ -1684,6 +1684,7 @@ export async function risSearch(
     searchedAt: new Date().toISOString(),
     total: 4,
     fullCount: 2,
+    metadataRemoved: true,
     partialCount: 1,
     similarCount: 1,
     callsToday: risMockCalls,

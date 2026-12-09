@@ -47,6 +47,7 @@ beforeEach(() => {
     searchedAt: '2026-12-03T10:00:00Z',
     total: 2,
     fullCount: 1,
+    metadataRemoved: true,
     partialCount: 0,
     similarCount: 1,
     callsToday: 4,
@@ -141,6 +142,19 @@ describe('ReverseImageSearch', () => {
     const buttons = Array.from(results.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(buttons).toEqual(['https://example.org/a']);
     expect(results).toHaveTextContent('javascript:alert(1)');
+  });
+
+  it('says before and after the search that the image goes to Google with sensitive details removed', async () => {
+    const { findByTestId } = render(ReverseImageSearch, { props: { filePath: '/home/me/photo.jpg' } });
+    expect(await findByTestId('ris-panel-privacy')).toHaveTextContent('sends a copy of this image to Google');
+    await fireEvent.click(await findByTestId('ris-search-button'));
+    expect(await findByTestId('ris-sends-to-google')).toHaveTextContent('sends this image to Google');
+    const note = await findByTestId('ris-removed-note');
+    expect(note).toHaveTextContent('Removed before sending');
+    expect(note).toHaveTextContent('location, camera serial numbers and Content Credentials');
+    expect(note).toHaveTextContent('still go to Google');
+    await fireEvent.click(await findByTestId('ris-confirm'));
+    expect(await findByTestId('ris-sent-line')).toHaveTextContent('Sent to Google with the location');
   });
 
   it('shows error copy from the kind', async () => {

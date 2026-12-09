@@ -29,6 +29,11 @@
     openResultUrl,
     risCountLine,
     risDialogBody,
+    risSentLine,
+    RIS_SENDS_TO_GOOGLE,
+    RIS_REMOVED_HEADING,
+    RIS_REMOVED_TEXT,
+    RIS_PANEL_PRIVACY,
     risMonthLine,
     RIS_COST_TEXT,
     RIS_COST_LINK_TEXT,
@@ -193,6 +198,7 @@
         {:else if !searchResult}
           <p>
             Look for other pages on the web that show this image, using Google Cloud Vision and your own key.
+            <span data-testid="ris-panel-privacy">{RIS_PANEL_PRIVACY}</span>
             Each search is a request to Google that may be charged to your Google account.
             You will be asked before anything is sent.
             <a href={RIS_COST_HELP_HREF} class={linkClass}>{RIS_COST_LINK_TEXT}</a>.
@@ -224,6 +230,9 @@
       {#if searchResult && grouped}
         <div class="mt-3" aria-live="polite" data-testid="ris-results">
           <p class="text-sm font-medium text-obsidian dark:text-quartz">{risCountLine(searchResult)}</p>
+          <p class="text-xs text-flint-dark dark:text-flint-light mt-1 leading-relaxed max-w-prose" data-testid="ris-sent-line">
+            {risSentLine(searchResult.metadataRemoved)}
+          </p>
           <p class="text-xs text-flint-dark dark:text-flint-light mt-1 leading-relaxed max-w-prose">
             {RIS_RESULTS_CAVEAT}
           </p>
@@ -285,9 +294,16 @@
   >
     <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4">
       <h2 id="ris-dialog-title" class="font-serif text-lg text-obsidian dark:text-quartz">{RIS_DIALOG_TITLE}</h2>
-      <p id="ris-dialog-body" class="text-sm text-obsidian dark:text-quartz leading-relaxed break-words">
-        {risDialogBody(preflight.fileName, formatFileSize(preflight.sizeBytes))}
-      </p>
+      <div id="ris-dialog-body" class="space-y-3">
+        <p class="text-sm font-semibold text-obsidian dark:text-quartz" data-testid="ris-sends-to-google">{RIS_SENDS_TO_GOOGLE}</p>
+        <p class="text-sm text-obsidian dark:text-quartz leading-relaxed break-words">
+          {risDialogBody(preflight.fileName, formatFileSize(preflight.sizeBytes))}
+        </p>
+        <div class="rounded-lg border border-lapis/30 bg-lapis/5 dark:bg-lapis/10 px-3 py-2" data-testid="ris-removed-note">
+          <p class="text-sm font-medium text-obsidian dark:text-quartz">{RIS_REMOVED_HEADING}</p>
+          <p class="text-sm text-obsidian dark:text-quartz leading-relaxed mt-0.5">{RIS_REMOVED_TEXT}</p>
+        </div>
+      </div>
       <p class="text-sm text-obsidian dark:text-quartz leading-relaxed" data-testid="ris-cost-notice">
         <strong class="font-semibold">This search may cost money.</strong>
         {RIS_COST_TEXT}

@@ -52,7 +52,28 @@ export const RIS_STANDARD_MODE_TEXT =
 export const RIS_DIALOG_TITLE = 'Send this image to Google?';
 
 export function risDialogBody(name: string, size: string): string {
-  return `To search, Jura Trace will send a copy of this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The copy is sent once, for this search only. Before it goes, Jura Trace removes the location, camera serial numbers and Content Credentials from the copy. The picture itself, any caption, the time it was taken and the camera model still go. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+  return `Searching sends a copy of this image (${name}, ${size}) to Google Cloud Vision. It goes under your own Google account and API key, and Google's terms apply. The copy is sent once, for this search only. Jura Labs does not see it. Do not send images that are confidential or could put someone at risk.`;
+}
+
+/**
+ * Shown on its own in the dialog and next to the search button (Paul, 9
+ * Dec 2026): the copy is stripped to protect sensitive details, and the
+ * image still goes to Google.
+ */
+export const RIS_SENDS_TO_GOOGLE = 'Using reverse image search sends this image to Google.';
+
+export const RIS_REMOVED_HEADING = 'Removed before sending';
+
+export const RIS_REMOVED_TEXT =
+  'To protect sensitive details, Jura Trace removes the location, camera serial numbers and Content Credentials from the copy it sends. The picture itself, any caption, the time it was taken and the camera model still go to Google.';
+
+export const RIS_PANEL_PRIVACY =
+  'Using it sends a copy of this image to Google. The location, camera serial numbers and Content Credentials are removed from the copy first.';
+
+export function risSentLine(metadataRemoved: boolean): string {
+  return metadataRemoved
+    ? 'Sent to Google with the location, camera serial numbers and Content Credentials removed.'
+    : 'Sent to Google. This image had no location, camera serial numbers or Content Credentials to remove.';
 }
 
 /**
