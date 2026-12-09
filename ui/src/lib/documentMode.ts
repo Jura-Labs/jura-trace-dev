@@ -60,14 +60,109 @@ export function isPdfFile(nameOrPath: string): boolean {
 }
 
 /**
- * True when a result is shown in document mode: the backend said so, or the
- * result is a document (a PDF; no other document type is analysed).
+ * Which kind of no-score result this is (v1.3.x): a PDF in document mode
+ * (B5), or a video or audio file whose Content Credentials alone were read
+ * (`credentialsOnly`). `null` for anything that gets a score.
+ */
+export type NoScoreKind = 'pdf' | 'video' | 'audio' | 'raw';
+
+export function noScoreKind(
+  result: Pick<VerificationResult, 'verdict' | 'contentType'> | null | undefined,
+): NoScoreKind | null {
+  if (!result) return null;
+  const ceiling = result.verdict?.ceilingApplied;
+  if (ceiling === 'credentialsOnly') {
+    if (result.contentType === 'audio') return 'audio';
+    if (result.contentType === 'image') return 'raw';
+    return 'video';
+  }
+  if (ceiling === 'documentMode' || result.contentType === 'document') return 'pdf';
+  return null;
+}
+
+/**
+ * True when a result is shown with no score: a PDF in document mode, or a
+ * video or audio file read for Content Credentials only. Every screen and
+ * export gates on this; the wording that differs by kind comes from the
+ * functions below.
  */
 export function isDocumentMode(
   result: Pick<VerificationResult, 'verdict' | 'contentType'> | null | undefined,
 ): boolean {
-  if (!result) return false;
-  return result.verdict?.ceilingApplied === 'documentMode' || result.contentType === 'document';
+  return noScoreKind(result) !== null;
+}
+
+/** True only for a PDF in document mode (its own record, Producer, pages). */
+export function isPdfDocument(
+  result: Pick<VerificationResult, 'verdict' | 'contentType'> | null | undefined,
+): boolean {
+  return noScoreKind(result) === 'pdf';
+}
+
+export const CREDENTIALS_ONLY_HEADLINE = 'Content Credentials only';
+
+const CREDENTIALS_ONLY_SENTENCE = {
+  video:
+    'Not examined for AI or editing. This is a video, so Jura Trace read its Content Credentials only. ' +
+    'It did not look at the pictures or the sound.',
+  audio:
+    'Not examined for AI or editing. This is an audio file, so Jura Trace read its Content Credentials only. ' +
+    'It did not listen to the sound.',
+  raw:
+    'Not examined for AI or editing. This is a camera raw file (DNG), so Jura Trace read its Content Credentials ' +
+    'and camera details only. It did not look at the picture.',
+} as const;
+
+function isCredentialsOnly(kind: NoScoreKind | null): kind is 'video' | 'audio' | 'raw' {
+  return kind === 'video' || kind === 'audio' || kind === 'raw';
+}
+
+/** Shown when a video or audio file carries no Content Credentials. */
+export const MEDIA_NO_CREDENTIALS_NOTE =
+  'Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, ' +
+  'so finding none tells you nothing about the recording itself.';
+
+export const MEDIA_CONFORMANCE_NOTE =
+  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover video or audio.';
+
+export const RAW_CONFORMANCE_NOTE =
+  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover camera raw (DNG).';
+
+/** How the band is set for video and audio, for the report's methodology block. */
+export const MEDIA_BAND_RULE =
+  'No score. The band comes from Content Credentials alone. ' +
+  'Credentials that declare AI generation, or credentials that are invalid, give Low Trust. ' +
+  'Valid credentials from a signer on a C2PA trust list give Uncertain at most. Anything else gives Inconclusive.';
+
+export function noScoreHeadline(kind: NoScoreKind | null): string {
+  return isCredentialsOnly(kind) ? CREDENTIALS_ONLY_HEADLINE : DOCUMENT_MODE_HEADLINE;
+}
+
+export function noScoreSentence(kind: NoScoreKind | null): string {
+  return isCredentialsOnly(kind) ? CREDENTIALS_ONLY_SENTENCE[kind] : DOCUMENT_MODE_SENTENCE;
+}
+
+export function noScoreConformanceNote(kind: NoScoreKind | null): string {
+  if (kind === 'raw') return RAW_CONFORMANCE_NOTE;
+  return kind === 'video' || kind === 'audio' ? MEDIA_CONFORMANCE_NOTE : PDF_CONFORMANCE_NOTE;
+}
+
+export function noScoreBandRule(kind: NoScoreKind | null): string {
+  return isCredentialsOnly(kind) ? MEDIA_BAND_RULE : DOCUMENT_BAND_RULE;
+}
+
+/** "Jura Trace does not look for these in …" for the image-check rows. */
+export function noScoreNotLooked(kind: NoScoreKind | null): string {
+  if (kind === 'raw') return 'Jura Trace does not look for these in camera raw files.';
+  return kind === 'video' || kind === 'audio'
+    ? 'Jura Trace does not look for these in video or audio files.'
+    : 'Jura Trace does not look for these in PDF files.';
+}
+
+export function noScoreNoCameraDetails(kind: NoScoreKind | null): string {
+  return kind === 'video' || kind === 'audio'
+    ? 'Camera details are not read for video or audio files.'
+    : 'Camera details are not read for PDF files.';
 }
 
 /**
@@ -112,7 +207,14 @@ export function conformanceMethodologyLines(
   fileName: string,
   result: Pick<VerificationResult, 'verdict' | 'contentType'>,
 ): string[] {
-  if (isDocumentMode(result) || isPdfFile(fileName)) {
+  const kind = noScoreKind(result);
+  if (isCredentialsOnly(kind)) {
+    return [
+      'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP.',
+      kind === 'raw' ? 'That listing does not cover camera raw (DNG).' : 'That listing does not cover video or audio.',
+    ];
+  }
+  if (kind === 'pdf' || isPdfFile(fileName)) {
     return [
       'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP.',
       'That listing does not cover PDF.',
@@ -174,7 +276,7 @@ export interface DocumentReportSection {
 export function documentReportSection(
   result: Pick<VerificationResult, 'verdict' | 'contentType' | 'pdfProvenance' | 'c2paReadError'>,
 ): DocumentReportSection | null {
-  if (!isDocumentMode(result)) return null;
+  if (!isPdfDocument(result)) return null;
   const pdf = result.pdfProvenance ?? null;
   return {
     heading: 'Document provenance',

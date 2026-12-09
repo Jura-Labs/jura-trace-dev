@@ -42,8 +42,15 @@ describe('isSupportedFile — PDFs (B5 document mode)', () => {
 });
 
 describe('isSupportedFile — rejects what Jura Trace does not verify', () => {
-  it('rejects video and audio, which were dropped under JTV-138', () => {
-    for (const name of ['clip.mp4', 'clip.mov', 'clip.mkv', 'take.wav', 'take.mp3']) {
+  it('accepts MP4, MOV, M4A and DNG for a Content Credentials read (v1.3.x)', () => {
+    for (const name of ['clip.mp4', 'CLIP.MOV', 'note.m4a', 'shot.DNG']) {
+      expect(isSupportedFile(name)).toBe(true);
+    }
+    expect(SUPPORTED_FORMATS_LABEL).toContain('Content Credentials only');
+  });
+
+  it('still rejects other video and audio', () => {
+    for (const name of ['clip.mkv', 'clip.webm', 'take.wav', 'take.mp3', 'voice.opus', 'voice.ogg']) {
       expect(isSupportedFile(name)).toBe(false);
     }
   });

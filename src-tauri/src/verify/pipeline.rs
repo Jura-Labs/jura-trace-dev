@@ -746,7 +746,11 @@ pub fn verify_content_inner_with(
     }
 
     // Content-type booleans — used throughout the verify pipeline.
-    let is_image = info.content_type == format_router::ContentType::Image;
+    // A DNG is an image whose camera details are read (the EXIF block below
+    // keys on ContentType::Image) but whose pixels are not examined, so it
+    // is not `is_image` here (v1.3.x).
+    let is_raw = format_router::is_raw(&info);
+    let is_image = info.content_type == format_router::ContentType::Image && !is_raw;
     let is_video = info.content_type == format_router::ContentType::Video;
     let is_audio = info.content_type == format_router::ContentType::Audio;
 
@@ -1693,7 +1697,7 @@ pub fn verify_content_inner_with(
     // analysis groups are off (v1.3.0): the score then comes from the
     // credentials, as for a PDF, and the verdict says so.
     let credentials_only_media =
-        (is_video && !ENABLE_VIDEO_DEEPFAKE_GROUP) || (is_audio && !ENABLE_AUDIO_GROUP);
+        (is_video && !ENABLE_VIDEO_DEEPFAKE_GROUP) || (is_audio && !ENABLE_AUDIO_GROUP) || is_raw;
     let (overall_trust, score_caps) =
         if (!is_image && !is_video && !is_audio) || credentials_only_media {
             (

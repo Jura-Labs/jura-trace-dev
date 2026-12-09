@@ -165,7 +165,8 @@
         will still be handled correctly. Jura Trace accepts JPEG, PNG, TIFF, WebP, HEIC and
         AVIF images, and PDF files in a read only document mode (see
         <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
-        below). Video and audio files are not supported in this release.
+        below). MP4, MOV and M4A files are read for their Content Credentials only, and DNG
+        camera raw files for their Content Credentials and camera details.
       </p>
     </div>
 
@@ -661,11 +662,35 @@
     </li>
   </ul>
 
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
+    Video and audio: Content Credentials only
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    MP4 and MOV video and M4A audio are accepted in single and bulk Check, the
+    <code class="font-mono text-xs">jura</code> command line and the REST API. Jura Trace reads
+    and validates any Content Credentials in the file. It does not examine the pictures or the
+    sound for AI or editing, and the result says so first. There is no score: the band follows
+    the same rule as a PDF. Credentials that declare AI generation, or that fail validation,
+    give Low Trust; valid credentials from a signer on a C2PA trust list give Uncertain;
+    anything else gives Inconclusive.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    Most video and audio shared through messaging apps or social media arrives with its
+    Content Credentials removed, so finding none tells you nothing about the recording itself.
+    The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    DNG camera raw files are handled the same way, except that the camera details are read
+    and shown too. The picture itself is not examined, and there is no score. Other raw
+    formats (CR2, NEF, ARW) are not accepted.
+  </p>
+
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-      <strong class="text-text-light dark:text-text-dark">Video, audio and other documents are not supported in this release.</strong>
-      MP4, MOV, WAV, MP3, DOCX, TXT, CSV and other Office files are left out of the file
-      picker, and bulk verify, the command line and the REST API refuse them.
+      <strong class="text-text-light dark:text-text-dark">Other video, audio and documents are not supported in this release.</strong>
+      WebM, MKV, WAV, MP3 and other audio files are left out of the file picker. DOCX, TXT, CSV
+      and other Office files are left out too, and bulk Check, the command line and the REST API
+      refuse them.
     </p>
   </div>
 </section>

@@ -57,16 +57,27 @@
       coverage: 'provenance-only',
       note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
     },
+    {
+      family: 'Phone video and audio',
+      formats: 'MP4, MOV, M4A',
+      protect: 'Not supported',
+      verify:
+        'Content Credentials only. Jura Trace reads and validates any Content Credentials in the file and does not examine the pictures or sound for AI or editing. No score is shown: the band comes from the Content Credentials alone, as for a PDF. Accepted in single and bulk Check, the jura command line and the REST API.',
+      coverage: 'provenance-only',
+      note: 'Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, so finding none tells you nothing about the recording itself. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.',
+    },
+    {
+      family: 'Camera raw',
+      formats: 'DNG',
+      protect: 'Not supported',
+      verify:
+        'Content Credentials and camera details only. Jura Trace reads and validates any Content Credentials and reads the camera details, and does not examine the picture for AI or editing. No score is shown: the band comes from the Content Credentials alone. Accepted in single and bulk Check, the jura command line and the REST API. Other raw formats (CR2, NEF, ARW) are not accepted.',
+      coverage: 'provenance-only',
+      note: 'The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not DNG.',
+    },
   ];
 
   const excludedRows: Row[] = [
-    {
-      family: 'Camera video',
-      formats: 'MP4, MOV',
-      protect: 'Not supported',
-      verify: 'Not supported. Video files are left out of the Check file picker. The image checks run on still images only, and video analysis is not in the app.',
-      coverage: 'none',
-    },
     {
       family: 'Other video',
       formats: 'WebM, MKV, AVI',
@@ -76,10 +87,10 @@
     },
     {
       family: 'Audio',
-      formats: 'WAV, MP3, FLAC, OGG, AAC, M4A',
+      formats: 'WAV, MP3, FLAC, OGG, AAC',
       protect: 'Not supported',
       verify:
-        'Not supported. Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
+        'Not supported, apart from M4A (see Phone video and audio above). Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
       coverage: 'none',
     },
     {
