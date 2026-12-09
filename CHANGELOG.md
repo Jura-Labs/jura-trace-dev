@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: v1.3.0
 
+Pictures on the Check page:
+
+- A signed or watermarked copy checked from the Protect page now shows its preview. Before, a file that reached the Check page without being chosen or dropped there, and that was kept outside the usual folders (Desktop, Documents, Downloads, Pictures and so on), showed no preview. If a preview still cannot be loaded, the page says so.
+- The error level analysis (ELA) picture is no longer a dark box. Its brightness was set by the single largest difference in the image, which left an ordinary photo almost black. The picture now shows the local average, stretched so the pattern can be seen. The DCT picture is stretched in the same way. Scores and results are unchanged.
+- The noise check now shows its picture, with a line on how to read it. The picture was made before but never shown.
+- A file that is not a JPEG now says why it has no ELA picture, and a picture that can no longer be loaded is replaced by a sentence in place of an empty box.
+
 Better AI image detection (B2):
 
 - A deep Check runs the AI image probe once instead of twice, and reads each image with CLIP once instead of five times. Results are unchanged on the 300 development files and on 12, 32 and 48 MP photos checked through the whole app. On an Apple M4 a Check is about 1 to 2 seconds faster; slower computers should gain more.

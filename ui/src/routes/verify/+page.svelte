@@ -109,6 +109,14 @@
   import DetectorRow from '$lib/components/DetectorRow.svelte';
   import AiDetectorRow from '$lib/components/AiDetectorRow.svelte';
   import ImageZoom from '$lib/components/ImageZoom.svelte';
+  import {
+    ELA_FLAT_NOTE,
+    NOISE_NO_PICTURE_NOTE,
+    NOISE_PICTURE_GUIDE,
+    PREVIEW_FAILED_NOTE,
+    SCALED_PICTURE_NOTE,
+    elaNotRunNote,
+  } from '$lib/detectorVisuals';
   import ReverseImageSearch from '$lib/components/ReverseImageSearch.svelte';
   import {
     forensicScoreClass,
@@ -158,6 +166,9 @@
   let powerSaverEnabled = $state(false);
   let cancelled = $state(false);
   let previewUrl = $state<string | null>(null);
+  // The preview could not be loaded (the file has moved, or the window is
+  // not allowed to read it). Shown as a plain tile, not a broken picture.
+  let previewFailed = $state(false);
   let showImageOverlay = $state(false);
   let appVersion = $state('1.0.0');
   let licenceTier = $state<LicenceTier>('community');
@@ -1390,6 +1401,7 @@
     const path = filePath;
     const res = result;
     previewUrl = null;
+    previewFailed = false;
     if (!path || !res || !inTauri) return;
     if (res.contentType !== 'image' && res.contentType !== 'video' && res.contentType !== 'audio') return;
     import('@tauri-apps/api/core').then(({ convertFileSrc }) => {
@@ -1415,6 +1427,8 @@
     if (contentType === 'audio' || /\.(mp3|wav|m4a|flac|ogg|aac)$/i.test(name)) return 'audio';
     return 'unsupported';
   }
+  // Why a non-JPEG image has no ELA row (display only; see detectorVisuals.ts).
+  const elaNotRun = $derived(elaNotRunNote(result, fileName));
   const currentPreviewKind = $derived<'image' | 'video' | 'audio' | 'unsupported'>(
     previewKind(fileName, result?.contentType)
   );
@@ -2902,7 +2916,7 @@
         <!-- Media preview — kind-aware: image (clickable enlarge), video
              (native controls + native fullscreen), audio (native controls),
              or a placeholder when the codec isn't webview-renderable. -->
-        {#if currentPreviewKind === 'image' && previewUrl}
+        {#if currentPreviewKind === 'image' && previewUrl && !previewFailed}
           <button
             class="flex-shrink-0 w-[200px] h-[150px] rounded-lg overflow-hidden border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian relative group
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
@@ -2913,6 +2927,7 @@
               src={previewUrl}
               alt="Preview of {fileName}"
               class="w-full h-full object-cover block"
+              onerror={() => { previewFailed = true; showImageOverlay = false; }}
             />
             <span
               class="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150"
@@ -2955,11 +2970,12 @@
               aria-label="Audio preview of {fileName}"
             ></audio>
           </div>
-        {:else if fileName && (currentPreviewKind === 'unsupported' || (!previewUrl && (result?.contentType === 'video' || result?.contentType === 'audio' || result?.contentType === 'image')))}
+        {:else if fileName && (previewFailed || currentPreviewKind === 'unsupported' || (!previewUrl && (result?.contentType === 'video' || result?.contentType === 'audio' || result?.contentType === 'image')))}
           <div
             class="flex-shrink-0 w-[200px] h-[150px] rounded-lg overflow-hidden border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian flex flex-col items-center justify-center gap-2 px-4 text-center"
             role="img"
-            aria-label="Preview unavailable for this file format"
+            aria-label={previewFailed ? PREVIEW_FAILED_NOTE : 'Preview unavailable for this file format'}
+            data-testid={previewFailed ? 'preview-failed' : undefined}
           >
             <svg class="w-7 h-7 text-flint-dark dark:text-flint-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -2967,7 +2983,9 @@
               <line x1="9" y1="21" x2="9" y2="9" />
             </svg>
             <p class="text-xs muted-help leading-tight">
-              {#if documentMode}
+              {#if previewFailed}
+                {PREVIEW_FAILED_NOTE}
+              {:else if documentMode}
                 No preview for PDF files.
               {:else}
                 Preview unavailable for this codec.<br />Analysis still ran.
@@ -4627,6 +4645,12 @@
           <div id="card-integrity-body" class="border-t border-border-light dark:border-border-dark/60">
             <ul class="divide-y divide-border-light/70 dark:divide-border-dark/40" aria-label="Integrity checks">
 
+              {#if elaNotRun}
+                <li class="px-5 py-3" data-testid="ela-not-run-note">
+                  <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose">{elaNotRun}</p>
+                </li>
+              {/if}
+
               {#if result.elaResult}
                 {@const ela = result.elaResult}
                 <DetectorRow
@@ -4643,13 +4667,16 @@
                       <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {ela.score.toFixed(4)} · threshold: {(ela as any).threshold?.toFixed(4) ?? '—'}</span>
                     {/if}
                   {/snippet}
-                  {#if ela.elaImageUrl}
+                  {#if ela.maxDifference === 0}
+                    <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="ela-flat-note">{ELA_FLAT_NOTE}</p>
+                  {:else if ela.elaImageUrl}
                     <p class="mt-2 ml-6 mb-1 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose">
                       Bright regions show where the image's compression error differs from the rest of the photo.
                       Look for <strong class="font-medium text-text-light dark:text-quartz">coherent patches</strong>
                       that follow the shape of an object. That suggests something was pasted or edited in.
                       Bright <em>edges and textured areas</em> (hair, foliage, text) are normal and not evidence of tampering.
                       ELA is unreliable on PNGs, screenshots, or images re-saved many times.
+                      {SCALED_PICTURE_NOTE}
                     </p>
                     <div class="mt-2 ml-6">
                       <ImageZoom
@@ -4693,6 +4720,20 @@
                   {/snippet}
                   {#if noise.suspicious}
                     <p class="text-xs text-flint-dark dark:text-flint-light mt-1 ml-6">{noise.anomalousBlocks} of {noise.totalBlocks} blocks flagged</p>
+                  {/if}
+                  {#if noise.heatmapUrl}
+                    <p class="mt-2 ml-6 mb-1 text-xs text-flint-dark dark:text-flint-light leading-relaxed max-w-prose">{NOISE_PICTURE_GUIDE}</p>
+                    <div class="mt-2 ml-6">
+                      <ImageZoom
+                        src={heatmapSrc(noise.heatmapUrl)}
+                        alt="Noise picture showing how much fine grain each block of the photo has"
+                        caption={noise.suspicious
+                          ? 'Click to enlarge: some blocks have much more or much less grain than the rest'
+                          : 'Click to enlarge: grain is spread evenly enough across the photo'}
+                      />
+                    </div>
+                  {:else if noise.totalBlocks === 0}
+                    <p class="mt-2 ml-6 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose" data-testid="noise-no-picture-note">{NOISE_NO_PICTURE_NOTE}</p>
                   {/if}
                 </DetectorRow>
               {/if}
@@ -5008,6 +5049,7 @@
                           ? 'Click to enlarge: uneven AC energy across JPEG blocks'
                           : 'Click to enlarge: uniform compression energy across the image'}
                       />
+                      <p class="mt-1 text-xs text-flint-dark dark:text-flint-light leading-snug max-w-prose">{SCALED_PICTURE_NOTE}</p>
                     </div>
                   {/if}
                   {#if showRawScores}

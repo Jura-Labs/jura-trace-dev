@@ -19,6 +19,8 @@ import numpy as np
 from PIL import Image
 from scipy.fft import dctn
 
+from app.services.display_stretch import stretch_for_display
+
 
 def analyse_dct(image_bytes: bytes) -> dict[str, Any]:
     """Compute 8×8 block DCT statistics across the image.
@@ -69,11 +71,11 @@ def analyse_dct(image_bytes: bytes) -> dict[str, Any]:
             )
 
     # ── Heatmap ────────────────────────────────────────────────────────────
-    # Normalise AC energy to [0, 255] and resize to full image dimensions.
-    ac_min = float(ac_energy.min())
-    ac_max = float(ac_energy.max())
-    ac_range = ac_max - ac_min + 1e-10
-    ac_norm = ((ac_energy - ac_min) / ac_range * 255).astype(np.uint8)
+    # Stretch AC energy to [0, 255] and resize to full image dimensions.
+    # Display only: the statistics below read ac_energy, not this picture.
+    # Energy is a sum of squares, so a few busy blocks dwarf the rest and
+    # min/max scaling left the picture black. Show its square root instead.
+    ac_norm = stretch_for_display(np.sqrt(ac_energy))
     heatmap = Image.fromarray(ac_norm).resize((w, h), Image.NEAREST)
 
     buf = io.BytesIO()

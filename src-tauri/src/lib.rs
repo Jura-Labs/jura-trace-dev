@@ -996,7 +996,32 @@ fn verify_content_blocking(
 
     let mut result = verify_content_inner(&source, &source_type, mode.as_deref(), state.as_ref())?;
     apply_heatmaps_to_result(&mut result, &app, state);
+    if preview_allowed_for(&source_type, &result.content_type) {
+        allow_preview(&app, Path::new(&source));
+    }
     Ok(result)
+}
+
+/// Whether the Check page may show the file it has just checked: a file on
+/// this machine that the format router read as a picture, video or audio.
+/// Never a URL, and never a document or an unrecognised file.
+fn preview_allowed_for(source_type: &str, content_type: &str) -> bool {
+    matches!(source_type, "file" | "sample") && matches!(content_type, "image" | "video" | "audio")
+}
+
+/// Let the window show this one file through the asset protocol.
+///
+/// The static scope in `tauri.conf.json` covers Desktop, Documents,
+/// Downloads, Pictures and so on. A file chosen in a dialog or dropped on
+/// the window is added by Tauri itself. A path that reaches the Check page
+/// any other way was in neither set, so its preview was refused with a 403
+/// and the page showed no picture: the signed copy handed over from
+/// Protect, a practice image in a development build, or any file kept
+/// outside those folders (Paul, 9 December 2026). One file, not its folder.
+fn allow_preview(app: &tauri::AppHandle, path: &Path) {
+    if let Err(e) = app.asset_protocol_scope().allow_file(path) {
+        log::warn!("Could not allow a preview of the checked file: {e}");
+    }
 }
 
 /// Returned by signing when Standard mode has no remembered answer to the
@@ -1221,6 +1246,10 @@ fn sign_asset(
     );
 
     log::info!("Signed asset {asset_id} with C2PA");
+
+    // The signed copy is a new file no dialog ever named, so the window
+    // could not show it unless its folder happened to be in the static scope.
+    allow_preview(&app_handle, &output);
 
     app.db
         .get_asset_by_id(&asset_id)
@@ -2469,11 +2498,15 @@ fn get_version() -> String {
 fn embed_watermark_asset(
     asset_id: String,
     state: State<'_, Arc<Mutex<AppState>>>,
+    app_handle: tauri::AppHandle,
 ) -> Result<watermark::WatermarkResult, AppError> {
     let app = state
         .lock()
         .map_err(|_| AppError::Internal("State lock failed".into()))?;
-    watermark::watermark_asset(&app.db, &app.sidecar, &asset_id)
+    let result = watermark::watermark_asset(&app.db, &app.sidecar, &asset_id)?;
+    // The marked copy is a new file, like a signed copy: see `allow_preview`.
+    allow_preview(&app_handle, Path::new(&result.output_path));
+    Ok(result)
 }
 
 /// A mark ID as the register stores it: 16 lowercase hex characters.
@@ -5250,6 +5283,26 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ── Preview of a checked file (W48-17) ─────────────────────────────
+
+    #[test]
+    fn a_checked_local_picture_may_be_previewed() {
+        // The Protect hand-off and a chosen or dropped file both arrive as
+        // "file"; a practice image arrives as "sample".
+        assert!(preview_allowed_for("file", "image"));
+        assert!(preview_allowed_for("sample", "image"));
+        assert!(preview_allowed_for("file", "video"));
+        assert!(preview_allowed_for("file", "audio"));
+    }
+
+    #[test]
+    fn a_url_or_a_document_is_not_added_to_the_preview_scope() {
+        assert!(!preview_allowed_for("url", "image"));
+        assert!(!preview_allowed_for("file", "document"));
+        assert!(!preview_allowed_for("file", "unknown"));
+        assert!(!preview_allowed_for("", "image"));
+    }
 
     // ── Network activity (W48-17 P13) ──────────────────────────────────
 
