@@ -71,6 +71,13 @@ pub enum Ceiling {
     /// part could have been changed without the credential noticing
     /// (v1.3.0, decided 30 Nov 2026).
     CredentialPartlyUnsigned,
+    /// The score alone would be `trusted`, but at least one check that was
+    /// asked for did not finish (an error, a timeout or the analysis engine
+    /// stopping), so the score was worked out without it. A check that did
+    /// not run can hide what it would have found, and a file could be made
+    /// to break one on purpose. High Trust needs every check to finish
+    /// (Paul, 9 Dec 2026).
+    ChecksDidNotFinish,
     /// The score alone would be `trusted`, but the deepfake detector
     /// returned `inconclusive`.
     DeepfakeInconclusive,
@@ -123,6 +130,8 @@ pub struct Verdict {
 pub struct VerdictInputs<'a> {
     pub overall_trust: f64,
     pub detectors_run: &'a [&'a str],
+    /// Ids of the checks that were asked for and did not finish (A5).
+    pub failed_detectors: &'a [String],
     pub exif_analysis: Option<&'a exif_anomaly::ExifAnalysis>,
     pub image_metadata: Option<&'a metadata::ImageMetadata>,
     pub c2pa_valid: Option<bool>,
@@ -167,6 +176,8 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
         // MakerNote and a broken credential gives the credential as the
         // reason, whatever the forensic scores.
         (Band::Uncertain, Some(c))
+    } else if raw == Band::Trusted && !i.failed_detectors.is_empty() {
+        (Band::Uncertain, Some(Ceiling::ChecksDidNotFinish))
     } else if raw == Band::Trusted && !has_positive_authenticity_signal(i) {
         (Band::Uncertain, Some(Ceiling::NoPositiveAuthenticitySignal))
     } else {
@@ -415,6 +426,7 @@ mod tests {
         VerdictInputs {
             overall_trust: score,
             detectors_run: ran,
+            failed_detectors: &[],
             exif_analysis: None,
             image_metadata: None,
             c2pa_valid: None,
@@ -493,6 +505,41 @@ mod tests {
             assert_eq!(v.ceiling_applied, None, "score {score}");
             assert_eq!(v.score, score);
         }
+    }
+
+    #[test]
+    fn a_check_that_did_not_finish_caps_high_trust() {
+        let makernote = exif(1.0, false, &[]);
+        let failed = vec!["noise".to_string(), "dct".to_string()];
+        let mut i = inputs(0.98, IMAGE_RUN);
+        i.exif_analysis = Some(&makernote);
+        i.failed_detectors = &failed;
+        let v = compute_verdict(&i);
+        assert_eq!(v.band, Band::Uncertain);
+        assert_eq!(v.ceiling_applied, Some(Ceiling::ChecksDidNotFinish));
+        assert_eq!(v.score, 0.98);
+    }
+
+    #[test]
+    fn a_failed_check_leaves_lower_bands_alone() {
+        let makernote = exif(1.0, false, &[]);
+        let failed = vec!["copy_move".to_string()];
+        for (score, band) in [(0.5, Band::Uncertain), (0.2, Band::Untrusted)] {
+            let mut i = inputs(score, IMAGE_RUN);
+            i.exif_analysis = Some(&makernote);
+            i.failed_detectors = &failed;
+            let v = compute_verdict(&i);
+            assert_eq!(v.band, band);
+            assert_eq!(v.ceiling_applied, None);
+        }
+    }
+
+    #[test]
+    fn checks_did_not_finish_serialises_in_camel_case() {
+        assert_eq!(
+            serde_json::to_value(Ceiling::ChecksDidNotFinish).unwrap(),
+            serde_json::json!("checksDidNotFinish")
+        );
     }
 
     #[test]

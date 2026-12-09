@@ -27,6 +27,13 @@ export function failedDetectorLabel(id: string): string {
  * One sentence naming the checks that did not finish, or `null` when every
  * check that was asked for came back.
  */
+/**
+ * Why the result is held at Uncertain when a check did not finish
+ * (`verdict.ceilingApplied === 'checksDidNotFinish'`, Paul, 9 Dec 2026).
+ */
+export const CHECKS_DID_NOT_FINISH_NOTE =
+  'A check that did not run cannot show what it would have found, so the result is held at Uncertain, whatever the other checks found. Check the file again.';
+
 export function failedDetectorsNote(ids: readonly string[] | undefined | null): string | null {
   if (!ids || ids.length === 0) return null;
   const names = ids.map(failedDetectorLabel).join(', ');

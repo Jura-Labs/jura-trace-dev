@@ -35,7 +35,7 @@
     BatchItem, BatchItemStatus, NetworkMode, CatalogueMatch,
   } from '$lib/types';
   import { createBlobTracker } from '$lib/blob';
-  import { failedDetectorsNote } from '$lib/failedDetectors';
+  import { CHECKS_DID_NOT_FINISH_NOTE, failedDetectorsNote } from '$lib/failedDetectors';
   import { DETECTOR_ID_LABELS, DETECTOR_SHORT_LABELS } from '$lib/detectorLabels';
   import { FIRST_SAMPLE, SAMPLES, sampleInfo } from '$lib/samples';
   import { noteCheckResult, ranWithoutEngine } from '$lib/engineReminder';
@@ -3180,6 +3180,17 @@
                 This file's Content Credentials did not pass validation, so they cannot vouch for it.
               {/if}
               So the result is held at Uncertain, whatever the other checks found.
+            </div>
+          {:else if result.verdict?.ceilingApplied === 'checksDidNotFinish'}
+            <!-- 9 Dec 2026: High Trust needs every check to finish. The
+                 checks that did not are named in the note below. -->
+            <div role="status" aria-live="polite" data-testid="checks-did-not-finish-note" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
+              <strong>Not every check finished.</strong>
+              {CHECKS_DID_NOT_FINISH_NOTE}
+              <a
+                href="/settings"
+                class="ml-1 text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+              >Check service status in Settings.</a>
             </div>
           {:else if rawTrustLevel === 'high' && !hasPositiveAuthenticitySignal()}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-amber/30 bg-amber/5 text-xs text-amber-dark dark:text-amber-light leading-relaxed">
