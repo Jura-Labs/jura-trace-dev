@@ -661,6 +661,7 @@ simply the score's band, and otherwise says why it is not:
 | `deepfakeInconclusive` | The score alone would be `trusted`, but the deepfake detector was inconclusive. **(v1.3.0)** Not applied to screenshots and documents (`contentTypeResult.aiDetectionSuitable` is `false`) |
 | `deepfakeSynthetic` | The score alone would be `trusted`, but the deepfake detector judged the image synthetic. **(v1.3.0)** Not applied to screenshots and documents |
 | `documentMode` | The file is a PDF. Its band comes from its Content Credentials alone, not from the score, and no score should be shown. AI declared, or credentials that fail validation, give `untrusted`. Valid credentials from a signer on a trust list give `uncertain` at most. Anything else (no credentials, a signer on no trust list, credentials that could not be read) gives `inconclusive`. Set on every PDF result. When the credentials could not be read, `c2paReadError` says so in plain English |
+| `credentialsOnly` | **(v1.3.0)** The file is video or audio. Trace read its Content Credentials only and ran no AI or editing check on the picture or sound. The band follows the `documentMode` rule, and no score should be shown. Set on every such verdict, whatever the band |
 
 A ceiling only ever lowers `trusted` to `uncertain`, or replaces the band
 with `inconclusive`. Do not band `overallTrust` yourself: a score of 0.82 can

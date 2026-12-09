@@ -197,7 +197,9 @@ pub fn adjust_for_missing_metadata(
     // For these formats, metadata absence is standard behaviour.
     let is_metadata_optional_format = matches!(
         mime_type,
-        "image/avif" | "image/webp" | "image/heic" | "image/png"
+        // `infer` names HEIC files `image/heif`; the extension fallback says
+        // `image/heic`. Both are the same iPhone format here.
+        "image/avif" | "image/webp" | "image/heic" | "image/heif" | "image/png"
     );
     if !analysis.has_exif && is_metadata_optional_format {
         for finding in &mut analysis.findings {
@@ -1676,6 +1678,22 @@ mod tests {
         );
         assert_eq!(result.findings.len(), 1);
         assert_eq!(result.findings[0].severity, Severity::Low);
+    }
+
+    /// HEIC files are named `image/heif` by content sniffing and
+    /// `image/heic` by extension; both get the metadata-optional treatment.
+    #[test]
+    fn heic_under_either_mime_keeps_its_exif_trust() {
+        for mime in ["image/heic", "image/heif"] {
+            let mut result = analyse(None, None, None);
+            adjust_for_missing_metadata(&mut result, mime, None);
+            assert!(
+                (result.trust_score - 0.95).abs() < 1e-9,
+                "{mime}: {}",
+                result.trust_score
+            );
+            assert_eq!(result.findings[0].severity, Severity::Low, "{mime}");
+        }
     }
 
     // ── Clean camera metadata ───────────────────────────────────────
