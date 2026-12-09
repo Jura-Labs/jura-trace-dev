@@ -37,8 +37,20 @@ async function installFakeTauri(page: Page) {
             const filter = args.actionFilter as string | null;
             const offset = (args.offset as number | null) ?? 0;
             const limit = (args.limit as number | null) ?? 50;
-            return log.filter((e) => !filter || e.action === filter).slice(offset, offset + limit);
+            // One action, or several separated by commas (History's grouped chips).
+            const wanted = filter ? filter.split(',') : null;
+            return log.filter((e) => !wanted || wanted.includes(e.action)).slice(offset, offset + limit);
           }
+          // The library: rows show each file's name, not its ID.
+          case 'get_assets':
+            return log.map((e) => ({ assetId: e.targetId, fileName: e.targetId, filePath: `/library/${e.targetId}` }));
+          case 'get_monitor_overview':
+            return {
+              protection: { totalAssets: total, c2paSigned: 0, watermarked: 0, fingerprinted: 0, byContentType: {} },
+              trust: { total: 0, highCount: 0, mediumCount: 0, lowCount: 0, inconclusiveCount: 0, unbandedCount: 0, averageTrust: 0 },
+              recentActivity: [],
+              activityDays: [],
+            };
           case 'get_network_mode':
             return 'standard';
           case 'list_monitor_urls':
@@ -64,12 +76,12 @@ test.describe('Monitor activity record paging', () => {
 
   test('"Show more" reaches entries older than the newest page', async ({ page }) => {
     await expect(page.getByText('entry-120', { exact: false })).toBeVisible();
-    await expect(page.getByText('entry-1', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/entry-1\b/)).toHaveCount(0);
     const more = page.getByRole('button', { name: 'Load more activity entries' });
     await more.click();
-    await expect(page.getByText(/entry-70$/)).toBeVisible();
+    await expect(page.getByText(/entry-70\b/)).toBeVisible();
     await more.click();
-    await expect(page.getByText(/entry-1$/)).toBeVisible();
+    await expect(page.getByText(/entry-1\b/)).toBeVisible();
     // 120 entries: the third page is short, so there is nothing more to load.
     await expect(more).toHaveCount(0);
     const offsets = await page.evaluate(() =>
@@ -81,10 +93,10 @@ test.describe('Monitor activity record paging', () => {
   });
 
   test('a filter searches the whole log, not only the loaded page', async ({ page }) => {
-    await expect(page.getByText(/entry-120$/)).toBeVisible();
+    await expect(page.getByText(/entry-120\b/)).toBeVisible();
     await page.getByRole('button', { name: /^Sign/ }).click();
     // 24 sign entries in all; the oldest, entry-5, was never in the first page.
-    await expect(page.getByText(/entry-5$/)).toBeVisible();
-    await expect(page.getByText(/entry-119$/)).toHaveCount(0);
+    await expect(page.getByText(/entry-5\b/)).toBeVisible();
+    await expect(page.getByText(/entry-119\b/)).toHaveCount(0);
   });
 });

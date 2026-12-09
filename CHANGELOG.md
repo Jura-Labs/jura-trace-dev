@@ -209,6 +209,15 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- History, "Everything that happened here", reads as plain sentences: for
+  example "Signed photo.jpg as Sam Lee" or "Searched Google for copies of
+  an image". It no longer shows internal action names or blocks of
+  technical data. A check shows the result it gave (the band in words and
+  "NN out of 100"), and the latest check has an "Open result" link while
+  its full result is still open on the Check page. A signed file links to
+  its place in Protect, or says it is no longer in the library. Technical
+  values sit under a Details link with labels. The filters are All,
+  Check, Files, Sign, Search and Export. What is recorded has not changed.
 
 Network activity (W48-17):
 
