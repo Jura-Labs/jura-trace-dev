@@ -204,6 +204,18 @@ High Trust needs every check to finish (Paul, 9 December):
   photo read High Trust at 98; with every check it scores 66. Uncertain
   and Low Trust results are unchanged. The API reports the cap as
   `checksDidNotFinish`.
+- Through the API and CLI, a video or audio file got a score of 50 and
+  Uncertain, although Trace reads only its Content Credentials and runs
+  no AI or editing check on the picture or sound. It now takes the PDF
+  rule: AI declared, or credentials that fail validation, give Low
+  Trust; valid credentials from a signer on a trust list give Uncertain
+  at most; anything else gives Inconclusive. The API reports this as
+  `credentialsOnly`, and no score should be shown. The app does not
+  accept video or audio yet.
+- iPhone HEIC files with no camera metadata were scored more harshly
+  than intended. The lighter rule for formats that often carry no
+  metadata (AVIF, WebP, HEIC, PNG) missed HEIC when the file's contents
+  named it `image/heif`, which is what Trace usually reads.
 
 Large photos use less memory (8 GB laptops):
 

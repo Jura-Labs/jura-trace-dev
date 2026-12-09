@@ -1689,41 +1689,47 @@ pub fn verify_content_inner_with(
             (deepfake_score, deepfake_confidence, deepfake_verdict)
         };
 
-    let (overall_trust, score_caps) = if !is_image && !is_video && !is_audio {
-        (
-            document_trust(
+    // Video and audio get a Content Credentials read only while their
+    // analysis groups are off (v1.3.0): the score then comes from the
+    // credentials, as for a PDF, and the verdict says so.
+    let credentials_only_media =
+        (is_video && !ENABLE_VIDEO_DEEPFAKE_GROUP) || (is_audio && !ENABLE_AUDIO_GROUP);
+    let (overall_trust, score_caps) =
+        if (!is_image && !is_video && !is_audio) || credentials_only_media {
+            (
+                document_trust(
+                    c2pa_valid,
+                    ai_declared_by_c2pa || ai_declared_by_xmp,
+                    c2pa_signer_trusted,
+                ),
+                Vec::new(),
+            )
+        } else {
+            compute_trust_with_caps(
+                ela_score,
+                noise_score,
+                copy_move_score,
+                effective_deepfake_score,
+                effective_deepfake_confidence,
+                effective_deepfake_verdict,
+                exif_trust,
                 c2pa_valid,
-                ai_declared_by_c2pa || ai_declared_by_xmp,
+                segmented_ela_score,
+                shadow_consistency_score,
+                colour_temperature_score,
+                splice_boundary_score,
+                ai_declared_by_c2pa,
+                jpeg_ghost_score,
+                input_quality.as_ref().and_then(|q| q.jpeg_quality_estimate),
+                content_type_category,
+                ai_detection_suitable,
+                ai_declared_by_xmp,
+                ai_declared_composite,
+                img_w,
+                img_h,
                 c2pa_signer_trusted,
-            ),
-            Vec::new(),
-        )
-    } else {
-        compute_trust_with_caps(
-            ela_score,
-            noise_score,
-            copy_move_score,
-            effective_deepfake_score,
-            effective_deepfake_confidence,
-            effective_deepfake_verdict,
-            exif_trust,
-            c2pa_valid,
-            segmented_ela_score,
-            shadow_consistency_score,
-            colour_temperature_score,
-            splice_boundary_score,
-            ai_declared_by_c2pa,
-            jpeg_ghost_score,
-            input_quality.as_ref().and_then(|q| q.jpeg_quality_estimate),
-            content_type_category,
-            ai_detection_suitable,
-            ai_declared_by_xmp,
-            ai_declared_composite,
-            img_w,
-            img_h,
-            c2pa_signer_trusted,
-        )
-    };
+            )
+        };
     // The cap reasons are worded for still images (v1.3.0 A5). Video and
     // audio keep their caps in the score but do not report them.
     let score_caps = if is_image { score_caps } else { Vec::new() };
@@ -1867,9 +1873,10 @@ pub fn verify_content_inner_with(
         c2pa_chain: c2pa_chain.as_ref(),
         deepfake_result: deepfake_result.as_ref(),
         ai_detection_suitable,
-        document: is_pdf.then_some(DocumentEvidence {
+        document: (is_pdf || credentials_only_media).then_some(DocumentEvidence {
             ai_declared: ai_declared_by_c2pa || ai_declared_by_xmp || pdf_ai_tool.is_some(),
             signer_trusted: c2pa_signer_trusted,
+            credentials_only_media,
         }),
     });
 

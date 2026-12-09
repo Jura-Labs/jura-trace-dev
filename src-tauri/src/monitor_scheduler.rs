@@ -706,7 +706,7 @@ fn extension_for(content_type: Option<&str>) -> &'static str {
         "image/avif" => "avif",
         "image/gif" => "gif",
         "image/tiff" => "tiff",
-        "image/heic" => "heic",
+        "image/heic" | "image/heif" => "heic",
         "application/pdf" => "pdf",
         _ => "bin",
     }

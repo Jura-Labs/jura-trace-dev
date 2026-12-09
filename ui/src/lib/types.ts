@@ -590,7 +590,10 @@ export type VerdictCeiling =
   | 'deepfakeInconclusive'
   | 'deepfakeSynthetic'
   /** A PDF: the band comes from Content Credentials only; show no score. */
-  | 'documentMode';
+  | 'documentMode'
+  /** Video or audio (v1.3.0): Content Credentials read only, same band rule
+   *  as a PDF; show no score. */
+  | 'credentialsOnly';
 
 /** The `verdict` block on a verification result (v1.2.0). */
 export interface Verdict {

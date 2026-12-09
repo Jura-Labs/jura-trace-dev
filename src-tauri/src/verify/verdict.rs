@@ -93,6 +93,11 @@ pub enum Ceiling {
     /// reader knows the score is not a measure of the file and shows no
     /// score ring.
     DocumentMode,
+    /// A video or audio file (v1.3.0). Trace reads its Content Credentials
+    /// only and runs no AI or editing check on the picture or sound, so the
+    /// band follows the same rule as [`Ceiling::DocumentMode`]. Set on every
+    /// such verdict, whatever the band, so a reader shows no score.
+    CredentialsOnly,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -111,6 +116,9 @@ pub struct DocumentEvidence {
     pub ai_declared: bool,
     /// The active manifest's signer is on the C2PA or interim trust list.
     pub signer_trusted: bool,
+    /// A video or audio file rather than a PDF: same rule, reported as
+    /// [`Ceiling::CredentialsOnly`].
+    pub credentials_only_media: bool,
 }
 
 /// The `verdict` block on every [`super::types::VerificationResult`].
@@ -168,7 +176,12 @@ pub fn compute_verdict(i: &VerdictInputs<'_>) -> Verdict {
     };
 
     let (band, ceiling_applied) = if let Some(d) = &i.document {
-        (document_band(i.c2pa_valid, d), Some(Ceiling::DocumentMode))
+        let ceiling = if d.credentials_only_media {
+            Ceiling::CredentialsOnly
+        } else {
+            Ceiling::DocumentMode
+        };
+        (document_band(i.c2pa_valid, d), Some(ceiling))
     } else if insufficient_signal(i) {
         (Band::Inconclusive, Some(Ceiling::InsufficientSignal))
     } else if let (Band::Trusted, Some(c)) = (raw, credential_ceiling(i)) {
@@ -444,8 +457,43 @@ mod tests {
         i.document = Some(DocumentEvidence {
             ai_declared: ai,
             signer_trusted: trusted,
+            credentials_only_media: false,
         });
         compute_verdict(&i)
+    }
+
+    /// Video and audio (v1.3.0): the PDF rule, reported as credentialsOnly,
+    /// and never trusted whatever the score.
+    #[test]
+    fn video_and_audio_band_follows_content_credentials_only() {
+        let cases = [
+            (Some(true), false, true, Band::Uncertain),
+            (Some(true), false, false, Band::Inconclusive),
+            (None, false, false, Band::Inconclusive),
+            (Some(false), false, true, Band::Untrusted),
+            (Some(true), true, true, Band::Untrusted),
+        ];
+        for (valid, ai, trusted, band) in cases {
+            for score in [0.0, 0.5, 0.82, 1.0] {
+                let mut i = inputs(score, &["c2pa"]);
+                i.c2pa_valid = valid;
+                i.document = Some(DocumentEvidence {
+                    ai_declared: ai,
+                    signer_trusted: trusted,
+                    credentials_only_media: true,
+                });
+                let v = compute_verdict(&i);
+                assert_eq!(
+                    (v.band, v.ceiling_applied),
+                    (band, Some(Ceiling::CredentialsOnly)),
+                    "{valid:?} ai={ai} trusted={trusted} score={score}"
+                );
+            }
+        }
+        assert_eq!(
+            serde_json::to_value(Ceiling::CredentialsOnly).unwrap(),
+            serde_json::json!("credentialsOnly")
+        );
     }
 
     #[test]
