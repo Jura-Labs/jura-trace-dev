@@ -236,6 +236,17 @@ Easier to read (W48-17):
   stored in the file and that opening the map sends it to OpenStreetMap.
   JPEG quality says what the figure means. The report no longer says a
   preview picture matches when it could not be compared.
+- History, "Everything that happened here", is shown 10 rows to a page,
+  with Previous and Next, a line such as "Showing 11 to 20 of 64", and a
+  choice of 10, 20 or 50 rows per page that is remembered. You can search
+  by file name, list the checks that gave one result (High Trust,
+  Uncertain, Low Trust or Inconclusive), and set a From and To date, with
+  shortcuts for today and the last 7 or 30 days. These work together with
+  the All, Check, Files, Sign, Search and Export filters, and Clear
+  filters removes them. Home, Recent checks, shows the last five with a
+  "See all history" link. The search and counts are done in the database,
+  so they stay quick with a long history. What is recorded has not
+  changed.
 
 Network activity (W48-17):
 

@@ -157,6 +157,62 @@ pub struct AuditLogEntry {
     pub created_at: String,
 }
 
+/// What History asks for: one page of the activity record, filtered in the
+/// database so the total is right however long the record is.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryQuery {
+    /// One action or a comma-separated group; `None` or empty means all.
+    pub actions: Option<String>,
+    /// Part of a file name, matched without regard to case (ASCII letters).
+    pub name: Option<String>,
+    /// A result band: `trusted`, `uncertain`, `untrusted` or `inconclusive`.
+    /// With a band set, only checks that gave it are listed.
+    pub band: Option<String>,
+    /// Start of the range, a UTC time such as `2026-12-01T00:00:00Z`. Inclusive.
+    pub from: Option<String>,
+    /// End of the range, a UTC time. Exclusive.
+    pub to: Option<String>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+/// One row of History: the activity entry, with what the page needs to
+/// describe it worked out in the same query.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryEntry {
+    pub log_id: String,
+    pub action: String,
+    pub target_type: String,
+    pub target_id: String,
+    pub details: Option<String>,
+    pub created_at: String,
+    /// The file this entry is about, where the record can name it. This is
+    /// the name the search matches.
+    pub file_name: Option<String>,
+    /// For an entry about a library file: whether it is still in the library.
+    pub in_library: Option<bool>,
+    /// For a check: the result it gave, paired by time.
+    pub verification_id: Option<String>,
+    pub verdict_band: Option<String>,
+    pub overall_trust: Option<f64>,
+    pub content_type: Option<String>,
+    pub source_type: Option<String>,
+    /// A reverse image search that was recorded and then not sent.
+    pub not_sent: bool,
+    /// A check with no later check of the same file.
+    pub latest_check_of_file: bool,
+}
+
+/// A page of History and the number of entries that match in all.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPage {
+    pub entries: Vec<HistoryEntry>,
+    pub total: u32,
+}
+
 /// Lightweight summary of a single verification run for the Monitor history list.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2823,6 +2879,22 @@ fn get_audit_log(
         .map_err(Into::into)
 }
 
+/// One page of History, filtered and counted in the database.
+///
+/// Read-only. Filters: a group of actions, part of a file name, a result
+/// band, and a date range. Returns the matching entries for the page and
+/// the total that match, for the pager.
+#[tauri::command]
+fn get_history_page(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    query: HistoryQuery,
+) -> Result<HistoryPage, AppError> {
+    let app = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    app.db.get_history_page(&query).map_err(Into::into)
+}
+
 /// Fetch paginated verification history summaries.
 ///
 /// `limit` defaults to 20 and `offset` defaults to 0 when omitted.
@@ -5188,6 +5260,7 @@ pub fn run() {
             verify_audit_integrity,
             get_monitor_overview,
             get_audit_log,
+            get_history_page,
             get_verification_history,
             add_monitor_url,
             check_monitor_url_now,

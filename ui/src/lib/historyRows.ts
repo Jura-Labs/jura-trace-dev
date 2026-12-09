@@ -15,7 +15,7 @@
 
 import { scoreOutOf, scorePercent } from './evidenceRows';
 import { VERDICT_BAND_LABEL, formatFileSize } from './types';
-import type { AuditLogEntry, VerdictBand, VerificationSummary } from './types';
+import type { AuditLogEntry, HistoryEntry, VerdictBand, VerificationSummary } from './types';
 
 // ── Filters ─────────────────────────────────────────────────────────
 
@@ -76,16 +76,6 @@ export const BAND_TONE: Record<VerdictBand, BandTone> = {
 
 // ── Reading what was stored ─────────────────────────────────────────
 
-/**
- * Milliseconds for a stored time. The activity record keeps milliseconds
- * with `Z`, the checks table microseconds with `+00:00`; the fraction is cut
- * to three digits so every webview reads both the same way.
- */
-export function parseTime(iso: string | null | undefined): number {
-  if (!iso) return NaN;
-  return Date.parse(iso.replace(/(\.\d{3})\d+/, '$1'));
-}
-
 /** The last part of a path, with either kind of slash. */
 export function baseName(path: string): string {
   const parts = path.split(/[\\/]/);
@@ -143,66 +133,7 @@ function num(v: unknown): number | null {
 
 const SHA256 = /^[0-9a-f]{64}$/i;
 
-// ── Matching a check to its result ──────────────────────────────────
-
-/** A check's result is written just before its activity entry. */
-const MATCH_WINDOW_MS = 2000;
-
-/**
- * Pairs each check in the activity record with its row in the checks table.
- * The two share no ID, so they are paired by time: the nearest result within
- * two seconds, each result used once. A matching file name breaks a tie; it
- * is not required, because a check of a web address keeps a different name.
- */
-export function matchChecks(
-  entries: AuditLogEntry[],
-  checks: VerificationSummary[],
-): Record<string, VerificationSummary> {
-  const pairs: { logId: string; check: VerificationSummary; gap: number; sameName: boolean }[] = [];
-  for (const e of entries) {
-    if (e.action !== 'verify') continue;
-    const at = parseTime(e.createdAt);
-    if (Number.isNaN(at)) continue;
-    const name = baseName(e.targetId);
-    for (const c of checks) {
-      const gap = Math.abs(at - parseTime(c.createdAt));
-      if (gap <= MATCH_WINDOW_MS) {
-        pairs.push({ logId: String(e.logId), check: c, gap, sameName: !!c.fileName && c.fileName === name });
-      }
-    }
-  }
-  pairs.sort((a, b) => Number(b.sameName) - Number(a.sameName) || a.gap - b.gap);
-  const out: Record<string, VerificationSummary> = {};
-  const used = new Set<string>();
-  for (const p of pairs) {
-    if (out[p.logId] || used.has(p.check.verificationId)) continue;
-    out[p.logId] = p.check;
-    used.add(p.check.verificationId);
-  }
-  return out;
-}
-
-/**
- * Searches that were recorded and then not sent. A search is written to the
- * record before anything leaves; if the connection is never made, a second
- * entry says so. Returns the IDs of the first entries, so they do not read
- * as searches that happened.
- */
-export function unsentSearches(entries: AuditLogEntry[]): Set<string> {
-  const out = new Set<string>();
-  // Newest first. Each "not sent" entry cancels the next older search of
-  // the same image.
-  const pending = new Map<string, number>();
-  for (const e of entries) {
-    if (e.action === 'ris_search_not_sent') {
-      pending.set(e.targetId, (pending.get(e.targetId) ?? 0) + 1);
-    } else if (e.action === 'ris_search' && (pending.get(e.targetId) ?? 0) > 0) {
-      pending.set(e.targetId, (pending.get(e.targetId) ?? 0) - 1);
-      out.add(String(e.logId));
-    }
-  }
-  return out;
-}
+// ── What the page of entries says about itself ──────────────────────
 
 /** What the Check page has open, as far as History needs to know. */
 export interface OpenResult {
@@ -212,26 +143,58 @@ export interface OpenResult {
   band: VerdictBand | null;
 }
 
+function hasResult(e: HistoryEntry): boolean {
+  return e.action === 'verify' && !!e.verificationId && typeof e.overallTrust === 'number';
+}
+
 /**
  * The check whose full result is still open on the Check page, if any: the
- * newest check of that file, and only when its stored score and band agree
+ * latest check of that file, and only when its stored score and band agree
  * with the open result. Jura Trace keeps the full result of the latest
- * check until the app closes; older checks keep a summary.
+ * check until the app closes; older checks keep a summary. The database
+ * says which check of a file is the latest, so this holds on any page.
  */
-export function openResultLogId(
-  entries: AuditLogEntry[],
-  matched: Record<string, VerificationSummary>,
-  open: OpenResult | null,
-): string | null {
+export function openResultLogId(entries: HistoryEntry[], open: OpenResult | null): string | null {
   if (!open?.filePath) return null;
   const openPath = plainPath(open.filePath);
-  const newest = entries.find((e) => e.action === 'verify' && plainPath(e.targetId) === openPath);
-  if (!newest) return null;
-  const check = matched[String(newest.logId)];
-  if (!check) return null;
-  if (scorePercent(check.overallTrust) !== scorePercent(open.overallTrust)) return null;
-  if ((check.verdictBand ?? null) !== (open.band ?? null)) return null;
-  return String(newest.logId);
+  const latest = entries.find(
+    (e) => e.action === 'verify' && e.latestCheckOfFile === true && plainPath(e.targetId) === openPath,
+  );
+  if (!latest || !hasResult(latest)) return null;
+  if (scorePercent(latest.overallTrust ?? 0) !== scorePercent(open.overallTrust)) return null;
+  if ((latest.verdictBand ?? null) !== (open.band ?? null)) return null;
+  return String(latest.logId);
+}
+
+/**
+ * Everything `describeEntry` needs, read from the page of entries. The
+ * database has already paired each check with its result, named each file
+ * and said whether it is still in the library.
+ */
+export function contextFor(entries: HistoryEntry[], open: OpenResult | null): HistoryContext {
+  const assetNames: Record<string, string> = {};
+  const assetNamesBySha: Record<string, string> = {};
+  const checks: Record<string, VerificationSummary> = {};
+  const unsent = new Set<string>();
+  for (const e of entries) {
+    if (e.fileName && e.targetType === 'asset' && e.inLibrary) assetNames[e.targetId] = e.fileName;
+    if (e.fileName && (e.targetType === 'image_sha256' || e.action === 'verification_record_exported')) {
+      assetNamesBySha[e.targetId.toLowerCase()] = e.fileName;
+    }
+    if (hasResult(e)) {
+      checks[String(e.logId)] = {
+        verificationId: e.verificationId ?? '',
+        sourceType: e.sourceType ?? 'file',
+        contentType: e.contentType ?? '',
+        overallTrust: e.overallTrust ?? 0,
+        createdAt: e.createdAt,
+        fileName: e.fileName ?? undefined,
+        verdictBand: e.verdictBand ?? undefined,
+      };
+    }
+    if (e.notSent) unsent.add(String(e.logId));
+  }
+  return { assetNames, assetNamesBySha, assetsComplete: true, checks, unsent, openLogId: openResultLogId(entries, open) };
 }
 
 // ── One row ─────────────────────────────────────────────────────────
@@ -246,9 +209,9 @@ export interface HistoryContext {
    * not found is not described as removed.
    */
   assetsComplete: boolean;
-  /** Results from `matchChecks`. */
+  /** Each check's stored result, by entry ID. */
   checks: Record<string, VerificationSummary>;
-  /** From `unsentSearches`. */
+  /** Searches that were recorded and then not sent, by entry ID. */
   unsent: Set<string>;
   /** From `openResultLogId`. */
   openLogId: string | null;
