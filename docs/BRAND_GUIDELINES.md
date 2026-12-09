@@ -66,7 +66,7 @@ The colours live in `ui/palette.js`, which `tailwind.config.js` reads. This tabl
 | `border.dark` | #33312E | Card borders (dark mode) | 1.2:1 | 12.4:1 |
 | `lapis` | #376399 | Links and actions (light mode) | 2.6:1 | 5.9:1 |
 | `lapis.light` | #7AA0CC | Links and actions (dark mode) | 5.9:1 | 2.6:1 |
-| `malachite.dark` | #4A7550 | Supports authenticity (light mode) | 3.0:1 | 5.1:1 |
+| `malachite.dark` | #426847 | Supports authenticity (light mode) | 2.5:1 | 6.1:1 |
 | `malachite.light` | #7DA771 | Supports authenticity (dark mode) | 5.9:1 | 2.6:1 |
 | `amber.dark` | #8C5F22 | Needs review (light mode) | 2.9:1 | 5.3:1 |
 | `amber.light` | #E0AA5C | Needs review (dark mode) | 7.7:1 | 2.0:1 |

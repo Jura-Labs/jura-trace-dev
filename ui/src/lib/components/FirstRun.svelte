@@ -136,7 +136,7 @@
         onclick={() => finish('sample')}
         class="flex-1 min-h-[44px] px-4 rounded-lg bg-lapis text-white text-sm font-medium
                hover:bg-lapis-dark disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
         data-testid="first-run-sample"
       >
@@ -148,7 +148,7 @@
         onclick={() => finish('own')}
         class="flex-1 min-h-[44px] px-4 rounded-lg border border-[rgba(122,119,112,0.4)] text-quartz text-sm
                hover:border-lapis/60 disabled:opacity-50
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light
                focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
         data-testid="first-run-own"
       >

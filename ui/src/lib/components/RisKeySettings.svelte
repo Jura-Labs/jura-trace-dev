@@ -150,7 +150,7 @@
             autocapitalize="off"
             spellcheck="false"
             disabled={saving}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded px-3 py-2 min-h-[44px] text-sm font-mono text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 min-h-[44px] text-sm font-mono text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           />
         </div>
         <Button variant="primary" type="submit" disabled={saving || !keyInput.trim()} aria-busy={saving}>

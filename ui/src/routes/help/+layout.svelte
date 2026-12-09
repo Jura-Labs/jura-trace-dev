@@ -50,7 +50,7 @@
               focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
               {isHelpActive(item.href, currentPath)
                 ? 'text-lapis dark:text-lapis-light font-medium bg-lapis/5 dark:bg-graphite-light'
-                : 'muted-help hover:text-lapis dark:hover:text-lapis'}
+                : 'muted-help hover:text-lapis dark:hover:text-lapis-light'}
             "
           >
             {item.label}

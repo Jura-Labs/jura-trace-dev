@@ -168,6 +168,23 @@ New layout (design review, W48-17):
   one. Text is never smaller than 12px, and labels are no longer in
   capitals.
 
+Easier to read (W48-17):
+
+- Text is drawn at its full weight on macOS. The app had been thinning
+  it, which made body text look pale in light mode and made headings and
+  blue link text look jagged in dark mode.
+- The selected menu item has a straight underline. A rounded corner was
+  bending its ends and leaving faint marks around the word.
+- Faint text is now clear in both modes: small hints, severity labels,
+  status pills, text on green, red and amber fills, and the white text
+  on a blue button when you hover over it in dark mode. The pairs found
+  below a contrast of 4.5 to 1 were changed, and a test now checks text
+  and background colours in light and dark mode.
+- Text boxes and drop-down lists have a darker outline, and the keyboard
+  focus ring is brighter in dark mode.
+- A revoked API key row is no longer greyed out. Its Revoked badge says
+  what it is.
+
 Network activity (W48-17):
 
 - Settings, Privacy and network, has a Network activity list: every

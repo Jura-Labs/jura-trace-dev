@@ -727,7 +727,7 @@
                 type="url"
                 bind:value={newUrl}
                 placeholder="https://example.com/images/my-photo.jpg"
-                class="w-full rounded-md border border-border-light dark:border-border-dark bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+                class="w-full rounded-md border border-flint bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 aria-required="true"
                 aria-describedby="watchlist-url-hint"
                 autocomplete="url"
@@ -746,7 +746,7 @@
                 bind:value={newLabel}
                 maxlength="200"
                 placeholder="For example, Museum collection photo"
-                class="w-full rounded-md border border-border-light dark:border-border-dark bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+                class="w-full rounded-md border border-flint bg-transparent px-3 py-2 text-sm text-text-light dark:text-quartz placeholder:text-flint-dark dark:text-flint-light dark:placeholder:text-flint-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
                 autocomplete="off"
               />
             </div>
@@ -760,7 +760,7 @@
               <select
                 id="watchlist-frequency"
                 bind:value={newFrequency}
-                class="min-h-[44px] rounded-md border border-border-light dark:border-border-dark bg-transparent dark:bg-graphite px-3 py-2 text-sm text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
+                class="min-h-[44px] rounded-md border border-flint bg-transparent dark:bg-graphite px-3 py-2 text-sm text-text-light dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
               >
                 {#each CHECK_FREQUENCIES as f (f.value)}
                   <option value={f.value}>{f.label}</option>

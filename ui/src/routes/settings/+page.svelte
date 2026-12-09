@@ -1271,7 +1271,7 @@
               <button
                 onclick={() => { showCertImport = true; offerModeSwitch = false; }}
                 class="mt-auto self-start px-4 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
-                       hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                       hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
                        focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite"
               >
@@ -1310,7 +1310,7 @@
                     <button
                       onclick={handleSwitchToConformant}
                       disabled={modeSwitchLoading || !conformantCert.isCurrentlyValid}
-                      class="px-3 py-1.5 text-xs font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
+                      class="px-3 py-1.5 text-xs font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian
                              transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
                              disabled:opacity-50 disabled:cursor-not-allowed"
                       aria-busy={modeSwitchLoading}
@@ -1384,7 +1384,7 @@
               <button
                 onclick={handleSwitchToConformant}
                 disabled={modeSwitchLoading}
-                class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light
+                class="px-4 py-2 min-h-[44px] text-sm font-medium rounded bg-lapis text-white hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian
                        transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
                        focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite
                        disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1431,7 +1431,7 @@
                   readonly
                   value={certPath || 'No file selected'}
                   aria-label="Selected certificate chain path"
-                  class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
+                  class="flex-1 min-w-0 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian
                          text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
                 />
                 <button
@@ -1461,7 +1461,7 @@
                   readonly
                   value={keyPath || 'No file selected'}
                   aria-label="Selected private key path"
-                  class="flex-1 min-w-0 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
+                  class="flex-1 min-w-0 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian
                          text-text-light dark:text-quartz text-sm font-mono truncate cursor-not-allowed opacity-80"
                 />
                 <button
@@ -1517,7 +1517,7 @@
                 onclick={handleImportCert}
                 disabled={!canImport || importLoading}
                 class="px-5 py-2.5 min-h-[44px] text-sm font-medium rounded bg-lapis text-white
-                       hover:bg-lapis-dark dark:hover:bg-lapis-light transition-colors
+                       hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian transition-colors
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2
                        focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
                        disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1893,7 +1893,7 @@
                   bind:value={newKeyName}
                   placeholder="Key name (e.g. CI pipeline)"
                   maxlength="100"
-                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                  class="w-full px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
                 />
               </div>
@@ -1905,7 +1905,7 @@
                   bind:value={newKeyRateLimit}
                   min="1"
                   max="10000"
-                  class="w-full px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
+                  class="w-full px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:border-transparent transition-colors"
                   aria-label="Rate limit per minute"
                   title="Requests per minute"
@@ -1966,7 +1966,7 @@
                 </thead>
                 <tbody>
                   {#each apiKeys as key (key.keyId)}
-                    <tr class="border-b border-border-light/50 dark:border-border-dark/50 {key.revoked ? 'opacity-50' : ''}">
+                    <tr class="border-b border-border-light/50 dark:border-border-dark/50">
                       <td class="py-2.5 pr-4 text-text-light dark:text-quartz">{key.name}</td>
                       <td class="py-2.5 pr-4">
                         <code class="text-xs muted-help">{key.keyId.slice(0, 8)}...</code>
@@ -2004,7 +2004,7 @@
                           {:else}
                             <button
                               onclick={() => handleRequestRevoke(key.keyId)}
-                              class="text-xs font-medium text-cinnabar-dark/70 hover:text-cinnabar-dark dark:text-cinnabar-light/70 dark:hover:text-cinnabar-light transition-colors
+                              class="text-xs font-medium text-cinnabar-dark dark:text-cinnabar-light underline underline-offset-2 hover:no-underline
                                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar rounded"
                             >
                               Revoke
@@ -2051,7 +2051,7 @@
               type="text"
               value={currentDbPath || 'Loading…'}
               readonly
-              class="flex-1 px-3 py-2 rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm font-mono
+              class="flex-1 px-3 py-2 rounded border border-flint bg-white dark:bg-obsidian text-text-light dark:text-quartz text-sm font-mono
                      cursor-not-allowed opacity-70"
               aria-readonly="true"
               aria-describedby="db-path-hint"
@@ -2169,7 +2169,7 @@
                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
                    {restoreBusy || !isTauri()
                      ? 'border-graphite-light text-flint-dark dark:text-flint-light cursor-not-allowed opacity-50'
-                     : 'border-cinnabar/60 text-cinnabar dark:text-cinnabar-light hover:bg-cinnabar/10 hover:border-cinnabar'}"
+                     : 'border-cinnabar-dark/60 text-cinnabar-dark dark:border-cinnabar-light/60 dark:text-cinnabar-light hover:bg-cinnabar/10 dark:hover:bg-cinnabar/15'}"
             aria-busy={restoreBusy}
           >
             {#if restoreBusy}
@@ -2578,7 +2578,7 @@
         autocorrect="off"
         spellcheck="false"
         disabled={clearLibraryRunning}
-        class="w-full px-3 py-2 text-sm font-mono rounded border border-border-light dark:border-border-dark bg-white dark:bg-obsidian
+        class="w-full px-3 py-2 text-sm font-mono rounded border border-flint bg-white dark:bg-obsidian
                text-text-light dark:text-quartz
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar focus-visible:border-cinnabar
                disabled:opacity-50"

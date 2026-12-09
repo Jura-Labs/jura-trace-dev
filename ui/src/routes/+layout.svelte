@@ -506,7 +506,7 @@
             <a
               href={item.href}
               onclick={() => handleNavClick(item.href)}
-              class="flex items-center h-[44px] px-2 text-sm nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis rounded
+              class="flex items-center h-[44px] px-2 text-sm nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis
                      {isActive(item.href)
                        ? 'border-l-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
                        : 'border-l-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"
@@ -659,11 +659,16 @@
   <FeedbackPanel onClose={() => showFeedback = false} />
 {/if}
 
+<!-- No `rounded` on a nav link. With a border on one side only, a corner
+     radius bends the ends of the selected underline and leaves faint arcs at
+     the other corners, which read as jagged text (WebKit, 1x and 2x). The
+     selected link is marked by the underline and a heavier weight, not by
+     colour alone. -->
 {#snippet navLink(item: { href: string; label: string; title: string })}
   <a
     href={item.href}
     onclick={() => handleNavClick(item.href)}
-    class="nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian rounded
+    class="nav-link transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian
            {isActive(item.href)
              ? 'border-b-2 border-lapis dark:border-lapis-light font-semibold text-lapis dark:text-lapis-light'
              : 'border-b-2 border-transparent text-flint-dark dark:text-flint-light hover:text-lapis dark:hover:text-lapis-light'}"

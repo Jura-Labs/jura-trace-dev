@@ -147,20 +147,20 @@
 
   <ol class="space-y-4 mb-6">
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">1</span>
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">1</span>
       <span>
         Drop files on the import area of the <strong class="text-text-light dark:text-text-dark">Protect</strong> page,
         or click it to choose files.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">2</span>
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">2</span>
       <span>
         The file appears in your library with its format and protection status.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">3</span>
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">3</span>
       <span>
         Choose <strong class="text-text-light dark:text-text-dark">Sign</strong> beside the file, fill in the panel and choose
         <strong class="text-text-light dark:text-text-dark">Sign</strong> again. To sign several files at once, select them and choose
@@ -169,7 +169,7 @@
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/20 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">4</span>
+      <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">4</span>
       <span>
         The asset status updates to <strong class="text-text-light dark:text-text-dark">Signed</strong>,
         and the details of its Content Credentials (claim generator, timestamp and file hash)

@@ -87,7 +87,7 @@
         bind:this={joinEl}
         onclick={onJoin}
         class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded bg-lapis hover:bg-lapis-dark text-white text-sm font-medium transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
+               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
       >
         {USER_GROUP_LINK_LABEL}
         <span class="sr-only">(opens in your browser)</span>
@@ -96,7 +96,7 @@
         type="button"
         onclick={onClose}
         class="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded border border-[rgba(122,119,112,0.3)] text-flint-light hover:text-quartz text-sm transition-colors
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
+               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light focus-visible:ring-offset-2 focus-visible:ring-offset-graphite"
       >
         {WHATS_NEW_CLOSE_LABEL}
       </button>

@@ -105,7 +105,7 @@
       <select
         bind:value={purpose}
         onchange={() => void load(true)}
-        class="min-h-[44px] px-3 text-sm rounded border border-border-light dark:border-border-dark bg-white dark:bg-graphite text-text-light dark:text-quartz
+        class="min-h-[44px] px-3 text-sm rounded border border-flint bg-white dark:bg-graphite text-text-light dark:text-quartz
                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
         data-testid="network-activity-filter"
       >

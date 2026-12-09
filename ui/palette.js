@@ -54,7 +54,11 @@ export const colors = {
           // WCAG AA 4.5:1.  #7DA771 reaches ~5.4:1 on obsidian while
           // staying within the malachite green family.
           light: '#7DA771',
-          dark: '#4A7550'
+          // Darkened from #4A7550 to #426847 on 2026-12-09. malachite-dark
+          // text on a malachite/15 pill gave 4.3:1 on the cream surface and
+          // 4.0:1 inside a tinted panel, below WCAG AA 4.5:1. #426847 gives
+          // 5.2:1 and 4.8:1 there, and 6.1:1 on #FAFAF7.
+          dark: '#426847'
         },
         amber: {
           DEFAULT: '#D4943A',

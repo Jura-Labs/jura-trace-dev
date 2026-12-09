@@ -30,8 +30,11 @@
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    /* No font-smoothing override here. `-webkit-font-smoothing: antialiased`
+     * turns off the macOS stroke weighting: measured in WebKit it removed
+     * 11% of the ink from text in light mode and 22% in dark mode, so body
+     * text read too light and the Georgia hairlines in headings broke up.
+     * contrast.test.ts checks it does not come back. */
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -88,9 +91,9 @@
   /* Touch-target-safe primary button */
   .btn-primary {
     @apply px-4 py-2.5 min-h-[44px] inline-flex items-center justify-center
-           bg-lapis hover:bg-lapis-dark dark:hover:bg-lapis-light
+           bg-lapis hover:bg-lapis-dark dark:hover:bg-lapis-light dark:hover:text-obsidian
            text-white text-sm font-medium rounded transition-colors
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis dark:focus-visible:ring-lapis-light
            focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian;
   }
 
@@ -99,7 +102,7 @@
     @apply px-3 py-2.5 min-h-[44px] inline-flex items-center justify-center
            text-sm text-text-light dark:text-quartz
            border border-border-light dark:border-graphite-light rounded transition-colors
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis dark:focus-visible:ring-lapis-light
            focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian;
   }
 
@@ -137,6 +140,15 @@
   .muted-help {
     @apply text-graphite dark:text-flint-light font-medium;
   }
+}
+
+/* Focus ring in dark mode. Components write `focus-visible:ring-lapis`;
+ * lapis (#376399) is 2.6:1 on obsidian and 2.3:1 on graphite, below the 3:1
+ * a focus indicator needs. In dark mode the same class draws lapis-light
+ * (5.9:1 and 5.2:1). Kept outside the layers so it outranks the utility. */
+.dark .focus-visible\:ring-lapis:focus-visible,
+.dark .focus\:ring-lapis:focus {
+  --tw-ring-color: theme('colors.lapis.light');
 }
 
 @layer utilities {

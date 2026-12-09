@@ -147,7 +147,7 @@
   }
 
   const linkClass =
-    'text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light rounded';
+    'text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded';
 </script>
 
 {#if visible && status}
@@ -173,7 +173,7 @@
           aria-describedby="ris-state"
           class="flex-shrink-0 text-xs px-3 py-2 min-h-[44px] rounded border border-lapis/40 text-lapis dark:text-lapis-light
                  hover:bg-lapis/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           data-testid="ris-search-button"
         >
           {searchResult ? 'Search again with Google' : 'Search with Google'}
@@ -314,13 +314,13 @@
       <div class="flex flex-wrap justify-end gap-2 pt-2">
         <button
           type="button"
-          class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+          class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           onclick={cancelDialog}
           data-testid="ris-cancel"
         >{RIS_DIALOG_CANCEL}</button>
         <button
           type="button"
-          class="px-4 py-2 min-h-[44px] text-sm font-medium bg-lapis text-white rounded-lg hover:bg-lapis-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis-light"
+          class="px-4 py-2 min-h-[44px] text-sm font-medium bg-lapis text-white rounded-lg hover:bg-lapis-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           onclick={confirmSearch}
           data-testid="ris-confirm"
         >{RIS_DIALOG_CONFIRM}</button>
