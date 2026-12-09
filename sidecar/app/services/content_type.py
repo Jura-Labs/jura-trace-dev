@@ -353,8 +353,10 @@ def _learned_gate(image_bytes: bytes) -> tuple[str, float] | None:
 
         if not clip_detector._ensure_model():
             return None
-        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        emb = clip_detector._encode_image(img).astype(np.float64).reshape(1, -1)
+        # Same embedding the AI check uses, cached by the file's SHA-256.
+        emb = (
+            clip_detector.clip_embedding(image_bytes).astype(np.float64).reshape(1, -1)
+        )
         p = gate["model"].predict_proba(emb)[0]
     except Exception:
         return None
