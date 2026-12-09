@@ -60,7 +60,7 @@ describe('invitation copy', () => {
 
   it('is the approved line, word for word', () => {
     expect(USER_GROUP_INVITATION).toBe(
-      'Using Jura Trace in your organisation? Join the user group and tell us how you use it.',
+      'We are looking for organisations to try Jura Trace in their work. Join the user group and tell us what it needs.',
     );
   });
 

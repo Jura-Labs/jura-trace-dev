@@ -19,15 +19,16 @@ export const DONATE_URL =
 export const DONATE_HEADING = 'Support development';
 
 export const DONATE_BODY_SETTINGS =
-  'Jura Labs CIC is an asset-locked non-profit: any surplus must be ' +
-  'reinvested. Donations pay for more test images, tuning the detectors ' +
-  'and keeping the code maintained.';
+  'Jura Labs is a Community Interest Company, not a registered charity, so ' +
+  'contributions are not tax-deductible. What it earns funds the free tools. ' +
+  'Contributions pay for more test images, tuning the checks and keeping the ' +
+  'code maintained.';
 
 export const DONATE_BODY_HELP =
-  'Jura Labs CIC is an asset-locked non-profit. Surplus cannot be paid ' +
-  'to shareholders. Contributions fund model retraining, corpus ' +
-  'expansion, and keeping Jura Trace free for public-interest users ' +
-  'worldwide.';
+  'Jura Labs is a Community Interest Company, not a registered charity, so ' +
+  'contributions are not tax-deductible. What it earns funds the free tools. ' +
+  'Contributions pay for more test images, tuning the checks and keeping the ' +
+  'code maintained.';
 
 export const DONATE_BUTTON_LABEL = 'Contribute via Stripe';
 

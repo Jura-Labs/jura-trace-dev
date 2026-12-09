@@ -160,7 +160,7 @@
 
 <PageHeader
   title="Documentation and guidance"
-  description="Jura Trace runs up to 13 forensic checks to show where a file comes from and whether it shows signs of editing or AI generation: 10 that run by themselves (5 in Quick mode, all 10 in Deep mode) and 3 you start yourself. It can also add Content Credentials to your own images. These guides explain how each feature works, the methodology behind our analysis, and practical workflows for different use cases."
+  description="Jura Trace runs up to 13 forensic checks to show what evidence exists about where a file came from, and whether it has signs of editing or AI generation: 10 that run by themselves (5 in Quick mode, all 10 in Deep mode) and 3 you start yourself. It can also add Content Credentials to your own images. These guides explain how each feature works, the methodology behind our analysis, and practical workflows for different use cases."
 />
 
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>
@@ -256,13 +256,14 @@
 <!-- Equity positioning -->
 <section aria-labelledby="equity-heading" class="mb-10">
   <h2 id="equity-heading" class="font-heading text-lg text-text-light dark:text-quartz mb-3 tracking-heading">
-    Free, and works offline
+    Free, and runs on your own computer
   </h2>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed max-w-2xl">
-    Jura Trace runs on your computer and works offline. It is free and designed for those
-    who need it the most: journalists, fact-checkers, artists and human rights groups, who
-    should not have to pay to check what they publish. You need no account. Your files stay
-    on your computer unless you choose a feature that goes online, such as reverse image search.
+    Jura Trace is free, open-source software. It is built for smaller teams handling
+    sensitive material, such as human-rights documenters, investigative reporters and
+    fact-checkers, and for photographers and cultural organisations who want to sign their
+    own pictures. You need no account. Analysis runs on your own computer. Your files stay on
+    your computer unless you choose a feature that sends one, such as reverse image search.
   </p>
 </section>
 

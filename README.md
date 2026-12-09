@@ -10,10 +10,18 @@
 - **See it:** [a check result](docs/screenshots/verify-result.png), shown below.
 - **How it works:** the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
 
-Jura Trace helps human rights groups and journalists check photos on their
-own laptop, without uploading them. It reads Content Credentials, looks for
-signs of editing and AI generation, shows the evidence, and leaves the
-decision to a person.
+Jura Trace is free, open-source software for checking an image and the
+evidence about where it came from. It runs on your own computer, so you do
+not have to upload a sensitive picture to check it. It reads Content
+Credentials, looks for signs of editing and AI generation, and can save a
+signed record of the checks it ran. You can also sign your own pictures.
+Today it works with images. It is built for smaller teams handling sensitive
+material, such as human-rights documenters, investigative reporters and
+fact-checkers.
+
+Its limits: no check can show for certain that a picture is genuine; results
+are evidence for a person to weigh, not a finding of fact; and other tools
+will show a picture you sign with Jura Trace as signed by an unknown signer.
 
 Jura Labs CIC won the [Security award at the OpenUK Awards 2026](https://juralabs.org/updates/openuk-awards-2026-security-winner)
 for Jura Trace. Jura Trace is on the [C2PA Conforming Products List](https://spec.c2pa.org/conformance-explorer/)
@@ -21,9 +29,9 @@ as a validator. Website: [juralabs.org/jura-trace](https://juralabs.org/jura-tra
 
 ![Jura Trace check result for an AI-generated image: Low Trust, with the signal map of checks run](docs/screenshots/verify-result.png)
 
-Your files are analysed on your own machine. Nothing you open, sign or check
-is uploaded anywhere, unless you ask for a reverse image search and confirm
-it (see below).
+Analysis runs on your own computer. Your files stay on your device unless you
+choose to send one: a reverse image search sends the image to Google under
+your own account, after you confirm it.
 
 Jura Trace does make a small number of network calls. Each one is either
 something you asked for or something you can turn off:
@@ -147,10 +155,10 @@ and the command line" covers the same ground.
 
 ## Documentation
 
-- [Command line quickstart](docs/CLI_QUICKSTART.md) — `jura` and `jura-trace-api`
-- [Local REST API](docs/API_WRAPPER.md) — endpoints, the verification result, errors, exit codes
-- [Architecture](docs/ARCHITECTURE.md) — system design, data flow, four-layer stack
-- [Brand Guidelines](docs/BRAND_GUIDELINES.md) — visual identity
+- [Command line quickstart](docs/CLI_QUICKSTART.md): `jura` and `jura-trace-api`
+- [Local REST API](docs/API_WRAPPER.md): endpoints, the verification result, errors, exit codes
+- [Architecture](docs/ARCHITECTURE.md): system design, data flow, four-layer stack
+- [Brand Guidelines](docs/BRAND_GUIDELINES.md): visual identity
 - [Model card: B2 AI image probe](docs/model-cards/b2-probe.md), the AI-image detector from v1.3.0 (draft; results will be published with v1.3.0)
 - [Model card: UnivFD probe v10onnx](docs/model-cards/v10onnx.md), the AI-image detector in v1.0.0 to v1.2.0: training data, evaluation, limitations
 - [Model card: GBM v4](docs/model-cards/gbm-v4.md), the forensic-feature classifier: training data, evaluation, limitations
@@ -206,4 +214,4 @@ Jura Labs CIC is a Content Authenticity Initiative member organisation.
 
 ## Credits
 
-Developed by [Jura Labs CIC](https://juralabs.org) — building ethical, local-first AI tools for social good.
+Made by [Jura Labs CIC](https://juralabs.org), a UK public-interest technology lab that makes open tools, including Jura Trace and Technology Check, and gives independent advice so people and organisations can understand the technology they rely on and keep control of their data.
