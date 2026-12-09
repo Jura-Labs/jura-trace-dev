@@ -2,9 +2,10 @@
   // The start page (DES-033, W48-17): a working page, not a landing page.
   // The main action is to check a file; below it, recent checks and any
   // Watched Locations alerts. The product explanation lives in Help.
-  import { onMount } from 'svelte';
-  import { getStats, checkSidecarHealth, getVerificationHistory } from '$lib/api';
-  import type { AppStats, SidecarHealth, VerificationSummary } from '$lib/types';
+  import { onDestroy, onMount } from 'svelte';
+  import { getStats, getVerificationHistory } from '$lib/api';
+  import { ENGINE_NOT_ASKED, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
+  import type { AppStats, VerificationSummary } from '$lib/types';
   import { VERDICT_BAND_LABEL } from '$lib/types';
   import Badge from '$lib/components/ui/Badge.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
@@ -33,7 +34,10 @@
     c2paSignedCount: 0,
   });
 
-  let sidecarHealth = $state<SidecarHealth | null>(null);
+  // Starting, running or not running. Red waits for a failed health reply.
+  let engineView = $state<EngineView>(ENGINE_NOT_ASKED);
+  const engineStatus = $derived(engineState(engineView));
+  let stopEngineWatch: (() => void) | null = null;
   let recentChecks = $state<VerificationSummary[]>([]);
 
   // One-time newsletter card (W38-3). Starts hidden and is only shown once
@@ -55,7 +59,6 @@
     void openNewsletterSignup();
   }
 
-  const sidecarAvailable = $derived(sidecarHealth?.status === 'ok');
 
   // Watched Locations alerts: the layout refreshes this store on every
   // navigation and once a minute, so the start page reads the same count
@@ -113,13 +116,15 @@
     showNewsletterCard = !isNewsletterCardDismissed(
       typeof localStorage !== 'undefined' ? localStorage : null,
     );
-    [stats, sidecarHealth, recentChecks] = await Promise.all([
-      getStats(),
-      checkSidecarHealth(),
-      getVerificationHistory(RECENT_CHECKS),
-    ]);
+    // The engine status does not wait for the statistics and history calls.
+    stopEngineWatch = watchEngine((view) => {
+      engineView = view;
+    });
+    [stats, recentChecks] = await Promise.all([getStats(), getVerificationHistory(RECENT_CHECKS)]);
     loaded = true;
   });
+
+  onDestroy(() => stopEngineWatch?.());
 </script>
 
 <PageHeader
@@ -127,12 +132,12 @@
   description="Check a photo or other file. Jura Trace reads its Content Credentials and looks for signs of editing and AI generation, on this computer."
 >
   {#snippet meta()}
-    <span class="inline-flex items-center gap-2 text-xs font-medium {sidecarAvailable ? 'text-malachite-dark dark:text-malachite-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}" aria-live="polite" aria-atomic="true" data-testid="engine-status" data-state={sidecarAvailable ? 'running' : 'not-running'}>
+    <span class="inline-flex items-center gap-2 text-xs font-medium {engineStatus === 'running' ? 'text-malachite-dark dark:text-malachite-light' : engineStatus === 'starting' ? 'text-flint-dark dark:text-flint-light' : 'text-cinnabar-dark dark:text-cinnabar-light'}" aria-live="polite" aria-atomic="true" data-testid="engine-status" data-state={engineStatus}>
       <span
-        class="w-2 h-2 rounded-full {sidecarAvailable ? 'bg-malachite-dark dark:bg-malachite-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}"
+        class="w-2 h-2 rounded-full {engineStatus === 'running' ? 'bg-malachite-dark dark:bg-malachite-light' : engineStatus === 'starting' ? 'bg-flint-dark dark:bg-flint-light' : 'bg-cinnabar-dark dark:bg-cinnabar-light'}"
         aria-hidden="true"
       ></span>
-      {sidecarAvailable ? 'Analysis Engine running' : 'Analysis Engine not running'}
+      {ENGINE_STATUS_TEXT[engineStatus]}
     </span>
   {/snippet}
 </PageHeader>
