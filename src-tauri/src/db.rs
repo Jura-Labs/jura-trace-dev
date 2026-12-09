@@ -4660,6 +4660,65 @@ mod tests {
         );
     }
 
+    /// The page reads these field names (ui/src/lib/types.ts, HistoryEntry
+    /// and HistoryQuery).
+    #[test]
+    fn history_types_use_the_field_names_the_page_reads() {
+        let db = open_temp_db();
+        hist_check(
+            &db,
+            "a.jpg",
+            "uncertain",
+            0.55,
+            "2026-12-01T10:00:00.000000+00:00",
+        );
+        hist_audit(
+            &db,
+            "verify",
+            "file",
+            "/p/a.jpg",
+            "2026-12-01T10:00:00.100Z",
+        );
+        let q: HistoryQuery = serde_json::from_value(serde_json::json!({
+            "actions": "verify,false_positive", "name": "a", "band": "uncertain",
+            "from": "2026-12-01T00:00:00.000Z", "to": "2026-12-02T00:00:00.000Z",
+            "limit": 10, "offset": 0
+        }))
+        .unwrap();
+        let minimal: HistoryQuery =
+            serde_json::from_value(serde_json::json!({ "limit": 10, "offset": 0 })).unwrap();
+        assert_eq!(hist(&db, minimal).total, 1);
+        let page = serde_json::to_value(hist(&db, q)).unwrap();
+        assert_eq!(page["total"], 1);
+        let entry = page["entries"][0].as_object().unwrap();
+        let mut keys: Vec<&str> = entry.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            vec![
+                "action",
+                "contentType",
+                "createdAt",
+                "details",
+                "fileName",
+                "inLibrary",
+                "latestCheckOfFile",
+                "logId",
+                "notSent",
+                "overallTrust",
+                "sourceType",
+                "targetId",
+                "targetType",
+                "verdictBand",
+                "verificationId"
+            ]
+        );
+        assert_eq!(entry["fileName"], "a.jpg");
+        assert_eq!(entry["verdictBand"], "uncertain");
+        assert_eq!(entry["latestCheckOfFile"], true);
+        assert_eq!(entry["notSent"], false);
+    }
+
     #[test]
     fn history_stays_fast_with_ten_thousand_entries() {
         let db = open_temp_db();
