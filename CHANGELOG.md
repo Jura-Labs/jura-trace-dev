@@ -171,8 +171,8 @@ New layout (design review, W48-17):
 Easier to read (W48-17):
 
 - Text is drawn at its full weight on macOS. The app had been thinning
-  it, which made body text look pale in light mode and made headings and
-  blue link text look jagged in dark mode.
+  it, which made body text look pale in light mode and left headings and
+  blue link text with thin strokes in dark mode.
 - The selected menu item has a straight underline. A rounded corner was
   bending its ends and leaving faint marks around the word.
 - Faint text is now clear in both modes: small hints, severity labels,
