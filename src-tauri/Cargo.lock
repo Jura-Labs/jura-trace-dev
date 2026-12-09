@@ -3420,6 +3420,7 @@ dependencies = [
  "csv",
  "dashmap",
  "env_logger",
+ "hyper-util",
  "image",
  "image_hasher",
  "infer 0.16.0",

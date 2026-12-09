@@ -229,6 +229,11 @@ High Trust needs every check to finish (Paul, 9 December):
 - The reverse image search dialog now says that the image goes to Google
   exactly as it is, with any location, camera serial number or Content
   Credentials it carries.
+- A link, or a file that points to Content Credentials stored online, can
+  no longer make Trace contact devices on your own network when an
+  address cannot be looked up. Trace now stops and says it could not look
+  up the address. If you use a proxy, the proxy still looks the address up
+  for you, as before.
 
 Large photos use less memory (8 GB laptops):
 

@@ -3395,7 +3395,8 @@ mod url_check_tests {
     }
 
     /// a.example and b.example resolve to different public addresses;
-    /// evil.example resolves to a private one.
+    /// evil.example resolves to a private one. Any other name does not
+    /// resolve here: refused, unless the fetcher is behind a proxy.
     fn hosts(host: &str) -> HostCheck {
         match host {
             "a.example" => HostCheck::Public(vec!["93.184.216.34:0".parse().unwrap()]),
@@ -3484,6 +3485,50 @@ mod url_check_tests {
             1,
             "no request to the private host"
         );
+    }
+
+    /// A hostile DNS server can fail the check's lookup and answer
+    /// 127.0.0.1 to the client's. With no proxy, nothing is sent.
+    #[test]
+    fn a_name_that_does_not_resolve_is_refused_without_a_proxy() {
+        let (f, t) = fetcher(1 << 20, |_| ok("image/png", png_bytes(), None));
+        let err = download_with(&f, "http://nowhere.example/x.png").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == crate::net_guard::UNRESOLVED_REFUSAL),
+            "{err:?}"
+        );
+        assert!(t.calls.lock().unwrap().is_empty(), "nothing sent");
+
+        // The same on a redirect hop.
+        let (f, t) = fetcher(1 << 20, |_| redirect("http://nowhere.example/x.png"));
+        let err = download_with(&f, "http://a.example/x").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == crate::net_guard::UNRESOLVED_REFUSAL),
+            "{err:?}"
+        );
+        assert_eq!(t.calls.lock().unwrap().len(), 1, "only the first hop sent");
+    }
+
+    /// Behind a proxy the proxy resolves the name, so the request goes
+    /// unpinned, as before.
+    #[test]
+    fn a_name_that_does_not_resolve_goes_through_a_proxy_unpinned() {
+        let (f, t) = fetcher(1 << 20, |_| ok("image/png", png_bytes(), None));
+        let f = f.behind_proxy();
+        download_with(&f, "http://nowhere.example/x.png").expect("download");
+        let calls = t.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].1.is_empty(), "no pin: the proxy resolves");
+
+        // A proxy does not open a private address.
+        let (f, t) = fetcher(1 << 20, |_| ok("image/png", png_bytes(), None));
+        let f = f.behind_proxy();
+        let err = download_with(&f, "http://evil.example/x.png").unwrap_err();
+        assert!(
+            matches!(&err, AppError::Validation(m) if m == URL_CHECK_PRIVATE),
+            "{err:?}"
+        );
+        assert!(t.calls.lock().unwrap().is_empty());
     }
 
     #[test]
@@ -3798,6 +3843,8 @@ mod remote_credentials_tests {
         }
     }
 
+    /// Any name not listed does not resolve here: refused, unless the
+    /// fetcher is behind a proxy.
     fn hosts(host: &str) -> HostCheck {
         match host {
             "manifests.example" => HostCheck::Public(vec!["93.184.216.34:0".parse().unwrap()]),
@@ -3847,6 +3894,23 @@ mod remote_credentials_tests {
 
         let (f, _) = fetcher(1024, |_| response(200, None, vec![0u8; 2048]));
         assert!(fetch_remote_manifest_with(&f, URL).is_err(), "over the cap");
+    }
+
+    /// A file can point at any address; one that does not resolve here is
+    /// not fetched unless a proxy carries the request.
+    #[test]
+    fn an_unresolved_manifest_address_is_not_fetched_without_a_proxy() {
+        let other = "https://rebind.example/m.c2pa";
+        let (f, t) = fetcher(1024, |_| response(200, None, b"manifest".to_vec()));
+        assert_eq!(
+            fetch_remote_manifest_with(&f, other).unwrap_err(),
+            crate::net_guard::UNRESOLVED_REFUSAL
+        );
+        assert!(t.calls.lock().unwrap().is_empty());
+
+        let f = f.behind_proxy();
+        assert_eq!(fetch_remote_manifest_with(&f, other).unwrap(), b"manifest");
+        assert!(t.calls.lock().unwrap()[0].1.is_empty());
     }
 
     #[test]

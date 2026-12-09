@@ -51,7 +51,7 @@ use sha2::{Digest, Sha256};
 
 use crate::db::{Database, MonitorBaseline, MonitorEvent, MonitorUrl, MonitorWatermarkLink};
 use crate::error::AppError;
-use crate::net_guard::HostCheck;
+use crate::net_guard::{HostCheck, Refused, UNRESOLVED_REFUSAL};
 use crate::verify::pipeline::{verify_content_inner_with, Record};
 use crate::{network_mode, AppState};
 
@@ -209,6 +209,12 @@ pub(crate) struct NewWatch {
 /// whose host is not this computer or a private network, a frequency of
 /// hourly, daily or weekly (daily when none is given), and a label of at
 /// most [`MAX_LABEL_CHARS`] characters (an empty label is no label).
+///
+/// A host that does not resolve right now is accepted. Adding a watch
+/// connects to nothing; every scheduled check runs the full check in
+/// [`Fetcher`], which refuses an unresolved name unless a proxy carries
+/// the request. Refusing here would only stop someone adding an address
+/// while offline or behind a captive portal.
 ///
 /// This can look the host up, so call it before taking the state lock.
 pub(crate) fn validate_new_watch(
@@ -462,6 +468,9 @@ impl FetchPurpose {
 pub(crate) struct Fetcher {
     transport: Arc<dyn Transport>,
     host_check: fn(&str) -> HostCheck,
+    /// Whether a proxy that resolves names will carry a request for this
+    /// URL. Asked only when the host did not resolve here.
+    proxy_check: fn(&url::Url) -> bool,
     max_bytes: u64,
     purpose: FetchPurpose,
     /// The person asked for this fetch (Watched Locations "Check now").
@@ -478,6 +487,7 @@ impl Fetcher {
                 timeout_secs: FETCH_TIMEOUT_SECS,
             }),
             host_check: crate::net_guard::check_host,
+            proxy_check: crate::net_guard::proxy_resolves,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
             by_you: false,
@@ -497,6 +507,7 @@ impl Fetcher {
                 timeout_secs: FETCH_TIMEOUT_SECS,
             }),
             host_check: crate::net_guard::check_host,
+            proxy_check: crate::net_guard::proxy_resolves,
             max_bytes: URL_CHECK_MAX_BYTES,
             purpose: FetchPurpose::UrlCheck,
             by_you: false,
@@ -518,6 +529,7 @@ impl Fetcher {
                 timeout_secs: REMOTE_MANIFEST_TIMEOUT_SECS,
             }),
             host_check: crate::net_guard::check_host,
+            proxy_check: crate::net_guard::proxy_resolves,
             max_bytes: REMOTE_MANIFEST_MAX_BYTES,
             purpose: FetchPurpose::RemoteManifest,
             by_you: false,
@@ -535,10 +547,18 @@ impl Fetcher {
         Self {
             transport,
             host_check,
+            proxy_check: |_| false,
             max_bytes,
             purpose,
             by_you: false,
         }
+    }
+
+    /// The same fetcher, told that a proxy will carry its requests.
+    #[cfg(test)]
+    pub(crate) fn behind_proxy(mut self) -> Self {
+        self.proxy_check = |_| true;
+        self
     }
 
     pub(crate) fn fetch(&self, url: &str) -> Result<Fetched, String> {
@@ -591,10 +611,15 @@ impl Fetcher {
             if let Some(h) = crate::net_log::host_only(current.as_str()) {
                 hosts.push(h);
             }
-            let pin = match (self.host_check)(host) {
-                HostCheck::Blocked => return Err(self.purpose.private_address().to_string()),
-                HostCheck::Public(addrs) => addrs,
-                HostCheck::Unresolved => Vec::new(),
+            let pin = match crate::net_guard::pin_for((self.host_check)(host), || {
+                (self.proxy_check)(&current)
+            }) {
+                Ok(pin) => pin,
+                Err(Refused::Private) => return Err(self.purpose.private_address().to_string()),
+                Err(Refused::Unresolved) => {
+                    log::warn!("Fetch refused: {host} did not resolve and no proxy applies");
+                    return Err(UNRESOLVED_REFUSAL.to_string());
+                }
             };
             let resp = self.transport.get(&current, &pin)?;
             if (300..400).contains(&resp.status) {
@@ -1755,6 +1780,17 @@ mod tests {
         HostCheck::Public(Vec::new())
     }
 
+    /// Adding connects to nothing, and every check refuses an unresolved
+    /// name with no proxy, so a name that does not resolve now is kept.
+    #[test]
+    fn add_accepts_a_name_that_does_not_resolve_now() {
+        let ok = validate_new_watch_with("https://offline.example/a.jpg", None, None, |_| {
+            HostCheck::Unresolved
+        })
+        .unwrap();
+        assert_eq!(ok.url, "https://offline.example/a.jpg");
+    }
+
     #[test]
     fn add_rejects_file_scheme_and_private_ip() {
         for url in [
@@ -1867,6 +1903,7 @@ mod tests {
         Fetcher {
             transport: Arc::new(FnTransport(f)),
             host_check: public,
+            proxy_check: |_| false,
             max_bytes,
             purpose: FetchPurpose::WatchedLocation,
             by_you: false,
@@ -2335,6 +2372,7 @@ mod tests {
                 Ok(redirect("http://10.0.0.1/a.png"))
             })),
             host_check: crate::net_guard::check_host,
+            proxy_check: crate::net_guard::proxy_resolves,
             max_bytes: MAX_BODY_BYTES,
             purpose: FetchPurpose::WatchedLocation,
             by_you: false,

@@ -630,6 +630,14 @@ mod net_log_guard {
         // Dependency lines start with the crate name and an equals sign.
         for line in cargo.lines() {
             let name = line.split('=').next().unwrap_or("").trim();
+            // One exception: hyper-util's proxy matcher only, so net_guard
+            // reads the proxy settings exactly as reqwest does. It must
+            // carry no client feature, and only net_guard may use it.
+            if name == "hyper-util"
+                && line.contains(r#"features = ["client-proxy", "client-proxy-system"]"#)
+            {
+                continue;
+            }
             assert!(
                 !OTHER_HTTP_CRATES.contains(&name),
                 "{name} is an HTTP client crate; outbound calls must go through reviewed sites"
@@ -658,6 +666,28 @@ mod net_log_guard {
             vec!["file_io", "pdf"],
             "c2pa features changed; a new one may fetch remote manifests or OCSP"
         );
+    }
+
+    /// hyper-util is a dependency only for its proxy matcher. Nothing may
+    /// use it to connect.
+    #[test]
+    fn hyper_util_is_used_only_for_the_proxy_matcher() {
+        let mut files = Vec::new();
+        rust_files(&src_dir(), &mut files);
+        for f in files {
+            let name = rel(&f);
+            if name == "net_log.rs" {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            for line in text.lines().filter(|l| l.contains("hyper_util::")) {
+                assert!(
+                    name == "net_guard.rs"
+                        && line.trim() == "use hyper_util::client::proxy::matcher::Matcher;",
+                    "{name} uses hyper_util beyond the proxy matcher: {line}"
+                );
+            }
+        }
     }
 
     #[test]
