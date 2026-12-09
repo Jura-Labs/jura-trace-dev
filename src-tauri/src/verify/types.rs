@@ -398,7 +398,11 @@ impl VerificationResult {
 
 /// Result of comparing the EXIF-embedded thumbnail against the full image.
 ///
-/// Combines two complementary signals:
+/// [`Self::status`] says whether a comparison ran. When none did, the
+/// measurements are `None`, `mismatch` is `false` and [`Self::reason`] says
+/// why. `mismatch == false` on its own never means "matches".
+///
+/// A comparison combines two complementary signals:
 ///
 /// 1. **pHash Hamming distance** — perceptual hash mismatch between the
 ///    thumbnail and the resized full image. A distance above 10 indicates
@@ -413,7 +417,7 @@ impl VerificationResult {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThumbnailCheck {
-    /// Whether the file contained an EXIF-embedded thumbnail.
+    /// Whether the file's EXIF block holds a thumbnail, readable or not.
     pub has_thumbnail: bool,
     /// Width of the embedded thumbnail in pixels.
     /// `None` when `has_thumbnail` is `false` or decoding failed.
@@ -422,11 +426,11 @@ pub struct ThumbnailCheck {
     /// `None` when `has_thumbnail` is `false` or decoding failed.
     pub thumbnail_height: Option<u32>,
     /// Hamming distance between thumbnail pHash and full-image pHash.
-    /// `None` when `has_thumbnail` is `false` or hashing failed.
+    /// `None` when no comparison ran.
     pub hamming_distance: Option<u32>,
     /// Normalised mean squared error between thumbnail pixels and the
     /// corresponding region of the full image, in [0.0, 1.0].
-    /// `None` when `has_thumbnail` is `false` or pixel comparison failed.
+    /// `None` when no comparison ran.
     /// Values above ~0.02 suggest post-capture modification.
     pub difference_score: Option<f64>,
     /// `true` when either `hamming_distance` > 10 or `difference_score` > 0.02 —
@@ -435,6 +439,74 @@ pub struct ThumbnailCheck {
     pub mismatch: bool,
     /// Human-readable summary of the consistency check result.
     pub summary: String,
+    /// The outcome in one word. `matches` and `differs` are set when a
+    /// comparison ran: both pictures were decoded and both measurements
+    /// were taken. Anything else is `notCompared`, with [`Self::reason`].
+    /// Added in v1.3.0; before it, a preview that was never compared was
+    /// reported as a match.
+    #[serde(default)]
+    pub status: ThumbnailStatus,
+    /// Why no comparison ran. `None` when `status` is `matches` or `differs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<ThumbnailNotCompared>,
+}
+
+/// Outcome of the embedded-preview comparison.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThumbnailStatus {
+    /// The preview was compared with the main image and is within both limits.
+    Matches,
+    /// The preview was compared with the main image and is over a limit.
+    Differs,
+    /// No comparison ran.
+    #[default]
+    NotCompared,
+}
+
+/// Why the embedded preview was not compared with the main image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThumbnailNotCompared {
+    /// The file has no embedded preview.
+    NoPreview,
+    /// Files of this type do not carry an embedded preview.
+    FileTypeHasNone,
+    /// The file has a preview, but it could not be read.
+    PreviewUnreadable,
+    /// The main image could not be read.
+    ImageUnreadable,
+}
+
+impl ThumbnailCheck {
+    /// A result for a file whose preview was not compared.
+    pub fn not_compared(reason: ThumbnailNotCompared, has_thumbnail: bool) -> Self {
+        let summary = match reason {
+            ThumbnailNotCompared::NoPreview => {
+                "Not compared: this file has no embedded preview picture."
+            }
+            ThumbnailNotCompared::FileTypeHasNone => {
+                "Not compared: files of this type do not carry an embedded preview picture."
+            }
+            ThumbnailNotCompared::PreviewUnreadable => {
+                "Not compared: the file has an embedded preview picture, but Jura Trace could not read it."
+            }
+            ThumbnailNotCompared::ImageUnreadable => {
+                "Not compared: Jura Trace could not read the main image."
+            }
+        };
+        Self {
+            has_thumbnail,
+            thumbnail_width: None,
+            thumbnail_height: None,
+            hamming_distance: None,
+            difference_score: None,
+            mismatch: false,
+            summary: summary.to_string(),
+            status: ThumbnailStatus::NotCompared,
+            reason: Some(reason),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -592,6 +664,8 @@ mod tests {
             difference_score: None,
             mismatch: false,
             summary: "No EXIF thumbnail embedded in this image.".to_string(),
+            status: ThumbnailStatus::NotCompared,
+            reason: Some(ThumbnailNotCompared::NoPreview),
         };
         let json = serde_json::to_string(&tc).expect("serialization must succeed");
         assert!(json.contains("\"hasThumbnail\":false"));
@@ -610,6 +684,8 @@ mod tests {
             difference_score: Some(0.005),
             mismatch: false,
             summary: "Thumbnail matches full image.".to_string(),
+            status: ThumbnailStatus::Matches,
+            reason: None,
         };
         let json = serde_json::to_string(&tc).expect("serialization must succeed");
         assert!(json.contains("\"hasThumbnail\":true"));
@@ -629,6 +705,8 @@ mod tests {
             difference_score: Some(0.08),
             mismatch: true,
             summary: "Thumbnail mismatch detected.".to_string(),
+            status: ThumbnailStatus::Differs,
+            reason: None,
         };
         let json = serde_json::to_string(&tc).expect("serialization must succeed");
         assert!(json.contains("\"hasThumbnail\":true"));
@@ -647,6 +725,8 @@ mod tests {
             difference_score: Some(0.01),
             mismatch: false,
             summary: "Thumbnail matches.".to_string(),
+            status: ThumbnailStatus::Matches,
+            reason: None,
         };
         let json = serde_json::to_string(&tc).expect("serialization must succeed");
         let decoded: ThumbnailCheck =
@@ -672,6 +752,8 @@ mod tests {
             difference_score: Some(0.02),
             mismatch: false, // neither threshold exceeded
             summary: "No mismatch.".to_string(),
+            status: ThumbnailStatus::Matches,
+            reason: None,
         };
         let over_hamming = ThumbnailCheck {
             has_thumbnail: true,
@@ -681,6 +763,8 @@ mod tests {
             difference_score: Some(0.01),
             mismatch: true, // pHash distance > 10
             summary: "pHash mismatch.".to_string(),
+            status: ThumbnailStatus::Differs,
+            reason: None,
         };
         let over_mse = ThumbnailCheck {
             has_thumbnail: true,
@@ -690,6 +774,8 @@ mod tests {
             difference_score: Some(0.025),
             mismatch: true, // MSE > 0.02
             summary: "MSE mismatch.".to_string(),
+            status: ThumbnailStatus::Differs,
+            reason: None,
         };
         assert!(!at_boundary.mismatch);
         assert!(over_hamming.mismatch);

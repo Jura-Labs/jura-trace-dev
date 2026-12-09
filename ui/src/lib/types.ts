@@ -946,6 +946,13 @@ export interface ThumbnailCheck {
   mismatch: boolean;
   /** Human-readable summary of the consistency check result. */
   summary: string;
+  /**
+   * The outcome (v1.3.0). `matches` and `differs` mean a comparison ran.
+   * Absent on results made before v1.3.0.
+   */
+  status?: 'matches' | 'differs' | 'notCompared';
+  /** Why no comparison ran. Absent when one did. */
+  reason?: 'noPreview' | 'fileTypeHasNone' | 'previewUnreadable' | 'imageUnreadable' | null;
 }
 
 /** 8×8 block DCT coefficient map analysis result. */

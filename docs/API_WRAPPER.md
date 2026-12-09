@@ -707,6 +707,14 @@ was withdrawn until it is rebuilt from real app output.
 `imageMetadata.jpegQuantTables.estimatedQuality` is the libjpeg-equivalent
 quality from the file's own table from v1.3.0 (before, it was about 100
 minus the quality), and `knownSource` is always `null`.
+`thumbnailCheck` compares the small preview picture a camera stores in the
+file with the main image. From v1.3.0 it has `status`: `matches` or
+`differs` when the comparison ran, and `notCompared` with a `reason`
+(`noPreview`, `fileTypeHasNone`, `previewUnreadable`, `imageUnreadable`)
+when it did not. `hammingDistance` and `differenceScore` are `null` unless
+it ran. Before v1.3.0 the preview of a JPEG was never read, and a result
+with `hasThumbnail` true and both measurements `null` was a preview that
+was not compared, although its `summary` said it matched.
 `inputQuality.jpegQualityEstimate` is a bytes-per-pixel band used for the
 JPEG ghost weight, not the file's quality; `inputQuality.jpegTableQuality`
 (v1.3.0) is the quality from the file's own table, read with or without EXIF.

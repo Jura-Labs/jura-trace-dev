@@ -150,9 +150,8 @@ pub fn compute_hashes(path: &Path) -> Vec<HashResult> {
 
 /// Compute only a pHash for a file on disk.
 ///
-/// Lighter than `compute_hashes` when only the pHash is needed (e.g.
-/// thumbnail mismatch check in the verify pipeline). Still requires a
-/// full image decode but skips the aHash and dHash computations.
+/// Lighter than `compute_hashes` when only the pHash is needed. Still
+/// requires a full image decode but skips the aHash and dHash computations.
 pub fn compute_phash(path: &Path) -> Option<String> {
     let img = match image::open(path) {
         Ok(img) => img,
@@ -161,14 +160,7 @@ pub fn compute_phash(path: &Path) -> Option<String> {
             return None;
         }
     };
-    let hasher = HasherConfig::new()
-        .hash_alg(HashAlg::DoubleGradient)
-        .hash_size(8, 8)
-        .resize_filter(HASH_RESIZE_FILTER)
-        .to_hasher();
-    let hash = hasher.hash_image(&img);
-    let raw_hex: String = hash.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
-    Some(format!("{raw_hex:0>16}"))
+    Some(compute_phash_from_image(&img))
 }
 
 /// Compute a pHash from raw image bytes (e.g. an in-memory JPEG thumbnail).
@@ -182,15 +174,22 @@ pub fn compute_phash_from_bytes(image_bytes: &[u8]) -> Option<String> {
     let img = image::load_from_memory(image_bytes)
         .map_err(|e| log::warn!("compute_phash_from_bytes: failed to decode image: {e}"))
         .ok()?;
+    Some(compute_phash_from_image(&img))
+}
 
+/// Compute a pHash (`DoubleGradient`, 8×8, the configuration of
+/// `compute_hashes`) from an image that is already decoded, as a
+/// 16-character zero-padded hex string. Used by the embedded-preview check
+/// in the verify pipeline, which decodes the main image once.
+pub fn compute_phash_from_image(img: &image::DynamicImage) -> String {
     let hasher = HasherConfig::new()
         .hash_alg(HashAlg::DoubleGradient)
         .hash_size(8, 8)
         .resize_filter(HASH_RESIZE_FILTER)
         .to_hasher();
-    let hash = hasher.hash_image(&img);
+    let hash = hasher.hash_image(img);
     let raw_hex: String = hash.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
-    Some(format!("{raw_hex:0>16}"))
+    format!("{raw_hex:0>16}")
 }
 
 // ===== Comparison =====

@@ -12,7 +12,7 @@
 use exif::{In, Reader as ExifReader, Tag, Value};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read};
 use std::path::Path;
 
 /// Parsed XMP (Extensible Metadata Platform) fields relevant to AI-provenance
@@ -657,49 +657,80 @@ pub fn get_image_dimensions(path: &Path) -> Option<(u32, u32)> {
     image::image_dimensions(path).ok()
 }
 
-/// Extract the embedded EXIF thumbnail from an image file.
+/// What a file's EXIF block says about its embedded preview picture (the
+/// "thumbnail" that cameras store in IFD1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExifThumbnail {
+    /// The preview's JPEG bytes.
+    Jpeg(Vec<u8>),
+    /// The file has no EXIF block, or the block has no IFD1 preview.
+    Absent,
+    /// IFD1 holds a preview that is not a JPEG (uncompressed TIFF strips).
+    /// Jura Trace does not read those.
+    NotJpeg,
+    /// IFD1 names a JPEG preview, but its offset or length is missing, zero
+    /// or runs past the end of the EXIF block, or the bytes there do not
+    /// start a JPEG.
+    Unreadable,
+}
+
+/// Read the embedded EXIF preview picture from an image file.
 ///
-/// Reads `JPEGInterchangeFormat` (byte offset into the file) and
-/// `JPEGInterchangeFormatLength` (byte count) from the THUMBNAIL IFD,
-/// then seeks to that position in the file and returns the raw JPEG bytes.
-///
-/// Returns `None` if:
-/// - The file has no EXIF data
-/// - The THUMBNAIL IFD does not contain both required tags
-/// - The offset/length values are zero or would read past end-of-file
-/// - Any I/O error occurs
-pub fn extract_exif_thumbnail(path: &Path) -> Option<Vec<u8>> {
-    let mut file = File::open(path).ok()?;
-    let exif = {
-        let mut buf_reader = BufReader::new(&file);
-        ExifReader::new()
-            .read_from_container(&mut buf_reader)
-            .ok()?
+/// `JPEGInterchangeFormat` in IFD1 is an offset from the start of the TIFF
+/// header, not from the start of the file (Exif 2.32, section 4.5.4: in a
+/// JPEG the TIFF header sits inside the APP1 segment, after `Exif\0\0`).
+/// The reader hands back that TIFF block for every container it supports
+/// (JPEG, TIFF, HEIF, PNG, WebP), so the offset is applied to the block.
+/// Before v1.3.0 the offset was applied to the file, which missed the
+/// preview in every JPEG.
+pub fn read_exif_thumbnail(path: &Path) -> ExifThumbnail {
+    let Ok(file) = File::open(path) else {
+        return ExifThumbnail::Absent;
     };
-
-    // Both tags must be present in the THUMBNAIL IFD (In::THUMBNAIL = IFD1).
-    let offset_field = exif.get_field(Tag::JPEGInterchangeFormat, In::THUMBNAIL)?;
-    let length_field = exif.get_field(Tag::JPEGInterchangeFormatLength, In::THUMBNAIL)?;
-
-    let offset = match &offset_field.value {
-        Value::Long(v) => *v.first()? as u64,
-        _ => return None,
+    let Ok(exif) = ExifReader::new().read_from_container(&mut BufReader::new(file)) else {
+        return ExifThumbnail::Absent;
     };
-    let length = match &length_field.value {
-        Value::Long(v) => *v.first()? as usize,
-        _ => return None,
-    };
+    exif_thumbnail_in(&exif)
+}
 
-    if offset == 0 || length == 0 {
-        return None;
+fn exif_thumbnail_in(exif: &exif::Exif) -> ExifThumbnail {
+    let uint = |tag: Tag| {
+        exif.get_field(tag, In::THUMBNAIL)
+            .and_then(|f| f.value.get_uint(0))
+    };
+    let has = |tag: Tag| exif.get_field(tag, In::THUMBNAIL).is_some();
+
+    if !has(Tag::JPEGInterchangeFormat) {
+        // Compression 1 with strips is an uncompressed TIFF preview.
+        return if has(Tag::StripOffsets) || uint(Tag::Compression) == Some(1) {
+            ExifThumbnail::NotJpeg
+        } else {
+            ExifThumbnail::Absent
+        };
     }
-
-    // Seek to the thumbnail data and read exactly `length` bytes.
-    file.seek(SeekFrom::Start(offset)).ok()?;
-    let mut thumb_bytes = vec![0u8; length];
-    file.read_exact(&mut thumb_bytes).ok()?;
-
-    Some(thumb_bytes)
+    let (Some(offset), Some(length)) = (
+        uint(Tag::JPEGInterchangeFormat),
+        uint(Tag::JPEGInterchangeFormatLength),
+    ) else {
+        return ExifThumbnail::Unreadable;
+    };
+    if offset == 0 || length == 0 {
+        return ExifThumbnail::Unreadable;
+    }
+    // Offsets count from the TIFF header, which is where `buf()` starts.
+    let tiff = exif.buf();
+    let start = offset as usize;
+    let Some(bytes) = start
+        .checked_add(length as usize)
+        .and_then(|end| tiff.get(start..end))
+    else {
+        return ExifThumbnail::Unreadable;
+    };
+    // A JPEG starts with the SOI marker.
+    if !bytes.starts_with(&[0xFF, 0xD8]) {
+        return ExifThumbnail::Unreadable;
+    }
+    ExifThumbnail::Jpeg(bytes.to_vec())
 }
 
 // ── ICC colour profile extraction ────────────────────────────────────────────
@@ -1135,5 +1166,305 @@ mod xmp_history_scan_tests {
         assert!(content.ends_with("</rdf:li>"));
         assert_eq!(&paired[end..], "x");
         assert!(find_self_close_or_close("<rdf:li é").is_none());
+    }
+}
+
+/// Synthetic JPEGs with an EXIF preview, built in memory for tests here and
+/// in the verify pipeline. No fixture files.
+#[cfg(test)]
+pub(crate) mod thumbnail_fixtures {
+    use image::{DynamicImage, Rgb, RgbImage};
+
+    /// A picture with structure in both directions, so a pHash is stable.
+    pub(crate) fn picture(w: u32, h: u32) -> RgbImage {
+        RgbImage::from_fn(w, h, |x, y| {
+            let fx = x as f32 / w as f32;
+            let fy = y as f32 / h as f32;
+            let blob = if (fx - 0.3).powi(2) + (fy - 0.4).powi(2) < 0.04 {
+                90.0
+            } else {
+                0.0
+            };
+            Rgb([
+                (fx * 200.0 + blob) as u8,
+                (fy * 180.0 + 40.0) as u8,
+                ((1.0 - fx) * 120.0 + fy * 60.0) as u8,
+            ])
+        })
+    }
+
+    /// The same picture with a block painted over its lower right part.
+    pub(crate) fn painted(mut img: RgbImage) -> RgbImage {
+        let (w, h) = img.dimensions();
+        for y in h / 3..h {
+            for x in w / 3..w {
+                img.put_pixel(x, y, Rgb([255, 255, 255]));
+            }
+        }
+        img
+    }
+
+    pub(crate) fn jpeg(img: &RgbImage) -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        DynamicImage::ImageRgb8(img.clone())
+            .write_to(&mut out, image::ImageFormat::Jpeg)
+            .expect("encode JPEG");
+        out.into_inner()
+    }
+
+    pub(crate) fn preview_of(img: &RgbImage) -> Vec<u8> {
+        jpeg(
+            &DynamicImage::ImageRgb8(img.clone())
+                .thumbnail_exact(160, 120)
+                .to_rgb8(),
+        )
+    }
+
+    /// How IFD1 describes the preview.
+    pub(crate) enum Ifd1 {
+        /// Compression 6, with the real offset and length.
+        Jpeg,
+        /// Compression 6, offset moved by this many bytes.
+        OffsetShiftedBy(u32),
+        /// Compression 6, length longer than the block by this many bytes.
+        LengthLongerBy(u32),
+        /// Compression 6, offset 0.
+        ZeroOffset,
+        /// Compression 1 with StripOffsets: an uncompressed TIFF preview.
+        Uncompressed,
+        /// No IFD1 at all.
+        Missing,
+    }
+
+    /// A TIFF block: IFD0 with one entry, then IFD1 as asked, then `preview`.
+    pub(crate) fn tiff_block(big_endian: bool, ifd1: Ifd1, preview: &[u8]) -> Vec<u8> {
+        let u16b = |v: u16| {
+            if big_endian {
+                v.to_be_bytes()
+            } else {
+                v.to_le_bytes()
+            }
+        };
+        let u32b = |v: u32| {
+            if big_endian {
+                v.to_be_bytes()
+            } else {
+                v.to_le_bytes()
+            }
+        };
+        let entry = |tag: u16, typ: u16, value: u32| {
+            let mut e = Vec::new();
+            e.extend(u16b(tag));
+            e.extend(u16b(typ));
+            e.extend(u32b(1));
+            if typ == 3 {
+                e.extend(u16b(value as u16));
+                e.extend([0, 0]);
+            } else {
+                e.extend(u32b(value));
+            }
+            e
+        };
+        let mut t = Vec::new();
+        t.extend(if big_endian { *b"MM" } else { *b"II" });
+        t.extend(u16b(42));
+        t.extend(u32b(8));
+        // IFD0 at 8: one entry (Orientation = 1), 18 bytes, so IFD1 at 26.
+        t.extend(u16b(1));
+        t.extend(entry(0x0112, 3, 1));
+        let has_ifd1 = !matches!(ifd1, Ifd1::Missing);
+        t.extend(u32b(if has_ifd1 { 26 } else { 0 }));
+        if !has_ifd1 {
+            return t;
+        }
+        // IFD1 at 26: three entries, 42 bytes, so the preview is at 68.
+        let data_at = 68u32;
+        let len = preview.len() as u32;
+        let (compression, offset_tag, length_tag, offset, length) = match ifd1 {
+            Ifd1::Jpeg => (6, 0x0201, 0x0202, data_at, len),
+            Ifd1::OffsetShiftedBy(n) => (6, 0x0201, 0x0202, data_at + n, len),
+            Ifd1::LengthLongerBy(n) => (6, 0x0201, 0x0202, data_at, len + n),
+            Ifd1::ZeroOffset => (6, 0x0201, 0x0202, 0, len),
+            Ifd1::Uncompressed => (1, 0x0111, 0x0117, data_at, len),
+            Ifd1::Missing => unreachable!(),
+        };
+        t.extend(u16b(3));
+        t.extend(entry(0x0103, 3, compression));
+        t.extend(entry(offset_tag, 4, offset));
+        t.extend(entry(length_tag, 4, length));
+        t.extend(u32b(0));
+        assert_eq!(t.len() as u32, data_at);
+        t.extend(preview);
+        t
+    }
+
+    fn segment(marker: u8, payload: &[u8]) -> Vec<u8> {
+        let mut s = vec![0xFF, marker];
+        s.extend(((payload.len() + 2) as u16).to_be_bytes());
+        s.extend(payload);
+        s
+    }
+
+    /// An APP1 Exif segment holding `tiff`.
+    pub(crate) fn exif_app1(tiff: &[u8]) -> Vec<u8> {
+        segment(0xE1, &[b"Exif\0\0".as_slice(), tiff].concat())
+    }
+
+    /// `jpeg` with `segments` placed straight after its SOI marker.
+    pub(crate) fn with_segments(jpeg: &[u8], segments: &[Vec<u8>]) -> Vec<u8> {
+        assert_eq!(&jpeg[..2], &[0xFF, 0xD8]);
+        let mut out = jpeg[..2].to_vec();
+        for s in segments {
+            out.extend(s);
+        }
+        out.extend(&jpeg[2..]);
+        out
+    }
+
+    /// Segments that real files put before the Exif block: JFIF APP0, an
+    /// XMP APP1 and an ICC APP2. The offset base moves with them.
+    pub(crate) fn other_app_segments() -> Vec<Vec<u8>> {
+        vec![
+            segment(0xE0, b"JFIF\0\x01\x02\0\0\x01\0\x01\0\0"),
+            segment(0xE1, b"http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>"),
+            segment(
+                0xE2,
+                &[b"ICC_PROFILE\0\x01\x01".as_slice(), &[0u8; 300]].concat(),
+            ),
+        ]
+    }
+
+    /// The whole APP1 Exif segment of a JPEG, marker included.
+    pub(crate) fn exif_app1_of(jpeg: &[u8]) -> Vec<u8> {
+        let mut i = 2;
+        while i + 4 <= jpeg.len() && jpeg[i] == 0xFF {
+            let len = u16::from_be_bytes([jpeg[i + 2], jpeg[i + 3]]) as usize;
+            if jpeg[i + 1] == 0xE1 && jpeg[i + 4..].starts_with(b"Exif\0\0") {
+                return jpeg[i..i + 2 + len].to_vec();
+            }
+            i += 2 + len;
+        }
+        panic!("no Exif APP1 segment");
+    }
+
+    /// A JPEG of `main` whose EXIF block is as described, in a temp file.
+    pub(crate) fn jpeg_file(
+        main: &RgbImage,
+        big_endian: bool,
+        ifd1: Ifd1,
+        preview: &[u8],
+        before_exif: &[Vec<u8>],
+    ) -> tempfile::NamedTempFile {
+        let mut segments = before_exif.to_vec();
+        segments.push(exif_app1(&tiff_block(big_endian, ifd1, preview)));
+        file_with(&with_segments(&jpeg(main), &segments), ".jpg")
+    }
+
+    pub(crate) fn file_with(bytes: &[u8], suffix: &str) -> tempfile::NamedTempFile {
+        use std::io::Write;
+        let mut f = tempfile::Builder::new()
+            .suffix(suffix)
+            .tempfile()
+            .expect("temp file");
+        f.write_all(bytes).expect("write");
+        f.flush().expect("flush");
+        f
+    }
+
+    pub(crate) fn sample(name: &str) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("samples")
+            .join(name)
+    }
+}
+
+#[cfg(test)]
+mod exif_thumbnail_tests {
+    use super::thumbnail_fixtures::*;
+    use super::*;
+
+    #[test]
+    fn preview_is_read_from_the_tiff_header_in_both_byte_orders() {
+        let img = picture(320, 240);
+        let preview = preview_of(&img);
+        for big_endian in [false, true] {
+            let f = jpeg_file(&img, big_endian, Ifd1::Jpeg, &preview, &[]);
+            assert_eq!(
+                read_exif_thumbnail(f.path()),
+                ExifThumbnail::Jpeg(preview.clone()),
+                "big_endian={big_endian}"
+            );
+        }
+    }
+
+    #[test]
+    fn preview_is_read_when_other_app_segments_come_first() {
+        let img = picture(320, 240);
+        let preview = preview_of(&img);
+        let f = jpeg_file(&img, true, Ifd1::Jpeg, &preview, &other_app_segments());
+        assert_eq!(read_exif_thumbnail(f.path()), ExifThumbnail::Jpeg(preview));
+    }
+
+    #[test]
+    fn offset_or_length_past_the_block_is_unreadable() {
+        let img = picture(320, 240);
+        let preview = preview_of(&img);
+        for ifd1 in [
+            Ifd1::OffsetShiftedBy(60_000),
+            Ifd1::OffsetShiftedBy(u32::MAX - 100),
+            Ifd1::LengthLongerBy(1),
+            Ifd1::LengthLongerBy(u32::MAX - 60_000),
+            Ifd1::ZeroOffset,
+        ] {
+            let f = jpeg_file(&img, false, ifd1, &preview, &[]);
+            assert_eq!(read_exif_thumbnail(f.path()), ExifThumbnail::Unreadable);
+        }
+    }
+
+    #[test]
+    fn bytes_in_range_that_are_not_a_jpeg_are_unreadable() {
+        let img = picture(320, 240);
+        let f = jpeg_file(&img, false, Ifd1::Jpeg, &[0u8; 300], &[]);
+        assert_eq!(read_exif_thumbnail(f.path()), ExifThumbnail::Unreadable);
+    }
+
+    #[test]
+    fn uncompressed_preview_is_not_jpeg() {
+        let img = picture(320, 240);
+        let f = jpeg_file(&img, false, Ifd1::Uncompressed, &[7u8; 300], &[]);
+        assert_eq!(read_exif_thumbnail(f.path()), ExifThumbnail::NotJpeg);
+    }
+
+    #[test]
+    fn no_ifd1_and_no_exif_are_absent() {
+        let img = picture(320, 240);
+        let no_ifd1 = jpeg_file(&img, false, Ifd1::Missing, &[], &[]);
+        assert_eq!(read_exif_thumbnail(no_ifd1.path()), ExifThumbnail::Absent);
+        let no_exif = file_with(&jpeg(&img), ".jpg");
+        assert_eq!(read_exif_thumbnail(no_exif.path()), ExifThumbnail::Absent);
+        assert_eq!(
+            read_exif_thumbnail(Path::new("/no/such/file.jpg")),
+            ExifThumbnail::Absent
+        );
+    }
+
+    /// The sample camera photo: IFD1 gives offset 1052 and length 9943, and
+    /// the TIFF header starts at byte 12 of the file, so the preview is at
+    /// byte 1064. Reading from byte 1052 of the file, as the code did before
+    /// v1.3.0, does not find a JPEG.
+    #[test]
+    fn sample_camera_photo_preview_is_read() {
+        let path = sample("camera-photo.jpg");
+        let ExifThumbnail::Jpeg(bytes) = read_exif_thumbnail(&path) else {
+            panic!("the sample has a preview");
+        };
+        assert_eq!(bytes.len(), 9943);
+        assert!(bytes.starts_with(&[0xFF, 0xD8]) && bytes.ends_with(&[0xFF, 0xD9]));
+        let file = std::fs::read(&path).unwrap();
+        assert_eq!(&file[12..16], b"II*\0");
+        assert_eq!(&file[12 + 1052..12 + 1052 + 9943], &bytes[..]);
+        assert_ne!(&file[1052..1054], &[0xFF, 0xD8]);
+        let img = image::load_from_memory(&bytes).expect("the preview decodes");
+        assert!(img.width() > 0 && img.height() > 0);
     }
 }

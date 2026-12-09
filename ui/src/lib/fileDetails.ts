@@ -235,6 +235,8 @@ export type ThumbnailState = 'none' | 'not-compared' | 'match' | 'mismatch';
  */
 export function thumbnailState(tc: ThumbnailCheck | null | undefined): ThumbnailState {
   if (!tc || !tc.hasThumbnail) return 'none';
+  // From v1.3.0 the engine says whether a comparison ran.
+  if (tc.status === 'notCompared') return 'not-compared';
   if (tc.mismatch) return 'mismatch';
   if (tc.hammingDistance == null && tc.differenceScore == null) return 'not-compared';
   return 'match';
