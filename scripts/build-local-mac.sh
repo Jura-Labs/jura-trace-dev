@@ -334,6 +334,12 @@ while IFS= read -r l; do
   t=$(readlink -f "$l") || continue
   [[ -f "$t" ]] || continue
   file -b "$t" | grep -q Mach-O || continue
+  # A framework's root binary link (Python.framework/Python) is removed: a
+  # flattened copy there fails notarisation as the framework's main binary
+  # (84bfee9f), and the bootloader loads _internal/Python instead.
+  if [[ "$(basename "$(dirname "$l")")" == "$(basename "$l").framework" ]]; then
+    rm -f "$l"; log "Removed framework root binary link: ${l#$SIDECAR_STAGING/}"; continue
+  fi
   cp -p "$t" "$l.materialised" && mv -f "$l.materialised" "$l"
   log "Made real file from symlink: ${l#$SIDECAR_STAGING/}"
 done < <(find "$SIDECAR_STAGING/" -type l)
