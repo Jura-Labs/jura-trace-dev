@@ -43,7 +43,7 @@ type Flagged = { suspicious: boolean } | null | undefined;
 /** The parts of a verification result the check states read. */
 export interface CheckInput {
   exifAnalysis?: {
-    findings?: { severity: string }[];
+    findings?: { severity: string; checkId?: string }[];
     cameraAuthenticityBonus?: number | null;
   } | null;
   imageMetadata?: unknown;
@@ -99,14 +99,24 @@ export function integrityResult(result: CheckInput | null | undefined, id: strin
   }
 }
 
+/**
+ * A file details finding that counts as "Flagged". A file with no camera
+ * details at all does not: the engine gives that finding a high severity
+ * for its own score, and says in the same breath that it is common for
+ * shared copies and not a sign of editing. So the row reads Inconclusive,
+ * as it already does for thin details (W48-17, 9 Dec 2026). Display only:
+ * the score and the verdict come from the engine and are not changed.
+ */
+export function isSeriousFinding(f: { severity: string; checkId?: string }): boolean {
+  return (f.severity === 'high' || f.severity === 'critical') && f.checkId !== 'no_exif_data';
+}
+
 export function checkState(result: CheckInput | null | undefined, id: string, ctx: CheckContext): CheckState {
   if (!result) return 'not-run';
   switch (id) {
     case 'exif_anomaly': {
       if (!result.exifAnalysis) return 'not-run';
-      const high = (result.exifAnalysis.findings ?? []).some(
-        (f) => f.severity === 'high' || f.severity === 'critical'
-      );
+      const high = (result.exifAnalysis.findings ?? []).some(isSeriousFinding);
       if (high) return 'concern';
       // Clear only for positive camera evidence: a recognised MakerNote, or
       // Make and Model with the exposure record a camera writes (exposure

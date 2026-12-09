@@ -397,7 +397,11 @@ test.describe('Provenance card — header', () => {
     (r as any).imageMetadata = null;
     r.inputQuality = { jpegTableQuality: 72 };
     await injectAndOpenProvenanceCard(page, r, 'file-details');
-    await expect(page.getByTestId('jpeg-quality')).toHaveText('about 72 / 100');
+    await expect(page.getByTestId('jpeg-quality')).toHaveText('about 72 out of 100');
+    // The figure is explained, and a file with no camera details gets a
+    // sentence, a neutral row and no warning tint (W48-17).
+    await expect(page.getByTestId('jpeg-quality-note')).toContainText('Moderately compressed');
+    await expect(page.getByTestId('no-camera-details')).toContainText('no camera details');
   });
 
   test('no shared-copy note for a PNG or other format with no EXIF (Paul, 5 Dec)', async ({ page }) => {
@@ -607,16 +611,16 @@ test.describe('Provenance card — EXIF section', () => {
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     const cardBody = page.locator('#card-file-details-body');
-    await expect(cardBody.getByText('18 / 24 fields')).toBeVisible();
+    await expect(cardBody.getByText('18 of 24 common camera fields filled in')).toBeVisible();
   });
 
-  test('"No anomalies detected" when findings list is empty', async ({ page }) => {
+  test('a plain sentence when the findings list is empty', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({ findings: [] });
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     await expect(
-      page.locator('#card-file-details-body').getByText('No anomalies detected'),
+      page.locator('#card-file-details-body').getByText(/Nothing out of place in the camera details/),
     ).toBeVisible();
   });
 
@@ -654,7 +658,7 @@ test.describe('Provenance card — EXIF section', () => {
     ).toHaveCount(0);
   });
 
-  test('findings list renders severity tags + title + description', async ({ page }) => {
+  test('findings list renders a plain word, the title and the description', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = exifAnalysisFixture({
       findings: [
@@ -675,10 +679,11 @@ test.describe('Provenance card — EXIF section', () => {
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     const cardBody = page.locator('#card-file-details-body');
-    await expect(cardBody.getByText('[HIGH]')).toBeVisible();
+    await expect(cardBody.getByText('Does not fit:')).toBeVisible();
     await expect(cardBody.getByText('Software field present')).toBeVisible();
-    await expect(cardBody.getByText('[MEDIUM]')).toBeVisible();
+    await expect(cardBody.getByText('Worth a look:')).toBeVisible();
     await expect(cardBody.getByText('Timestamp anomaly')).toBeVisible();
+    await expect(cardBody.getByText(/\[(HIGH|MEDIUM)\]/)).toHaveCount(0);
   });
 
   test('"Show N more findings" accordion appears when >5 findings', async ({ page }) => {
@@ -709,14 +714,14 @@ test.describe('Provenance card — EXIF section', () => {
     await expect(cardBody.getByText('Finding 7')).toBeVisible();
   });
 
-  test('"EXIF data not available" when exifAnalysis is null', async ({ page }) => {
+  test('a plain sentence when exifAnalysis is null', async ({ page }) => {
     const r = baseResult();
     r.exifAnalysis = null;
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     await expect(
       page.locator('#card-file-details-body').getByText(
-        /EXIF data not available for this file type/,
+        /Jura Trace did not read camera details from this file/,
       ),
     ).toBeVisible();
   });
@@ -736,7 +741,7 @@ test.describe('Provenance card — Filename Analysis', () => {
     });
   });
 
-  test('camera pattern renders with malachite-tinted badge', async ({ page }) => {
+  test('camera pattern renders with malachite-tinted badge and no confidence figure', async ({ page }) => {
     const r = baseResult();
     r.filenameAnalysis = {
       pattern: 'camera',
@@ -748,12 +753,14 @@ test.describe('Provenance card — Filename Analysis', () => {
 
     const cardBody = page.locator('#card-file-details-body');
     await expect(cardBody.getByText('File name', { exact: true })).toBeVisible();
-    // Badge renders the underscore-stripped pattern text.
-    const badge = cardBody.getByText('camera', { exact: true });
+    const badge = cardBody.getByText('Camera-style name', { exact: true });
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/text-malachite/);
-    // Confidence chip
-    await expect(cardBody.getByText('92% confidence')).toBeVisible();
+    await expect(page.getByTestId('file-name-line')).toContainText(
+      'The file name matches camera default naming pattern. A file name is easy to change',
+    );
+    // A pattern match is not a measurement, so no percentage is shown.
+    await expect(cardBody.getByText(/% confidence/)).toHaveCount(0);
   });
 
   test('ai_generated pattern renders with amber-tinted badge', async ({ page }) => {
@@ -767,12 +774,12 @@ test.describe('Provenance card — Filename Analysis', () => {
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
     const cardBody = page.locator('#card-file-details-body');
-    const badge = cardBody.getByText('ai generated');
+    const badge = cardBody.getByText('Names an AI tool', { exact: true });
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/text-amber/);
   });
 
-  test('a UUID file name gets a grey "random name" badge, not amber (A9)', async ({ page }) => {
+  test('a UUID file name gets a grey "Random name" badge, not amber (A9)', async ({ page }) => {
     const r = baseResult();
     r.filenameAnalysis = {
       pattern: 'random_name',
@@ -781,26 +788,151 @@ test.describe('Provenance card — Filename Analysis', () => {
       summary: 'The file name is a random or hash string.',
     };
     await injectAndOpenProvenanceCard(page, r, 'file-details');
-    const badge = page.locator('#card-file-details-body').getByText('random name', { exact: true });
+    const badge = page.locator('#card-file-details-body').getByText('Random name', { exact: true });
     await expect(badge).toBeVisible();
     await expect(badge).not.toHaveClass(/amber/);
   });
 
-  test('matchedPattern is rendered in monospace when present', async ({ page }) => {
+  test('what the name matched is shown in words', async ({ page }) => {
     const r = baseResult();
     r.filenameAnalysis = {
       pattern: 'camera',
       confidence: 0.8,
-      matchedPattern: 'IMG_\\d{4}\\.JPG',
-      summary: 'Matches.',
+      matchedPattern: 'Canon IMG_NNNN',
+      summary: 'Filename matches the Canon IMG_NNNN camera naming convention.',
     };
     await injectAndOpenProvenanceCard(page, r, 'file-details');
 
-    const monoText = page
-      .locator('#card-file-details-body')
-      .getByText(/IMG_\\d\{4\}\\.JPG/);
-    await expect(monoText).toBeVisible();
-    await expect(monoText).toHaveClass(/font-mono/);
+    await expect(
+      page.locator('#card-file-details-body').getByText('Matched: Canon IMG_NNNN'),
+    ).toBeVisible();
+  });
+
+  test('a name that matches nothing gets a sentence, not an "unknown" pill', async ({ page }) => {
+    const r = baseResult();
+    r.filenameAnalysis = {
+      pattern: 'unknown',
+      confidence: 0,
+      matchedPattern: null,
+      summary: 'Filename does not match any known provenance pattern.',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+
+    const cardBody = page.locator('#card-file-details-body');
+    await expect(page.getByTestId('file-name-line')).toHaveText(
+      'The file name does not follow a pattern Jura Trace knows. That is common and tells you nothing either way.',
+    );
+    await expect(page.getByTestId('file-name-chip')).toHaveCount(0);
+    await expect(cardBody.getByText(/0% confidence|provenance pattern/)).toHaveCount(0);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────
+// Camera details, location and missing details (W48-17, 9 Dec 2026)
+// ──────────────────────────────────────────────────────────────────
+
+test.describe('File details card: camera details and location', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('jura-onboarded', 'true');
+      localStorage.setItem('jura-setup-complete', 'true');
+    });
+  });
+
+  test('a shared JPEG with no camera details reads Inconclusive, with the engine sentence and no warning tag', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = {
+      ...exifAnalysisFixture({
+        findings: [
+          {
+            checkId: 'no_exif_data',
+            title: 'No EXIF metadata',
+            description: 'This file has no EXIF metadata. It is common for shared copies.',
+            severity: 'high',
+          },
+        ],
+        trustScore: 0.7,
+        fieldsPopulated: 0,
+      }),
+      // No hasExif flag: the finding alone is enough (older saved results).
+    };
+    (r as any).imageMetadata = null;
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+
+    await expect(page.getByTestId('file-details-card-status')).toHaveText('Inconclusive');
+    await expect(page.getByTestId('no-camera-details')).toHaveText(
+      'This file has no EXIF metadata. It is common for shared copies.',
+    );
+    const cardBody = page.locator('#card-file-details-body');
+    await expect(cardBody.getByText('Does not fit:')).toHaveCount(0);
+    await expect(cardBody.getByTestId('exif-fields')).toHaveCount(0);
+  });
+
+  test('camera details have units, dates in words and a note with the location', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [] });
+    (r as any).imageMetadata = {
+      cameraMake: 'Google',
+      cameraModel: 'Pixel 8',
+      datetimeOriginal: '2025-02-15 15:35:27',
+      iso: 32,
+      focalLength: '6.9 mm',
+      exposureTime: '1/149.45449110745778 s',
+      fNumber: 'f/1.68',
+      gpsLatitude: 55.6761,
+      gpsLongitude: 12.5683,
+      artist: 'A. Photographer',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+
+    const cardBody = page.locator('#card-file-details-body');
+    const toggle = cardBody.getByText('Show the camera details stored in this file');
+    // Keyboard: the toggle takes focus and opens with Enter.
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+
+    const list = page.getByTestId('camera-details-list');
+    await expect(list).toContainText('15 February 2025, 15:35:27');
+    await expect(list).toContainText('1/149 s');
+    await expect(list).toContainText('f/1.68');
+    await expect(page.getByTestId('gps-value')).toContainText('55.67610° N, 12.56830° E');
+    await expect(page.getByTestId('location-note')).toContainText(
+      'Opening the map sends the coordinates to openstreetmap.org',
+    );
+    await expect(page.getByTestId('camera-clock-note')).toContainText("camera's clock");
+    await expect(page.getByTestId('personal-details-note')).toBeVisible();
+  });
+
+  test('a preview with no measurement is not called a match', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [] });
+    (r as any).thumbnailCheck = {
+      hasThumbnail: true,
+      hammingDistance: null,
+      differenceScore: null,
+      mismatch: false,
+      summary: 'Thumbnail matches full image.',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+    await expect(page.getByTestId('thumbnail-line')).toHaveCount(0);
+  });
+
+  test('a compared preview that matches says so', async ({ page }) => {
+    const r = baseResult();
+    r.exifAnalysis = exifAnalysisFixture({ findings: [] });
+    (r as any).thumbnailCheck = {
+      hasThumbnail: true,
+      hammingDistance: 2,
+      differenceScore: 0.001,
+      mismatch: false,
+      summary: 'Thumbnail matches full image.',
+    };
+    await injectAndOpenProvenanceCard(page, r, 'file-details');
+    await expect(page.getByTestId('thumbnail-line')).toHaveText(
+      'The small preview picture stored in the file matches the main image.',
+    );
   });
 });
 
