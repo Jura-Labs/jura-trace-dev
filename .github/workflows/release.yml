@@ -1274,6 +1274,11 @@ jobs:
           # nested .so as "not signed with a valid Developer ID certificate"
           # and "no secure timestamp". build-local-mac.sh signs the source
           # first (its Phase 0.5) for the same reason.
+          # Every Mach-O, found by content, not only .so and .dylib: the
+          # framework binary _internal/Python.framework/Versions/3.12/Python
+          # has no extension, was skipped, and notarisation 8 Dec 2026
+          # (8afc801f) rejected it as unsigned with no secure timestamp.
+          # Deepest paths first, so parents are signed after children.
           count=0
           for root in src-tauri/sidecar-bundle "$sidecar_root"; do
           while IFS= read -r f; do
@@ -1290,10 +1295,10 @@ jobs:
               exit 1
             fi
             count=$((count + 1))
-          done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" \) | sort -r)
+          done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" -o ! -name "*.*" \) -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \; | awk '{print length($0) "\t" $0}' | sort -rn | cut -f2-)
           codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp "$root/jura-sidecar"
           done
-          echo "Per-file signed $count nested .so/.dylib files (source tree and .app), and both bootloaders."
+          echo "Per-file signed $count nested Mach-O files (source tree and .app), and both bootloaders."
           # The two command-line binaries (v1.2.0 stage 5), signed explicitly
           # rather than trusted to tauri's pass, and required to be present:
           # a release built without --features api,cli would lack them.
@@ -1410,7 +1415,7 @@ jobs:
                 bad=$((bad + 1))
                 [ "$bad" -le 5 ] && echo "::error::$label: ${f#$root/} team='$team' (needs Y82C4P9L7F and a secure timestamp)"
               fi
-            done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" \))
+            done < <(find "$root" -type f \( -name "*.so" -o -name "*.dylib" -o ! -name "*.*" \) -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \;)
             echo "$label: $n nested files checked, $bad not signed for notarisation."
             [ "$n" -gt 0 ] && [ "$bad" -eq 0 ]
           }
