@@ -92,6 +92,18 @@ export function baseName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
+/**
+ * A path as a person would write it. The activity record keeps the resolved
+ * path: on Windows that starts with `\\?\`, and on macOS `/tmp` and `/var`
+ * become `/private/tmp` and `/private/var`.
+ */
+export function plainPath(path: string): string {
+  return path
+    .replace(/^\\\\\?\\UNC\\/, '\\\\')
+    .replace(/^\\\\\?\\/, '')
+    .replace(/^\/private(?=\/(tmp|var)\/)/, '');
+}
+
 function parseDetails(raw: string | null | undefined): Record<string, unknown> {
   if (!raw) return {};
   try {
@@ -212,7 +224,8 @@ export function openResultLogId(
   open: OpenResult | null,
 ): string | null {
   if (!open?.filePath) return null;
-  const newest = entries.find((e) => e.action === 'verify' && e.targetId === open.filePath);
+  const openPath = plainPath(open.filePath);
+  const newest = entries.find((e) => e.action === 'verify' && plainPath(e.targetId) === openPath);
   if (!newest) return null;
   const check = matched[String(newest.logId)];
   if (!check) return null;
@@ -343,7 +356,7 @@ function checkRow(entry: AuditLogEntry, ctx: HistoryContext): HistoryRow {
     'a file';
   const lead = fromWeb ? `Checked ${name} from a web address` : `Checked ${name}`;
   if (!fromWeb && entry.targetType === 'file' && /[\\/]/.test(entry.targetId)) {
-    details.push({ label: 'File location', value: entry.targetId });
+    details.push({ label: 'File location', value: plainPath(entry.targetId) });
   }
   if (!check) return { summary: lead, lead, details };
 

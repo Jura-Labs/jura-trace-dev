@@ -17,6 +17,7 @@ import {
   matchChecks,
   openResultLogId,
   parseTime,
+  plainPath,
   unsentSearches,
   type HistoryContext,
   type HistoryRow,
@@ -497,6 +498,19 @@ describe('openResultLogId', () => {
     const matched = { [newest.logId]: check(), [older.logId]: check() };
     const open = { filePath: '/p/a.jpg', overallTrust: 0.5501, band: 'uncertain' as const };
     expect(openResultLogId([newest, older], matched, open)).toBe(String(newest.logId));
+  });
+
+  it('the record keeps the resolved path; the Check page keeps the one that was picked', () => {
+    const open = (filePath: string) => ({ filePath, overallTrust: 0.55, band: 'uncertain' as const });
+    const win = entry('verify', { targetType: 'file', targetId: '\\\\?\\C:\\Users\\sam\\a.jpg' });
+    expect(openResultLogId([win], { [win.logId]: check() }, open('C:\\Users\\sam\\a.jpg'))).toBe(String(win.logId));
+    const mac = entry('verify', { targetType: 'file', targetId: '/private/tmp/shots/a.jpg' });
+    expect(openResultLogId([mac], { [mac.logId]: check() }, open('/tmp/shots/a.jpg'))).toBe(String(mac.logId));
+    expect(plainPath('\\\\?\\UNC\\server\\share\\a.jpg')).toBe('\\\\server\\share\\a.jpg');
+    expect(plainPath('/private/notes/a.jpg')).toBe('/private/notes/a.jpg');
+    const row = describeEntry(win, ctx());
+    expect(row.summary).toBe('Checked a.jpg');
+    expect(row.details).toEqual([{ label: 'File location', value: 'C:\\Users\\sam\\a.jpg' }]);
   });
 
   it('nothing when the stored result differs, the file differs or nothing is open', () => {
