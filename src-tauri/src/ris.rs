@@ -339,6 +339,10 @@ pub struct RisSearchResult {
     pub calls_today: u32,
     pub daily_cap: u32,
     pub matches: Vec<RisMatch>,
+    /// Whether anything was removed from the copy that was sent (location,
+    /// camera serial numbers, Content Credentials). False means the image
+    /// had none of them; it never means they were sent.
+    pub metadata_removed: bool,
 }
 
 // ── Cooldown ──────────────────────────────────────────────────────────
@@ -1067,6 +1071,7 @@ where
         calls_today,
         daily_cap: DEFAULT_DAILY_CAP,
         matches,
+        metadata_removed: copy.metadata_removed,
     })
 }
 
@@ -1382,6 +1387,7 @@ mod tests {
             calls_today: 1,
             daily_cap: 50,
             matches: vec![m],
+            metadata_removed: true,
         };
         let v = serde_json::to_value(&r).unwrap();
         for k in [
@@ -1395,10 +1401,11 @@ mod tests {
             "callsToday",
             "dailyCap",
             "matches",
+            "metadataRemoved",
         ] {
             assert!(v.get(k).is_some(), "{k}");
         }
-        assert_eq!(v.as_object().unwrap().len(), 10);
+        assert_eq!(v.as_object().unwrap().len(), 11);
     }
 
     // ── Google parsing ──────────────────────────────────────────────

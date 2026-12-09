@@ -92,6 +92,8 @@ export interface RisSearchResult {
   callsToday: number;
   dailyCap: number;
   matches: RisMatch[];
+  /** Something was removed from the copy sent (false: the image had none). */
+  metadataRemoved: boolean;
 }
 
 /**

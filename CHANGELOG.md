@@ -232,6 +232,11 @@ High Trust needs every check to finish (Paul, 9 December):
   changed or re-encoded. Captions, the capture time and the camera model
   still go.
   If they cannot be removed, nothing is sent. The dialog says so.
+- Reverse image search says plainly, next to the button and at the top of
+  its dialog, that using it sends the image to Google, and shows in its own
+  box what is removed first to protect sensitive details and what still
+  goes. After a search, a line says what was removed, or that the image
+  had nothing to remove.
 - A link, or a file that points to Content Credentials stored online, can
   no longer make Trace contact devices on your own network when an
   address cannot be looked up. Trace now stops and says it could not look

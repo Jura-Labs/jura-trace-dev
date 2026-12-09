@@ -10,6 +10,10 @@ import {
   openResultUrl,
   risCountLine,
   risDialogBody,
+  risSentLine,
+  RIS_SENDS_TO_GOOGLE,
+  RIS_REMOVED_TEXT,
+  RIS_PANEL_PRIVACY,
   risErrorFrom,
   risErrorText,
   safeResultUrl,
@@ -35,6 +39,11 @@ describe('risErrorText', () => {
       RIS_GENERIC_ERROR,
       RIS_RESULTS_CAVEAT,
       risDialogBody('a.jpg', '1.0 MB'),
+      RIS_SENDS_TO_GOOGLE,
+      RIS_REMOVED_TEXT,
+      RIS_PANEL_PRIVACY,
+      risSentLine(true),
+      risSentLine(false),
     ];
     for (const t of all) {
       expect(t).not.toMatch(/—/);
@@ -175,10 +184,19 @@ describe('results helpers', () => {
   });
 
   it('says what is removed from the copy and what still goes', () => {
+    expect(RIS_REMOVED_TEXT).toContain('removes the location, camera serial numbers and Content Credentials from the copy');
+    expect(RIS_REMOVED_TEXT).toContain('any caption, the time it was taken and the camera model still go to Google');
+    expect(RIS_PANEL_PRIVACY).toContain('sends a copy of this image to Google');
+    expect(RIS_SENDS_TO_GOOGLE).toContain('sends this image to Google');
     const body = risDialogBody('photo.jpg', '2.4 MB');
-    expect(body).toContain('removes the location, camera serial numbers and Content Credentials from the copy');
-    expect(body).toContain('any caption, the time it was taken and the camera model still go');
+    expect(body).toContain('sends a copy of this image');
     expect(body).not.toMatch(/exactly as it is/);
     expect(body).not.toMatch(/\bauthentic/i);
+  });
+
+  it('says after the search what was removed, or that there was nothing to remove', () => {
+    expect(risSentLine(true)).toContain('removed');
+    expect(risSentLine(false)).toContain('had no location');
+    expect(risSentLine(false)).not.toMatch(/ with the location/);
   });
 });
