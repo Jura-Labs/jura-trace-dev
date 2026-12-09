@@ -1655,6 +1655,48 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+/** What History asks the database for (mirrors Rust `HistoryQuery`). */
+export interface HistoryQuery {
+  /** One action or a comma-separated group; absent means all. */
+  actions?: string;
+  /** Part of a file name. */
+  name?: string;
+  band?: VerdictBand;
+  /** UTC time, inclusive. */
+  from?: string;
+  /** UTC time, exclusive. */
+  to?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One row of History: an activity entry with what the page needs to
+ * describe it, worked out in the same query (mirrors Rust `HistoryEntry`).
+ */
+export interface HistoryEntry extends AuditLogEntry {
+  /** The file this entry is about, where the record can name it. */
+  fileName?: string | null;
+  /** For an entry about a library file: whether it is still in the library. */
+  inLibrary?: boolean | null;
+  /** For a check: the result it gave. */
+  verificationId?: string | null;
+  verdictBand?: VerdictBand | null;
+  overallTrust?: number | null;
+  contentType?: string | null;
+  sourceType?: string | null;
+  /** A reverse image search that was recorded and then not sent. */
+  notSent?: boolean;
+  /** A check with no later check of the same file. */
+  latestCheckOfFile?: boolean;
+}
+
+export interface HistoryPage {
+  entries: HistoryEntry[];
+  /** How many entries match in all, for the pager. */
+  total: number;
+}
+
 /** Summary row from the verifications table */
 export interface VerificationSummary {
   verificationId: string;

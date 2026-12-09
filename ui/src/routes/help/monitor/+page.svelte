@@ -396,6 +396,12 @@
     Use the filters above the list (All, Check, Files, Sign, Search, Export) to show one kind of activity.
     Each row is one sentence. Where there is more to look up, such as where a signed copy was saved, open Details.
   </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    You can also search by file name, choose a result (such as Uncertain) to list the checks that gave it,
+    and set a From and To date. Both days are included. These work together with the filters above, and
+    Clear filters removes them. The list shows 10 rows to a page; use Previous and Next to move between pages,
+    or choose 20 or 50 rows per page.
+  </p>
 
 </section>
 

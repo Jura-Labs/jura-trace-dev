@@ -84,6 +84,9 @@
   // they show the neutral score only, never a band worked out from it
   // (same rule as batch rows, VER-021). A PDF has no score. The badge tone
   // for each band is BAND_TONE in historyRows.ts, shared with History.
+  /** Home shows the last five checks; the rest are in History. */
+  const RECENT_CHECKS = 5;
+
   function isDocument(check: VerificationSummary): boolean {
     return check.contentType === 'document' || check.contentType === 'application/pdf';
   }
@@ -117,7 +120,7 @@
     stopEngineWatch = watchEngine((view) => {
       engineView = view;
     });
-    [stats, recentChecks] = await Promise.all([getStats(), getVerificationHistory(5)]);
+    [stats, recentChecks] = await Promise.all([getStats(), getVerificationHistory(RECENT_CHECKS)]);
     loaded = true;
   });
 
@@ -200,13 +203,14 @@
       <div class="flex items-baseline justify-between gap-4 mb-3">
         <h2 id="recent-heading" class="font-heading text-xl text-text-light dark:text-quartz">Recent checks</h2>
         <a
-          href="/monitor"
+          href="/monitor?kind=check"
           class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-        >See all in History</a>
+          data-testid="see-all-history"
+        >See all history</a>
       </div>
       <Card padded={false}>
         <ul class="divide-y divide-border-light dark:divide-border-dark">
-          {#each recentChecks as check (check.verificationId)}
+          {#each recentChecks.slice(0, RECENT_CHECKS) as check (check.verificationId)}
             <li class="flex items-center justify-between gap-4 px-5 py-3">
               <div class="min-w-0">
                 <p class="text-sm text-text-light dark:text-quartz truncate" title={check.fileName ?? undefined}>{check.fileName ?? describeCheck(check)}</p>

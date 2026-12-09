@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { getAssets, getMonitorOverview, getAuditLog, getVerificationHistory, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
-  import type { Asset, MonitorOverview, AuditLogEntry, MonitorUrl, MonitorEvent, NetworkMode, VerificationSummary } from '$lib/types';
+  import { onMount, tick } from 'svelte';
+  import { getMonitorOverview, getHistoryPage, listMonitorUrls, addMonitorUrl, removeMonitorUrl, getMonitorEvents, updateMonitorCaseStatus, checkMonitorUrlNow, getMonitorAlertCounts, getNetworkMode, parseAppError } from '$lib/api';
+  import type { MonitorOverview, HistoryEntry, HistoryPage, MonitorUrl, MonitorEvent, NetworkMode, VerdictBand } from '$lib/types';
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
@@ -15,16 +15,30 @@
   import {
     BAND_TONE,
     HISTORY_FILTERS,
+    contextFor,
     describeEntry,
-    filterActions,
-    filterEmptyText,
-    matchChecks,
-    openResultLogId,
-    parseTime,
-    unsentSearches,
-    type HistoryContext,
     type OpenResult,
   } from '$lib/historyRows';
+  import {
+    BAND_OPTIONS,
+    DATE_PRESETS,
+    DEFAULT_PAGE_SIZE,
+    NO_FILTERS,
+    PAGE_SIZES,
+    buildQuery,
+    clearedFilters,
+    emptyText,
+    filtersActive,
+    pageCount,
+    pageLine,
+    parseKind,
+    presetRange,
+    readPageSize,
+    savePageSize,
+    showingLine,
+    type DatePreset,
+    type HistoryFilters,
+  } from '$lib/historyPaging';
   import {
     CHECK_FREQUENCIES,
     DEFAULT_CHECK_FREQUENCY,
@@ -45,23 +59,26 @@
   // ── State ──────────────────────────────────────────────────────
 
   let overview = $state<MonitorOverview | null>(null);
-  let auditEntries = $state<AuditLogEntry[]>([]);
-  /** The library, so activity rows show file names rather than IDs. */
-  let libraryAssets = $state<Asset[]>([]);
-  let libraryLoaded = $state(false);
-  /** Stored check results, newest first, loaded as far back as the rows on screen. */
-  let checkResults = $state<VerificationSummary[]>([]);
-  let checkResultsDone = false;
+  // "Everything that happened here": one page of entries. The database
+  // filters and counts (get_history_page), so the pager is right however
+  // long the record is.
+  let historyEntries = $state<HistoryEntry[]>([]);
+  let historyTotal = $state(0);
+  let filters = $state<HistoryFilters>({ ...NO_FILTERS });
+  /** What is typed in the search box; it reaches `filters.name` after a pause. */
+  let nameInput = $state('');
+  let page = $state(1);
+  /** The page the rows on screen belong to; `page` runs ahead while one loads. */
+  let shownPage = $state(1);
+  let pageSize = $state(DEFAULT_PAGE_SIZE);
+  let historyBusy = $state(false);
   /** The result still open on the Check page, if there is one. */
   let openResult = $state<OpenResult | null>(null);
-  let activeFilter = $state<string>('all');
-  let auditOffset = $state(0);
-  // True while the last page came back full, so there may be older entries.
-  let auditHasMore = $state(false);
   let loading = $state(true);
-  let loadingMore = $state(false);
 
-  const PAGE_SIZE = 50;
+  let activityHeading = $state<HTMLElement | null>(null);
+  let searchBox = $state<HTMLInputElement | null>(null);
+  let pagerStatus = $state<HTMLElement | null>(null);
 
   // ── Watchlist state ───────────────────────────────────────────
 
@@ -98,10 +115,6 @@
   // ── Lifecycle ──────────────────────────────────────────────────
 
   onMount(async () => {
-    void getAssets().then(list => {
-      libraryAssets = list;
-      libraryLoaded = true;
-    });
     const session = restoreVerifySession();
     if (session?.result) {
       openResult = {
@@ -110,79 +123,136 @@
         band: session.result.verdict?.band ?? null,
       };
     }
-    const tasks: [Promise<MonitorOverview>, Promise<AuditLogEntry[]>] = [
+    pageSize = readPageSize(typeof localStorage !== 'undefined' ? localStorage : null);
+    // Home links here with ?kind=check to show checks.
+    const linkedKind = new URLSearchParams(window.location.search).get('kind');
+    filters = { ...NO_FILTERS, kind: parseKind(linkedKind) };
+    const mine = ++historyRequest;
+    const tasks: [Promise<MonitorOverview>, Promise<HistoryPage>] = [
       getMonitorOverview(),
-      getAuditLog(PAGE_SIZE),
+      getHistoryPage(buildQuery(filters, page, pageSize)),
     ];
+    let first: HistoryPage;
     if (V1_SHOW_WATCHED_LOCATIONS) {
-      const [ov, audit, urls, mode] = await Promise.all([...tasks, listMonitorUrls(), getNetworkMode()]);
+      const [ov, history, urls, mode] = await Promise.all([...tasks, listMonitorUrls(), getNetworkMode()]);
       overview = ov;
-      auditEntries = audit;
+      first = history;
       watchlistUrls = urls;
       networkMode = mode;
       void refreshAlertCounts();
     } else {
-      const [ov, audit] = await Promise.all(tasks);
+      const [ov, history] = await Promise.all(tasks);
       overview = ov;
-      auditEntries = audit;
+      first = history;
     }
-    auditOffset = auditEntries.length;
-    auditHasMore = auditEntries.length >= PAGE_SIZE;
-    await loadCheckResultsFor(auditEntries);
+    if (mine === historyRequest) {
+      historyEntries = first.entries;
+      historyTotal = first.total;
+    }
     loading = false;
+    if (linkedKind !== null) {
+      // The section is not in the page until loading ends.
+      await tick();
+      activityHeading?.scrollIntoView({ block: 'start' });
+      activityHeading?.focus({ preventScroll: true });
+    }
   });
 
-  // ── Derived ────────────────────────────────────────────────────
+  // ── Activity list: pages and filters ───────────────────────────
 
-  // The filter runs in the database (see setFilter), so every loaded entry
-  // already matches it. Filtering in the page alone only ever searched the
-  // newest page.
-  const filteredAudit = $derived(auditEntries);
+  const historyRows = $derived.by(() => {
+    const context = contextFor(historyEntries, openResult);
+    return historyEntries.map(entry => ({ entry, row: describeEntry(entry, context) }));
+  });
+  const lastPage = $derived(pageCount(historyTotal, pageSize));
+  const narrowed = $derived(filtersActive(filters));
 
-  // ── Helpers ────────────────────────────────────────────────────
+  // Each load takes a number; an answer that is not the latest is dropped,
+  // so a slow answer cannot replace a newer one.
+  let historyRequest = 0;
 
-  // Check rows show the result each check gave. The activity record and the
-  // checks table share no ID, so results are read as far back as the oldest
-  // check on screen and paired by time (see matchChecks).
-  const RESULTS_PAGE = 200;
-  const RESULTS_MAX = 5000;
-
-  async function loadCheckResultsFor(entries: AuditLogEntry[]) {
-    const times = entries.filter(e => e.action === 'verify').map(e => parseTime(e.createdAt)).filter(t => !Number.isNaN(t));
-    if (times.length === 0) return;
-    const oldest = Math.min(...times) - 5000;
-    let results = checkResults;
-    const reaches = () => results.length > 0 && parseTime(results[results.length - 1].createdAt) < oldest;
-    while (!checkResultsDone && !reaches() && results.length < RESULTS_MAX) {
-      const page = await getVerificationHistory(RESULTS_PAGE, results.length);
-      const seen = new Set(results.map(r => r.verificationId));
-      const fresh = page.filter(r => !seen.has(r.verificationId));
-      results = [...results, ...fresh];
-      // A short page is the end; so is a page with nothing new in it.
-      if (page.length < RESULTS_PAGE || fresh.length === 0) checkResultsDone = true;
+  async function loadHistory() {
+    const mine = ++historyRequest;
+    historyBusy = true;
+    let result = await getHistoryPage(buildQuery(filters, page, pageSize));
+    if (mine !== historyRequest) return;
+    // The record can change between pages; never rest past its end.
+    const last = pageCount(result.total, pageSize);
+    if (page > last) {
+      page = last;
+      result = await getHistoryPage(buildQuery(filters, page, pageSize));
+      if (mine !== historyRequest) return;
     }
-    checkResults = results;
+    historyEntries = result.entries;
+    historyTotal = result.total;
+    shownPage = page;
+    historyBusy = false;
   }
 
-  const historyContext = $derived.by((): HistoryContext => {
-    const checks = matchChecks(auditEntries, checkResults);
-    return {
-      assetNames: Object.fromEntries(libraryAssets.map(a => [a.assetId, a.fileName])),
-      assetNamesBySha: Object.fromEntries(
-        libraryAssets.filter(a => a.sha256Hash).map(a => [(a.sha256Hash ?? '').toLowerCase(), a.fileName]),
-      ),
-      // "No longer in your library" is said once the whole library is in
-      // hand: the list is loaded and is as long as the library count.
-      assetsComplete: libraryLoaded && overview !== null && libraryAssets.length >= overview.protection.totalAssets,
-      checks,
-      unsent: unsentSearches(auditEntries),
-      openLogId: openResultLogId(auditEntries, checks, openResult),
-    };
-  });
+  /** Any change to a filter starts again from page 1. */
+  function applyFilters(next: Partial<HistoryFilters>) {
+    filters = { ...filters, ...next };
+    page = 1;
+    void loadHistory();
+  }
 
-  const historyRows = $derived(
-    filteredAudit.map(entry => ({ entry, row: describeEntry(entry, historyContext) })),
-  );
+  function setFilter(key: string) {
+    if (key !== filters.kind) applyFilters({ kind: key });
+  }
+
+  let nameTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function onNameInput() {
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(() => {
+      if (nameInput.trim() !== filters.name.trim()) applyFilters({ name: nameInput });
+    }, 300);
+  }
+
+  function clearSearch() {
+    clearTimeout(nameTimer);
+    nameInput = '';
+    if (filters.name !== '') applyFilters({ name: '' });
+    searchBox?.focus();
+  }
+
+  function applyPreset(preset: DatePreset) {
+    applyFilters(presetRange(preset));
+  }
+
+  function clearFilters() {
+    clearTimeout(nameTimer);
+    nameInput = '';
+    filters = clearedFilters(filters);
+    page = 1;
+    void loadHistory();
+    // The button that was pressed is about to go; keep the keyboard's place.
+    searchBox?.focus();
+  }
+
+  async function goToPage(next: number) {
+    const target = Math.min(lastPage, Math.max(1, next));
+    if (target === page) return;
+    page = target;
+    await loadHistory();
+    await tick();
+    // The buttons stay usable while a page loads, so the keyboard keeps its
+    // place. At either end the button just pressed is disabled and loses focus.
+    if (document.activeElement === document.body || document.activeElement === null) pagerStatus?.focus();
+  }
+
+  function setPageSize(size: number) {
+    pageSize = size;
+    savePageSize(typeof localStorage !== 'undefined' ? localStorage : null, size);
+    page = 1;
+    void loadHistory();
+  }
+
+  // Shared by the search box, the result list and the two dates.
+  const FIELD =
+    'h-10 rounded-md border border-flint bg-transparent dark:bg-graphite px-3 text-sm text-text-light dark:text-quartz ' +
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-1 ' +
+    'focus-visible:ring-offset-white dark:focus-visible:ring-offset-graphite dark:[color-scheme:dark]';
 
   function formatDate(iso: string): string {
     return new Date(iso).toLocaleDateString('en-GB', {
@@ -199,39 +269,6 @@
       hour: '2-digit',
       minute: '2-digit',
     });
-  }
-
-  async function setFilter(key: string) {
-    if (key === activeFilter) return;
-    activeFilter = key;
-    loadingMore = true;
-    const filter = filterActions(key);
-    const page = await getAuditLog(PAGE_SIZE, filter, 0);
-    // Ignore a late answer if the user has picked another filter meanwhile.
-    if (activeFilter !== key) return;
-    await loadCheckResultsFor(page);
-    if (activeFilter !== key) return;
-    auditEntries = page;
-    auditOffset = page.length;
-    auditHasMore = page.length >= PAGE_SIZE;
-    loadingMore = false;
-  }
-
-  async function loadMore() {
-    loadingMore = true;
-    const key = activeFilter;
-    const filter = filterActions(key);
-    const more = await getAuditLog(PAGE_SIZE, filter, auditOffset);
-    if (activeFilter !== key) return;
-    await loadCheckResultsFor(more);
-    if (activeFilter !== key) return;
-    // Entries logged since the last page shift the offset; skip any repeat.
-    const existingIds = new Set(auditEntries.map(e => e.logId));
-    const fresh = more.filter(e => !existingIds.has(e.logId));
-    auditEntries = [...auditEntries, ...fresh];
-    auditOffset += more.length;
-    auditHasMore = more.length >= PAGE_SIZE;
-    loadingMore = false;
   }
 
   // ── Watchlist helpers ─────────────────────────────────────────
@@ -432,7 +469,9 @@
       <div class="flex items-center gap-2">
         <h2
           id="activity-heading"
-          class="font-heading text-2xl font-normal text-text-light dark:text-quartz"
+          bind:this={activityHeading}
+          tabindex="-1"
+          class="font-heading text-2xl font-normal text-text-light dark:text-quartz rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
           style="letter-spacing: -0.01em;"
         >
           Everything that happened here
@@ -441,26 +480,108 @@
       </div>
     </div>
 
-    <!-- Filter tabs -->
+    <!-- Kind of activity -->
     <div
-      class="flex gap-2 mb-6 flex-wrap"
+      class="flex gap-2 mb-4 flex-wrap"
       role="group"
       aria-label="Filter activity by action type"
     >
       {#each filterTabs as tab (tab.key)}
-        <Chip pressed={activeFilter === tab.key} onclick={() => { void setFilter(tab.key); }}>
+        <Chip pressed={filters.kind === tab.key} onclick={() => setFilter(tab.key)}>
           {tab.label}
         </Chip>
       {/each}
     </div>
 
+    <!-- Search, result and dates: one row that wraps on a narrow window.
+         They combine with the chips above; any change goes back to page 1. -->
+    <div class="flex flex-wrap items-end gap-x-4 gap-y-3 mb-2" role="group" aria-label="Narrow the list" data-testid="history-filters">
+      <div class="flex-1 basis-56 min-w-0 max-w-sm">
+        <label for="history-search" class="block text-xs muted-help mb-1">Search by file name</label>
+        <div class="relative">
+          <input
+            id="history-search"
+            type="text"
+            bind:this={searchBox}
+            bind:value={nameInput}
+            oninput={onNameInput}
+            onkeydown={(e) => { if (e.key === 'Escape' && nameInput) { e.preventDefault(); clearSearch(); } }}
+            autocomplete="off"
+            spellcheck="false"
+            class="{FIELD} w-full {nameInput ? 'pr-10' : ''}"
+          />
+          {#if nameInput}
+            <button
+              type="button"
+              onclick={clearSearch}
+              aria-label="Clear search"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded text-flint-dark dark:text-flint-light hover:text-text-light dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true">
+                <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+              </svg>
+            </button>
+          {/if}
+        </div>
+      </div>
+      <div>
+        <label for="history-band" class="block text-xs muted-help mb-1">Result</label>
+        <select
+          id="history-band"
+          value={filters.band}
+          onchange={(e) => applyFilters({ band: e.currentTarget.value as VerdictBand | '' })}
+          class={FIELD}
+        >
+          {#each BAND_OPTIONS as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
+      </div>
+      <div>
+        <label for="history-from" class="block text-xs muted-help mb-1">From</label>
+        <input
+          id="history-from"
+          type="date"
+          value={filters.from}
+          max={filters.to || undefined}
+          onchange={(e) => applyFilters({ from: e.currentTarget.value })}
+          class={FIELD}
+        />
+      </div>
+      <div>
+        <label for="history-to" class="block text-xs muted-help mb-1">To</label>
+        <input
+          id="history-to"
+          type="date"
+          value={filters.to}
+          min={filters.from || undefined}
+          onchange={(e) => applyFilters({ to: e.currentTarget.value })}
+          class={FIELD}
+        />
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-1 gap-y-1 mb-4">
+      {#each DATE_PRESETS as preset (preset.key)}
+        <Button variant="quiet" size="sm" onclick={() => applyPreset(preset.key)}>{preset.label}</Button>
+      {/each}
+      {#if narrowed}
+        <Button size="sm" class="ml-2" onclick={clearFilters} data-testid="history-clear">Clear filters</Button>
+      {/if}
+    </div>
+
     <!-- Entries -->
-    <div>
-      {#if filteredAudit.length === 0}
-        <p class="text-sm muted-help py-4" data-testid="history-empty">
-          {filterEmptyText(activeFilter)}
-        </p>
-      {:else}
+    <div aria-busy={historyBusy}>
+      <!-- Read out when the list changes: which rows are showing, or that
+           nothing matches. -->
+      <p
+        role="status"
+        aria-live="polite"
+        class={historyTotal > 0 ? 'text-xs muted-help mb-1 tabular-nums lining-nums' : 'text-sm muted-help py-4'}
+        data-testid={historyTotal > 0 ? 'history-showing' : 'history-empty'}
+      >
+        {historyTotal > 0 ? showingLine(shownPage, historyTotal, pageSize) : emptyText(filters)}
+      </p>
+      {#if historyTotal > 0}
         <!-- One sentence for each entry (historyRows.ts). The internal
              action name, the ID and the stored details are never shown as
              stored; what is worth looking up sits under Details. -->
@@ -524,17 +645,38 @@
           {/each}
         </ul>
 
-        <!-- Show more -->
-        {#if auditHasMore}
-          <div class="mt-6">
-            <Button
-              onclick={loadMore}
-              disabled={loadingMore}
-              aria-label="Load more activity entries"
-            >
-              {loadingMore ? 'Loading…' : 'Show more'}
-            </Button>
-          </div>
+        <!-- Pages. Shown once there is more than the smallest page holds. -->
+        {#if historyTotal > PAGE_SIZES[0]}
+          <nav class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3" aria-label="Activity pages" data-testid="history-pager">
+            <div class="flex items-center gap-3">
+              <Button onclick={() => goToPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
+                Previous
+              </Button>
+              <span
+                bind:this={pagerStatus}
+                tabindex="-1"
+                aria-current="page"
+                class="text-sm text-text-light dark:text-quartz tabular-nums lining-nums rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
+                data-testid="history-page"
+              >{pageLine(shownPage, historyTotal, pageSize)}</span>
+              <Button onclick={() => goToPage(page + 1)} disabled={page >= lastPage} aria-label="Next page">
+                Next
+              </Button>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="history-page-size" class="text-xs muted-help">Rows per page</label>
+              <select
+                id="history-page-size"
+                value={pageSize}
+                onchange={(e) => setPageSize(Number(e.currentTarget.value))}
+                class={FIELD}
+              >
+                {#each PAGE_SIZES as size (size)}
+                  <option value={size}>{size}</option>
+                {/each}
+              </select>
+            </div>
+          </nav>
         {/if}
       {/if}
     </div>
