@@ -209,6 +209,13 @@ Easier to read (W48-17):
   focus ring is brighter in dark mode.
 - A revoked API key row is no longer greyed out. Its Revoked badge says
   what it is.
+- The Analysis Engine status on Home and Check is green with the
+  words "Analysis Engine running", and red with "Analysis Engine not
+  running" when it is offline.
+- When the key store cannot be used for a reverse image search key, the
+  message names the store on your system (the macOS keychain, Windows
+  Credential Manager, or a Secret Service on Linux). Mac and Windows users
+  no longer see Linux instructions.
 - File details in a Check result read as sentences. A file with no
   camera details says so, reads Inconclusive in place of Flagged, and has
   no warning tag. Findings start with "Does not fit", "Worth a look" or
