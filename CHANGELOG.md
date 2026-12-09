@@ -26,6 +26,16 @@ Better AI image detection (B2):
   being set aside. The size now counts only alongside a sign seen in the
   pixels (few colours, straight-edged interface lines) or a
   screenshot-tool tag.
+- A very confident AI check now counts on small files with no camera
+  metadata and no colour profile. Before, the older checks it is combined
+  with could hold such an image under the line, mostly on re-saved JPEGs
+  at messaging sizes. When the AI check scores 0.90 or more and the file
+  is at most 2.5 megapixels with no camera metadata and no colour
+  profile, the AI score is now at least 0.60. Camera-metadata limits still
+  apply after it. **Cost, accepted for this release:** on development
+  data, 6 of 300 shared copies of real stock photographs moved to Low
+  Trust; phone, low-end Android, news and social-media photographs did not
+  change.
 - How well it works: accuracy figures, against v1.2.0, are published with
   the sealed test results, from one sealed run on generator families held
   out of training. Figures from the 4 December build are superseded and

@@ -649,6 +649,29 @@ def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, flo
 SYNTHETIC_THRESHOLD = 0.58
 AUTHENTIC_THRESHOLD = 0.25
 MODEL_VERSION = "gbm-v4"
+
+# v1.3.0 W1 probe floor (see _perform_deepfake_detection_impl).
+PROBE_FLOOR_MIN_PROBE = 0.90
+PROBE_FLOOR_SCORE = 0.60
+PROBE_FLOOR_MAX_MEGAPIXELS = 2.5
+
+
+def _small_stripped_file(image_bytes: bytes) -> bool:
+    """True for a file of at most PROBE_FLOOR_MAX_MEGAPIXELS with no ICC
+    profile. Megapixels are rounded to two places and the ICC test is the
+    content-type check's own, so the rule matches the replay that chose it."""
+    try:
+        from app.services.content_type import _icc_profile_name
+
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            w, h = img.size
+            if round((w * h) / 1_000_000.0, 2) > PROBE_FLOOR_MAX_MEGAPIXELS:
+                return False
+            return _icc_profile_name(img) == ""
+    except Exception:
+        return False
+
+
 THRESHOLD_BASIS = (
     "Option C calibration validated on 150-image confusion matrix "
     "(see CLAUDE.md and docs/calibration). Synthetic verdict at "
@@ -1128,6 +1151,25 @@ def _perform_deepfake_detection_impl(
             score = min(score, heuristic_score + 0.10)
     else:
         score = heuristic_score
+
+    # ── Probe floor for small stripped files (v1.3.0 W1) ──────────────
+    # The GBM and the heuristic can hold a confident probe under the
+    # synthetic line on small re-saved JPEGs: on development data 57-62%
+    # of an unseen family's messaging-size copies were held there with
+    # probe ~0.86, GBM raw ~0.15 and heuristic 0.14 (blend replay,
+    # 9 Dec 2026). When the probe is very confident and the file has the
+    # shape of a generator's output (no camera EXIF, at most 2.5 MP, no
+    # ICC profile), the blend is raised to at least PROBE_FLOOR_SCORE.
+    # Raise only, before the camera caps, which still apply. Paul approved
+    # 9 Dec 2026, accepting +6 of 300 stock shared copies at Low Trust.
+    if (
+        univfd_available
+        and univfd_score is not None
+        and univfd_score >= PROBE_FLOOR_MIN_PROBE
+        and not has_camera_exif
+        and _small_stripped_file(image_bytes)
+    ):
+        score = max(score, PROBE_FLOOR_SCORE)
 
     # ── EXIF-based false positive reduction ───────────────────────────
     # Images with genuine camera EXIF (make, model, exposure) are very
