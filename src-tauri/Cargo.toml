@@ -126,6 +126,10 @@ image_hasher = "3.1"
 
 # HTTP client for Python ML sidecar (Phase 2)
 reqwest = { version = "0.12", features = ["blocking", "multipart", "json"] }
+# The proxy rules reqwest 0.12 itself follows (environment, then the macOS
+# or Windows system settings), so net_guard knows when a proxy will look a
+# name up. Same version and features reqwest already pulls in.
+hyper-util = { version = "0.1.20", features = ["client-proxy", "client-proxy-system"] }
 # For the `jura` binary only (feature `cli`), at the versions cli/Cargo.toml
 # names.
 clap = { version = "4.6", features = ["derive"], optional = true }
