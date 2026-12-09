@@ -456,26 +456,20 @@ fn extract_xmp_history(packet: &str) -> Vec<XmpHistoryEvent> {
 /// closing delimiter, and `end_offset` is the byte position just past the
 /// closing delimiter relative to the input.
 fn find_self_close_or_close(s: &str) -> Option<(&str, usize)> {
-    // Find the first `>` or `/>` after the tag name.
-    let mut pos = 0;
-    while pos < s.len() {
-        if s[pos..].starts_with("/>") {
-            // Self-closing: content is everything up to and including `/>`.
-            let end = pos + 2;
-            return Some((&s[..end], end));
-        } else if s[pos..].starts_with('>') {
-            // Paired element — look for `</rdf:li>`.
-            if let Some(close) = s[pos..].find("</rdf:li>") {
-                let end = pos + close + "</rdf:li>".len();
-                return Some((&s[..end], end));
-            } else {
-                // Malformed — no closing tag.
-                return None;
-            }
-        }
-        pos += 1;
+    // The first `>` ends the opening tag; `/>` makes it self-closing. `find`
+    // returns a char boundary, so text such as `softwareAgent="Café"` before
+    // the `>` is safe (stepping byte by byte and slicing there panicked on
+    // multi-byte characters, v1.3.0 security review).
+    let gt = s.find('>')?;
+    if gt > 0 && s.as_bytes()[gt - 1] == b'/' {
+        // Self-closing: content is everything up to and including `/>`.
+        let end = gt + 1;
+        return Some((&s[..end], end));
     }
-    None
+    // Paired element: look for `</rdf:li>`. Malformed if there is none.
+    let close = s[gt..].find("</rdf:li>")?;
+    let end = gt + close + "</rdf:li>".len();
+    Some((&s[..end], end))
 }
 
 /// Extract a single `stEvt:*` field from an `rdf:li` element's content.
@@ -1123,5 +1117,23 @@ mod quant_table_tests {
             assert_eq!(tables.estimated_quality, Some(u32::from(q)), "Q{q}");
             assert_eq!(tables.known_source, None);
         }
+    }
+}
+
+#[cfg(test)]
+mod xmp_history_scan_tests {
+    use super::find_self_close_or_close;
+
+    #[test]
+    fn rdf_li_scan_survives_non_ascii_text() {
+        let sc = r#"<rdf:li stEvt:softwareAgent="Café Studio" stEvt:action="saved"/> rest"#;
+        let (content, end) = find_self_close_or_close(sc).expect("self-closing");
+        assert!(content.ends_with("/>"));
+        assert_eq!(&sc[end..], " rest");
+        let paired = "<rdf:li><stEvt:softwareAgent>写真アプリ</stEvt:softwareAgent></rdf:li>x";
+        let (content, end) = find_self_close_or_close(paired).expect("paired");
+        assert!(content.ends_with("</rdf:li>"));
+        assert_eq!(&paired[end..], "x");
+        assert!(find_self_close_or_close("<rdf:li é").is_none());
     }
 }
