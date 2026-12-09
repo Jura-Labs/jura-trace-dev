@@ -43,37 +43,6 @@ fn is_loopback(base: &str) -> bool {
     d == "localhost" || d.ends_with(".localhost")
 }
 
-#[cfg(test)]
-mod loopback_tests {
-    use super::is_loopback;
-
-    #[test]
-    fn this_machine_skips_the_proxy() {
-        for b in [
-            "http://127.0.0.1:8300",
-            "http://127.0.0.2:8300/",
-            "http://[::1]:8300",
-            "http://localhost:8300",
-            "http://LOCALHOST.:8300",
-            "http://api.localhost:8300",
-        ] {
-            assert!(is_loopback(b), "{b}");
-        }
-    }
-
-    #[test]
-    fn other_hosts_keep_the_proxy() {
-        for b in [
-            "https://trace.example.org",
-            "http://192.168.1.10:8300",
-            "http://localhost.example.com:8300",
-            "not a url",
-        ] {
-            assert!(!is_loopback(b), "{b}");
-        }
-    }
-}
-
 impl Client {
     /// `timeout` of `None` waits as long as the server takes.
     pub fn new(
@@ -387,4 +356,35 @@ pub fn check_local_file(path: &Path) -> Result<(), Failure> {
     std::fs::File::open(path)
         .map(drop)
         .map_err(|e| Failure::new(Exit::File, format!("{}: cannot read: {e}", path.display())))
+}
+
+#[cfg(test)]
+mod loopback_tests {
+    use super::is_loopback;
+
+    #[test]
+    fn this_machine_skips_the_proxy() {
+        for b in [
+            "http://127.0.0.1:8300",
+            "http://127.0.0.2:8300/",
+            "http://[::1]:8300",
+            "http://localhost:8300",
+            "http://LOCALHOST.:8300",
+            "http://api.localhost:8300",
+        ] {
+            assert!(is_loopback(b), "{b}");
+        }
+    }
+
+    #[test]
+    fn other_hosts_keep_the_proxy() {
+        for b in [
+            "https://trace.example.org",
+            "http://192.168.1.10:8300",
+            "http://localhost.example.com:8300",
+            "not a url",
+        ] {
+            assert!(!is_loopback(b), "{b}");
+        }
+    }
 }
