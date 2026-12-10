@@ -130,7 +130,7 @@
           dragOver = false;
         } else if (event.payload.type === 'drop') {
           dragOver = false;
-          // B5, v1.3.0: only images Protect can sign or watermark are imported.
+          // B5, v1.3.0: a file Protect cannot sign or watermark is refused, not imported.
           const { accepted: paths, refused } = splitProtectable(event.payload.paths ?? []);
           error = null;
           refusal = protectRefusal(refused);
@@ -741,7 +741,7 @@
       // In Tauri but no full paths — the Tauri drag-drop listener should handle
       return;
     }
-    // B5, v1.3.0: only images Protect can sign or watermark are imported.
+    // B5, v1.3.0: a file Protect cannot sign or watermark is refused, not imported.
     const { accepted: paths, refused } = splitProtectable(allPaths);
     error = null;
     refusal = protectRefusal(refused);
@@ -1587,7 +1587,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M12 16V4m0 0L8 8m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4" />
           </svg>
-          <p class="font-heading text-text-light dark:text-quartz">Drop files or folders here</p>
+          <p class="font-heading text-text-light dark:text-quartz">Drop files here</p>
           <p class="text-sm muted-help mt-1">or click to browse.</p>
           <p class="text-sm muted-help mt-1 max-w-md" id="protect-drop-hint" data-testid="protect-drop-hint">{PROTECT_DROP_HINT}</p>
         </div>
