@@ -160,7 +160,7 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByTestId('evidence-status-file')).toHaveText('Found');
     await expect(page.getByTestId('evidence-subline-file')).toHaveText(
       'Made with: Example Writer (producer: Example PDF Library 15.0). Created 1 December 2026. ' +
-        'PDF version 1.7, 4 pages. Saved more than once, with later changes added to the end of the file. ' +
+        'PDF version 1.7, 4 pages. ' +
         'The file states these details itself, and they are easy to change. Camera details do not apply to PDF files.',
     );
     // The row opens the card that lists the PDF's details.

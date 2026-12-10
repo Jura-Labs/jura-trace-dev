@@ -142,7 +142,7 @@ describe('pdfDetailsLine', () => {
     expect(pdfDetailsLine(pdf({ producer: 'pypdf' }))).toBe(`Made with: pypdf. PDF version 1.3, 1 page. ${TAIL}`);
   });
 
-  it('says when the file was saved more than once (real)', () => {
+  it('leaves "saved more than once" to the details panel (real)', () => {
     const line = pdfDetailsLine(
       pdf({
         producer: 'Acrobat Distiller 24.0 (Macintosh) \uFFFD',
@@ -155,8 +155,7 @@ describe('pdfDetailsLine', () => {
     );
     expect(line).toBe(
       'Made with: Microsoft Word (producer: Acrobat Distiller 24.0 (Macintosh)). ' +
-        'Created 3 March 2025, last changed 10 June 2025. PDF version 1.3, 12 pages. ' +
-        `Saved more than once, with later changes added to the end of the file. ${TAIL}`,
+        `Created 3 March 2025, last changed 10 June 2025. PDF version 1.3, 12 pages. ${TAIL}`,
     );
   });
 

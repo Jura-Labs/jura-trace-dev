@@ -677,8 +677,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     A PDF has no camera details. The File details row shows what the PDF records about
     itself instead: the software it names as its creator and producer, the dates it gives
-    for when it was created and last changed, its PDF version, its number of pages, and
-    whether it was saved more than once. The row reads Found when Jura Trace read these
+    for when it was created and last changed, its PDF version and its number of pages. The row reads Found when Jura Trace read these
     details, and Could not be read when it could not. The file states these details
     itself and anyone who edits a PDF can change them, so treat them as leads. They do
     not change the band.

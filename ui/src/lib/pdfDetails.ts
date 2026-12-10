@@ -100,8 +100,7 @@ export const PDF_DETAILS_NOT_RECORDED =
 
 /**
  * What the PDF records about itself, as plain sentences for the File
- * details row: the software it names, its dates, its version and length,
- * and whether it was saved more than once.
+ * details row: the software it names, its dates, its version and length.
  */
 export function pdfDetailsLine(pdf: PdfProvenance): string {
   const sentences: string[] = [];
@@ -132,7 +131,9 @@ export function pdfDetailsLine(pdf: PdfProvenance): string {
     sentences.push(`${both.charAt(0).toUpperCase()}${both.slice(1)}.`);
   }
 
-  if (pdf.hasIncrementalSaves) sentences.push('Saved more than once, with later changes added to the end of the file.');
+  // "Saved more than once" is left to the details panel. The engine's
+  // reading fires on most ordinary Word exports (research note, 10 Dec 2026),
+  // so the row does not repeat it.
 
   sentences.push(PDF_DETAILS_EASY_TO_CHANGE, PDF_CAMERA_NOT_APPLICABLE);
   return sentences.join(' ');
