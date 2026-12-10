@@ -476,6 +476,9 @@ pub enum ThumbnailNotCompared {
     PreviewUnreadable,
     /// The main image could not be read.
     ImageUnreadable,
+    /// The preview and the main image have different shapes, so comparing
+    /// them would say nothing.
+    AspectMismatch,
 }
 
 impl ThumbnailCheck {
@@ -493,6 +496,9 @@ impl ThumbnailCheck {
             }
             ThumbnailNotCompared::ImageUnreadable => {
                 "Not compared: Jura Trace could not read the main image."
+            }
+            ThumbnailNotCompared::AspectMismatch => {
+                "Not compared: the embedded preview picture has a different shape from the main image."
             }
         };
         Self {

@@ -952,7 +952,7 @@ export interface ThumbnailCheck {
    */
   status?: 'matches' | 'differs' | 'notCompared';
   /** Why no comparison ran. Absent when one did. */
-  reason?: 'noPreview' | 'fileTypeHasNone' | 'previewUnreadable' | 'imageUnreadable' | null;
+  reason?: 'noPreview' | 'fileTypeHasNone' | 'previewUnreadable' | 'imageUnreadable' | 'aspectMismatch' | null;
 }
 
 /** 8×8 block DCT coefficient map analysis result. */

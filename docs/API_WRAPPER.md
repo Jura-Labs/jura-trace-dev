@@ -710,8 +710,11 @@ minus the quality), and `knownSource` is always `null`.
 `thumbnailCheck` compares the small preview picture a camera stores in the
 file with the main image. From v1.3.0 it has `status`: `matches` or
 `differs` when the comparison ran, and `notCompared` with a `reason`
-(`noPreview`, `fileTypeHasNone`, `previewUnreadable`, `imageUnreadable`)
-when it did not. `hammingDistance` and `differenceScore` are `null` unless
+(`noPreview`, `fileTypeHasNone`, `previewUnreadable`, `imageUnreadable`,
+`aspectMismatch`) when it did not. Before comparing, the two pictures are
+put the same way up using the EXIF Orientation, and black bars are cut
+from the preview; `aspectMismatch` means their shapes still differ by
+more than 3%. `hammingDistance` and `differenceScore` are `null` unless
 it ran. Before v1.3.0 the preview of a JPEG was never read, and a result
 with `hasThumbnail` true and both measurements `null` was a preview that
 was not compared, although its `summary` said it matched.

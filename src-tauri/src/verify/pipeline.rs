@@ -519,21 +519,31 @@ pub(crate) fn thumbnail_check_for(path: &std::path::Path) -> ThumbnailCheck {
     if thumb_w == 0 || thumb_h == 0 {
         return ThumbnailCheck::not_compared(Why::PreviewUnreadable, true);
     }
-    let Ok(main_img) = image::open(path) else {
-        let mut tc = ThumbnailCheck::not_compared(Why::ImageUnreadable, true);
+    let with_size = |mut tc: ThumbnailCheck| {
         tc.thumbnail_width = Some(thumb_w);
         tc.thumbnail_height = Some(thumb_h);
-        return tc;
+        tc
+    };
+    let Ok(main_img) = image::open(path) else {
+        return with_size(ThumbnailCheck::not_compared(Why::ImageUnreadable, true));
     };
 
-    let Some(thumb_hash) = fingerprint::compute_phash_from_bytes(&bytes) else {
-        return ThumbnailCheck::not_compared(Why::PreviewUnreadable, true);
+    // Put the two pictures the same way up and cut any black bars off the
+    // preview. If their shapes still differ, they are not compared.
+    let (main_orientation, thumb_orientation) = metadata::read_exif_orientations(path);
+    let Some((main_img, thumb_img)) =
+        align_preview(main_img, thumb_img, main_orientation, thumb_orientation)
+    else {
+        return with_size(ThumbnailCheck::not_compared(Why::AspectMismatch, true));
     };
+
+    let thumb_hash = fingerprint::compute_phash_from_image(&thumb_img);
     let main_hash = fingerprint::compute_phash_from_image(&main_img);
     let distance = fingerprint::hamming_distance(&thumb_hash, &main_hash).unwrap_or(64);
 
+    let (cmp_w, cmp_h) = (thumb_img.width(), thumb_img.height());
     let main_luma = main_img
-        .resize_exact(thumb_w, thumb_h, image::imageops::FilterType::Triangle)
+        .resize_exact(cmp_w, cmp_h, image::imageops::FilterType::Triangle)
         .to_luma8();
     let thumb_luma = thumb_img.to_luma8();
     let sum_sq: f64 = thumb_luma
@@ -544,7 +554,7 @@ pub(crate) fn thumbnail_check_for(path: &std::path::Path) -> ThumbnailCheck {
             diff * diff
         })
         .sum();
-    let mse = sum_sq / (thumb_w as f64 * thumb_h as f64);
+    let mse = sum_sq / (cmp_w as f64 * cmp_h as f64);
 
     let mismatch = distance > THUMBNAIL_HAMMING_LIMIT || mse > THUMBNAIL_MSE_LIMIT;
     let summary = if mismatch {
@@ -575,6 +585,86 @@ pub(crate) fn thumbnail_check_for(path: &std::path::Path) -> ThumbnailCheck {
         },
         reason: None,
     }
+}
+
+/// The preview's shape may differ from the main image's by this fraction
+/// of the aspect ratio and still be compared.
+const THUMBNAIL_ASPECT_TOLERANCE: f64 = 0.03;
+/// A preview row or column whose every pixel is at or under this luma
+/// (0 to 255) is a black bar.
+const THUMBNAIL_BAR_LUMA: u8 = 24;
+
+fn same_shape(a: &image::DynamicImage, b: &image::DynamicImage) -> bool {
+    let ra = a.width() as f64 / a.height() as f64;
+    let rb = b.width() as f64 / b.height() as f64;
+    (ra / rb - 1.0).abs() <= THUMBNAIL_ASPECT_TOLERANCE
+}
+
+fn oriented(mut img: image::DynamicImage, exif_orientation: u32) -> image::DynamicImage {
+    if let Some(o) = u8::try_from(exif_orientation)
+        .ok()
+        .and_then(image::metadata::Orientation::from_exif)
+    {
+        img.apply_orientation(o);
+    }
+    img
+}
+
+/// The preview with uniform near-black bars cut from its edges, or `None`
+/// when it has no bars or is black all over. Cameras that store a 160 x 120
+/// preview for a 3:2 or 16:9 photo pad it with such bars.
+fn trim_black_bars(thumb: &image::DynamicImage) -> Option<image::DynamicImage> {
+    let luma = thumb.to_luma8();
+    let (w, h) = luma.dimensions();
+    let row_is_bar = |y: u32| (0..w).all(|x| luma.get_pixel(x, y)[0] <= THUMBNAIL_BAR_LUMA);
+    let col_is_bar = |x: u32| (0..h).all(|y| luma.get_pixel(x, y)[0] <= THUMBNAIL_BAR_LUMA);
+    let top = (0..h).find(|&y| !row_is_bar(y))?;
+    let bottom = (0..h).rfind(|&y| !row_is_bar(y))?;
+    let left = (0..w).find(|&x| !col_is_bar(x))?;
+    let right = (0..w).rfind(|&x| !col_is_bar(x))?;
+    if (top, left, bottom, right) == (0, 0, h - 1, w - 1) {
+        return None;
+    }
+    Some(thumb.crop_imm(left, top, right - left + 1, bottom - top + 1))
+}
+
+/// Bring the main image and its preview to the same way up and the same
+/// shape, or return `None` when their shapes differ by more than
+/// [`THUMBNAIL_ASPECT_TOLERANCE`].
+///
+/// A camera stores both pictures as the sensor read them and records the
+/// turn in the Orientation tag, so the stored pixels are tried first. Some
+/// software turns the preview upright and leaves the main image as it was
+/// (or gives the preview an Orientation of its own), so the pictures are
+/// then tried with each one's Orientation applied. Each attempt is made
+/// with the preview as stored, then with its black bars cut off.
+fn align_preview(
+    main: image::DynamicImage,
+    thumb: image::DynamicImage,
+    main_orientation: u32,
+    thumb_orientation: Option<u32>,
+) -> Option<(image::DynamicImage, image::DynamicImage)> {
+    let fit = |main: &image::DynamicImage, thumb: &image::DynamicImage| {
+        if same_shape(main, thumb) {
+            return Some(thumb.clone());
+        }
+        trim_black_bars(thumb).filter(|t| same_shape(main, t))
+    };
+    // A preview with an Orientation of its own that differs from the main
+    // image's is not stored the same way up, so the stored pixels are skipped.
+    let own_tag = thumb_orientation.filter(|&t| t != main_orientation);
+    if own_tag.is_none() {
+        if let Some(t) = fit(&main, &thumb) {
+            return Some((main, t));
+        }
+        if main_orientation == 1 {
+            return None;
+        }
+    }
+    let main = oriented(main, main_orientation);
+    let thumb = oriented(thumb, own_tag.unwrap_or(1));
+    let t = fit(&main, &thumb)?;
+    Some((main, t))
 }
 
 /// Whether files of this type normally carry an EXIF preview picture: JPEG,
@@ -2745,6 +2835,7 @@ mod tests {
             (Why::FileTypeHasNone, false),
             (Why::PreviewUnreadable, true),
             (Why::ImageUnreadable, true),
+            (Why::AspectMismatch, true),
         ] {
             let mut tc = ThumbnailCheck::not_compared(why, has);
             assert!(thumbnail_mismatch_finding(&tc).is_none());
@@ -2884,6 +2975,114 @@ mod tests {
             let cut = 2 + exif_app1_of(&whole).len() + 40;
             let f = file_with(&whole[..cut], ".jpg");
             assert_not_compared(&thumbnail_check_for(f.path()), Why::ImageUnreadable, true);
+        }
+
+        /// A 160 x 120 preview with black bars above and below, as older
+        /// cameras store for a 3:2 or 16:9 photo.
+        fn letterboxed(img: &image::RgbImage) -> Vec<u8> {
+            let (w, h) = img.dimensions();
+            let ph = 160 * h / w;
+            let small = image::DynamicImage::ImageRgb8(img.clone())
+                .thumbnail_exact(160, ph)
+                .to_rgb8();
+            let mut boxed = image::RgbImage::new(160, 120);
+            image::imageops::overlay(&mut boxed, &small, 0, ((120 - ph) / 2) as i64);
+            jpeg(&boxed)
+        }
+
+        #[test]
+        fn letterboxed_preview_of_an_untouched_photo_matches() {
+            for (w, h) in [(1200, 800), (1600, 900)] {
+                let img = picture(w, h);
+                let f = jpeg_file(&img, false, Ifd1::Jpeg, &letterboxed(&img), &[]);
+                let tc = thumbnail_check_for(f.path());
+                assert_eq!(tc.status, Status::Matches, "{w}x{h}: {tc:?}");
+                // The size reported is the preview's as stored, bars included.
+                assert_eq!(
+                    (tc.thumbnail_width, tc.thumbnail_height),
+                    (Some(160), Some(120))
+                );
+                assert!(thumbnail_mismatch_finding(&tc).is_none());
+            }
+        }
+
+        #[test]
+        fn letterboxed_preview_of_a_changed_photo_differs() {
+            let original = picture(1200, 800);
+            let preview = letterboxed(&original);
+            let f = jpeg_file(&painted(original), false, Ifd1::Jpeg, &preview, &[]);
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Differs);
+        }
+
+        /// The main image stored on its side with Orientation 6 (turn a
+        /// quarter clockwise to show it) and a preview stored upright.
+        #[test]
+        fn upright_preview_of_a_photo_stored_on_its_side_matches() {
+            let upright = picture(640, 480);
+            let preview = preview_of(&upright);
+            let stored = image::imageops::rotate270(&upright);
+            let tiff = tiff_block_oriented(true, Ifd1::Jpeg, &preview, 6);
+            let f = file_with(&with_segments(&jpeg(&stored), &[exif_app1(&tiff)]), ".jpg");
+            let tc = thumbnail_check_for(f.path());
+            assert_eq!(tc.status, Status::Matches, "{tc:?}");
+
+            let edited = image::imageops::rotate270(&painted(upright));
+            let f = file_with(&with_segments(&jpeg(&edited), &[exif_app1(&tiff)]), ".jpg");
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Differs);
+        }
+
+        /// Both stored on their side, as a camera writes them: compared as
+        /// stored, with no turning.
+        #[test]
+        fn preview_stored_the_same_way_as_the_photo_matches() {
+            let stored = image::imageops::rotate270(&picture(640, 480));
+            let preview = jpeg(
+                &image::DynamicImage::ImageRgb8(stored.clone())
+                    .thumbnail_exact(120, 160)
+                    .to_rgb8(),
+            );
+            let tiff = tiff_block_oriented(false, Ifd1::Jpeg, &preview, 6);
+            let f = file_with(&with_segments(&jpeg(&stored), &[exif_app1(&tiff)]), ".jpg");
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Matches);
+        }
+
+        #[test]
+        fn preview_of_another_shape_is_not_compared() {
+            let img = picture(640, 480);
+            // Turned a quarter with nothing in the file to say so.
+            let turned = jpeg(&image::imageops::rotate90(
+                &image::DynamicImage::ImageRgb8(img.clone())
+                    .thumbnail_exact(160, 120)
+                    .to_rgb8(),
+            ));
+            // A square crop.
+            let square = jpeg(
+                &image::DynamicImage::ImageRgb8(img.clone())
+                    .crop_imm(0, 0, 480, 480)
+                    .thumbnail_exact(120, 120)
+                    .to_rgb8(),
+            );
+            for preview in [turned, square] {
+                let f = jpeg_file(&img, false, Ifd1::Jpeg, &preview, &[]);
+                let tc = thumbnail_check_for(f.path());
+                assert_not_compared(&tc, Why::AspectMismatch, true);
+                assert!(tc.summary.contains("different shape"), "{}", tc.summary);
+                assert!(tc.thumbnail_width.is_some());
+            }
+        }
+
+        #[test]
+        fn dark_photo_with_a_same_shape_preview_is_compared_untrimmed() {
+            // Black top third: the preview has the photo's shape, so no
+            // rows are cut and the comparison runs.
+            let mut img = picture(640, 480);
+            for y in 0..160 {
+                for x in 0..640 {
+                    img.put_pixel(x, y, image::Rgb([0, 0, 0]));
+                }
+            }
+            let f = jpeg_file(&img, false, Ifd1::Jpeg, &preview_of(&img), &[]);
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Matches);
         }
 
         /// The sample camera photo, which before v1.3.0 was reported as a

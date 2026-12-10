@@ -119,8 +119,11 @@ Content Credentials and shared copies (provenance review):
   "Thumbnail matches". Now a result says "matches" when the two pictures
   were compared and agree, "differs" with the measurements when they were
   compared and do not, and "Not compared" with the reason otherwise: no
-  embedded preview, a preview that cannot be read, or a file type that
-  has none. `thumbnailCheck` has new `status` and `reason` fields
+  embedded preview, a preview that cannot be read, a file type that has
+  none, or a preview with a different shape from the image. Black bars
+  on a preview are cut off and the two pictures are put the same way up
+  before they are compared, so an untouched photo with a padded or
+  turned preview is not reported as different. `thumbnailCheck` has new `status` and `reason` fields
   `[schema]`, additive. A preview that differs adds a note to File
   details. It carries no score and moves no band.
 

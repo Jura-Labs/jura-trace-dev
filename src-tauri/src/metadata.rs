@@ -693,6 +693,25 @@ pub fn read_exif_thumbnail(path: &Path) -> ExifThumbnail {
     exif_thumbnail_in(&exif)
 }
 
+/// The EXIF Orientation of the main image (IFD0; 1, "as stored", when the
+/// tag is missing) and of the embedded preview (IFD1; `None` when IFD1 has
+/// no Orientation of its own).
+pub fn read_exif_orientations(path: &Path) -> (u32, Option<u32>) {
+    let exif = File::open(path).ok().and_then(|f| {
+        ExifReader::new()
+            .read_from_container(&mut BufReader::new(f))
+            .ok()
+    });
+    let get = |ifd: In| {
+        exif.as_ref()?
+            .get_field(Tag::Orientation, ifd)?
+            .value
+            .get_uint(0)
+            .filter(|v| (1..=8).contains(v))
+    };
+    (get(In::PRIMARY).unwrap_or(1), get(In::THUMBNAIL))
+}
+
 fn exif_thumbnail_in(exif: &exif::Exif) -> ExifThumbnail {
     let uint = |tag: Tag| {
         exif.get_field(tag, In::THUMBNAIL)
@@ -1238,6 +1257,16 @@ pub(crate) mod thumbnail_fixtures {
 
     /// A TIFF block: IFD0 with one entry, then IFD1 as asked, then `preview`.
     pub(crate) fn tiff_block(big_endian: bool, ifd1: Ifd1, preview: &[u8]) -> Vec<u8> {
+        tiff_block_oriented(big_endian, ifd1, preview, 1)
+    }
+
+    /// [`tiff_block`] with the main image's Orientation set.
+    pub(crate) fn tiff_block_oriented(
+        big_endian: bool,
+        ifd1: Ifd1,
+        preview: &[u8],
+        orientation: u32,
+    ) -> Vec<u8> {
         let u16b = |v: u16| {
             if big_endian {
                 v.to_be_bytes()
@@ -1271,7 +1300,7 @@ pub(crate) mod thumbnail_fixtures {
         t.extend(u32b(8));
         // IFD0 at 8: one entry (Orientation = 1), 18 bytes, so IFD1 at 26.
         t.extend(u16b(1));
-        t.extend(entry(0x0112, 3, 1));
+        t.extend(entry(0x0112, 3, orientation));
         let has_ifd1 = !matches!(ifd1, Ifd1::Missing);
         t.extend(u32b(if has_ifd1 { 26 } else { 0 }));
         if !has_ifd1 {
