@@ -10,7 +10,7 @@ use tauri::Manager;
 
 use super::types::{
     InputQualityAssessment, MethodologyRecord, ModelHashes, Provenance, ThumbnailCheck,
-    VerificationResult,
+    ThumbnailStatus, VerificationResult,
 };
 use crate::error::AppError;
 use crate::verify::input_quality::assess_input_quality;
@@ -477,35 +477,250 @@ pub(crate) fn finish_watermark_check(
     }
 }
 
-/// Build an `AnomalyFinding` when the EXIF thumbnail does not match the full
-/// image.  Returns `None` when `tc` has no thumbnail or the comparison found
-/// no mismatch.
+/// pHash Hamming distance above this counts as a different picture.
+const THUMBNAIL_HAMMING_LIMIT: u32 = 10;
+/// Normalised luma MSE above this counts as a different picture.
+const THUMBNAIL_MSE_LIMIT: f64 = 0.02;
+
+/// Compare the preview picture stored in a file's EXIF block (IFD1) with the
+/// main image.
+///
+/// Two measurements, both taken or neither:
+///   1. pHash Hamming distance between the preview and the main image;
+///   2. mean squared luma error, on a 0 to 1 scale, after the main image is
+///      resized to the preview's size.
+///
+/// The result is `matches` or `differs` when both pictures were decoded
+/// and both measurements were taken. In every other case it is
+/// `notCompared` with a reason, and carries no measurement. Until v1.3.0 a
+/// preview that was never read was reported as a match.
+pub(crate) fn thumbnail_check_for(path: &std::path::Path) -> ThumbnailCheck {
+    use crate::verify::types::ThumbnailNotCompared as Why;
+
+    let bytes = match metadata::read_exif_thumbnail(path) {
+        metadata::ExifThumbnail::Jpeg(bytes) => bytes,
+        metadata::ExifThumbnail::Absent => {
+            let why = if file_type_carries_preview(path) {
+                Why::NoPreview
+            } else {
+                Why::FileTypeHasNone
+            };
+            return ThumbnailCheck::not_compared(why, false);
+        }
+        metadata::ExifThumbnail::NotJpeg | metadata::ExifThumbnail::Unreadable => {
+            return ThumbnailCheck::not_compared(Why::PreviewUnreadable, true);
+        }
+    };
+    let Ok(thumb_img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)
+    else {
+        return ThumbnailCheck::not_compared(Why::PreviewUnreadable, true);
+    };
+    let (thumb_w, thumb_h) = (thumb_img.width(), thumb_img.height());
+    if thumb_w == 0 || thumb_h == 0 {
+        return ThumbnailCheck::not_compared(Why::PreviewUnreadable, true);
+    }
+    let with_size = |mut tc: ThumbnailCheck| {
+        tc.thumbnail_width = Some(thumb_w);
+        tc.thumbnail_height = Some(thumb_h);
+        tc
+    };
+    let Ok(main_img) = image::open(path) else {
+        return with_size(ThumbnailCheck::not_compared(Why::ImageUnreadable, true));
+    };
+
+    // Put the two pictures the same way up and cut any black bars off the
+    // preview. If their shapes still differ, they are not compared.
+    let (main_orientation, thumb_orientation) = metadata::read_exif_orientations(path);
+    let Some((main_img, thumb_img)) =
+        align_preview(main_img, thumb_img, main_orientation, thumb_orientation)
+    else {
+        return with_size(ThumbnailCheck::not_compared(Why::AspectMismatch, true));
+    };
+
+    let thumb_hash = fingerprint::compute_phash_from_image(&thumb_img);
+    let main_hash = fingerprint::compute_phash_from_image(&main_img);
+    let distance = fingerprint::hamming_distance(&thumb_hash, &main_hash).unwrap_or(64);
+
+    let (cmp_w, cmp_h) = (thumb_img.width(), thumb_img.height());
+    let main_luma = main_img
+        .resize_exact(cmp_w, cmp_h, image::imageops::FilterType::Triangle)
+        .to_luma8();
+    let thumb_luma = thumb_img.to_luma8();
+    let sum_sq: f64 = thumb_luma
+        .pixels()
+        .zip(main_luma.pixels())
+        .map(|(tp, mp)| {
+            let diff = (tp[0] as f64 - mp[0] as f64) / 255.0;
+            diff * diff
+        })
+        .sum();
+    let mse = sum_sq / (cmp_w as f64 * cmp_h as f64);
+
+    let mismatch = distance > THUMBNAIL_HAMMING_LIMIT || mse > THUMBNAIL_MSE_LIMIT;
+    let summary = if mismatch {
+        format!(
+            "The small preview picture stored in the file differs from the main image \
+             ({distance} of 64 fingerprint bits differ, pixel difference {mse:.4}). \
+             That can happen when an image is changed after the camera saved it. \
+             Cameras that merge several shots and some editing apps cause it too."
+        )
+    } else {
+        format!(
+            "The small preview picture stored in the file matches the main image \
+             ({distance} of 64 fingerprint bits differ, pixel difference {mse:.4})."
+        )
+    };
+    ThumbnailCheck {
+        has_thumbnail: true,
+        thumbnail_width: Some(thumb_w),
+        thumbnail_height: Some(thumb_h),
+        hamming_distance: Some(distance),
+        difference_score: Some(mse),
+        mismatch,
+        summary,
+        status: if mismatch {
+            ThumbnailStatus::Differs
+        } else {
+            ThumbnailStatus::Matches
+        },
+        reason: None,
+    }
+}
+
+/// The preview's shape may differ from the main image's by this fraction
+/// of the aspect ratio and still be compared.
+const THUMBNAIL_ASPECT_TOLERANCE: f64 = 0.03;
+/// A preview row or column whose every pixel is at or under this luma
+/// (0 to 255) is a black bar.
+const THUMBNAIL_BAR_LUMA: u8 = 24;
+
+fn same_shape(a: &image::DynamicImage, b: &image::DynamicImage) -> bool {
+    let ra = a.width() as f64 / a.height() as f64;
+    let rb = b.width() as f64 / b.height() as f64;
+    (ra / rb - 1.0).abs() <= THUMBNAIL_ASPECT_TOLERANCE
+}
+
+fn oriented(mut img: image::DynamicImage, exif_orientation: u32) -> image::DynamicImage {
+    if let Some(o) = u8::try_from(exif_orientation)
+        .ok()
+        .and_then(image::metadata::Orientation::from_exif)
+    {
+        img.apply_orientation(o);
+    }
+    img
+}
+
+/// The preview with uniform near-black bars cut from its edges, or `None`
+/// when it has no bars or is black all over. Cameras that store a 160 x 120
+/// preview for a 3:2 or 16:9 photo pad it with such bars.
+fn trim_black_bars(thumb: &image::DynamicImage) -> Option<image::DynamicImage> {
+    let luma = thumb.to_luma8();
+    let (w, h) = luma.dimensions();
+    let row_is_bar = |y: u32| (0..w).all(|x| luma.get_pixel(x, y)[0] <= THUMBNAIL_BAR_LUMA);
+    let col_is_bar = |x: u32| (0..h).all(|y| luma.get_pixel(x, y)[0] <= THUMBNAIL_BAR_LUMA);
+    let top = (0..h).find(|&y| !row_is_bar(y))?;
+    let bottom = (0..h).rfind(|&y| !row_is_bar(y))?;
+    let left = (0..w).find(|&x| !col_is_bar(x))?;
+    let right = (0..w).rfind(|&x| !col_is_bar(x))?;
+    if (top, left, bottom, right) == (0, 0, h - 1, w - 1) {
+        return None;
+    }
+    Some(thumb.crop_imm(left, top, right - left + 1, bottom - top + 1))
+}
+
+/// Bring the main image and its preview to the same way up and the same
+/// shape, or return `None` when their shapes differ by more than
+/// [`THUMBNAIL_ASPECT_TOLERANCE`].
+///
+/// A camera stores both pictures as the sensor read them and records the
+/// turn in the Orientation tag, so the stored pixels are tried first. Some
+/// software turns the preview upright and leaves the main image as it was
+/// (or gives the preview an Orientation of its own), so the pictures are
+/// then tried with each one's Orientation applied. Each attempt is made
+/// with the preview as stored, then with its black bars cut off.
+fn align_preview(
+    main: image::DynamicImage,
+    thumb: image::DynamicImage,
+    main_orientation: u32,
+    thumb_orientation: Option<u32>,
+) -> Option<(image::DynamicImage, image::DynamicImage)> {
+    let fit = |main: &image::DynamicImage, thumb: &image::DynamicImage| {
+        if same_shape(main, thumb) {
+            return Some(thumb.clone());
+        }
+        trim_black_bars(thumb).filter(|t| same_shape(main, t))
+    };
+    // A preview with an Orientation of its own that differs from the main
+    // image's is not stored the same way up, so the stored pixels are skipped.
+    let own_tag = thumb_orientation.filter(|&t| t != main_orientation);
+    if own_tag.is_none() {
+        if let Some(t) = fit(&main, &thumb) {
+            return Some((main, t));
+        }
+        if main_orientation == 1 {
+            return None;
+        }
+    }
+    let main = oriented(main, main_orientation);
+    let thumb = oriented(thumb, own_tag.unwrap_or(1));
+    let t = fit(&main, &thumb)?;
+    Some((main, t))
+}
+
+/// Whether files of this type normally carry an EXIF preview picture: JPEG,
+/// TIFF and the camera formats built on them, and HEIF. Read from the file's
+/// first bytes, then its extension. Used for the "not compared" reason and
+/// nothing else: a preview found in any other type is still compared.
+fn file_type_carries_preview(path: &std::path::Path) -> bool {
+    let sniffed = image::ImageReader::open(path)
+        .ok()
+        .and_then(|r| r.with_guessed_format().ok())
+        .and_then(|r| r.format());
+    match sniffed {
+        Some(image::ImageFormat::Jpeg | image::ImageFormat::Tiff) => true,
+        Some(_) => false,
+        None => path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .is_some_and(|e| {
+                matches!(
+                    e.as_str(),
+                    "jpg" | "jpeg" | "jpe" | "tif" | "tiff" | "heic" | "heif" | "dng"
+                )
+            }),
+    }
+}
+
+/// Build an `AnomalyFinding` when the embedded preview was compared with the
+/// main image and differs. Returns `None` when they match or when no
+/// comparison ran.
 ///
 /// Extracted as a free function so the injection logic can be unit-tested
 /// without running the full verification pipeline.
 pub(crate) fn thumbnail_mismatch_finding(
     tc: &ThumbnailCheck,
 ) -> Option<exif_anomaly::AnomalyFinding> {
-    if !tc.has_thumbnail || !tc.mismatch {
+    if tc.status != ThumbnailStatus::Differs {
         return None;
     }
-    let distance_str = tc
-        .hamming_distance
-        .map(|d| format!("pHash Hamming distance {d}"))
-        .unwrap_or_else(|| "pHash comparison unavailable".to_string());
-    let mse_str = tc
-        .difference_score
-        .map(|m| format!("pixel deviation (MSE {m:.4})"))
-        .unwrap_or_else(|| "pixel comparison unavailable".to_string());
+    let mut measured = Vec::new();
+    if let Some(d) = tc.hamming_distance {
+        measured.push(format!("{d} of 64 fingerprint bits differ"));
+    }
+    if let Some(m) = tc.difference_score {
+        measured.push(format!("pixel difference {m:.4}"));
+    }
     let description = format!(
-        "The embedded EXIF thumbnail does not match the visible image ({distance_str}, {mse_str}). \
-         Benign causes include editorial crop after capture, filter or tone-map application, \
-         and in-camera HDR processing which writes a composite thumbnail before HDR fusion \
-         completes. Treat as a corroborating signal only; confirm with other detector results."
+        "The small preview picture stored in the file differs from the main image ({}). \
+         That can happen when an image is cropped or changed after the camera saved it. \
+         Cameras that merge several shots and some editing apps cause it too. \
+         Read it alongside the other results.",
+        measured.join(", ")
     );
     Some(exif_anomaly::AnomalyFinding {
         check_id: "exif_thumbnail_mismatch".to_string(),
-        title: "EXIF thumbnail does not match full image".to_string(),
+        title: "The preview picture in the file differs from the main image".to_string(),
         description,
         severity: exif_anomaly::Severity::Info,
         category: "thumbnail".to_string(),
@@ -823,102 +1038,11 @@ pub fn verify_content_inner_with(
         None
     };
 
-    // ── Thumbnail consistency check ───────────────────────────────────────
-    // Compare the EXIF-embedded JPEG thumbnail against the full image using
-    // two complementary signals:
-    //   1. pHash Hamming distance > 10 — perceptual mismatch
-    //   2. Normalised pixel MSE > 0.02 — pixel-level deviation
-    // Either signal being true marks the thumbnail as inconsistent.
-    // Only performed for image content types; skipped gracefully on failure.
+    // ── Embedded preview check ────────────────────────────────────────────
+    // Compare the JPEG preview stored in the EXIF block with the main image.
+    // Image content types only. See `thumbnail_check_for`.
     let thumbnail_check: Option<ThumbnailCheck> = if is_image {
-        let thumb_bytes = metadata::extract_exif_thumbnail(&path);
-        match thumb_bytes {
-            None => Some(ThumbnailCheck {
-                has_thumbnail: false,
-                thumbnail_width: None,
-                thumbnail_height: None,
-                hamming_distance: None,
-                difference_score: None,
-                mismatch: false,
-                summary: "No EXIF thumbnail embedded in this image.".to_string(),
-            }),
-            Some(bytes) => {
-                // Decode thumbnail to get its dimensions and pixels.
-                let thumb_img = image::load_from_memory(&bytes).ok();
-                let (thumb_w, thumb_h) = thumb_img
-                    .as_ref()
-                    .map(|i| (i.width(), i.height()))
-                    .unwrap_or((0, 0));
-
-                let thumb_hash = fingerprint::compute_phash_from_bytes(&bytes);
-                let main_phash = fingerprint::compute_phash(&path);
-
-                // Compute pixel MSE: load main image, resize to thumbnail dims,
-                // compare luma channels normalised to [0, 1].
-                let mse: Option<f64> = (|| -> Option<f64> {
-                    if thumb_w == 0 || thumb_h == 0 {
-                        return None;
-                    }
-                    let main_img = image::open(&path).ok()?;
-                    let main_resized = main_img
-                        .resize_exact(thumb_w, thumb_h, image::imageops::FilterType::Triangle)
-                        .to_luma8();
-                    let thumb_luma = thumb_img.as_ref()?.to_luma8();
-                    let n = (thumb_w * thumb_h) as f64;
-                    let sum_sq: f64 = thumb_luma
-                        .pixels()
-                        .zip(main_resized.pixels())
-                        .map(|(tp, mp)| {
-                            let diff = (tp[0] as f64 - mp[0] as f64) / 255.0;
-                            diff * diff
-                        })
-                        .sum();
-                    Some(sum_sq / n)
-                })();
-
-                let distance = match (&thumb_hash, &main_phash) {
-                    (Some(th), Some(mh)) => {
-                        Some(fingerprint::hamming_distance(th, mh).unwrap_or(64))
-                    }
-                    _ => None,
-                };
-
-                let phash_mismatch = distance.is_some_and(|d| d > 10);
-                let mse_mismatch = mse.is_some_and(|m| m > 0.02);
-                let mismatch = phash_mismatch || mse_mismatch;
-
-                let summary = if !mismatch {
-                    "Thumbnail matches full image — no post-capture modification detected."
-                        .to_string()
-                } else if phash_mismatch && mse_mismatch {
-                    format!(
-                        "Thumbnail mismatch (pHash distance {}, MSE {:.4}) — post-capture modification likely.",
-                        distance.unwrap_or(0),
-                        mse.unwrap_or(0.0)
-                    )
-                } else if phash_mismatch {
-                    format!(
-                        "Thumbnail perceptual mismatch (pHash distance {}) — post-capture modification possible.",
-                        distance.unwrap_or(0)
-                    )
-                } else {
-                    format!(
-                        "Thumbnail pixel deviation (MSE {:.4}) — minor post-capture modification possible.",
-                        mse.unwrap_or(0.0)
-                    )
-                };
-
-                Some(ThumbnailCheck {
-                    has_thumbnail: true,
-                    thumbnail_width: if thumb_w > 0 { Some(thumb_w) } else { None },
-                    thumbnail_height: if thumb_h > 0 { Some(thumb_h) } else { None },
-                    hamming_distance: distance,
-                    difference_score: mse,
-                    mismatch,
-                    summary,
-                })
-            }
-        }
+        Some(thumbnail_check_for(&path))
     } else {
         None
     };
@@ -2656,6 +2780,8 @@ mod tests {
             difference_score: Some(0.08),
             mismatch: true,
             summary: "Thumbnail mismatch detected.".to_string(),
+            status: crate::verify::types::ThumbnailStatus::Differs,
+            reason: None,
         };
         let finding = thumbnail_mismatch_finding(&tc)
             .expect("mismatch ThumbnailCheck must produce a finding");
@@ -2675,6 +2801,8 @@ mod tests {
             difference_score: Some(0.005),
             mismatch: false,
             summary: "Thumbnail matches full image.".to_string(),
+            status: crate::verify::types::ThumbnailStatus::Matches,
+            reason: None,
         };
         assert!(
             thumbnail_mismatch_finding(&tc_match).is_none(),
@@ -2690,11 +2818,305 @@ mod tests {
             difference_score: None,
             mismatch: false,
             summary: "No EXIF thumbnail embedded in this image.".to_string(),
+            status: crate::verify::types::ThumbnailStatus::NotCompared,
+            reason: Some(crate::verify::types::ThumbnailNotCompared::NoPreview),
         };
         assert!(
             thumbnail_mismatch_finding(&tc_none).is_none(),
             "absent thumbnail must not produce a finding"
         );
+    }
+
+    #[test]
+    fn thumbnail_mismatch_finding_none_when_not_compared() {
+        use crate::verify::types::ThumbnailNotCompared as Why;
+        for (why, has) in [
+            (Why::NoPreview, false),
+            (Why::FileTypeHasNone, false),
+            (Why::PreviewUnreadable, true),
+            (Why::ImageUnreadable, true),
+            (Why::AspectMismatch, true),
+        ] {
+            let mut tc = ThumbnailCheck::not_compared(why, has);
+            assert!(thumbnail_mismatch_finding(&tc).is_none());
+            // Even a stray flag cannot make a finding without a comparison.
+            tc.mismatch = true;
+            assert!(thumbnail_mismatch_finding(&tc).is_none());
+        }
+    }
+
+    // ── thumbnail_check_for: the comparison itself ───────────────────────
+
+    mod thumbnail_check {
+        use super::super::{thumbnail_check_for, thumbnail_mismatch_finding};
+        use crate::metadata::thumbnail_fixtures::*;
+        use crate::verify::types::{
+            ThumbnailCheck, ThumbnailNotCompared as Why, ThumbnailStatus as Status,
+        };
+
+        fn assert_not_compared(tc: &ThumbnailCheck, why: Why, has_thumbnail: bool) {
+            assert_eq!(tc.status, Status::NotCompared);
+            assert_eq!(tc.reason, Some(why));
+            assert_eq!(tc.has_thumbnail, has_thumbnail);
+            assert!(!tc.mismatch);
+            assert_eq!(tc.hamming_distance, None);
+            assert_eq!(tc.difference_score, None);
+            assert!(tc.summary.starts_with("Not compared: "), "{}", tc.summary);
+            assert!(!tc.summary.contains("matches"), "{}", tc.summary);
+            assert!(thumbnail_mismatch_finding(tc).is_none());
+        }
+
+        #[test]
+        fn matching_preview_matches_in_both_byte_orders() {
+            let img = picture(640, 480);
+            let preview = preview_of(&img);
+            for big_endian in [false, true] {
+                let f = jpeg_file(
+                    &img,
+                    big_endian,
+                    Ifd1::Jpeg,
+                    &preview,
+                    &other_app_segments(),
+                );
+                let tc = thumbnail_check_for(f.path());
+                assert_eq!(tc.status, Status::Matches, "{tc:?}");
+                assert_eq!(tc.reason, None);
+                assert!(tc.has_thumbnail && !tc.mismatch);
+                assert_eq!(
+                    (tc.thumbnail_width, tc.thumbnail_height),
+                    (Some(160), Some(120))
+                );
+                assert!(tc.hamming_distance.is_some_and(|d| d <= 10), "{tc:?}");
+                assert!(tc.difference_score.is_some_and(|m| m <= 0.02), "{tc:?}");
+                assert!(
+                    tc.summary.contains("matches the main image"),
+                    "{}",
+                    tc.summary
+                );
+                assert!(thumbnail_mismatch_finding(&tc).is_none());
+            }
+        }
+
+        #[test]
+        fn changed_main_image_with_the_old_preview_differs() {
+            let original = picture(640, 480);
+            let preview = preview_of(&original);
+            let edited = painted(original);
+            let f = jpeg_file(&edited, false, Ifd1::Jpeg, &preview, &[]);
+            let tc = thumbnail_check_for(f.path());
+            assert_eq!(tc.status, Status::Differs, "{tc:?}");
+            assert_eq!(tc.reason, None);
+            assert!(tc.mismatch);
+            assert!(
+                tc.hamming_distance.is_some_and(|d| d > 10)
+                    || tc.difference_score.is_some_and(|m| m > 0.02),
+                "{tc:?}"
+            );
+            assert!(
+                tc.summary.contains("differs from the main image"),
+                "{}",
+                tc.summary
+            );
+            let finding = thumbnail_mismatch_finding(&tc).expect("a finding");
+            assert_eq!(finding.check_id, "exif_thumbnail_mismatch");
+            assert!(finding
+                .description
+                .contains("of 64 fingerprint bits differ"));
+        }
+
+        #[test]
+        fn no_preview_is_not_compared() {
+            let img = picture(320, 240);
+            let no_ifd1 = jpeg_file(&img, false, Ifd1::Missing, &[], &[]);
+            assert_not_compared(&thumbnail_check_for(no_ifd1.path()), Why::NoPreview, false);
+            let no_exif = file_with(&jpeg(&img), ".jpg");
+            assert_not_compared(&thumbnail_check_for(no_exif.path()), Why::NoPreview, false);
+        }
+
+        #[test]
+        fn file_type_without_previews_is_not_compared() {
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgb8(picture(64, 48))
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            // The type is read from the bytes, so a wrong extension is no help.
+            for suffix in [".png", ".jpg"] {
+                let f = file_with(png.get_ref(), suffix);
+                assert_not_compared(&thumbnail_check_for(f.path()), Why::FileTypeHasNone, false);
+            }
+        }
+
+        #[test]
+        fn unreadable_preview_is_not_compared() {
+            let img = picture(320, 240);
+            let preview = preview_of(&img);
+            // Starts like a JPEG and is not one.
+            let broken = [&[0xFF, 0xD8, 0xFF, 0xDB][..], &[0u8; 200]].concat();
+            let cases = [
+                jpeg_file(&img, false, Ifd1::OffsetShiftedBy(60_000), &preview, &[]),
+                jpeg_file(&img, true, Ifd1::LengthLongerBy(5_000_000), &preview, &[]),
+                jpeg_file(&img, false, Ifd1::ZeroOffset, &preview, &[]),
+                jpeg_file(&img, false, Ifd1::Uncompressed, &[7u8; 300], &[]),
+                jpeg_file(&img, false, Ifd1::Jpeg, &[0u8; 300], &[]),
+                jpeg_file(&img, false, Ifd1::Jpeg, &broken, &[]),
+            ];
+            for f in &cases {
+                assert_not_compared(&thumbnail_check_for(f.path()), Why::PreviewUnreadable, true);
+            }
+        }
+
+        #[test]
+        fn unreadable_main_image_is_not_compared() {
+            let img = picture(320, 240);
+            let preview = preview_of(&img);
+            let whole =
+                std::fs::read(jpeg_file(&img, false, Ifd1::Jpeg, &preview, &[]).path()).unwrap();
+            // Keep the EXIF block and cut the picture data off.
+            let cut = 2 + exif_app1_of(&whole).len() + 40;
+            let f = file_with(&whole[..cut], ".jpg");
+            assert_not_compared(&thumbnail_check_for(f.path()), Why::ImageUnreadable, true);
+        }
+
+        /// A 160 x 120 preview with black bars above and below, as older
+        /// cameras store for a 3:2 or 16:9 photo.
+        fn letterboxed(img: &image::RgbImage) -> Vec<u8> {
+            let (w, h) = img.dimensions();
+            let ph = 160 * h / w;
+            let small = image::DynamicImage::ImageRgb8(img.clone())
+                .thumbnail_exact(160, ph)
+                .to_rgb8();
+            let mut boxed = image::RgbImage::new(160, 120);
+            image::imageops::overlay(&mut boxed, &small, 0, ((120 - ph) / 2) as i64);
+            jpeg(&boxed)
+        }
+
+        #[test]
+        fn letterboxed_preview_of_an_untouched_photo_matches() {
+            for (w, h) in [(1200, 800), (1600, 900)] {
+                let img = picture(w, h);
+                let f = jpeg_file(&img, false, Ifd1::Jpeg, &letterboxed(&img), &[]);
+                let tc = thumbnail_check_for(f.path());
+                assert_eq!(tc.status, Status::Matches, "{w}x{h}: {tc:?}");
+                // The size reported is the preview's as stored, bars included.
+                assert_eq!(
+                    (tc.thumbnail_width, tc.thumbnail_height),
+                    (Some(160), Some(120))
+                );
+                assert!(thumbnail_mismatch_finding(&tc).is_none());
+            }
+        }
+
+        #[test]
+        fn letterboxed_preview_of_a_changed_photo_differs() {
+            let original = picture(1200, 800);
+            let preview = letterboxed(&original);
+            let f = jpeg_file(&painted(original), false, Ifd1::Jpeg, &preview, &[]);
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Differs);
+        }
+
+        /// The main image stored on its side with Orientation 6 (turn a
+        /// quarter clockwise to show it) and a preview stored upright.
+        #[test]
+        fn upright_preview_of_a_photo_stored_on_its_side_matches() {
+            let upright = picture(640, 480);
+            let preview = preview_of(&upright);
+            let stored = image::imageops::rotate270(&upright);
+            let tiff = tiff_block_oriented(true, Ifd1::Jpeg, &preview, 6);
+            let f = file_with(&with_segments(&jpeg(&stored), &[exif_app1(&tiff)]), ".jpg");
+            let tc = thumbnail_check_for(f.path());
+            assert_eq!(tc.status, Status::Matches, "{tc:?}");
+
+            let edited = image::imageops::rotate270(&painted(upright));
+            let f = file_with(&with_segments(&jpeg(&edited), &[exif_app1(&tiff)]), ".jpg");
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Differs);
+        }
+
+        /// Both stored on their side, as a camera writes them: compared as
+        /// stored, with no turning.
+        #[test]
+        fn preview_stored_the_same_way_as_the_photo_matches() {
+            let stored = image::imageops::rotate270(&picture(640, 480));
+            let preview = jpeg(
+                &image::DynamicImage::ImageRgb8(stored.clone())
+                    .thumbnail_exact(120, 160)
+                    .to_rgb8(),
+            );
+            let tiff = tiff_block_oriented(false, Ifd1::Jpeg, &preview, 6);
+            let f = file_with(&with_segments(&jpeg(&stored), &[exif_app1(&tiff)]), ".jpg");
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Matches);
+        }
+
+        #[test]
+        fn preview_of_another_shape_is_not_compared() {
+            let img = picture(640, 480);
+            // Turned a quarter with nothing in the file to say so.
+            let turned = jpeg(&image::imageops::rotate90(
+                &image::DynamicImage::ImageRgb8(img.clone())
+                    .thumbnail_exact(160, 120)
+                    .to_rgb8(),
+            ));
+            // A square crop.
+            let square = jpeg(
+                &image::DynamicImage::ImageRgb8(img.clone())
+                    .crop_imm(0, 0, 480, 480)
+                    .thumbnail_exact(120, 120)
+                    .to_rgb8(),
+            );
+            for preview in [turned, square] {
+                let f = jpeg_file(&img, false, Ifd1::Jpeg, &preview, &[]);
+                let tc = thumbnail_check_for(f.path());
+                assert_not_compared(&tc, Why::AspectMismatch, true);
+                assert!(tc.summary.contains("different shape"), "{}", tc.summary);
+                assert!(tc.thumbnail_width.is_some());
+            }
+        }
+
+        #[test]
+        fn dark_photo_with_a_same_shape_preview_is_compared_untrimmed() {
+            // Black top third: the preview has the photo's shape, so no
+            // rows are cut and the comparison runs.
+            let mut img = picture(640, 480);
+            for y in 0..160 {
+                for x in 0..640 {
+                    img.put_pixel(x, y, image::Rgb([0, 0, 0]));
+                }
+            }
+            let f = jpeg_file(&img, false, Ifd1::Jpeg, &preview_of(&img), &[]);
+            assert_eq!(thumbnail_check_for(f.path()).status, Status::Matches);
+        }
+
+        /// The sample camera photo, which before v1.3.0 was reported as a
+        /// match with no measurement behind it.
+        #[test]
+        fn sample_camera_photo_is_compared() {
+            let tc = thumbnail_check_for(&sample("camera-photo.jpg"));
+            assert_ne!(tc.status, Status::NotCompared, "{tc:?}");
+            assert!(tc.has_thumbnail);
+            assert!(tc.hamming_distance.is_some() && tc.difference_score.is_some());
+            assert!(tc.thumbnail_width.is_some() && tc.thumbnail_height.is_some());
+            assert_eq!(tc.status, Status::Matches, "{tc:?}");
+        }
+
+        /// An edited copy of the sample: a block painted on the main image,
+        /// the camera's EXIF block and preview kept as they were.
+        #[test]
+        fn edited_copy_of_the_sample_differs() {
+            let bytes = std::fs::read(sample("camera-photo.jpg")).unwrap();
+            let app1 = exif_app1_of(&bytes);
+            let small = image::load_from_memory(&bytes)
+                .unwrap()
+                .thumbnail(800, 800)
+                .to_rgb8();
+            let unedited = file_with(
+                &with_segments(&jpeg(&small), std::slice::from_ref(&app1)),
+                ".jpg",
+            );
+            assert_eq!(thumbnail_check_for(unedited.path()).status, Status::Matches);
+            let edited = file_with(&with_segments(&jpeg(&painted(small)), &[app1]), ".jpg");
+            let tc = thumbnail_check_for(edited.path());
+            assert_eq!(tc.status, Status::Differs, "{tc:?}");
+            assert!(thumbnail_mismatch_finding(&tc).is_some());
+        }
     }
 
     // ===== is_private_or_loopback_host =====

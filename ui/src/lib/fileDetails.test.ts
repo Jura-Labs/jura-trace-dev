@@ -233,6 +233,13 @@ describe('preview picture in the file', () => {
     expect(thumbnailLine(real)).toBe(THUMBNAIL_LINES['not-compared']);
     expect(thumbnailNumbers(real)).toBe('');
   });
+  it('follows the engine when it says no comparison ran', () => {
+    const unread = tc({ status: 'notCompared', reason: 'previewUnreadable', mismatch: true, hammingDistance: 3 });
+    expect(thumbnailState(unread)).toBe('not-compared');
+    expect(thumbnailState(tc({ status: 'matches', hammingDistance: 2, differenceScore: 0.006 }))).toBe('match');
+    expect(thumbnailState(tc({ status: 'differs', mismatch: true, hammingDistance: 9, differenceScore: 0.126 }))).toBe('mismatch');
+    expect(thumbnailState(tc({ status: 'notCompared', reason: 'noPreview', hasThumbnail: false }))).toBe('none');
+  });
   it('is a match when one measurement was made and neither is over its limit', () => {
     expect(thumbnailState(tc({ hammingDistance: 2, differenceScore: 0.001 }))).toBe('match');
     expect(thumbnailState(tc({ hammingDistance: null, differenceScore: 0.001 }))).toBe('match');
