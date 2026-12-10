@@ -149,6 +149,11 @@ On-screen wording reviewed (copy review, W48-17):
   Protect help privacy line, the support text, the continuity page, the
   first-run screen (which now says no check can show for certain that a
   picture is genuine) and the user group invitation.
+- Help describes the latest changes: the Protect step ticks, the File
+  details sentences and preview picture check, the ELA and noise pictures,
+  the export notes on pictures, the Analysis Engine status on Home, Check
+  and Settings, the key store message, and History rows, pages and
+  filters with Recent checks on Home.
 
 New layout (design review, W48-17):
 

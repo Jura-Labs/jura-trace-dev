@@ -293,6 +293,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     The combined signal score, from 0 to 100, shows how well the evidence fits an unedited photo
     from a camera. It is shown as a number in a small labelled ring at the top of the results.
+    History, the PDF report and the case ZIP give it in the same way, such as 61 out of 100.
   </p>
 
   <div class="overflow-x-auto mb-6">
@@ -307,17 +308,17 @@
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4 font-semibold text-malachite-dark dark:text-malachite-light">High Trust</td>
-                    <td class="py-2 pr-4">70% to 100%</td>
+                    <td class="py-2 pr-4">70 to 100</td>
           <td class="py-2">The checks found nothing that suggests editing or AI generation.</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Uncertain</td>
-          <td class="py-2 pr-4">40% to 69%</td>
+          <td class="py-2 pr-4">40 to 69</td>
           <td class="py-2">Mixed or limited evidence. Some checks are normal; others flag something. Look closer.</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Low Trust</td>
-          <td class="py-2 pr-4">0% to 39%</td>
+          <td class="py-2 pr-4">0 to 39</td>
           <td class="py-2">Several checks found signs of editing or AI generation.</td>
         </tr>
         <tr>
@@ -489,12 +490,30 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Metadata section
+        File details card
       </h3>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        Describes the file's camera details (EXIF) in plain sentences. Each finding starts with
+        <strong class="text-text-light dark:text-text-dark">Does not fit</strong>,
+        <strong class="text-text-light dark:text-text-dark">Worth a look</strong> or
+        <strong class="text-text-light dark:text-text-dark">Note</strong>, with a short line on
+        what it means. Dates are written in words, and shutter speed, aperture and focal length
+        show their units. A location carries a note that it is stored in the file and that
+        opening the map sends it to OpenStreetMap.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        A file with no camera details says so, and the row reads Inconclusive, not Flagged.
+        Shared copies usually lose their camera details, so this tells you little either way.
+      </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Shows the file's camera metadata (EXIF) and any problems found. Each anomaly is listed with a
-        brief explanation of why it is considered unusual. A higher number of anomalies
-        contributes to a lower metadata contribution to the score.
+        Many camera photos also carry a small preview picture. Jura Trace compares it with the
+        main image. When they match, the card says &ldquo;The small preview picture stored in
+        the file matches the main image.&rdquo; When they differ, a Note says so. That can happen
+        when an image is changed after the camera saved it, and some cameras and editing apps
+        cause it too. When the two could not be compared, the PDF report says Not compared, and
+        the result data gives the reason: the file has no preview, its file type has none, the
+        preview could not be read, or the preview has a different shape from the image. The
+        preview check adds nothing to the score and does not move the band.
       </p>
     </div>
 
@@ -559,8 +578,35 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         Each forensic detector appears as an expandable row. Click any row to see the full
-        signal detail, including visualisation heatmaps for ELA and noise analysis, matched
+        signal detail, including the pictures for ELA and noise analysis, matched
         clone regions for copy-move detection, and the feature breakdown for AI detection.
+      </p>
+      <ul class="space-y-2 mb-2">
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+          <span><strong class="text-text-light dark:text-text-dark">ELA picture:</strong>
+          bright areas changed more when the file was saved again. Edges and fine texture are
+          often bright in an untouched photo. The picture is brightened so that small
+          differences can be seen, so a bright area is not by itself a large difference. When
+          the differences are too small to show, a sentence takes the place of the picture. A
+          file that is not a JPEG has no ELA picture, and the card says why.</span>
+        </li>
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+          <span><strong class="text-text-light dark:text-text-dark">Noise picture:</strong>
+          each square is one block of the photo. Blue blocks are smooth, and green, yellow and
+          red blocks have more fine grain. The colours compare the blocks within this picture.
+          They do not show how much grain the photo has.</span>
+        </li>
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+          <span>A picture that can no longer be loaded is replaced by a sentence. Check the
+          file again to see it.</span>
+        </li>
+      </ul>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        No picture alone shows that a file was edited. Scores and bands do not depend on how
+        the pictures are drawn.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         A one-line summary above the cards says whether the checks agree. The full Signal
@@ -622,7 +668,7 @@
     PDF files: document mode
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    PDFs are accepted in single and bulk verify, the
+    PDFs are accepted in single and batch checks, the
     <code class="font-mono text-xs">jura</code> command line and the REST API. A PDF is
     analysed read only. Jura Trace checks the file's structure and its recorded history
     (the software it names as its producer, whether it was saved more than once, whether
@@ -665,7 +711,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Video, audio and other documents are not supported in this release.</strong>
       MP4, MOV, WAV, MP3, DOCX, TXT, CSV and other Office files are left out of the file
-      picker, and bulk verify, the command line and the REST API refuse them.
+      picker, and batch checks, the command line and the REST API refuse them.
     </p>
   </div>
 </section>
@@ -800,7 +846,7 @@
         Report a false positive
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        If you think a result is wrong, choose Report False Positive under the result. Jura
+        If you think a result is wrong, choose Report a wrong result under the result. Jura
         Trace saves the case on your computer and opens an email to Jura Labs with the
         reason, file type, app version, platform and time. The file and your notes are not
         sent. You decide whether to send the email.
@@ -888,7 +934,8 @@
           Heatmap zoom
         </p>
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-          Click any heatmap thumbnail to open it at full size in a lightbox overlay.
+          Click a picture to enlarge it. The enlarged ELA picture is up to 1600 pixels on
+          its long side.
           Use this when you need to examine a specific region of a forensic visualisation
           more closely.
         </p>
@@ -902,6 +949,9 @@
           Click the submitted image at the top of the results panel to view it at full
           resolution. Press Escape or click outside the image to close. No analysis is
           re-run; this is a display-only affordance.
+          A signed or watermarked copy opened from
+          the Protect page shows its preview here too. If a preview cannot be loaded, the page
+          says &ldquo;The preview could not be shown. The checks still ran.&rdquo;
         </p>
       </div>
 
@@ -921,7 +971,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     Once analysis is complete, use <strong class="text-text-light dark:text-text-dark">Save evidence</strong>
     at the bottom of the result. It offers the PDF report (Short or Full), the case files as
-    a ZIP, and a signed record of the result.
+    a ZIP, and a signed record of the result (the Examination Record).
   </p>
 
   <!-- ── Analyst Declaration ──────────────────────────────────────── -->
@@ -963,7 +1013,8 @@
         A formatted document containing the band, combined signal score, investigation mode, a
         summary of each detector's findings, camera metadata, and Content Credentials details where
         present. The PDF also records the Jura Trace version and the date and time of
-        analysis.
+        analysis. Each picture in the report carries a line saying it is brightened or scaled
+        for display.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Use the PDF report when you need a human-readable record to share with a colleague,
@@ -976,9 +1027,10 @@
         ZIP case export
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-        A compressed archive containing the original file, the PDF trust report, all
-        forensic visualisation heatmaps, and a JSON file with the full machine-readable
-        result data. This gives a complete, self-contained evidence bundle.
+        A compressed archive containing the full machine-readable result data (JSON), the
+        method notes and the pictures from the checks. A README in the pictures folder says
+        how each picture is brightened or scaled for display. Jura Trace does not copy the
+        original file into the archive. Add it yourself if you need it.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Use the ZIP export when you are archiving a case, passing a case to a colleague or adviser,
@@ -1006,7 +1058,7 @@
         <tr>
           <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">ZIP export</td>
           <td class="py-2 pr-4 align-top">Archiving, full investigation handover</td>
-          <td class="py-2 align-top">Original file + PDF + heatmaps + full JSON data</td>
+          <td class="py-2 align-top">Result data (JSON), method notes and the pictures from the checks</td>
         </tr>
       </tbody>
     </table>

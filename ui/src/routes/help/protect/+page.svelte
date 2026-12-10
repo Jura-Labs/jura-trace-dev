@@ -183,6 +183,26 @@
   </div>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3 mt-6">
+    The five steps at the top of the page
+  </h3>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
+    Five numbered boxes at the top of the Protect page show where you are: 1. Choose files,
+    2. Choose how to sign, 3. Review what the copy will carry, 4. Sign, and 5. Check the
+    signed copy. Steps 2 and 3 are there to read. You can sign from the form below at any step.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
+    Once you have done a step at least once, its box shows a tick and a darker border. Signing
+    a copy also ticks the steps before it. The ticks are kept when you close Jura Trace. The
+    step you are on keeps its blue box. Screen readers hear &ldquo;done&rdquo; after the
+    step&rsquo;s name.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+    Step 5, <strong class="text-text-light dark:text-text-dark">Check the signed copy</strong>,
+    opens the copy on the Check page, with its preview, so you can see its Content Credentials.
+  </p>
+
+  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3 mt-6">
     What gets embedded
   </h3>
 
