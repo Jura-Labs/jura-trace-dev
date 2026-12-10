@@ -173,7 +173,8 @@
   <ol class="space-y-3">
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian text-xs font-semibold flex items-center justify-center">1</span>
-      <span>Confirm the <strong class="text-text-light dark:text-text-dark">Analysis Engine</strong> is running on the setup screen when you first open Jura Trace. Most image checks need it.</span>
+      <span>Confirm the <strong class="text-text-light dark:text-text-dark">Analysis Engine</strong> is running on the setup screen when you first open Jura Trace. Most image checks need it.
+        After that, Home and Check show &ldquo;Analysis Engine running&rdquo; in green when it is ready.</span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis text-white dark:bg-lapis-light dark:text-obsidian text-xs font-semibold flex items-center justify-center">2</span>

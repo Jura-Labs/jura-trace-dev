@@ -392,9 +392,9 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       A score of 70 to 100 is
       <strong class="text-malachite-dark dark:text-malachite-light">High Trust</strong>.
-      From 40% to 69% it is
+      From 40 to 69 it is
       <strong class="text-amber-dark dark:text-amber-light">Uncertain</strong>:
-      the evidence is mixed, so review it yourself. From 0% to 39% it is
+      the evidence is mixed, so review it yourself. From 0 to 39 it is
       <strong class="text-cinnabar-dark dark:text-cinnabar-light">Low Trust</strong>.
       <strong class="text-text-light dark:text-quartz">Inconclusive</strong> means
       the main checks could not run, so the score says little.

@@ -443,7 +443,7 @@
         generators outside that distribution.
       </li>
       <li>
-        Use the false positive report button on verification results to flag
+        Use Report a wrong result under a check result to flag
         incorrectly-classified items. Reports are saved on this computer. To help improve
         the model, send one by email from the report window.
       </li>
