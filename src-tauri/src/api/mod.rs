@@ -17,8 +17,15 @@
 //! Each key is limited to `rate_limit` requests per minute (default 100).
 //! Exceeded requests receive HTTP 429 with `X-RateLimit-*` headers.
 //!
-//! # CORS
-//! Only `localhost` origins are permitted.
+//! # Browsers
+//! Requests from web pages are refused with 403: any `Origin` other than
+//! this server's own (the Swagger UI) or one the operator allowed, and any
+//! `Sec-Fetch-Site` other than `none` or `same-origin` (see [`local`]).
+//! No origin is allowed by default, so CORS grants nothing (v1.3.0).
+//!
+//! # Keyless local access
+//! Off by default. When on, programs on this computer may use the checking
+//! routes without a key; everything else still needs one (see [`local`]).
 //!
 //! # Host header
 //! Requests addressed to any name but `localhost`, `127.0.0.1` or `[::1]`
@@ -31,6 +38,7 @@
 pub mod auth;
 pub mod error;
 pub mod host;
+pub mod local;
 pub mod rate_limit;
 pub mod routes;
 pub mod types;
@@ -158,11 +166,12 @@ impl utoipa::Modify for BearerSecurityAddon {
 pub async fn start_server(
     state: Arc<Mutex<AppState>>,
     port: u16,
+    access: local::LocalAccess,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     routes::init_start_time();
 
     // Build the router.
-    let app = build_router(state);
+    let app = build_router_with(state, access);
 
     // Bind to loopback only — never expose to external interfaces.
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
@@ -200,24 +209,35 @@ pub async fn bind(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> 
 pub async fn serve(
     listener: tokio::net::TcpListener,
     state: Arc<Mutex<AppState>>,
+    access: local::LocalAccess,
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
     routes::init_start_time();
-    axum::serve(listener, build_router(state))
+    axum::serve(listener, build_router_with(state, access))
         .with_graceful_shutdown(shutdown)
         .await
 }
 
-/// Assemble the full Axum router with middleware.
+/// Assemble the router with the defaults: keyless access off and no
+/// browser origin allowed.
 pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
-    // CORS: allow only localhost origins.
+    build_router_with(state, local::LocalAccess::default())
+}
+
+/// Assemble the full Axum router with middleware.
+pub fn build_router_with(state: Arc<Mutex<AppState>>, access: local::LocalAccess) -> Router {
+    // CORS: the origins the operator allowed, none by default. Until v1.3.0
+    // the list named the Vite dev server (port 1420) and the API's own
+    // origin, but the app's window talks to the backend over Tauri IPC, never
+    // over HTTP (its CSP has no connect-src for port 8300), and a request
+    // from the API's own origin needs no CORS.
+    let cors_origins: Vec<axum::http::HeaderValue> = access
+        .allowed_origins()
+        .iter()
+        .filter_map(|o| o.parse().ok())
+        .collect();
     let cors = CorsLayer::new()
-        .allow_origin([
-            "http://localhost:1420".parse().unwrap(),
-            "http://127.0.0.1:1420".parse().unwrap(),
-            "http://localhost:8300".parse().unwrap(),
-            "http://127.0.0.1:8300".parse().unwrap(),
-        ])
+        .allow_origin(cors_origins)
         .allow_methods([
             axum::http::Method::GET,
             axum::http::Method::POST,
@@ -227,6 +247,7 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
         .allow_headers([
             axum::http::header::AUTHORIZATION,
             axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderName::from_static(local::CLIENT_HEADER),
         ]);
 
     // Request body size limit: 200 MB (matches the import pipeline).
@@ -270,6 +291,11 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
             state.clone(),
             auth::require_api_key,
         ))
+        // Runs before the key check: may mark a request keyless.
+        .layer(middleware::from_fn_with_state(
+            access.clone(),
+            local::keyless_gate,
+        ))
         .with_state(state.clone());
 
     // OpenAPI spec and Swagger UI (no auth). The Swagger assets are compiled
@@ -286,6 +312,11 @@ pub fn build_router(state: Arc<Mutex<AppState>>) -> Router {
         .layer(body_limit)
         .layer(middleware::map_response(json_payload_too_large))
         .layer(multipart_limit)
+        .layer(axum::Extension(access.clone()))
+        .layer(middleware::from_fn_with_state(
+            access,
+            local::guard_browser_requests,
+        ))
         .layer(middleware::from_fn(host::require_loopback_host))
         .layer(TraceLayer::new_for_http())
         .with_state(state)

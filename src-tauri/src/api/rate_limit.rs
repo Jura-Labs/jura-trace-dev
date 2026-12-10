@@ -142,16 +142,27 @@ pub async fn rate_limit_middleware(
 
     // Retrieve the authenticated key_id injected by `require_api_key`.
     let auth_key = request.extensions().get::<AuthenticatedKey>().cloned();
+    let keyless = request
+        .extensions()
+        .get::<super::local::Keyless>()
+        .is_some();
 
     let auth_key = match auth_key {
         Some(k) => k,
+        // Keyless requests (v1.3.0) share one bucket, at the default limit.
+        None if keyless => AuthenticatedKey {
+            key_id: KEYLESS_BUCKET.to_string(),
+            key_hash: String::new(),
+        },
         // No extension means auth was skipped or middleware order is wrong.
         // In either case, let the request through — auth already decided it.
         None => return Ok(next.run(request).await),
     };
 
     // Look up the rate limit for this key.
-    let capacity = {
+    let capacity = if keyless {
+        KEYLESS_RATE_LIMIT
+    } else {
         let guard = app_state
             .lock()
             .map_err(|_| ApiError::internal("State lock poisoned during rate check"))?;
@@ -187,6 +198,14 @@ pub async fn rate_limit_middleware(
         }
     }
 }
+
+/// The bucket every keyless request shares. Not a UUID, so no key's
+/// `key_id` can collide with it.
+const KEYLESS_BUCKET: &str = "keyless-local";
+
+/// Requests a minute for all keyless callers together: the default for a
+/// new key.
+const KEYLESS_RATE_LIMIT: u64 = 100;
 
 // ── Extension type injected by auth middleware ────────────────────────────────
 

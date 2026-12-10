@@ -236,3 +236,163 @@ fn ephemeral_and_db_together_is_a_usage_error() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("--ephemeral"));
 }
+
+/// Start the server with extra arguments and environment, keeping what it
+/// writes to stderr. Returns the child, its first stdout line and a handle
+/// that yields stderr once the server has stopped.
+fn start_with(
+    port: u16,
+    db: &str,
+    pre: &[&str],
+    env: &[(&str, &str)],
+) -> (Child, String, std::thread::JoinHandle<String>) {
+    let mut cmd = Command::new(BIN);
+    cmd.args(pre)
+        .args(["--port", &port.to_string(), "--no-sidecar", "--db", db])
+        .env_remove("JURA_API_NO_KEY_LOCAL")
+        .env_remove("JURA_API_ALLOW_ORIGINS")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().unwrap();
+    let mut err = child.stderr.take().unwrap();
+    let stderr = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = std::io::Read::read_to_string(&mut err, &mut s);
+        s
+    });
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    (child, line.trim().to_string(), stderr)
+}
+
+/// A tiny PNG for an upload: 1×1, solid.
+fn tiny_png() -> Vec<u8> {
+    vec![
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2,
+        0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 8, 215, 99, 248, 207, 192, 0, 0,
+        3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ]
+}
+
+fn post_verify(port: u16, path: &str, headers: &[(&str, &str)]) -> u16 {
+    let form = reqwest::blocking::multipart::Form::new()
+        .text("mode", "quick")
+        .part(
+            "file",
+            reqwest::blocking::multipart::Part::bytes(tiny_png())
+                .file_name("t.png")
+                .mime_str("image/png")
+                .unwrap(),
+        );
+    let mut req = reqwest::blocking::Client::new()
+        .post(format!("http://127.0.0.1:{port}{path}"))
+        .multipart(form);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    req.send().unwrap().status().as_u16()
+}
+
+/// Keyless local access (v1.3.0) is off unless asked for, and says so
+/// loudly when it is on. Checked through the flag and the environment.
+#[test]
+fn keyless_local_access_is_off_by_default_and_announced_when_on() {
+    let (_dir, db) = temp_db();
+    let client = [("X-Jura-Client", "headless-test")];
+
+    // Off: a check without a key is 401.
+    let port = free_port();
+    let (child, _, stderr) = start_with(port, &db, &[], &[]);
+    let (_, health) = get(port, "/api/v1/health", None);
+    assert!(health.contains("\"keylessLocal\":false"), "{health}");
+    assert_eq!(post_verify(port, "/api/v1/verify", &client), 401);
+    stop(child);
+    assert!(!stderr.join().unwrap().contains("KEYLESS"));
+
+    for (pre, env) in [
+        (vec!["serve", "--no-key-local"], vec![]),
+        (vec![], vec![("JURA_API_NO_KEY_LOCAL", "1")]),
+    ] {
+        let port = free_port();
+        let (child, first, stderr) = start_with(port, &db, &pre, &env);
+        assert_eq!(
+            first,
+            format!("jura-trace-api: listening on http://127.0.0.1:{port}")
+        );
+        let (_, health) = get(port, "/api/v1/health", None);
+        assert!(health.contains("\"keylessLocal\":true"), "{health}");
+        assert_eq!(post_verify(port, "/api/v1/verify", &client), 200);
+        // Signing and stats still need a key; so does a browser.
+        assert_eq!(post_verify(port, "/api/v1/protect/sign", &client), 401);
+        assert_eq!(get(port, "/api/v1/stats", None).0, 401);
+        assert_eq!(
+            post_verify(
+                port,
+                "/api/v1/verify",
+                &[
+                    ("X-Jura-Client", "x"),
+                    ("Origin", "https://attacker.example")
+                ]
+            ),
+            403
+        );
+        stop(child);
+        let stderr = stderr.join().unwrap();
+        assert!(
+            stderr.contains("KEYLESS LOCAL ACCESS IS ON")
+                && stderr.contains("other user account on this computer"),
+            "{pre:?} {env:?}: {stderr}"
+        );
+        assert!(
+            stderr.contains("keyless request POST /api/v1/verify from \"headless-test\""),
+            "each keyless request is logged: {stderr}"
+        );
+    }
+}
+
+/// The `jura` CLI against the real server with keyless local access on: no
+/// key anywhere, and the check still runs. Needs the `cli` feature, which
+/// builds `jura` (`cargo test --features api,cli --test headless_api`);
+/// without it the test has nothing to run and passes.
+#[test]
+fn the_cli_checks_a_file_without_a_key_when_the_server_allows_it() {
+    let Some(jura) = option_env!("CARGO_BIN_EXE_jura") else {
+        eprintln!("skipped: build with --features api,cli to run the jura binary");
+        return;
+    };
+    let (dir, db) = temp_db();
+    let photo = std::path::Path::new(&dir.path()).join("t.png");
+    std::fs::write(&photo, tiny_png()).unwrap();
+    let run = |port: u16| {
+        Command::new(jura)
+            .env_remove("JURA_API_KEY")
+            .env("JURA_NO_KEYRING", "1")
+            .env("JURA_API_URL", format!("http://127.0.0.1:{port}"))
+            .args(["verify", "--mode", "quick", photo.to_str().unwrap()])
+            .output()
+            .unwrap()
+    };
+
+    let port = free_port();
+    let (child, _, _) = start_with(port, &db, &["--no-key-local"], &[]);
+    let out = run(port);
+    stop(child);
+    let code = out.status.code();
+    assert!(
+        matches!(code, Some(0) | Some(20)),
+        "jura exited {code:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // Off: the CLI stops at the missing key (exit 3) as before.
+    let port = free_port();
+    let (child, _, _) = start_with(port, &db, &[], &[]);
+    let out = run(port);
+    stop(child);
+    assert_eq!(out.status.code(), Some(3));
+}

@@ -105,6 +105,13 @@ pub struct HealthResponse {
     /// Seconds since the API server started.
     #[schema(example = 3600)]
     pub uptime_seconds: u64,
+    /// Whether programs on this computer may check files without a key
+    /// (v1.3.0). Off unless the user turned it on. When on, `POST
+    /// /api/v1/verify` and `/api/v1/verify/batch` take a request with no
+    /// `Authorization` header if it sends `X-Jura-Client`; every other
+    /// route still needs a key.
+    #[schema(example = false)]
+    pub keyless_local: bool,
 }
 
 /// Readiness response: what the server knows about its analysis sidecar,
@@ -126,6 +133,9 @@ pub struct ReadyResponse {
     pub sidecar_port: u16,
     /// Set when there is something to explain about the state.
     pub detail: Option<String>,
+    /// Same as `keylessLocal` in `GET /api/v1/health` (v1.3.0).
+    #[schema(example = false)]
+    pub keyless_local: bool,
 }
 
 /// Request body for `POST /api/v1/auth/keys`.

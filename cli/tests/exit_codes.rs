@@ -23,6 +23,7 @@ struct Seen {
     method: String,
     path: String,
     auth: Option<String>,
+    client: Option<String>,
     body: String,
 }
 
@@ -84,7 +85,7 @@ fn serve(mut stream: TcpStream, handler: &Handler, log: &Mutex<Vec<Seen>>) {
     let mut parts = line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let path = parts.next().unwrap_or("").to_string();
-    let (mut len, mut chunked, mut auth) = (0usize, false, None);
+    let (mut len, mut chunked, mut auth, mut client) = (0usize, false, None, None);
     loop {
         let mut h = String::new();
         if reader.read_line(&mut h).unwrap_or(0) == 0 || h == "\r\n" {
@@ -99,6 +100,9 @@ fn serve(mut stream: TcpStream, handler: &Handler, log: &Mutex<Vec<Seen>>) {
         }
         if lower.starts_with("authorization:") {
             auth = Some(h["authorization:".len()..].trim().to_string());
+        }
+        if lower.starts_with("x-jura-client:") {
+            client = Some(h["x-jura-client:".len()..].trim().to_string());
         }
     }
     let mut body = Vec::new();
@@ -122,6 +126,7 @@ fn serve(mut stream: TcpStream, handler: &Handler, log: &Mutex<Vec<Seen>>) {
         method,
         path,
         auth,
+        client,
         body: String::from_utf8_lossy(&body).into_owned(),
     };
     log.lock().unwrap().push(seen.clone());
@@ -390,7 +395,56 @@ fn exit_3_with_no_key_before_any_request() {
     ] {
         assert!(stderr(&out).contains(hint), "{hint}: {}", stderr(&out));
     }
-    assert!(seen.lock().unwrap().is_empty());
+    // It may ask /ready whether checks without a key are allowed (v1.3.0),
+    // but it uploads nothing.
+    assert!(seen.lock().unwrap().iter().all(|s| s.method == "GET"));
+}
+
+/// Keyless local access (v1.3.0): with no key, `jura verify` asks the
+/// server, and checks without a key when the server allows it. Signing and
+/// URL checks still stop at the missing key.
+#[test]
+fn verify_without_a_key_when_the_server_allows_it() {
+    let (base, seen) = stub(|s| match s.path.as_str() {
+        "/api/v1/ready" => ok(json!({
+            "data": { "server": "ready", "sidecar": "ready", "keylessLocal": true },
+            "apiVersion": "1.0", "degraded": false
+        })),
+        "/api/v1/verify" if s.auth.is_none() && s.client.is_some() => ok(result("trusted", false)),
+        _ => err(401, "Unauthorized"),
+    });
+    let (_d, file) = photo();
+    let out = jura(&base, None, &["verify", p(&file), p(&file)]);
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    {
+        let seen = seen.lock().unwrap();
+        let readies = seen.iter().filter(|s| s.path == "/api/v1/ready").count();
+        assert_eq!(readies, 1, "asked once per run");
+        let posts: Vec<_> = seen.iter().filter(|s| s.method == "POST").collect();
+        assert_eq!(posts.len(), 2);
+        for post in posts {
+            assert!(post.auth.is_none());
+            assert!(post.client.as_deref().unwrap_or("").starts_with("jura/"));
+        }
+    }
+
+    let out = jura(
+        &base,
+        None,
+        &["verify", "--url", "https://example.com/a.jpg"],
+    );
+    assert_eq!(code(&out), 3, "{}", stderr(&out));
+    let out = jura(
+        &base,
+        None,
+        &["sign", p(&file), "--creator", "A", "--made-with", "capture"],
+    );
+    assert_eq!(code(&out), 3, "{}", stderr(&out));
+    assert!(!seen
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|s| s.path == "/api/v1/verify/url" || s.path == "/api/v1/protect/sign"));
 }
 
 /// A server that refuses the key before reading the upload, and closes the

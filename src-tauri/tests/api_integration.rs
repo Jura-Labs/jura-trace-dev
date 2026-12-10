@@ -2683,3 +2683,480 @@ async fn test_verify_refuses_docx_but_reads_a_pdf() {
     assert!(data["pdfProvenance"].is_object(), "{body}");
     assert!(data["c2paManifest"].is_null(), "{body}");
 }
+
+// ── Browser guard and keyless local access (v1.3.0, W48-17) ─────────────────
+
+use jura_trace_lib::api::local::LocalAccess;
+
+/// Start a server with the given access settings. Returns its base URL.
+async fn start_server_with(state: Arc<Mutex<AppState>>, access: LocalAccess) -> String {
+    let (listener, port) = bind_random_port();
+    listener.set_nonblocking(true).expect("set nonblocking");
+    let tokio_listener = tokio::net::TcpListener::from_std(listener).expect("tokio listener");
+    api::routes::init_start_time();
+    let router = api::build_router_with(state, access);
+    tokio::spawn(async move {
+        axum::serve(tokio_listener, router)
+            .await
+            .expect("server error");
+    });
+    let base_url = format!("http://127.0.0.1:{port}");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        match reqwest::get(format!("{base_url}/api/v1/ready")).await {
+            Ok(r) if r.status().is_success() => break,
+            _ if std::time::Instant::now() >= deadline => panic!("test server did not start"),
+            _ => tokio::time::sleep(Duration::from_millis(5)).await,
+        }
+    }
+    base_url
+}
+
+/// Store a new test key in the temp database; returns the header value.
+async fn add_test_key(state: Arc<Mutex<AppState>>) -> String {
+    tokio::task::spawn_blocking(move || {
+        let (key, hash) = api::auth::new_key();
+        state
+            .lock()
+            .unwrap()
+            .db
+            .create_api_key(&uuid_like(), "test", &hash, 100)
+            .expect("store test key");
+        format!("Bearer {key}")
+    })
+    .await
+    .unwrap()
+}
+
+fn uuid_like() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "00000000-0000-4000-8000-{:012}",
+        N.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+fn history_rows(state: &Arc<Mutex<AppState>>) -> usize {
+    state
+        .lock()
+        .unwrap()
+        .db
+        .get_verification_history(100, 0)
+        .unwrap()
+        .len()
+}
+
+fn verify_form() -> reqwest::multipart::Form {
+    reqwest::multipart::Form::new()
+        .text("mode", "quick")
+        .part("file", png_part())
+}
+
+#[tokio::test]
+async fn test_foreign_host_is_refused_even_with_keyless_on() {
+    let state = build_test_state_async().await;
+    let base = start_server_with(state, LocalAccess::new(true, vec![])).await;
+    let resp = reqwest::Client::new()
+        .post(format!("{base}/api/v1/verify"))
+        .header("Host", "rebound.attacker.example:8300")
+        .header("X-Jura-Client", "test")
+        .multipart(verify_form())
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "HostNotAllowed");
+}
+
+#[tokio::test]
+async fn test_requests_with_a_web_origin_are_refused() {
+    let state = build_test_state_async().await;
+    let auth = add_test_key(state.clone()).await;
+    let base = start_server_with(state, LocalAccess::default()).await;
+    let port = base.rsplit(':').next().unwrap().to_string();
+    let client = reqwest::Client::new();
+
+    // A foreign origin, a local origin on another port (a dev server), and
+    // the `null` origin of a sandboxed frame or file:// page: refused, with a
+    // key or without, preflight included.
+    for origin in [
+        "https://attacker.example",
+        "http://localhost:1420",
+        "http://127.0.0.1:1420",
+        "null",
+    ] {
+        let resp = client
+            .get(format!("{base}/api/v1/health"))
+            .header("Origin", origin)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{origin}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "OriginNotAllowed", "{origin}");
+
+        let resp = client
+            .post(format!("{base}/api/v1/verify"))
+            .header("Origin", origin)
+            .header("Authorization", &auth)
+            .multipart(verify_form())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{origin} with a key");
+
+        let resp = client
+            .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/verify"))
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Headers", "authorization")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{origin} preflight");
+        assert!(resp.headers().get("access-control-allow-origin").is_none());
+    }
+
+    // Sec-Fetch-Site from another site, with no Origin: refused.
+    for site in ["cross-site", "same-site"] {
+        let resp = client
+            .get(format!("{base}/api/v1/health"))
+            .header("Sec-Fetch-Site", site)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{site}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "CrossSiteRequest", "{site}");
+    }
+
+    // The Swagger UI this server serves: same origin, and an address typed
+    // into the browser. Both still work.
+    let resp = client
+        .get(format!("{base}/api/v1/health"))
+        .header("Origin", format!("http://127.0.0.1:{port}"))
+        .header("Sec-Fetch-Site", "same-origin")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let resp = client
+        .get(format!("{base}/swagger-ui/"))
+        .header("Sec-Fetch-Site", "none")
+        .header("Sec-Fetch-Mode", "navigate")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // A program sends neither header and is unaffected.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &auth)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn test_an_allowed_origin_needs_a_key_and_gets_cors() {
+    let state = build_test_state_async().await;
+    let auth = add_test_key(state.clone()).await;
+    let base = start_server_with(
+        state,
+        LocalAccess::new(true, vec!["https://tool.example".to_string()]),
+    )
+    .await;
+    let client = reqwest::Client::new();
+
+    let resp = client
+        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/verify"))
+        .header("Origin", "https://tool.example")
+        .header("Access-Control-Request-Method", "POST")
+        .header("Access-Control-Request-Headers", "authorization")
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success(), "{}", resp.status());
+    assert_eq!(
+        resp.headers()
+            .get("access-control-allow-origin")
+            .and_then(|v| v.to_str().ok()),
+        Some("https://tool.example")
+    );
+
+    // From a browser, even an allowed one, keyless access never applies.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Origin", "https://tool.example")
+        .header("Sec-Fetch-Site", "cross-site")
+        .header("X-Jura-Client", "page")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Origin", "https://tool.example")
+        .header("Sec-Fetch-Site", "cross-site")
+        .header("Authorization", &auth)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+}
+
+/// What a web page's hidden form sends to the API: a multipart or text/plain
+/// POST with no custom header. Refused whatever the keyless setting, and
+/// even from an old browser that sends neither Origin nor Sec-Fetch-*.
+#[tokio::test]
+async fn test_a_form_post_from_a_web_page_is_refused() {
+    let state = build_test_state_async().await;
+    let base = start_server_with(state.clone(), LocalAccess::new(true, vec![])).await;
+    let client = reqwest::Client::new();
+
+    // A current browser.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Origin", "https://attacker.example")
+        .header("Sec-Fetch-Site", "cross-site")
+        .header("Sec-Fetch-Mode", "navigate")
+        .header("Sec-Fetch-Dest", "iframe")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // `fetch(..., {mode: "no-cors"})` from a browser that leaves out Origin.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Sec-Fetch-Site", "cross-site")
+        .header("Sec-Fetch-Mode", "no-cors")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // An old browser: no Origin, no Sec-Fetch-*, but no custom header
+    // either, because a page cannot add one without a preflight.
+    for (ctype, body) in [
+        ("text/plain", "file=x".to_string()),
+        ("application/x-www-form-urlencoded", "file=x".to_string()),
+    ] {
+        let resp = client
+            .post(format!("{base}/api/v1/verify"))
+            .header("Content-Type", ctype)
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{ctype}");
+        let b: Value = resp.json().await.unwrap();
+        assert_eq!(b["code"], "ClientHeaderRequired", "{ctype}");
+    }
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    assert_eq!(history_rows(&state), 0);
+}
+
+#[tokio::test]
+async fn test_keyless_off_means_401_without_a_key() {
+    let state = build_test_state_async().await;
+    let base = start_server_with(state, LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+
+    let health: Value = client
+        .get(format!("{base}/api/v1/health"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(health["keylessLocal"], false, "{health}");
+    let ready: Value = client
+        .get(format!("{base}/api/v1/ready"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(ready["data"]["keylessLocal"], false, "{ready}");
+
+    for path in ["/api/v1/verify", "/api/v1/verify/batch"] {
+        let field = if path.ends_with("batch") {
+            "files"
+        } else {
+            "file"
+        };
+        let resp = client
+            .post(format!("{base}{path}"))
+            .header("X-Jura-Client", "test")
+            .multipart(reqwest::multipart::Form::new().part(field, png_part()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn test_keyless_on_allows_checks_and_nothing_else() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::new(true, vec![]);
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+
+    let health: Value = client
+        .get(format!("{base}/api/v1/health"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(health["keylessLocal"], true, "{health}");
+
+    // Checking a file and a batch: allowed, and not saved to History.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("X-Jura-Client", "test")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert!(body["data"]["overallTrust"].is_number(), "{body}");
+    assert!(resp_has_no_rate_limit_gap(&base).await);
+    let resp = client
+        .post(format!("{base}/api/v1/verify/batch?mode=quick"))
+        .header("X-Jura-Client", "test")
+        .multipart(reqwest::multipart::Form::new().part("files", png_part()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(history_rows(&state), 0, "a keyless check was saved");
+
+    // Asking to save it is refused.
+    let resp = client
+        .post(format!("{base}/api/v1/verify?record=history"))
+        .header("X-Jura-Client", "test")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let b: Value = resp.json().await.unwrap();
+    assert_eq!(b["code"], "KeyRequired");
+
+    // Everything else still needs a key.
+    let tiny = || reqwest::multipart::Form::new().part("file", png_part());
+    let cases: Vec<(reqwest::Method, &str, Option<reqwest::multipart::Form>)> = vec![
+        (
+            reqwest::Method::POST,
+            "/api/v1/protect/sign",
+            Some(
+                tiny()
+                    .text("creator_name", "x")
+                    .text("made_with", "capture"),
+            ),
+        ),
+        (
+            reqwest::Method::POST,
+            "/api/v1/protect/fingerprint",
+            Some(tiny()),
+        ),
+        (reqwest::Method::POST, "/api/v1/auth/keys", None),
+        (reqwest::Method::GET, "/api/v1/auth/keys", None),
+        (
+            reqwest::Method::DELETE,
+            "/api/v1/auth/keys/00000000-0000-4000-8000-000000000000",
+            None,
+        ),
+        (reqwest::Method::GET, "/api/v1/stats", None),
+    ];
+    for (method, path, form) in cases {
+        let mut req = client
+            .request(method.clone(), format!("{base}{path}"))
+            .header("X-Jura-Client", "test");
+        req = match form {
+            Some(f) => req.multipart(f),
+            None if method == reqwest::Method::POST => {
+                req.json(&serde_json::json!({ "name": "sneaky" }))
+            }
+            None => req,
+        };
+        let resp = req.send().await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{method} {path}");
+    }
+    let resp = client
+        .post(format!("{base}/api/v1/verify/url"))
+        .header("X-Jura-Client", "test")
+        .json(&serde_json::json!({ "url": "https://example.com/a.jpg" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "verify/url");
+
+    // A wrong key is not treated as no key.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("X-Jura-Client", "test")
+        .header("Authorization", "Bearer jt_wrong")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+
+    // A key keeps full access.
+    let auth = add_test_key(state.clone()).await;
+    let resp = client
+        .post(format!("{base}/api/v1/auth/keys"))
+        .header("Authorization", &auth)
+        .json(&serde_json::json!({ "name": "made with a key" }))
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success(), "{}", resp.status());
+
+    // Turning it off applies to the next request.
+    access.set_keyless(false);
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("X-Jura-Client", "test")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
+
+/// Keyless requests share one rate-limit bucket, so they carry the headers.
+async fn resp_has_no_rate_limit_gap(base: &str) -> bool {
+    let resp = reqwest::Client::new()
+        .post(format!("{base}/api/v1/verify"))
+        .header("X-Jura-Client", "test")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    resp.status() == StatusCode::OK && resp.headers().contains_key("x-ratelimit-limit")
+}

@@ -196,6 +196,96 @@ With a key, keys can be created, listed and revoked through the
 [`/api/v1/auth/keys` endpoints](#key-management). There is no endpoint to
 change a key's rate limit after creation.
 
+### Using the API without a key (v1.3.0)
+
+Keyless local access is **off by default**. When it is on, a program on
+this computer can check files without a key. Turn it on in the app with
+Settings, API keys, **Let programs on this computer use the API without a
+key**, or start the headless server with any of:
+
+```bash
+jura-trace-api serve --no-key-local
+JURA_API_NO_KEY_LOCAL=1 jura-trace-api
+```
+
+or set `"api_keyless_local": true` in the app's `config.json` (the same
+file the Settings switch writes; `jura-trace-api` reads it when it uses the
+app's data folder, not with `--db` or `--ephemeral`). The headless server
+prints `KEYLESS LOCAL ACCESS IS ON` on stderr at start-up, and the desktop
+app writes a warning to its log.
+
+**What it opens.** Any program on this computer, and any other user account
+on it, can then check files through the API. Loopback is shared by every
+account on a computer, so a key is the one thing that tells your programs
+apart from someone else's. Leave it off on a shared computer.
+
+**What works without a key:**
+
+| Route | Without a key, when keyless access is on |
+|---|---|
+| `POST /api/v1/verify` | Yes. Not saved to History (see below) |
+| `POST /api/v1/verify/batch` | Yes. Not saved to History |
+| `GET /api/v1/health`, `GET /api/v1/ready` | Yes (they never needed a key) |
+| `POST /api/v1/verify/url` | **No.** It makes this computer fetch an address on the internet, which no network setting switches off, so it keeps the key |
+| `POST /api/v1/protect/sign`, `/protect/fingerprint`, `/protect/watermark/*` | **No** |
+| `/api/v1/auth/keys` (all methods), `GET /api/v1/stats` | **No** |
+
+A request with an `Authorization` header is treated as before: a valid key
+has full access, and a wrong key gets `401` even when keyless access is on.
+
+**Two rules for a keyless request:**
+
+1. It must send an `X-Jura-Client` header naming your program (any
+   non-empty value). A web page cannot add a custom header without a CORS
+   preflight, which the server refuses, so this header is how the server
+   tells a program from a page. Without it the answer is `403`
+   `ClientHeaderRequired`. The `jura` CLI sends it on every request.
+2. It is never saved to History. `record` defaults to `none`, and
+   `record=history` is refused with `403` `KeyRequired`.
+
+```bash
+curl -s -X POST -H "X-Jura-Client: my-script" \
+  -F "file=@photo.jpg" http://127.0.0.1:8300/api/v1/verify
+```
+
+```python
+requests.post("http://127.0.0.1:8300/api/v1/verify",
+              headers={"X-Jura-Client": "my-script"},
+              files={"file": open("photo.jpg", "rb")})
+```
+
+**Finding out whether it is on.** `GET /api/v1/health` has `keylessLocal`
+(`true` or `false`), and so does `data` in `GET /api/v1/ready`. Neither
+needs a key. The `jura` CLI reads `/ready` when it has no key: if
+`keylessLocal` is `true` it checks the file without one; otherwise it stops
+with the usual "no API key" message (exit 3). `jura verify --url` and
+`jura sign` still need a key.
+
+Each keyless request is written to the log at info level with the method,
+the path and the `X-Jura-Client` value. File names and contents are not
+logged.
+
+### Requests from web pages (v1.3.0)
+
+The API refuses requests that a web page sends, with or without a key:
+
+- A `Host` that is not `localhost`, `127.0.0.1` or `[::1]` (with any port)
+  gets `403` `HostNotAllowed`. This blocks DNS rebinding.
+- An `Origin` header gets `403` `OriginNotAllowed`, unless it is the API's
+  own origin (the Swagger UI it serves) or an origin you allowed. `Origin:
+  null` is always refused.
+- A `Sec-Fetch-Site` header other than `none` or `same-origin` gets `403`
+  `CrossSiteRequest`, unless the `Origin` is one you allowed.
+
+The `jura` CLI, curl, Python `requests` and other programs send none of
+these headers and are not affected. **Change for API users:** until v1.3.0
+the server answered requests from browser pages on `localhost:1420` and
+`localhost:8300` with CORS headers. A browser-based client now gets `403`.
+To allow one, name its origin with `jura-trace-api --allow-origin
+https://tool.example` (repeatable) or `JURA_API_ALLOW_ORIGINS` (comma
+separated; read by the desktop app too). An allowed origin still needs a
+key: keyless access never applies to a request from a browser.
+
 ---
 
 ## Investigation modes
@@ -833,6 +923,11 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `UnsupportedParameter` | 400 | **(v1.2.0)** `mime_type` or `concurrency` was sent; neither is implemented |
 | `PayloadTooLarge` | 413 | **(v1.2.0)** The request body is over 200 MB |
 | `Unauthorized` | 401 | No usable key. **(v1.3.0)** `reason` says which: `missing_key`, `malformed_key`, `unknown_key` or `revoked_key` |
+| `HostNotAllowed` | 403 | **(v1.3.0)** The request was addressed to a name that is not a loopback name. See [Requests from web pages](#requests-from-web-pages-v130) |
+| `OriginNotAllowed` | 403 | **(v1.3.0)** The request came from a web page |
+| `CrossSiteRequest` | 403 | **(v1.3.0)** The browser marked the request as sent from another site |
+| `ClientHeaderRequired` | 403 | **(v1.3.0)** A keyless request without `X-Jura-Client`. See [Using the API without a key](#using-the-api-without-a-key-v130) |
+| `KeyRequired` | 403 | **(v1.3.0)** A keyless request asked for `record=history` |
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |
 | `C2pa` | 422 | A Content Credentials operation failed |

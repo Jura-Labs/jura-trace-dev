@@ -53,6 +53,16 @@ pub async fn require_api_key(
         return Ok(next.run(request).await);
     }
 
+    // A checking route that `local::keyless_gate` let through without a key,
+    // because the user turned keyless local access on (v1.3.0).
+    if request
+        .extensions()
+        .get::<super::local::Keyless>()
+        .is_some()
+    {
+        return Ok(next.run(request).await);
+    }
+
     // Extract the raw key from the Authorization header.
     let raw_key = extract_bearer_key(request.headers()).map_err(ApiError::unauthorized)?;
 

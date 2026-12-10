@@ -32,6 +32,12 @@ Out of scope:
 
 Jura Trace is local-first: there is no cloud backend, no telemetry, and both bundled services bind to 127.0.0.1 only. The threat model centres on malicious input files (crafted images and metadata), the local IPC/HTTP surfaces, and the integrity of the signing and update pipelines. Reports in those areas are especially valuable.
 
+### The local REST API and web pages
+
+The REST API on 127.0.0.1:8300 is reachable by any program and any user account on the same computer, and a web page in the user's browser can try to send requests to it. From v1.3.0 the server refuses a request whose `Host` is not a loopback name (DNS rebinding), and any request carrying an `Origin` header or a cross-site `Sec-Fetch-Site`, unless the operator allowed that origin. Every route except health, readiness and the API description needs an API key by default.
+
+Keyless local access is an opt-in setting. When it is on, checking files (`POST /api/v1/verify` and `/verify/batch`) needs no key from a request that sends no browser headers and does send `X-Jura-Client`; those checks are not saved to History. Signing, URL checks, key management and stats still need a key. With it on, other user accounts on the same computer can check files through the API: this is documented in the setting and is not a vulnerability. A way for a web page to get a keyless request accepted, or to reach any other route without a key, is.
+
 ## Verifying a download
 
 Releases are published at <https://github.com/Jura-Labs/jura-trace/releases>. There are two checks, and the first works for every file.

@@ -3042,6 +3042,44 @@ fn set_power_saver_mode(
     Ok(())
 }
 
+// ===== Keyless local API access (v1.3.0) =====
+
+/// Whether programs on this computer may check files through the REST API
+/// without a key. Off by default; `false` when the API is not compiled in.
+#[tauri::command]
+fn get_api_keyless_local(app_handle: tauri::AppHandle) -> bool {
+    #[cfg(feature = "api")]
+    {
+        app_handle
+            .try_state::<api::local::LocalAccess>()
+            .is_some_and(|a| a.keyless())
+    }
+    #[cfg(not(feature = "api"))]
+    {
+        let _ = app_handle;
+        false
+    }
+}
+
+/// Turn keyless local access on or off: saved to `config.json` and applied
+/// to the running API server at once. Signing, keys, settings and history
+/// still need a key either way (see `api::local`).
+#[tauri::command]
+fn set_api_keyless_local(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), AppError> {
+    let data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let mut config = read_app_config(&data_dir);
+    config.api_keyless_local = enabled;
+    write_app_config(&data_dir, &config).map_err(AppError::FileSystem)?;
+    #[cfg(feature = "api")]
+    if let Some(access) = app_handle.try_state::<api::local::LocalAccess>() {
+        access.set_keyless(enabled);
+    }
+    Ok(())
+}
+
 // ===== Setup Wizard Flag =====
 
 /// Return whether the first-run setup wizard should be suppressed.
@@ -5063,6 +5101,26 @@ pub fn run() {
             // Do not move this line back below the spawn blocks.
             app.manage(shared_state.clone());
 
+            // Who may call the REST API (v1.3.0): keyless local access from
+            // Settings (off by default) and any browser origins named in
+            // JURA_API_ALLOW_ORIGINS (none by default). Managed so the
+            // Settings switch changes the running server.
+            #[cfg(feature = "api")]
+            let api_access = {
+                let access = api::local::LocalAccess::new(
+                    startup_config.api_keyless_local,
+                    api::local::origins_from_env(),
+                );
+                if access.keyless() {
+                    log::warn!(
+                        "API: keyless local access is ON. Any program or other user account \
+                         on this computer can check files through port 8300 without a key."
+                    );
+                }
+                app.manage(access.clone());
+                access
+            };
+
             // SIGTERM or SIGINT (pkill, a logout, Ctrl+C in a terminal) ends
             // the process without RunEvent::Exit, so the sidecar used to be
             // left running (staging test, 6 Dec 2026). Stop it, then exit.
@@ -5245,7 +5303,7 @@ pub fn run() {
                     // hint and the jura-trace-api "no active key" warning.
                     // Keys come from Settings, API keys, or
                     // `jura-trace-api keys add`. Schema v13 revokes old ones.
-                    if let Err(e) = api::start_server(api_state, 8300).await {
+                    if let Err(e) = api::start_server(api_state, 8300, api_access).await {
                         log::error!("API server error: {e}");
                     }
                 });
@@ -5340,6 +5398,8 @@ pub fn run() {
             fetch_weather_context,
             get_power_saver_mode,
             set_power_saver_mode,
+            get_api_keyless_local,
+            set_api_keyless_local,
             ris_get_status,
             ris_set_key,
             ris_delete_key,

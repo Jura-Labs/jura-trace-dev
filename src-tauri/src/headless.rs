@@ -25,7 +25,7 @@ const USAGE: &str = "\
 jura-trace-api: the Jura Trace REST API without the desktop window.
 
 USAGE:
-    jura-trace-api [OPTIONS]                 serve on http://127.0.0.1:8300
+    jura-trace-api [serve] [OPTIONS]         serve on http://127.0.0.1:8300
     jura-trace-api keys add --name <LABEL>   create an API key, print it once, exit
     jura-trace-api keys list                 list API keys (never the keys themselves)
 
@@ -42,6 +42,15 @@ OPTIONS:
     --models-dir <PATH>     model files for the sidecar [default: beside the sidecar]
     --wait-ready[=<SECS>]   wait for the sidecar before reporting ready; exit 3 if it
                             is not ready in time [default: 300]
+    --no-key-local          let programs on this computer check files without an API
+                            key (POST /api/v1/verify and /verify/batch). Any program
+                            or other user account on this computer can then use it.
+                            Signing, keys and stats still need a key. Also
+                            JURA_API_NO_KEY_LOCAL=1, or api_keyless_local in the
+                            app's config.json [default: off]
+    --allow-origin <ORIGIN> let a web page from ORIGIN call the API with a key
+                            (repeatable; also JURA_API_ALLOW_ORIGINS, comma separated).
+                            Requests from any other web page are refused [default: none]
     -h, --help              this text
     -V, --version           the version
 
@@ -63,6 +72,8 @@ struct ServeArgs {
     models_dir: Option<PathBuf>,
     wait_ready: Option<u64>,
     ephemeral: bool,
+    no_key_local: bool,
+    allow_origins: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -130,6 +141,10 @@ fn parse(argv: &[String]) -> Result<Cmd, String> {
         _ => {}
     }
 
+    // `serve` is the default command and may be named.
+    if argv.first().map(String::as_str) == Some("serve") {
+        it.next();
+    }
     let mut s = ServeArgs::default();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -145,6 +160,10 @@ fn parse(argv: &[String]) -> Result<Cmd, String> {
             "--db" => s.db = Some(PathBuf::from(value(&mut it, a)?)),
             "--no-sidecar" => s.no_sidecar = true,
             "--ephemeral" => s.ephemeral = true,
+            "--no-key-local" => s.no_key_local = true,
+            "--allow-origin" => s
+                .allow_origins
+                .push(crate::api::local::normalise_origin(&value(&mut it, a)?)?),
             "--sidecar-binary" => s.sidecar_binary = Some(PathBuf::from(value(&mut it, a)?)),
             "--models-dir" => s.models_dir = Some(PathBuf::from(value(&mut it, a)?)),
             "--wait-ready" => s.wait_ready = Some(300),
@@ -498,13 +517,51 @@ fn serve(args: ServeArgs) -> i32 {
         sidecar_status_since: status_since,
     }));
 
+    // Who may call: keyless local access from the flag, the environment or
+    // the app's config.json; browser origins from the flag and environment.
+    let keyless =
+        args.no_key_local || env_flag("JURA_API_NO_KEY_LOCAL") || config.api_keyless_local;
+    let mut origins = args.allow_origins.clone();
+    for o in crate::api::local::origins_from_env() {
+        if !origins.contains(&o) {
+            origins.push(o);
+        }
+    }
+    let access = crate::api::local::LocalAccess::new(keyless, origins.clone());
+    if keyless {
+        let why = if args.no_key_local {
+            "--no-key-local"
+        } else if env_flag("JURA_API_NO_KEY_LOCAL") {
+            "JURA_API_NO_KEY_LOCAL"
+        } else {
+            "api_keyless_local in config.json"
+        };
+        eprintln!(
+            "jura-trace-api: KEYLESS LOCAL ACCESS IS ON ({why}). Any program or other user \
+             account on this computer can check files through this server without a key. \
+             Signing, keys and stats still need a key. Web pages are refused."
+        );
+    }
+    if !origins.is_empty() {
+        eprintln!(
+            "jura-trace-api: web pages from {} may call this server with a key.",
+            origins.join(", ")
+        );
+    }
+
     let has_key = state
         .lock()
         .ok()
         .and_then(|g| g.db.list_api_keys().ok())
         .map(|keys| keys.iter().any(|k| !k.revoked))
         .unwrap_or(false);
-    if !has_key {
+    if !has_key && keyless {
+        eprintln!(
+            "jura-trace-api: there is no active API key, so checking files without a key \
+             works but every other request except /api/v1/health and /api/v1/ready will get \
+             401. Create a key with: jura-trace-api keys add --name <label>"
+        );
+    } else if !has_key {
         eprintln!(
             "jura-trace-api: there is no active API key, so every request except \
              /api/v1/health will get 401. Create one with: jura-trace-api keys add --name <label> \
@@ -516,7 +573,7 @@ fn serve(args: ServeArgs) -> i32 {
 
     let code = runtime.block_on(async {
         let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
-        let server = tokio::spawn(crate::api::serve(listener, state, async move {
+        let server = tokio::spawn(crate::api::serve(listener, state, access, async move {
             let _ = stop_rx.await;
         }));
 
@@ -574,6 +631,16 @@ fn serve(args: ServeArgs) -> i32 {
     code
 }
 
+/// Whether an environment variable is set to a true value (1, true, yes, on).
+fn env_flag(name: &str) -> bool {
+    std::env::var(name).is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
+}
+
 /// Ctrl+C everywhere; SIGTERM as well on Unix, which is what a service
 /// manager or `docker stop` sends.
 async fn shutdown_signal() {
@@ -627,6 +694,26 @@ mod tests {
     }
 
     #[test]
+    fn serve_may_be_named_and_takes_the_access_options() {
+        let Cmd::Serve(s) = parse(&args(
+            "serve --no-key-local --allow-origin HTTP://Tool.Example:3000/ --port 8400",
+        ))
+        .unwrap() else {
+            panic!()
+        };
+        assert!(s.no_key_local);
+        assert_eq!(
+            s.allow_origins,
+            vec!["http://tool.example:3000".to_string()]
+        );
+        assert_eq!(s.port, Some(8400));
+        assert_eq!(
+            parse(&args("serve")).unwrap(),
+            Cmd::Serve(ServeArgs::default())
+        );
+    }
+
+    #[test]
     fn usage_errors() {
         for bad in [
             "--port",
@@ -640,6 +727,10 @@ mod tests {
             "keys add --name",
             "keys remove",
             "keys add --name ci --rate-limit 0",
+            "--allow-origin",
+            "--allow-origin null",
+            "--allow-origin *",
+            "serve serve",
         ] {
             assert!(
                 parse(&args(bad)).is_err(),

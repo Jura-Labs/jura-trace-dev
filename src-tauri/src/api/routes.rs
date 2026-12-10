@@ -8,7 +8,7 @@
 
 use axum::{
     body::Bytes,
-    extract::{Multipart, Path as AxumPath, Query, State},
+    extract::{Extension, Multipart, Path as AxumPath, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -24,6 +24,7 @@ use crate::{fingerprint, AppState};
 
 use super::{
     error::ApiError,
+    local::{resolve_record_for, Keyless, LocalAccess},
     types::{
         ApiResponse, CreateKeyRequest, CreateKeyResponse, FingerprintEntry, FingerprintResponse,
         HealthResponse, ReadyResponse, StatsResponse, VerifyUrlRequest,
@@ -61,7 +62,10 @@ type SharedState = Arc<Mutex<AppState>>;
         (status = 200, description = "Server is running", body = HealthResponse)
     )
 )]
-pub async fn health(State(state): State<SharedState>) -> Json<HealthResponse> {
+pub async fn health(
+    State(state): State<SharedState>,
+    Extension(access): Extension<LocalAccess>,
+) -> Json<HealthResponse> {
     // The live probe below makes up to two HTTP attempts with a 10 s timeout
     // each. It used to run with the AppState lock held, so every other user
     // of the lock waited behind it, and during startup (sidecar not yet
@@ -93,6 +97,7 @@ pub async fn health(State(state): State<SharedState>) -> Json<HealthResponse> {
         version: env!("CARGO_PKG_VERSION"),
         sidecar_available,
         uptime_seconds: uptime,
+        keyless_local: access.keyless(),
     })
 }
 
@@ -117,7 +122,10 @@ pub async fn health(State(state): State<SharedState>) -> Json<HealthResponse> {
         (status = 200, description = "Server is running; see `sidecar` for the engine", body = ReadyResponse)
     )
 )]
-pub async fn ready(State(state): State<SharedState>) -> Json<ApiResponse<ReadyResponse>> {
+pub async fn ready(
+    State(state): State<SharedState>,
+    Extension(access): Extension<LocalAccess>,
+) -> Json<ApiResponse<ReadyResponse>> {
     use crate::sidecar_supervisor::{decode, SidecarState};
     use std::sync::atomic::Ordering;
 
@@ -176,6 +184,7 @@ pub async fn ready(State(state): State<SharedState>) -> Json<ApiResponse<ReadyRe
         sidecar_since,
         sidecar_port: port,
         detail: detail.map(str::to_string),
+        keyless_local: access.keyless(),
     };
     Json(if sidecar_state == SidecarState::Ready {
         ApiResponse::ok(data)
@@ -265,7 +274,9 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
             May be sent as a form field instead; if both are sent they must agree."),
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
-            file details. May be sent as a form field instead; if both are sent they must agree.")
+            file details. May be sent as a form field instead; if both are sent they must agree. \
+            A request without a key (keyless local access, v1.3.0) defaults to none and is \
+            refused 403 KeyRequired if it asks for history.")
     ),
     responses(
         (status = 200, description = "Verification result"),
@@ -278,12 +289,14 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
 )]
 pub async fn verify_file(
     State(state): State<SharedState>,
+    keyless: Option<Extension<Keyless>>,
     Query(query): Query<HashMap<String, String>>,
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<crate::VerificationResult>>, ApiError> {
+    let keyless = keyless.is_some();
     reject_unimplemented(&query)?;
     // A bad `record` in the query is refused before the upload is read.
-    types::resolve_record(&query, None)?;
+    resolve_record_for(keyless, &query, None)?;
 
     // Stream the upload directly to a tempfile — avoids holding the full file
     // in memory and eliminates the previous `bytes.clone()` that caused a 2×
@@ -370,7 +383,7 @@ pub async fn verify_file(
 
     let tmp = tmp_file.ok_or_else(|| ApiError::missing_field("Missing 'file' field"))?;
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
-    let record = types::resolve_record(&query, form_record)?;
+    let record = resolve_record_for(keyless, &query, form_record)?;
     ensure_supported(tmp.path())?;
 
     let mode_clone = mode.clone();
@@ -1185,7 +1198,9 @@ pub async fn revoke_api_key(
             May be sent as a form field instead; if both are sent they must agree."),
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
-            file details. May be sent as a form field instead; if both are sent they must agree.")
+            file details. May be sent as a form field instead; if both are sent they must agree. \
+            A request without a key (keyless local access, v1.3.0) defaults to none and is \
+            refused 403 KeyRequired if it asks for history.")
     ),
     responses(
         (status = 200, description = "Batch verification results"),
@@ -1195,14 +1210,16 @@ pub async fn revoke_api_key(
 )]
 pub async fn verify_batch(
     State(state): State<SharedState>,
+    keyless: Option<Extension<Keyless>>,
     Query(query): Query<HashMap<String, String>>,
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<super::types::BatchVerifyResponse>>, ApiError> {
     use super::types::{BatchVerifyItem, BatchVerifyResponse};
 
+    let keyless = keyless.is_some();
     reject_unimplemented(&query)?;
     // A bad `record` in the query is refused before the files are read.
-    types::resolve_record(&query, None)?;
+    resolve_record_for(keyless, &query, None)?;
 
     let mut files: Vec<(String, Bytes)> = Vec::new();
     // Default mode is "deep" so batch verification exercises the full
@@ -1244,7 +1261,7 @@ pub async fn verify_batch(
         }
     }
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
-    let record = types::resolve_record(&query, form_record)?;
+    let record = resolve_record_for(keyless, &query, form_record)?;
 
     if files.is_empty() {
         return Err(ApiError::missing_field("No files provided"));

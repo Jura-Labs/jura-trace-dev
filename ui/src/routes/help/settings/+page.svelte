@@ -711,6 +711,16 @@
     have the memory for.
   </p>
 
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6" id="api-without-a-key">
+    <strong class="text-text-light dark:text-text-dark">Without a key (v1.3.0).</strong>
+    Settings, API keys has a switch, off unless you turn it on: <em>Let programs on this computer
+    use the API without a key</em>. With it on, <code>jura verify</code> and your own scripts can
+    check files with no key. So can any other program on this computer, and anyone else who has an
+    account on it, so leave it off on a shared computer. Those checks are not saved to History.
+    Checking a web address, signing, keys and settings still need a key. Web pages cannot use the
+    API, with the switch on or off.
+  </p>
+
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">A key is a password.</strong>
