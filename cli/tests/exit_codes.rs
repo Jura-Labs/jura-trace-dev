@@ -389,6 +389,7 @@ fn exit_3_with_no_key_before_any_request() {
     assert_eq!(code(&out), 3, "{}", stderr(&out));
     // Both places a key comes from, and how to store it (v1.3.0).
     for hint in [
+        "jura auth setup",
         "jura-trace-api keys add",
         "Settings, API keys",
         "jura auth set-key -",

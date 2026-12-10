@@ -17,9 +17,10 @@ pub const DEFAULT_API_URL: &str = "http://127.0.0.1:8300";
 
 /// What `jura` says when it has no key, from `jura auth` and before any
 /// request. Names both places a key comes from (v1.3.0).
-pub const NO_KEY_HELP: &str = "no API key. Make one in the Jura Trace app (Settings, API keys) \
-     or with `jura-trace-api keys add --name <label>`, then store it with \
-     `jura auth set-key -` and paste it when asked. In scripts, set JURA_API_KEY instead.";
+pub const NO_KEY_HELP: &str = "no API key. Run `jura auth setup` to make one for this computer \
+     and store it. Or make one in the Jura Trace app (Settings, API keys) or with \
+     `jura-trace-api keys add --name <label>`, then store it with `jura auth set-key -` and \
+     paste it when asked. In scripts, set JURA_API_KEY instead.";
 const KEYRING_SERVICE: &str = "org.juralabs.jura";
 const KEYRING_ACCOUNT: &str = "api-key";
 
@@ -117,6 +118,31 @@ pub fn keyring_set(key: &str) -> Result<(), Failure> {
             format!("could not store the key in the OS keyring: {e}"),
         )
     })
+}
+
+/// What the OS keyring holds, telling "nothing stored" apart from "no
+/// keyring to ask", which [`keyring_get`] does not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyringState {
+    Stored(String),
+    Empty,
+    /// Why there is no keyring to use.
+    Unavailable(String),
+}
+
+pub fn keyring_state() -> KeyringState {
+    if keyring_disabled() {
+        return KeyringState::Unavailable("JURA_NO_KEYRING is set".into());
+    }
+    let entry = match keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT) {
+        Ok(e) => e,
+        Err(e) => return KeyringState::Unavailable(e.to_string()),
+    };
+    match entry.get_password() {
+        Ok(k) => KeyringState::Stored(k),
+        Err(keyring::Error::NoEntry) => KeyringState::Empty,
+        Err(e) => KeyringState::Unavailable(e.to_string()),
+    }
 }
 
 /// Remove the stored key. True if there was one.

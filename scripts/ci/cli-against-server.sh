@@ -104,6 +104,49 @@ JURA_API_KEY="jt_$(printf '0%.0s' $(seq 1 64))" expect 3 "a rejected key" verify
 JURA_API_KEY="" expect 3 "no key" verify "$FIXTURE"
 JURA_API_URL="http://127.0.0.1:$(free_port)" expect 2 "nothing listening" verify "$FIXTURE"
 
+# A folder and a pattern, expanded by jura itself (no shell expansion: the
+# pattern is quoted, as PowerShell would pass it).
+mkdir -p "$W/folder/sub"
+cp "$FIXTURE" "$W/folder/one.jpg"
+cp "$FIXTURE" "$W/folder/sub/two.jpg"
+printf 'notes\n' > "$W/folder/notes.txt"
+expect 0 "a folder, top level" verify "$W/folder" --mode quick
+expect 0 "a folder, --recursive" verify "$W/folder" --recursive --mode quick --format ndjson
+if [ "$(wc -l < "$W/out" | tr -d ' ')" = "2" ]; then
+  PASS=$((PASS + 1)); echo "PASS  --recursive sent both images and skipped the text file"
+else
+  FAIL=$((FAIL + 1)); echo "FAIL  --recursive: expected 2 ndjson lines"; cat "$W/out"
+fi
+expect 0 "a quoted pattern" verify "$W/folder/*.jpg" --mode quick
+expect 4 "a pattern that matches nothing" verify "$W/folder/*.gif"
+
+# jura auth setup with the real jura-trace-api. The keyring is off here, so
+# without --print-key nothing may be made; with it the key is printed alone.
+# The key goes into the database the server is using, found the way the app
+# finds it (JURA_DB_PATH), with HOME moved so no real data folder is touched.
+SETUP_HOME="$W/setup-home"
+mkdir -p "$SETUP_HOME"
+keys_count() { "$API" keys list --db "$DB1" 2> /dev/null | wc -l | tr -d ' '; }
+BEFORE=$(keys_count)
+HOME="$SETUP_HOME" XDG_DATA_HOME="$SETUP_HOME/xdg" JURA_DB_PATH="$DB1" JURA_TRACE_API="$API" \
+  expect 1 "auth setup with no keyring and no --print-key" auth setup --name ci-setup
+if [ "$BEFORE" = "$(keys_count)" ]; then
+  PASS=$((PASS + 1)); echo "PASS  auth setup made no key when it could not store one"
+else
+  FAIL=$((FAIL + 1)); echo "FAIL  auth setup made a key it could not store"
+fi
+HOME="$SETUP_HOME" XDG_DATA_HOME="$SETUP_HOME/xdg" JURA_DB_PATH="$DB1" JURA_TRACE_API="$API" \
+  expect 0 "auth setup --print-key" auth setup --name ci-setup --print-key
+SETUP_KEY=$(head -1 "$W/out")
+if [ "$(wc -l < "$W/out" | tr -d ' ')" = "1" ] && [ -n "${SETUP_KEY#jt_}" ] && ! grep -qF "${SETUP_KEY#jt_}" "$W/err"; then
+  PASS=$((PASS + 1)); echo "PASS  auth setup printed the key alone on stdout and not on stderr"
+else
+  FAIL=$((FAIL + 1)); echo "FAIL  auth setup output"; cat "$W/err"
+fi
+JURA_API_KEY="$SETUP_KEY" expect 0 "the key from auth setup is accepted" auth status
+HOME="$SETUP_HOME" JURA_TRACE_API="$API" \
+  expect 0 "auth setup --db" auth setup --name ci-db --print-key --db "$DB1"
+
 # jura sign against the real server. Standard network mode with nobody
 # asked, so the signature must be made with --no-timestamp and nothing goes
 # to a timestamp server; the copy must then carry Content Credentials.
@@ -148,7 +191,7 @@ fi
 
 # ── Verdict ───────────────────────────────────────────────────────────────
 
-EXPECTED=23
+EXPECTED=34
 echo
 echo "$PASS passed, $FAIL failed, of $EXPECTED"
 [ "$FAIL" = 0 ] && [ "$PASS" = "$EXPECTED" ] || exit 1

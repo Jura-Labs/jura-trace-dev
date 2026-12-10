@@ -173,8 +173,11 @@ From v1.2.0 there are two ways, and neither needs a key already:
   export JURA_API_KEY=$(jura-trace-api keys add --name ci)
   ```
 
-  To store a new key for `jura` without it appearing on screen (macOS and
-  Linux; on Windows, paste it into `jura auth set-key -`):
+  To make a key for `jura` and store it in the OS keyring without it
+  appearing on screen, on any system: `jura auth setup` (it runs
+  `jura-trace-api keys add` and reads the key from its output; see
+  [The `jura` CLI](#the-jura-cli)). The pipe does the same on macOS and
+  Linux:
 
   ```bash
   jura-trace-api keys add --name my-laptop | jura auth set-key -
@@ -1021,12 +1024,14 @@ to get a key. The source is `cli/` (`cargo install --path cli` builds it).
 ```bash
 jura verify photo.jpg                       # 0 whenever an analysis was produced
 jura verify a.jpg b.png --format json       # one JSON document per file
-jura verify *.jpg --format ndjson           # one line per file, with its exit code
+jura verify "*.jpg" --format ndjson         # one line per file, with its exit code
+jura verify ~/case --recursive              # every file Check reads in a folder and below
 jura verify --url https://example.org/a.jpg --mode quick
 jura verify photo.jpg --fail-on uncertain   # 20 if the band is uncertain or untrusted
 jura verify photo.jpg --require-complete    # 8 if the result is degraded
 jura verify photo.jpg --wait-ready          # wait up to 300 s for the analysis engine
 jura version                                # client, engine and API versions
+jura auth setup                             # make a key for this computer and store it
 jura auth set-key -                         # store a key in the OS keyring, read from stdin
 jura auth show-key                          # which key, from where, masked
 jura auth status                            # does the server accept it
@@ -1072,6 +1077,28 @@ The exit code is that of the first failure if there was one, otherwise 20 if
 any verdict met `--fail-on`, otherwise 0. A server that cannot be reached
 or refuses the key stops the run, because every later file would fail the
 same way.
+
+**Folders and patterns (v1.3.0).** A folder is read one level deep, or all
+the way down with `--recursive`. Wildcard patterns (`*`, `?`, and `[abc]`
+except on Windows) are expanded by `jura`, so they work in PowerShell and
+cmd, which do not expand them. Files found this way are limited to JPEG,
+PNG, TIFF, WebP, HEIC, AVIF and PDF (the app's list); the rest are skipped
+and counted, and hidden files are left out. A file named directly is always
+sent. Files go in sorted name order, one at a time, and each result is
+written as it arrives. A folder with no file Check reads, or a pattern with
+no match, is a failure with exit 4 (with its own NDJSON line), and the rule
+above applies to the batch. A summary line goes to stderr. A
+`RateLimitExceeded` answer during a batch is waited out (as `Retry-After`
+asks, up to 60 seconds, three times) before it counts as exit 6.
+
+**`jura auth setup` (v1.3.0)** runs the `jura-trace-api` beside `jura` (then
+the install folders, then `PATH`; `JURA_TRACE_API` names another) as
+`keys add --name <this computer>`, reads the key from its standard output,
+stores it in the OS keyring and checks it with `GET /api/v1/stats`. The key
+is never printed, logged, or passed on a command line. Exit 0 when a key is
+stored (also when nothing answers yet to check it), 1 when setup cannot
+finish, 3 when the API refuses the key. With no keyring it makes no key
+unless `--print-key` is given, which prints the key alone on stdout.
 
 **`--timeout`** is per request, 600 seconds by default; `0` waits
 indefinitely. Verifications queue behind each other (see [Limits](#limits)),
