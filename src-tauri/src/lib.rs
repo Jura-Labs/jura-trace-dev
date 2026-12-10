@@ -1226,10 +1226,7 @@ fn sign_asset(
         return Err(AppError::Validation(c2pa::PDF_SIGNING_REFUSAL.into()));
     }
     if !c2pa::supports_signing(&asset.content_type, &asset.mime_type) {
-        return Err(AppError::Validation(format!(
-            "C2PA signing not supported for {} ({})",
-            asset.content_type, asset.mime_type
-        )));
+        return Err(AppError::Validation(c2pa::FORMAT_SIGNING_REFUSAL.into()));
     }
 
     let source = PathBuf::from(&asset.file_path);

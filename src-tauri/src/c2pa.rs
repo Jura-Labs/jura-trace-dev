@@ -2976,9 +2976,13 @@ pub fn signed_output_path(source: &Path) -> PathBuf {
     source.with_file_name(new_name)
 }
 
-/// The refusal for a PDF, word for word everywhere signing or watermarking
-/// is offered (B5).
+/// The refusal for a PDF from the engine, the REST API and the CLI (B5).
+/// The Protect page refuses a PDF at the drop with its own sentence, which
+/// points to the Check page.
 pub const PDF_SIGNING_REFUSAL: &str = "Jura Trace does not sign or watermark PDF files.";
+
+/// The refusal for any other format Jura Trace does not sign (v1.3.0).
+pub const FORMAT_SIGNING_REFUSAL: &str = "Jura Trace signs JPEG, PNG, TIFF and WebP images only.";
 
 /// Why the file at `source` cannot be signed, or `None` when it can. The
 /// format is read from the file's bytes, not its name.
@@ -2987,47 +2991,28 @@ pub fn signing_refusal(source: &Path) -> Option<String> {
     if info.mime_type == "application/pdf" {
         return Some(PDF_SIGNING_REFUSAL.to_string());
     }
-    // Magic-byte detection names WAV `audio/x-wav`; the signing table, like
-    // the extension table, says `audio/wav`.
-    let mime = match info.mime_type.as_str() {
-        "audio/x-wav" => "audio/wav",
-        other => other,
-    };
-    if supports_signing(info.content_type.as_str(), mime) {
+    if supports_signing(info.content_type.as_str(), &info.mime_type) {
         None
     } else {
-        Some(format!("Jura Trace cannot sign {} files.", info.mime_type))
+        Some(FORMAT_SIGNING_REFUSAL.to_string())
     }
 }
 
-/// Check whether a content type + MIME type supports C2PA signing.
+/// Whether Jura Trace signs this content type and MIME type.
 ///
-/// Images are fully supported by c2pa-rs 0.76.
+/// v1.3.0: the four formats in Jura Trace's C2PA conformance listing, for
+/// every route (Protect, `POST /api/v1/protect/sign` and `jura sign`).
+/// Reading Content Credentials is not limited by this list.
 ///
-/// Video (MP4, QuickTime) and audio (WAV, MPEG) are declared here because the
-/// C2PA specification defines profiles for these containers. However, c2pa-rs
-/// support for video/audio is still experimental — `sign_file` may return an
-/// error at runtime for specific container variants. Callers should propagate
-/// that error to the user rather than treating it as a bug.
+/// c2pa-rs can also write AVIF, HEIC and HEIF, MP4 and QuickTime, and WAV
+/// and MPEG audio. Those were allowed here before v1.3.0 and can return
+/// once signing them has been checked for conformance.
 pub fn supports_signing(content_type: &str, mime_type: &str) -> bool {
-    match content_type {
-        "image" => matches!(
+    content_type == "image"
+        && matches!(
             mime_type,
-            "image/jpeg"
-                | "image/png"
-                | "image/tiff"
-                | "image/webp"
-                | "image/avif"
-                | "image/heic"
-                | "image/heif"
-        ),
-        // c2pa-rs has experimental MP4/MOV support via the `mp4` feature.
-        // WAV and MPEG audio are declared in the C2PA spec but runtime support
-        // in c2pa-rs 0.76 is limited — errors are possible and expected.
-        "video" => matches!(mime_type, "video/mp4" | "video/quicktime"),
-        "audio" => matches!(mime_type, "audio/wav" | "audio/mpeg"),
-        _ => false,
-    }
+            "image/jpeg" | "image/png" | "image/tiff" | "image/webp"
+        )
 }
 
 /// Known AI image generator patterns in C2PA claim_generator strings.
@@ -4190,31 +4175,37 @@ mod tests {
         assert!(supports_signing("image", "image/png"));
         assert!(supports_signing("image", "image/tiff"));
         assert!(supports_signing("image", "image/webp"));
-        assert!(supports_signing("image", "image/avif"));
-        assert!(supports_signing("image", "image/heic"));
-        assert!(supports_signing("image", "image/heif"));
+        // Outside the conformance listing (v1.3.0).
+        assert!(!supports_signing("image", "image/avif"));
+        assert!(!supports_signing("image", "image/heic"));
+        assert!(!supports_signing("image", "image/heif"));
     }
 
     #[test]
-    fn supports_signing_video() {
-        // c2pa-rs has experimental MP4/QuickTime support
-        assert!(supports_signing("video", "video/mp4"));
-        assert!(supports_signing("video", "video/quicktime"));
-        // Unsupported video formats
-        assert!(!supports_signing("video", "video/webm"));
-        assert!(!supports_signing("video", "video/x-msvideo"));
-        assert!(!supports_signing("video", "video/x-matroska"));
+    fn supports_signing_no_video() {
+        for mime in [
+            "video/mp4",
+            "video/quicktime",
+            "video/webm",
+            "video/x-msvideo",
+            "video/x-matroska",
+        ] {
+            assert!(!supports_signing("video", mime), "{mime}");
+        }
     }
 
     #[test]
-    fn supports_signing_audio() {
-        // C2PA spec defines WAV and MPEG audio profiles
-        assert!(supports_signing("audio", "audio/wav"));
-        assert!(supports_signing("audio", "audio/mpeg"));
-        // Unsupported audio formats
-        assert!(!supports_signing("audio", "audio/flac"));
-        assert!(!supports_signing("audio", "audio/ogg"));
-        assert!(!supports_signing("audio", "audio/mp4"));
+    fn supports_signing_no_audio() {
+        for mime in [
+            "audio/wav",
+            "audio/x-wav",
+            "audio/mpeg",
+            "audio/flac",
+            "audio/ogg",
+            "audio/mp4",
+        ] {
+            assert!(!supports_signing("audio", mime), "{mime}");
+        }
     }
 
     #[test]
@@ -8031,10 +8022,10 @@ mod pdf_tests {
         );
     }
 
-    /// The PDF guard reads formats from magic bytes; the formats Jura Trace
-    /// signs must still pass it.
+    /// The guard reads formats from magic bytes: a JPEG passes, and a WAV
+    /// and a GIF are refused with one sentence (v1.3.0).
     #[test]
-    fn pdf_signing_guard_still_passes_jpeg_and_wav() {
+    fn signing_guard_passes_jpeg_and_refuses_wav_and_gif() {
         let dir = tempfile::tempdir().unwrap();
         let jpg = dir.path().join("a.jpg");
         image::RgbImage::from_fn(16, 16, |x, y| image::Rgb([x as u8, y as u8, 1]))
@@ -8058,14 +8049,52 @@ mod pdf_tests {
         wav.extend([0u8; 8]);
         let p = dir.path().join("a.wav");
         std::fs::write(&p, wav).unwrap();
-        assert_eq!(signing_refusal(&p), None);
+        assert_eq!(signing_refusal(&p).as_deref(), Some(FORMAT_SIGNING_REFUSAL));
 
         let gif = dir.path().join("a.gif");
         std::fs::write(&gif, b"GIF89a\x01\x00\x01\x00\x00\x00\x00;").unwrap();
         assert_eq!(
             signing_refusal(&gif).as_deref(),
-            Some("Jura Trace cannot sign image/gif files.")
+            Some("Jura Trace signs JPEG, PNG, TIFF and WebP images only.")
         );
+    }
+
+    /// HEIC and MP4 headers, read from their bytes as HEIF and MP4 and
+    /// refused for signing (v1.3.0). The same bytes are sent to the REST
+    /// route in `tests/api_integration.rs`.
+    #[test]
+    fn signing_guard_refuses_heic_and_mp4_read_as_such() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut heic = vec![0, 0, 0, 0x18];
+        heic.extend(b"ftypheic\0\0\0\0mif1heic");
+        let mut mp4 = vec![0, 0, 0, 0x18];
+        mp4.extend(b"ftypisom\0\0\x02\0isomiso2");
+        for (name, bytes, content, mime) in [
+            (
+                "p",
+                heic,
+                crate::format_router::ContentType::Image,
+                "image/heif",
+            ),
+            (
+                "v",
+                mp4,
+                crate::format_router::ContentType::Video,
+                "video/mp4",
+            ),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            let info = crate::format_router::detect(&path);
+            assert_eq!(
+                (info.content_type, info.mime_type.as_str()),
+                (content, mime)
+            );
+            assert_eq!(
+                signing_refusal(&path).as_deref(),
+                Some(FORMAT_SIGNING_REFUSAL)
+            );
+        }
     }
 }
 

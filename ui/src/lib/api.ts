@@ -100,10 +100,12 @@ export async function getStats(): Promise<AppStats> {
 // file dialog to the four conformant formats so users cannot inadvertently
 // produce non-conformant signed output.
 
+// v1.3.0: BMP is listed too, because Protect watermarks it (it is never
+// signed). The drop zone takes the same set; see $lib/protectFormats.
 export const PROTECT_FILE_FILTERS: { name: string; extensions: string[] }[] = [
   {
-    name: 'C2PA-signable images',
-    extensions: ['jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp'],
+    name: 'Images Jura Trace can protect',
+    extensions: ['jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp', 'bmp'],
   },
 ];
 

@@ -465,7 +465,9 @@ pub async fn verify_url(
 /// `POST /api/v1/protect/sign` — sign an uploaded file with C2PA credentials.
 ///
 /// Multipart fields:
-/// - `file` — binary content of the media file
+/// - `file` — binary content of a JPEG, PNG, TIFF or WebP image (v1.3.0:
+///   the formats in the C2PA conformance listing; anything else is refused
+///   with `UnsupportedFormat`)
 /// - `creator_name` — creator / rights holder name
 /// - `made_with` — how the signer says it was made: `capture`,
 ///   `digital_creation`, `ai_assisted` or `ai_generated` (v1.3.0)
@@ -487,10 +489,12 @@ pub async fn verify_url(
     operation_id = "protectSign",
     summary = "Sign a file with C2PA credentials",
     description = "Embed a C2PA content credential into the uploaded file. \
-                   Returns the signed file as application/octet-stream.",
+                   Signs JPEG, PNG, TIFF and WebP images, the formats in Jura Trace's \
+                   C2PA conformance listing. Returns the signed file as \
+                   application/octet-stream.",
     request_body(
         content_type = "multipart/form-data",
-        description = "Multipart form with 'file' (binary), 'creator_name' (string), \
+        description = "Multipart form with 'file' (a JPEG, PNG, TIFF or WebP image), 'creator_name' (string), \
                        'made_with' ('capture', 'digital_creation', 'ai_assisted' or \
                        'ai_generated'), optional 'model' (AI tool name, for the two AI \
                        answers), optional 'license' (SPDX identifier string), optional \
@@ -505,7 +509,8 @@ pub async fn verify_url(
         (status = 409, description = "TimestampChoiceRequired: Standard network mode, nobody has \
             chosen, and no 'timestamp' field was sent"),
         (status = 401, description = "Unauthorized"),
-        (status = 422, description = "Signing failed — unsupported format or certificate error"),
+        (status = 422, description = "UnsupportedFormat: a PDF, or a format other than JPEG, PNG, \
+            TIFF and WebP. C2pa: signing failed, for example the certificate"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]

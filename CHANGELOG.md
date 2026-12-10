@@ -841,6 +841,11 @@ Signing in your own name:
 - The Protect page shows the signer name other tools will see, read from
   the certificate.
 
+Which files can be protected:
+
+- The Protect drop zone now says which files it takes: JPEG, PNG, TIFF and WebP images can be signed and watermarked, BMP images can be watermarked but not signed, and PDF, HEIC and AVIF files can be checked on the Check page, but not protected. A dropped PDF, HEIC or AVIF file is refused with a button that opens it on the Check page. A dropped video, audio file or any other file is refused with a message too. Before, these files were added to the library with no Sign or Watermark button. They are no longer added to the library or fingerprinted from Protect. The drop zone heading reads "Drop files here", because a dropped folder was never imported. The file picker now lists BMP. Help, Protecting your content, has a table of what each file type allows.
+- **Change for REST API and CLI users:** `POST /api/v1/protect/sign` and `jura sign` now sign JPEG, PNG, TIFF and WebP images, the formats in Jura Trace's C2PA conformance listing, and nothing else. AVIF, HEIC, HEIF, MP4, QuickTime, WAV and MPEG audio, which they signed before, are now refused with `422 UnsupportedFormat` and "Jura Trace signs JPEG, PNG, TIFF and WebP images only." (`jura sign` exits 5). Reading Content Credentials is unchanged for every format.
+
 A first run you can finish in one screen:
 
 - First launch is one screen instead of a three-slide welcome and a

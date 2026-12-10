@@ -300,13 +300,13 @@ test.describe('Bulk verify, document mode', () => {
 });
 
 test.describe('Protect refuses PDFs', () => {
-  test('dropping a PDF says Jura Trace does not sign or watermark it', async ({ page }) => {
+  test('dropping a PDF says Jura Trace protects images only', async ({ page }) => {
     await onboarded(page);
     await page.goto('/protect');
     await page.waitForSelector('h1');
 
     await dropFiles(page.getByRole('button', { name: 'Drop files here or click to browse and import files' }), ['report.pdf']);
 
-    await expect(page.getByRole('alert').filter({ hasText: 'Jura Trace does not sign or watermark PDF files.' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Jura Trace protects images only. You can still check this PDF on the Check page.' })).toBeVisible();
   });
 });
