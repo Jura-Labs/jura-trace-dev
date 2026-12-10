@@ -672,7 +672,7 @@
     PDFs are accepted in single and batch checks, the
     <code class="font-mono text-xs">jura</code> command line and the REST API. A PDF is
     analysed read only. Jura Trace checks the file's structure and its recorded history
-    (the software it names as its producer, whether it was saved more than once, whether
+    (the software it names as its producer, whether it has more than one saved section, whether
     it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds),
     and reads its Content Credentials if it has any. The image checks do not run, and
     images inside the PDF are not examined.
@@ -702,11 +702,39 @@
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>Jura Trace never signs or watermarks PDF files.</span>
     </li>
-    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span>Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.</span>
-    </li>
   </ul>
+
+  <h3 id="pdf-content-credentials" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+    Content Credentials in PDF files
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Jura Trace reads Content Credentials in a PDF and checks their signature. The Content
+    Credentials row of the result shows what it found: the signer, whether the signature
+    is valid, and whether the credentials say AI was used.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
+    So what a PDF result says about Content Credentials is a reading of the file, without
+    the conformance listing behind it. Weigh it with the other evidence you have.
+  </p>
+
+  <h3 id="pdf-file-details" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+    File details for a PDF
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    A PDF has no camera details. The File details row shows what the PDF records about
+    itself instead: the software it names as its creator and producer, the dates it gives
+    for when it was created and last changed, its PDF version and its number of pages. The row reads Found when Jura Trace read these
+    details, and Could not be read when it could not. The file states these details
+    itself and anyone who edits a PDF can change them, so treat them as leads. They do
+    not change the band.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    The PDF details may say the file has more than one saved section. Microsoft Office
+    and other tools often write more than one section in a single save, and files made
+    for fast viewing on the web have two by design. So this alone says nothing about
+    editing, and Jura Trace does not flag it.
+  </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">

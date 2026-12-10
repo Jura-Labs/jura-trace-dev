@@ -262,6 +262,25 @@ Easier to read (W48-17):
   Check, Files, Sign, Search and Export. What is recorded has not changed.
   A score is always shown between 0 and 100, on every page and in the PDF
   report and case ZIP.
+- A PDF result shows what the PDF records about itself in the File
+  details row: the software it names, the dates it gives for when it was
+  created and last changed, its PDF version and its number of pages. The
+  row reads Found in place of "Not checked", and says that camera details
+  do not apply to PDF files. Dates in the PDF details are written in
+  words. The sentence about the C2PA conformance listing moves from the
+  result to Help (Checking a file, Content Credentials in PDF files); the
+  result, the PDF report and the case ZIP now carry a short line that
+  points there.
+- PDF names written by Word and other Office apps are now read properly.
+  They are stored as UTF-16 text, which Jura Trace read as garbled
+  characters. A PDF whose Producer or Creator names an AI tool in such
+  text is now recognised, so its band can change to Low Trust, as it
+  already did for the same name in plain text.
+- "Saved more than once" is no longer an amber tag on a PDF result.
+  Office writes two saved sections in a single save, so untouched Word
+  PDFs showed the tag. The PDF details now carry a plain line that says
+  the file has more than one saved section and that this alone says
+  nothing about editing.
 - File details in a Check result read as sentences. A file with no
   camera details says so, reads Inconclusive in place of Flagged, and has
   no warning tag. Findings start with "Does not fit", "Worth a look" or

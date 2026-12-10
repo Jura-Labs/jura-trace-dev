@@ -12,9 +12,10 @@
  * can be unit tested.
  *
  * Copy rules for this file: never "compliant"; never imply that the C2PA
- * conformance listing covers PDF; a Producer string is what the file says
+ * conformance listing covers PDF (the listing's scope is explained in Help); a Producer string is what the file says
  * made it, not where it came from; a signature field has not been checked.
  */
+import { PDF_NAME_NOT_READ, cleanPdfText, formatPdfDateTime } from './pdfDetails';
 import type { PdfProvenance, VerdictBand, VerificationResult } from './types';
 
 export const DOCUMENT_MODE_HEADLINE = 'Document mode';
@@ -23,8 +24,21 @@ export const DOCUMENT_MODE_SENTENCE =
   'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
   'The image checks did not run, and images inside the PDF were not examined.';
 
-export const PDF_CONFORMANCE_NOTE =
-  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.';
+/**
+ * The short line on a PDF result. The full account of what the C2PA
+ * conformance listing covers lives in Help, not on the result (Paul,
+ * 10 Dec 2026): Jura Trace does read Content Credentials in PDFs, and the
+ * longer sentence could be read as saying it does not.
+ */
+export const PDF_CREDENTIALS_HELP_LINE =
+  'Content Credentials in PDF files: see Help for what this check covers.';
+
+/** Where the line above links to. */
+export const PDF_CREDENTIALS_HELP_HREF = '/help/verify#pdf-content-credentials';
+
+/** The same pointer for the PDF report and the case ZIP, which cannot link. */
+export const PDF_CREDENTIALS_REPORT_LINE =
+  'Content Credentials in PDF files: see Help in Jura Trace (Checking a file, Content Credentials in PDF files) for what this check covers.';
 
 export const PDF_SIGNATURE_NOT_CHECKED = 'Jura Trace has not checked this signature.';
 
@@ -39,6 +53,16 @@ export const DOCUMENT_BAND_RULE =
 /** Scope note at the top of the PDF details panel. */
 export const PDF_PANEL_SCOPE_NOTE =
   'What the file records about itself. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.';
+
+/**
+ * A neutral note, never a finding. The engine counts cross-reference
+ * sections at the end of the file. Office writes two in a single save and
+ * "fast web view" files have two by design, so more than one does not show
+ * a later edit (research note, 10 Dec 2026). It is not shown in amber.
+ */
+export const PDF_SAVED_SECTIONS_NOTE =
+  'This file has more than one saved section. Office and other tools often write more than one in a single save, ' +
+  'so this alone says nothing about editing.';
 
 /** Shown under the Producer and Creator rows. */
 export const PDF_PRODUCER_NOTE =
@@ -105,18 +129,16 @@ export function isConformanceListedFormat(fileName: string): boolean {
 /**
  * The methodology lines about the C2PA Validator conformance listing, scoped
  * to the file: the listing is claimed only for JPEG, PNG, TIFF and WebP, a
- * PDF is told it is not covered, and anything else (HEIC, AVIF, or a name
- * with no extension, such as some URL downloads) gets no line at all.
+ * PDF never gets the listing line and is pointed to Help instead, and
+ * anything else (HEIC, AVIF, or a name with no extension, such as some URL
+ * downloads) gets no line at all.
  */
 export function conformanceMethodologyLines(
   fileName: string,
   result: Pick<VerificationResult, 'verdict' | 'contentType'>,
 ): string[] {
   if (isDocumentMode(result) || isPdfFile(fileName)) {
-    return [
-      'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP.',
-      'That listing does not cover PDF.',
-    ];
+    return [PDF_CREDENTIALS_REPORT_LINE];
   }
   if (isConformanceListedFormat(fileName)) {
     return [
@@ -139,14 +161,16 @@ export interface PdfProvenanceRow {
  */
 export function pdfProvenanceRows(pdf: PdfProvenance): PdfProvenanceRow[] {
   const rows: PdfProvenanceRow[] = [];
-  if (pdf.producer) rows.push({ label: 'Producer, as the file states', value: pdf.producer });
-  if (pdf.creator) rows.push({ label: 'Creator, as the file states', value: pdf.creator });
-  if (pdf.creationDate) rows.push({ label: 'Created, as the file states', value: pdf.creationDate });
-  if (pdf.modDate) rows.push({ label: 'Modified, as the file states', value: pdf.modDate });
+  const producer = cleanPdfText(pdf.producer);
+  const creator = cleanPdfText(pdf.creator);
+  if (pdf.producer) rows.push({ label: 'Producer, as the file states', value: producer || PDF_NAME_NOT_READ });
+  if (pdf.creator) rows.push({ label: 'Creator, as the file states', value: creator || PDF_NAME_NOT_READ });
+  if (pdf.creationDate) rows.push({ label: 'Created, as the file states', value: formatPdfDateTime(pdf.creationDate) });
+  if (pdf.modDate) rows.push({ label: 'Modified, as the file states', value: formatPdfDateTime(pdf.modDate) });
   rows.push({ label: 'Pages', value: String(pdf.pageCount) });
   rows.push({ label: 'PDF version', value: pdf.pdfVersion });
   if (pdf.hasIncrementalSaves) {
-    rows.push({ label: 'Saved more than once', value: 'Yes. Later changes were added to the end of the file.' });
+    rows.push({ label: 'Saved sections', value: PDF_SAVED_SECTIONS_NOTE });
   }
   if (pdf.hasRedactionAnnotations) {
     rows.push({ label: 'Redaction marks', value: 'Present.' });
@@ -164,7 +188,8 @@ export interface DocumentReportSection {
   sentence: string;
   /** The backend's plain-English read error, when Content Credentials could not be read. */
   readError: string | null;
-  conformanceNote: string;
+  /** Points to Help for what the Content Credentials check covers in a PDF. */
+  credentialsNote: string;
   rows: PdfProvenanceRow[];
   /** Present only when there is a Producer or Creator row to explain. */
   producerNote: string | null;
@@ -180,7 +205,7 @@ export function documentReportSection(
     heading: 'Document provenance',
     sentence: DOCUMENT_MODE_SENTENCE,
     readError: result.c2paReadError ?? null,
-    conformanceNote: PDF_CONFORMANCE_NOTE,
+    credentialsNote: PDF_CREDENTIALS_REPORT_LINE,
     rows: pdf ? pdfProvenanceRows(pdf) : [],
     producerNote: pdf && (pdf.producer || pdf.creator) ? PDF_PRODUCER_NOTE : null,
   };

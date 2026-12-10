@@ -148,9 +148,53 @@ describe('evidence rows', () => {
       const i = base(); i.file.state = 'inconclusive';
       expect(row(i, 'file').subLine).toBe('Little camera information. Common after sharing.');
     });
-    it('PDF', () => {
-      const i = base(); i.documentMode = true;
-      expect(row(i, 'file').subLine).toBe('Camera details are not read for PDF files.');
+    describe('PDF', () => {
+      const pdf = {
+        producer: 'macOS Version 15.3 (Build 24D60) Quartz PDFContext',
+        creator: 'Microsoft Word',
+        creationDate: "D:20250303091500+01'00'",
+        modDate: "D:20250304164210+01'00'",
+        pageCount: 12,
+        hasDigitalSignature: false,
+        hasIncrementalSaves: false,
+        hasRedactionAnnotations: false,
+        pdfVersion: '1.7',
+        isPdfA: false,
+        embeddedFontCount: 1,
+        summary: '',
+      };
+      it('says Found and shows the document details when they were read', () => {
+        const i = base(); i.documentMode = true; i.file.pdf = pdf;
+        const r = row(i, 'file');
+        expect(r.status).toBe('Found');
+        expect(r.subLine).toBe(
+          'Made with: Microsoft Word (producer: macOS Version 15.3 (Build 24D60) Quartz PDFContext). ' +
+            'Created 3 March 2025, last changed 4 March 2025. PDF version 1.7, 12 pages. ' +
+            'The file states these details itself, and they are easy to change. ' +
+            'Camera details do not apply to PDF files.',
+        );
+        // A neutral word and colour: nothing is flagged, and "Found" is not a pass.
+        expect(r.statusClass).toBe(row(base(), 'file').statusClass);
+        expect(r.secondLines).toEqual([]);
+      });
+      it('says Could not be read when the engine read no document details', () => {
+        const i = base(); i.documentMode = true;
+        const r = row(i, 'file');
+        expect(r.status).toBe('Could not be read');
+        expect(r.subLine).toBe(
+          "Jura Trace could not read this PDF's document details. Camera details do not apply to PDF files.",
+        );
+      });
+      it('does not blame the file for an older result with no record', () => {
+        const i = base(); i.documentMode = true; i.file.checksNotRecorded = true;
+        const r = row(i, 'file');
+        expect(r.status).toBe('Not checked');
+        expect(r.subLine).toContain('This older result did not record');
+      });
+      it('never says Not checked when the details were read', () => {
+        const i = base(); i.documentMode = true; i.file.pdf = pdf; i.file.checksNotRecorded = true;
+        expect(row(i, 'file').status).toBe('Found');
+      });
     });
   });
 });
