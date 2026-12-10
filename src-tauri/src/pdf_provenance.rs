@@ -56,7 +56,119 @@ pub struct PdfProvenance {
     pub embedded_font_count: u32,
     /// Human-readable provenance summary for the UI panel.
     pub summary: String,
+    /// Info dictionary Title. Display only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Info dictionary Author. Personal data: shown on the result screen
+    /// only. Never logged, and never written to the database or a history
+    /// row (the result is not stored there).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// What the PDF's XMP packet (catalog `/Metadata`) records. `None` when
+    /// the file has no XMP packet or it could not be read. Display only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xmp: Option<PdfXmp>,
+    /// Number of redaction annotations (`/Subtype /Redact`): areas marked
+    /// for redaction and not yet applied. Counting stops at
+    /// [`MAX_REDACTION_MARKS`]. Display only.
+    #[serde(default)]
+    pub redaction_mark_count: u32,
+    /// True when counting stopped at the cap, so there may be more.
+    #[serde(default)]
+    pub redaction_marks_capped: bool,
+    /// Filled signatures (a dictionary with `/ByteRange` and `/Contents`,
+    /// whether or not it has `/Type /Sig`), with what each covers. No
+    /// certificate or digest is checked. At most [`MAX_SIGNATURES`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signatures: Vec<PdfSignature>,
+    /// True when listing stopped at the cap, so there may be more.
+    #[serde(default)]
+    pub signatures_capped: bool,
+    /// Signature fields with no value: boxes waiting for a signer. These
+    /// are not signatures.
+    #[serde(default)]
+    pub empty_signature_fields: u32,
 }
+
+/// What a PDF's XMP packet records. Every value is what the file states.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfXmp {
+    /// `xmp:CreatorTool`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator_tool: Option<String>,
+    /// `pdf:Producer`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub producer: Option<String>,
+    /// `xmp:CreateDate` (ISO 8601 text, as written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create_date: Option<String>,
+    /// `xmp:ModifyDate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modify_date: Option<String>,
+    /// `xmp:MetadataDate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata_date: Option<String>,
+    /// `xmpMM:DocumentID`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_id: Option<String>,
+    /// `xmpMM:InstanceID`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance_id: Option<String>,
+    /// `dc:title` (first entry).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// `dc:creator` (first entry). Personal data, as `author` above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// `xmpMM:History` entries, at most [`MAX_XMP_HISTORY`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<crate::metadata::XmpHistoryEvent>,
+    /// True when the history was longer than the cap.
+    #[serde(default)]
+    pub history_capped: bool,
+}
+
+/// One filled signature and the bytes it covers, read from `/ByteRange`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfSignature {
+    /// True for a document time-stamp (`/Type /DocTimeStamp` or
+    /// `/SubFilter /ETSI.RFC3161`), which names no signer.
+    pub is_time_stamp: bool,
+    /// `/Name` in the signature dictionary, as the file states. Not taken
+    /// from a certificate, and not checked. A person's name: shown on the
+    /// result screen only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer_name: Option<String>,
+    /// `/M`, the signing time the file states (raw PDF date).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_time: Option<String>,
+    /// The byte the signed part ends at. `None` when `/ByteRange` could not
+    /// be read as four whole numbers that fit the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covered_up_to: Option<u64>,
+    /// The file's length in bytes.
+    pub file_len: u64,
+    /// True when the signed part reaches the end of the file.
+    pub covers_whole_file: bool,
+    /// Saved sections (`%%EOF` markers) after the signed part. A later
+    /// signature or time-stamp is a common, ordinary reason for these.
+    /// Counting stops at [`MAX_LATER_SAVES`].
+    pub later_saves: u32,
+    /// True when counting stopped at the cap.
+    #[serde(default)]
+    pub later_saves_capped: bool,
+}
+
+/// Caps that keep the work bounded on a large or hostile PDF.
+pub const MAX_REDACTION_MARKS: u32 = 200;
+pub const MAX_SIGNATURES: usize = 50;
+pub const MAX_LATER_SAVES: u32 = 50;
+pub const MAX_XMP_HISTORY: usize = 50;
+/// The XMP packet is read up to this size (inflated). Real packets are a
+/// few kilobytes; a larger one is left unread.
+pub const MAX_XMP_BYTES: usize = 1 << 20;
 
 /// The most one object or cross-reference stream in a PDF may inflate to
 /// while it is loaded (v1.3.0 security review). Real object streams are far
@@ -99,6 +211,13 @@ pub fn analyse_pdf(path: &std::path::Path) -> Option<PdfProvenance> {
     let pdf_version = extract_version(path);
     let is_pdf_a = detect_pdf_a(&doc);
     let embedded_font_count = count_embedded_fonts(&doc);
+    let title = extract_info_string(&doc, b"Title").filter(|s| !s.is_empty());
+    let author = extract_info_string(&doc, b"Author").filter(|s| !s.is_empty());
+    let xmp = read_xmp(&doc);
+    let (redaction_mark_count, redaction_marks_capped) = count_redaction_marks(&doc);
+    let (signatures, signatures_capped, empty_signature_fields) = read_signatures(&doc, path, len);
+    // A filled signature with no `/Type /Sig` is still a signature.
+    let has_digital_signature = has_digital_signature || !signatures.is_empty();
 
     let summary = build_summary(
         producer.as_deref(),
@@ -124,7 +243,223 @@ pub fn analyse_pdf(path: &std::path::Path) -> Option<PdfProvenance> {
         is_pdf_a,
         embedded_font_count,
         summary,
+        title,
+        author,
+        xmp,
+        redaction_mark_count,
+        redaction_marks_capped,
+        signatures,
+        signatures_capped,
+        empty_signature_fields,
     })
+}
+
+// ── XMP, redaction marks and signatures (display only) ───────────────────────
+
+/// Read the XMP packet from the catalog's `/Metadata` stream.
+///
+/// The stream is inflated with a size limit, so a crafted stream cannot
+/// take memory. `None` when there is no packet, it is over the limit, or it
+/// holds none of the fields read here.
+fn read_xmp(doc: &Document) -> Option<PdfXmp> {
+    let catalog = doc.catalog().ok()?;
+    let stream = catalog.get_deref(b"Metadata", doc).ok()?.as_stream().ok()?;
+    let bytes = stream.get_plain_content_with_limit(MAX_XMP_BYTES).ok()?;
+    parse_pdf_xmp(&bytes)
+}
+
+/// Parse the fields shown for a PDF out of an XMP packet. The older `xap:`
+/// and `xapMM:` prefixes are read when the current ones are absent.
+fn parse_pdf_xmp(bytes: &[u8]) -> Option<PdfXmp> {
+    use crate::metadata::{extract_dc_creator, extract_xmp_field, extract_xmp_history};
+    let packet = String::from_utf8_lossy(bytes);
+    let packet = packet.as_ref();
+    let field = |names: &[&str]| names.iter().find_map(|n| extract_xmp_field(packet, n));
+    let mut history = extract_xmp_history(packet);
+    let history_capped = history.len() > MAX_XMP_HISTORY;
+    history.truncate(MAX_XMP_HISTORY);
+    let xmp = PdfXmp {
+        creator_tool: field(&["xmp:CreatorTool", "xap:CreatorTool"]),
+        producer: field(&["pdf:Producer"]),
+        create_date: field(&["xmp:CreateDate", "xap:CreateDate"]),
+        modify_date: field(&["xmp:ModifyDate", "xap:ModifyDate"]),
+        metadata_date: field(&["xmp:MetadataDate", "xap:MetadataDate"]),
+        document_id: field(&["xmpMM:DocumentID", "xapMM:DocumentID"]),
+        instance_id: field(&["xmpMM:InstanceID", "xapMM:InstanceID"]),
+        title: first_list_item(packet, "dc:title"),
+        author: extract_dc_creator(packet),
+        history,
+        history_capped,
+    };
+    if xmp == PdfXmp::default() {
+        None
+    } else {
+        Some(xmp)
+    }
+}
+
+/// The first `rdf:li` inside `<name>...</name>`, with XML tags removed.
+fn first_list_item(packet: &str, name: &str) -> Option<String> {
+    let start = packet.find(&format!("<{name}"))?;
+    let tail = &packet[start..];
+    let end = tail.find(&format!("</{name}>"))?;
+    let section = &tail[..end];
+    let li = section.find("<rdf:li")?;
+    let after = &section[li..];
+    let value_start = after.find('>')? + 1;
+    let close = after[value_start..].find("</rdf:li>")?;
+    let value = after[value_start..value_start + close].trim();
+    if value.is_empty() || value.contains('<') {
+        return None;
+    }
+    Some(
+        value
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'"),
+    )
+}
+
+/// Count redaction annotations, stopping at the cap.
+fn count_redaction_marks(doc: &Document) -> (u32, bool) {
+    let mut count = 0u32;
+    for obj in doc.objects.values() {
+        let Ok(dict) = obj.as_dict() else { continue };
+        if matches!(dict.get(b"Subtype"), Ok(Object::Name(n)) if n == b"Redact") {
+            if count == MAX_REDACTION_MARKS {
+                return (count, true);
+            }
+            count += 1;
+        }
+    }
+    (count, false)
+}
+
+/// List filled signatures and count empty signature fields.
+///
+/// A filled signature is a dictionary with `/ByteRange` and `/Contents`;
+/// `/Type` is optional in the standard, so it is not required here. A field
+/// with `/FT /Sig` and no `/V` is an empty box, not a signature.
+fn read_signatures(
+    doc: &Document,
+    path: &std::path::Path,
+    file_len: u64,
+) -> (Vec<PdfSignature>, bool, u32) {
+    let mut signatures = Vec::new();
+    let mut capped = false;
+    let mut empty_fields = 0u32;
+    for obj in doc.objects.values() {
+        let Ok(dict) = obj.as_dict() else { continue };
+        if matches!(dict.get(b"FT"), Ok(Object::Name(n)) if n == b"Sig") && dict.get(b"V").is_err()
+        {
+            empty_fields = empty_fields.saturating_add(1);
+            continue;
+        }
+        let (Ok(range), Ok(Object::String(..))) = (dict.get(b"ByteRange"), dict.get(b"Contents"))
+        else {
+            continue;
+        };
+        if signatures.len() == MAX_SIGNATURES {
+            capped = true;
+            break;
+        }
+        let is_time_stamp = matches!(dict.get(b"Type"), Ok(Object::Name(n)) if n == b"DocTimeStamp")
+            || matches!(dict.get(b"SubFilter"), Ok(Object::Name(n)) if n == b"ETSI.RFC3161");
+        let text = |key: &[u8]| match dict.get(key) {
+            Ok(v @ Object::String(bytes, _)) => {
+                Some(decode_info_text(v, bytes)).filter(|s| !s.is_empty())
+            }
+            _ => None,
+        };
+        let covered_up_to = signed_end(range, file_len);
+        let (covers_whole_file, later_saves, later_saves_capped) = match covered_up_to {
+            Some(end) => {
+                let (saves, capped, rest_is_blank) = sections_after(path, end, file_len);
+                (end == file_len || rest_is_blank, saves, capped)
+            }
+            None => (false, 0, false),
+        };
+        signatures.push(PdfSignature {
+            is_time_stamp,
+            signer_name: text(b"Name"),
+            signing_time: text(b"M"),
+            covered_up_to,
+            file_len,
+            covers_whole_file,
+            later_saves,
+            later_saves_capped,
+        });
+    }
+    // Earliest signed part first, so the list reads in signing order.
+    signatures.sort_by_key(|s| s.covered_up_to.unwrap_or(u64::MAX));
+    (signatures, capped, empty_fields)
+}
+
+/// The byte a `/ByteRange` of `[a b c d]` ends at (`c + d`), when the four
+/// values are whole numbers, in order, and inside the file.
+fn signed_end(range: &Object, file_len: u64) -> Option<u64> {
+    let values = range.as_array().ok()?;
+    if values.len() != 4 {
+        return None;
+    }
+    let mut n = [0u64; 4];
+    for (slot, value) in n.iter_mut().zip(values) {
+        *slot = u64::try_from(value.as_i64().ok()?).ok()?;
+    }
+    let [a, b, c, d] = n;
+    let first_end = a.checked_add(b)?;
+    let end = c.checked_add(d)?;
+    if first_end > c || end > file_len {
+        return None;
+    }
+    Some(end)
+}
+
+/// Count `%%EOF` markers in the file after `from`, stopping at the cap, and
+/// say whether everything after `from` is white space.
+fn sections_after(path: &std::path::Path, from: u64, file_len: u64) -> (u32, bool, bool) {
+    use std::io::{Read, Seek, SeekFrom};
+    const NEEDLE: &[u8] = b"%%EOF";
+    if from >= file_len {
+        return (0, false, true);
+    }
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return (0, false, false);
+    };
+    if file.seek(SeekFrom::Start(from)).is_err() {
+        return (0, false, false);
+    }
+    let mut count = 0u32;
+    let mut blank = true;
+    let mut buf = vec![0u8; 256 * 1024];
+    // Bytes carried over so a marker split across two reads is still found.
+    let mut carry: Vec<u8> = Vec::new();
+    loop {
+        let read = match file.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => n,
+        };
+        blank = blank && buf[..read].iter().all(u8::is_ascii_whitespace);
+        carry.extend_from_slice(&buf[..read]);
+        let mut pos = 0;
+        while pos + NEEDLE.len() <= carry.len() {
+            if &carry[pos..pos + NEEDLE.len()] == NEEDLE {
+                if count == MAX_LATER_SAVES {
+                    return (count, true, false);
+                }
+                count += 1;
+                pos += NEEDLE.len();
+            } else {
+                pos += 1;
+            }
+        }
+        // A counted marker cannot be counted again from its last four bytes.
+        let keep = carry.len().min(NEEDLE.len() - 1);
+        carry.drain(..carry.len() - keep);
+    }
+    (count, false, blank)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -579,6 +914,342 @@ mod tests {
         assert!(p.producer.is_some());
     }
 
+    // ── XMP, redaction marks and signatures ──────────────────────────────
+
+    /// A one-page PDF. `extra` adds objects and may change the catalog.
+    fn pdf_with(extra: impl FnOnce(&mut Document, &mut lopdf::Dictionary)) -> Vec<u8> {
+        use lopdf::dictionary;
+        let mut doc = Document::with_version("1.7");
+        let pages_id = doc.new_object_id();
+        let page_id = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id });
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![page_id.into()],
+                "Count" => 1,
+            }),
+        );
+        let mut catalog = dictionary! { "Type" => "Catalog", "Pages" => pages_id };
+        extra(&mut doc, &mut catalog);
+        let catalog_id = doc.add_object(catalog);
+        doc.trailer.set("Root", catalog_id);
+        let mut out = Vec::new();
+        doc.save_to(&mut out).expect("save PDF");
+        out
+    }
+
+    const XMP: &str = r#"<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+ xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#">
+<xmp:CreatorTool>Example Layout 20.0</xmp:CreatorTool>
+<pdf:Producer>Example PDF Library 17.0</pdf:Producer>
+<xmp:CreateDate>2025-03-03T09:15:00+01:00</xmp:CreateDate>
+<xmp:ModifyDate>2025-06-10T10:10:10Z</xmp:ModifyDate>
+<xmp:MetadataDate>2025-06-10T10:10:10Z</xmp:MetadataDate>
+<xmpMM:DocumentID>uuid:11111111-2222-3333-4444-555555555555</xmpMM:DocumentID>
+<xmpMM:InstanceID>uuid:66666666-7777-8888-9999-000000000000</xmpMM:InstanceID>
+<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Quarterly report &amp; notes</rdf:li></rdf:Alt></dc:title>
+<dc:creator><rdf:Seq><rdf:li>Test Author</rdf:li></rdf:Seq></dc:creator>
+<xmpMM:History><rdf:Seq>
+<rdf:li stEvt:action="created" stEvt:softwareAgent="Example Layout 20.0" stEvt:when="2025-03-03T09:15:00+01:00"/>
+<rdf:li stEvt:action="saved" stEvt:softwareAgent="Example Editor 3" stEvt:when="2025-06-10T10:10:10Z"/>
+</rdf:Seq></xmpMM:History>
+</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>"#;
+
+    fn pdf_with_xmp(xmp: &[u8], compress: bool) -> Vec<u8> {
+        use lopdf::{dictionary, Stream};
+        pdf_with(|doc, catalog| {
+            let mut stream = Stream::new(
+                dictionary! { "Type" => "Metadata", "Subtype" => "XML" },
+                xmp.to_vec(),
+            );
+            if compress {
+                stream.compress().unwrap();
+            }
+            let id = doc.add_object(stream);
+            catalog.set("Metadata", id);
+            let info = doc.add_object(dictionary! {
+                "Producer" => Object::string_literal("Other PDF Writer 2.1"),
+                "Creator" => Object::string_literal("Example Layout 20.0"),
+                "Title" => Object::string_literal("Quarterly report & notes"),
+                "Author" => Object::string_literal("Test Author"),
+                "CreationDate" => Object::string_literal("D:20250303091500+01'00'"),
+                "ModDate" => Object::string_literal("D:20250304164210+01'00'"),
+            });
+            doc.trailer.set("Info", info);
+        })
+    }
+
+    #[test]
+    fn xmp_fields_are_read_beside_the_info_dictionary() {
+        for compress in [false, true] {
+            let p = analyse_bytes(&pdf_with_xmp(XMP.as_bytes(), compress));
+            assert_eq!(p.title.as_deref(), Some("Quarterly report & notes"));
+            assert_eq!(p.author.as_deref(), Some("Test Author"));
+            let x = p.xmp.expect("the XMP packet is read");
+            assert_eq!(x.creator_tool.as_deref(), Some("Example Layout 20.0"));
+            // Differs from the Info Producer ("Other PDF Writer 2.1"): both are kept.
+            assert_eq!(x.producer.as_deref(), Some("Example PDF Library 17.0"));
+            assert_eq!(p.producer.as_deref(), Some("Other PDF Writer 2.1"));
+            assert_eq!(x.create_date.as_deref(), Some("2025-03-03T09:15:00+01:00"));
+            assert_eq!(x.modify_date.as_deref(), Some("2025-06-10T10:10:10Z"));
+            assert_eq!(x.metadata_date.as_deref(), Some("2025-06-10T10:10:10Z"));
+            assert_eq!(
+                x.document_id.as_deref(),
+                Some("uuid:11111111-2222-3333-4444-555555555555")
+            );
+            assert_eq!(
+                x.instance_id.as_deref(),
+                Some("uuid:66666666-7777-8888-9999-000000000000")
+            );
+            assert_eq!(x.title.as_deref(), Some("Quarterly report & notes"));
+            assert_eq!(x.author.as_deref(), Some("Test Author"));
+            assert_eq!(x.history.len(), 2);
+            assert_eq!(x.history[1].action, "saved");
+            assert_eq!(x.history[1].software_agent, "Example Editor 3");
+            assert!(!x.history_capped);
+        }
+    }
+
+    #[test]
+    fn a_pdf_with_no_xmp_has_none_and_old_prefixes_are_read() {
+        let p = analyse_bytes(&pdf_with_info(vec![(
+            "Producer",
+            Object::string_literal("Example"),
+        )]));
+        assert!(p.xmp.is_none());
+        assert!(p.title.is_none() && p.author.is_none());
+        let old = br#"<x:xmpmeta><rdf:Description xap:CreatorTool="Old Tool 5" xapMM:DocumentID="uuid:abc"/></x:xmpmeta>"#;
+        let x = parse_pdf_xmp(old).unwrap();
+        assert_eq!(x.creator_tool.as_deref(), Some("Old Tool 5"));
+        assert_eq!(x.document_id.as_deref(), Some("uuid:abc"));
+        assert!(parse_pdf_xmp(b"<x:xmpmeta></x:xmpmeta>").is_none());
+    }
+
+    #[test]
+    fn an_oversized_xmp_stream_is_left_unread() {
+        // Inflates to more than the cap; small on disk.
+        let big = vec![b' '; MAX_XMP_BYTES + 1024];
+        let p = analyse_bytes(&pdf_with_xmp(&big, true));
+        assert!(p.xmp.is_none());
+    }
+
+    #[test]
+    fn xmp_history_is_capped() {
+        let mut xmp = String::from("<x:xmpmeta><xmpMM:History><rdf:Seq>");
+        for i in 0..(MAX_XMP_HISTORY + 5) {
+            xmp.push_str(&format!(
+                r#"<rdf:li stEvt:action="saved" stEvt:softwareAgent="Tool {i}"/>"#
+            ));
+        }
+        xmp.push_str("</rdf:Seq></xmpMM:History></x:xmpmeta>");
+        let x = parse_pdf_xmp(xmp.as_bytes()).unwrap();
+        assert_eq!(x.history.len(), MAX_XMP_HISTORY);
+        assert!(x.history_capped);
+    }
+
+    #[test]
+    fn redaction_marks_are_counted_up_to_the_cap() {
+        use lopdf::dictionary;
+        let with_marks = |n: u32| {
+            pdf_with(|doc, _| {
+                for _ in 0..n {
+                    doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Redact" });
+                }
+                doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link" });
+            })
+        };
+        let p = analyse_bytes(&with_marks(3));
+        assert_eq!(
+            (p.redaction_mark_count, p.redaction_marks_capped),
+            (3, false)
+        );
+        assert!(p.has_redaction_annotations);
+        let p = analyse_bytes(&with_marks(0));
+        assert_eq!(
+            (p.redaction_mark_count, p.redaction_marks_capped),
+            (0, false)
+        );
+        assert!(!p.has_redaction_annotations);
+        let p = analyse_bytes(&with_marks(MAX_REDACTION_MARKS + 7));
+        assert_eq!(
+            (p.redaction_mark_count, p.redaction_marks_capped),
+            (MAX_REDACTION_MARKS, true)
+        );
+    }
+
+    /// A PDF with one filled signature whose `/ByteRange` covers the whole
+    /// file, as a signer writes it. `typed` adds `/Type /Sig`.
+    fn signed_pdf(typed: bool) -> Vec<u8> {
+        use lopdf::dictionary;
+        // Ten-digit placeholders, replaced below without changing the length.
+        let bytes = pdf_with(|doc, _| {
+            let mut sig = dictionary! {
+                "Filter" => "Adobe.PPKLite",
+                "SubFilter" => "adbe.pkcs7.detached",
+                "ByteRange" => vec![0.into(), 1111111111i64.into(), 2222222222i64.into(), 3333333333i64.into()],
+                "Contents" => Object::String(vec![0u8; 64], lopdf::StringFormat::Hexadecimal),
+                "Name" => Object::string_literal("Test Signer"),
+                "M" => Object::string_literal("D:20250305101500+01'00'"),
+            };
+            if typed {
+                sig.set("Type", "Sig");
+            }
+            let sig_id = doc.add_object(sig);
+            doc.add_object(dictionary! { "FT" => "Sig", "T" => Object::string_literal("Signature1"), "V" => sig_id });
+        });
+        // Bytes map one to one to chars in Latin-1, so offsets stay true.
+        let text: String = bytes.iter().map(|&b| b as char).collect();
+        // The signed part leaves out the /Contents value, as a real one does.
+        let gap_start = text.find("/Contents").expect("contents") + "/Contents".len();
+        let gap_end = gap_start + text[gap_start..].find('>').expect("hex end") + 1;
+        let len = bytes.len();
+        let fixed = text
+            .replace("1111111111", &format!("{gap_start:010}"))
+            .replace("2222222222", &format!("{gap_end:010}"))
+            .replace("3333333333", &format!("{:010}", len - gap_end));
+        let fixed: Vec<u8> = fixed.chars().map(|c| c as u8).collect();
+        assert_eq!(fixed.len(), len);
+        fixed
+    }
+
+    /// Append one saved section (an incremental update) to a PDF.
+    fn with_later_save(mut bytes: Vec<u8>) -> Vec<u8> {
+        let text: String = bytes.iter().map(|&b| b as char).collect();
+        let prev: usize = text[text.rfind("startxref").unwrap() + 9..]
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let root = {
+            let at = text.rfind("/Root").unwrap() + 5;
+            text[at..].split_whitespace().next().unwrap().to_string()
+        };
+        let obj_at = bytes.len() + 1;
+        let body = "\n900 0 obj\n<< /Note (added later) >>\nendobj\n";
+        let xref_at = bytes.len() + body.len();
+        let update = format!(
+            "{body}xref\n900 1\n{obj_at:010} 00000 n \ntrailer\n<< /Size 901 /Root {root} 0 R /Prev {prev} >>\nstartxref\n{xref_at}\n%%EOF\n"
+        );
+        bytes.extend_from_slice(update.as_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_signature_that_covers_the_whole_file_says_so() {
+        for typed in [true, false] {
+            let bytes = signed_pdf(typed);
+            let p = analyse_bytes(&bytes);
+            assert_eq!(
+                p.signatures.len(),
+                1,
+                "a signature with no /Type is still read"
+            );
+            let s = &p.signatures[0];
+            assert!(s.covers_whole_file);
+            assert_eq!(s.covered_up_to, Some(bytes.len() as u64));
+            assert_eq!(s.file_len, bytes.len() as u64);
+            assert_eq!(s.later_saves, 0);
+            assert_eq!(s.signer_name.as_deref(), Some("Test Signer"));
+            assert_eq!(s.signing_time.as_deref(), Some("D:20250305101500+01'00'"));
+            assert!(!s.is_time_stamp);
+            assert!(p.has_digital_signature);
+            assert_eq!(p.empty_signature_fields, 0);
+        }
+    }
+
+    #[test]
+    fn saves_after_signing_are_counted() {
+        let signed = signed_pdf(true);
+        let signed_len = signed.len() as u64;
+        let once = with_later_save(signed);
+        let twice = with_later_save(once.clone());
+        let p = analyse_bytes(&once);
+        let s = &p.signatures[0];
+        assert!(!s.covers_whole_file);
+        assert_eq!(s.covered_up_to, Some(signed_len));
+        assert_eq!(s.file_len, once.len() as u64);
+        assert_eq!((s.later_saves, s.later_saves_capped), (1, false));
+        let p = analyse_bytes(&twice);
+        assert_eq!(p.signatures[0].later_saves, 2);
+    }
+
+    #[test]
+    fn an_empty_signature_box_is_not_a_signature() {
+        use lopdf::dictionary;
+        let p = analyse_bytes(&pdf_with(|doc, _| {
+            doc.add_object(
+                dictionary! { "FT" => "Sig", "T" => Object::string_literal("Sign here") },
+            );
+        }));
+        assert!(p.signatures.is_empty());
+        assert_eq!(p.empty_signature_fields, 1);
+        assert!(
+            !p.has_digital_signature,
+            "an empty box does not read as signed"
+        );
+    }
+
+    #[test]
+    fn a_byte_range_that_does_not_fit_the_file_is_not_trusted() {
+        use lopdf::dictionary;
+        let range = |v: Vec<Object>| {
+            analyse_bytes(&pdf_with(|doc, _| {
+                doc.add_object(dictionary! {
+                    "ByteRange" => v,
+                    "Contents" => Object::String(vec![0u8; 8], lopdf::StringFormat::Hexadecimal),
+                    "SubFilter" => "ETSI.RFC3161",
+                });
+            }))
+        };
+        // Past the end of the file, negative, out of order, too few, too large to add.
+        for bad in [
+            vec![0.into(), 10.into(), 20.into(), 99_999_999.into()],
+            vec![0.into(), 10.into(), (-5).into(), 10.into()],
+            vec![0.into(), 50.into(), 20.into(), 10.into()],
+            vec![0.into(), 10.into()],
+            vec![0.into(), 10.into(), i64::MAX.into(), i64::MAX.into()],
+        ] {
+            let p = range(bad);
+            let s = &p.signatures[0];
+            assert_eq!(s.covered_up_to, None);
+            assert!(!s.covers_whole_file);
+            assert_eq!(s.later_saves, 0);
+            assert!(s.is_time_stamp);
+            assert!(s.signer_name.is_none());
+        }
+    }
+
+    #[test]
+    fn section_markers_split_across_reads_are_counted_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tail.bin");
+        // Markers placed so one straddles the 256 KB read boundary.
+        let mut bytes = vec![b'x'; 256 * 1024 - 2];
+        bytes.extend_from_slice(b"%%EOF");
+        bytes.extend_from_slice(&vec![b'y'; 1000]);
+        bytes.extend_from_slice(b"%%EOF\n");
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(
+            sections_after(&path, 0, bytes.len() as u64),
+            (2, false, false)
+        );
+        // Only white space after the signed part counts as the end of the file.
+        std::fs::write(&path, b"abc\r\n \n").unwrap();
+        assert_eq!(sections_after(&path, 3, 7), (0, false, true));
+        // The cap stops the count.
+        let many = b"%%EOF\n".repeat(MAX_LATER_SAVES as usize + 3);
+        std::fs::write(&path, &many).unwrap();
+        assert_eq!(
+            sections_after(&path, 0, many.len() as u64),
+            (MAX_LATER_SAVES, true, false)
+        );
+    }
+
     fn prov(producer: Option<&str>, creator: Option<&str>) -> PdfProvenance {
         PdfProvenance {
             producer: producer.map(str::to_string),
@@ -593,6 +1264,14 @@ mod tests {
             is_pdf_a: false,
             embedded_font_count: 0,
             summary: String::new(),
+            title: None,
+            author: None,
+            xmp: None,
+            redaction_mark_count: 0,
+            redaction_marks_capped: false,
+            signatures: Vec::new(),
+            signatures_capped: false,
+            empty_signature_fields: 0,
         }
     }
 
