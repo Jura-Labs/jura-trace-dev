@@ -625,7 +625,7 @@
     PDFs are accepted in single and bulk verify, the
     <code class="font-mono text-xs">jura</code> command line and the REST API. A PDF is
     analysed read only. Jura Trace checks the file's structure and its recorded history
-    (the software it names as its producer, whether it was saved more than once, whether
+    (the software it names as its producer, whether it has more than one saved section, whether
     it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds),
     and reads its Content Credentials if it has any. The image checks do not run, and
     images inside the PDF are not examined.
@@ -681,6 +681,12 @@
     details, and Could not be read when it could not. The file states these details
     itself and anyone who edits a PDF can change them, so treat them as leads. They do
     not change the band.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    The PDF details may say the file has more than one saved section. Microsoft Office
+    and other tools often write more than one section in a single save, and files made
+    for fast viewing on the web have two by design. So this alone says nothing about
+    editing, and Jura Trace does not flag it.
   </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">

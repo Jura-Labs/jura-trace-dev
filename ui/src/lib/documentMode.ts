@@ -54,6 +54,16 @@ export const DOCUMENT_BAND_RULE =
 export const PDF_PANEL_SCOPE_NOTE =
   'What the file records about itself. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.';
 
+/**
+ * A neutral note, never a finding. The engine counts cross-reference
+ * sections at the end of the file. Office writes two in a single save and
+ * "fast web view" files have two by design, so more than one does not show
+ * a later edit (research note, 10 Dec 2026). It is not shown in amber.
+ */
+export const PDF_SAVED_SECTIONS_NOTE =
+  'This file has more than one saved section. Office and other tools often write more than one in a single save, ' +
+  'so this alone says nothing about editing.';
+
 /** Shown under the Producer and Creator rows. */
 export const PDF_PRODUCER_NOTE =
   'Producer and Creator are the software the file names as having made it.';
@@ -160,7 +170,7 @@ export function pdfProvenanceRows(pdf: PdfProvenance): PdfProvenanceRow[] {
   rows.push({ label: 'Pages', value: String(pdf.pageCount) });
   rows.push({ label: 'PDF version', value: pdf.pdfVersion });
   if (pdf.hasIncrementalSaves) {
-    rows.push({ label: 'Saved more than once', value: 'Yes. Later changes were added to the end of the file.' });
+    rows.push({ label: 'Saved sections', value: PDF_SAVED_SECTIONS_NOTE });
   }
   if (pdf.hasRedactionAnnotations) {
     rows.push({ label: 'Redaction marks', value: 'Present.' });

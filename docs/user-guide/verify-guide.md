@@ -224,7 +224,7 @@ Jura Trace analyses PDF files read only, in a document mode. PDFs are accepted i
 
 **What runs on a PDF:**
 - A check of the file's structure.
-- Its recorded history: the software it names as its producer and creator, the dates it gives, whether it was saved more than once, whether it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.
+- Its recorded history: the software it names as its producer and creator, the dates it gives, whether it has more than one saved section, whether it has signature fields or redaction marks, whether it declares PDF/A, and how many fonts it embeds. Anyone who edits a PDF can change these fields, so treat them as leads, not proof.
 - Its Content Credentials, if it has any.
 
 **What does not run on a PDF:**
@@ -249,7 +249,7 @@ A PDF never reaches High Trust. A signer on no trust list adds nothing.
 
 **Content Credentials in PDF files.** Jura Trace reads Content Credentials in a PDF and checks their signature. Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF. So what a PDF result says about Content Credentials is a reading of the file, without the conformance listing behind it.
 
-**File details for a PDF.** A PDF has no camera details. The File details row shows what the PDF records about itself: the software it names as its creator and producer, the dates it gives for when it was created and last changed, its PDF version and its number of pages. The file states these details itself and they are easy to change. They do not change the band.
+**File details for a PDF.** A PDF has no camera details. The File details row shows what the PDF records about itself: the software it names as its creator and producer, the dates it gives for when it was created and last changed, its PDF version and its number of pages. The file states these details itself and they are easy to change. They do not change the band. The PDF details may say the file has more than one saved section. Microsoft Office and other tools often write more than one in a single save, so this alone says nothing about editing, and Jura Trace does not flag it.
 
 ---
 

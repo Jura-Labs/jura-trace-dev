@@ -131,9 +131,9 @@ export function pdfDetailsLine(pdf: PdfProvenance): string {
     sentences.push(`${both.charAt(0).toUpperCase()}${both.slice(1)}.`);
   }
 
-  // "Saved more than once" is left to the details panel. The engine's
-  // reading fires on most ordinary Word exports (research note, 10 Dec 2026),
-  // so the row does not repeat it.
+  // The number of saved sections is left to the details panel, as a neutral
+  // note. More than one is usual for Word exports (research note,
+  // 10 Dec 2026), so the row does not mention it.
 
   sentences.push(PDF_DETAILS_EASY_TO_CHANGE, PDF_CAMERA_NOT_APPLICABLE);
   return sentences.join(' ');

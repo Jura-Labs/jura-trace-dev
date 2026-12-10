@@ -138,6 +138,16 @@ describe('pdfProvenanceRows', () => {
     );
   });
 
+  it('shows more than one saved section as a neutral note, not as a later edit', () => {
+    const rows = pdfProvenanceRows(provenance({ hasIncrementalSaves: true }));
+    expect(rows.find((r) => r.label === 'Saved sections')?.value).toBe(
+      'This file has more than one saved section. Office and other tools often write more than one in a single save, ' +
+        'so this alone says nothing about editing.',
+    );
+    expect(rows.some((r) => /Saved more than once|Later changes/.test(`${r.label} ${r.value}`))).toBe(false);
+    expect(pdfProvenanceRows(provenance()).some((r) => r.label === 'Saved sections')).toBe(false);
+  });
+
   it('shows no signature row when there is no signature field', () => {
     expect(pdfProvenanceRows(provenance()).some((r) => r.label === 'Signature field')).toBe(false);
   });

@@ -142,7 +142,7 @@ describe('pdfDetailsLine', () => {
     expect(pdfDetailsLine(pdf({ producer: 'pypdf' }))).toBe(`Made with: pypdf. PDF version 1.3, 1 page. ${TAIL}`);
   });
 
-  it('leaves "saved more than once" to the details panel (real)', () => {
+  it('leaves saved sections to the details panel (real)', () => {
     const line = pdfDetailsLine(
       pdf({
         producer: 'Acrobat Distiller 24.0 (Macintosh) \uFFFD',

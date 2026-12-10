@@ -4205,9 +4205,8 @@
                         {#if pdf.hasDigitalSignature}
                           <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Signature field</span>
                         {/if}
-                        {#if pdf.hasIncrementalSaves}
-                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Saved more than once</span>
-                        {/if}
+                        <!-- More than one saved section is a neutral row below, not a
+                             chip: Office writes two sections in a single save. -->
                         {#if pdf.hasRedactionAnnotations}
                           <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
                         {/if}

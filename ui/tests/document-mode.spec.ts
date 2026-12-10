@@ -165,7 +165,14 @@ test.describe('Verify, document mode', () => {
     );
     // The row opens the card that lists the PDF's details.
     await page.getByTestId('evidence-row-file').click();
-    await expect(page.getByTestId('pdf-provenance')).toBeVisible();
+    const panel = page.getByTestId('pdf-provenance');
+    await expect(panel).toBeVisible();
+    // More than one saved section is a plain line, not an amber tag: Office
+    // writes two in a single save.
+    await expect(panel).toContainText(
+      'This file has more than one saved section. Office and other tools often write more than one in a single save, so this alone says nothing about editing.',
+    );
+    await expect(page.getByText('Saved more than once')).toHaveCount(0);
   });
 
   test('the File details row says Could not be read when no document details came back', async ({ page }) => {
