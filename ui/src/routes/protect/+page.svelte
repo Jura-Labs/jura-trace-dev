@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import HowMadeFields from '$lib/components/HowMadeFields.svelte';
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
-  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
+  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, allowAssetThumbnail, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
@@ -1313,6 +1313,9 @@
   // ── Image thumbnail URLs ──────────────────────────────────────────
   // Reactive map of assetId -> safe asset:// URL for CSP-compliant thumbnail display
   let thumbnailUrls = $state<Record<string, string>>({});
+  // The file each thumbnail was asked for. Signing or watermarking gives an
+  // asset a new working file, and then its thumbnail is asked for again.
+  const thumbnailPaths: Record<string, string> = {};
 
   /**
    * Svelte action that resolves a thumbnail URL via Tauri's convertFileSrc
@@ -1328,13 +1331,25 @@
    */
   function loadThumbnailEffect(node: HTMLElement, asset: Asset) {
     let currentAsset = asset;
+    // Whether the row has been on screen; until then an update waits too.
+    let seen = false;
 
     function resolve(a: Asset) {
-      if (inTauri && a.contentType === 'image' && !thumbnailUrls[a.assetId]) {
-        import('@tauri-apps/api/core').then(({ convertFileSrc }) => {
+      if (!inTauri || a.contentType !== 'image' || thumbnailPaths[a.assetId] === a.filePath) return;
+      thumbnailPaths[a.assetId] = a.filePath;
+      // The asset protocol shows a file once the app has allowed it, so ask
+      // the app (one call per visible row), then build the URL (W48-17).
+      allowAssetThumbnail(a.assetId)
+        .then(async (allowed) => {
+          if (thumbnailPaths[a.assetId] !== a.filePath) return;
+          if (!allowed) {
+            if (thumbnailUrls[a.assetId]) thumbnailUrls = { ...thumbnailUrls, [a.assetId]: '' };
+            return;
+          }
+          const { convertFileSrc } = await import('@tauri-apps/api/core');
           thumbnailUrls = { ...thumbnailUrls, [a.assetId]: convertFileSrc(a.filePath) };
-        }).catch(() => { /* Tauri API unavailable */ });
-      }
+        })
+        .catch(() => { /* No thumbnail: the row shows its icon instead. */ });
     }
 
     // Fallback path: SSR, jsdom in tests, or any runtime without IO.
@@ -1349,6 +1364,7 @@
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
+            seen = true;
             resolve(currentAsset);
             // One-shot per row: once the URL is in thumbnailUrls the
             // subsequent intersections are cheap (the resolve early-returns)
@@ -1370,7 +1386,7 @@
         // If the row is already past the observer (URL resolved or
         // intersection fired) and the asset prop changes to a new image,
         // resolve immediately for the new asset.
-        if (thumbnailUrls[newAsset.assetId]) return;
+        if (!seen || thumbnailPaths[newAsset.assetId] === newAsset.filePath) return;
         resolve(newAsset);
       },
       destroy() {

@@ -753,6 +753,20 @@ export async function updateMonitorCaseStatus(
   });
 }
 
+// ── Protect thumbnails ──────────────────────────────────────────────
+
+/**
+ * Ask the app to let the window show one library picture as a thumbnail.
+ * The app looks the asset up by its ID and allows that one file when it is
+ * a picture that still exists. Returns whether it was allowed.
+ */
+export async function allowAssetThumbnail(assetId: string): Promise<boolean> {
+  if (isTauri) {
+    return invoke<boolean>('allow_asset_thumbnail', { assetId });
+  }
+  return false;
+}
+
 // ── Watermarking ────────────────────────────────────────────────────
 
 /**
