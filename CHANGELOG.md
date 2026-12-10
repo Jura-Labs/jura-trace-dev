@@ -306,6 +306,13 @@ Easier to read (W48-17):
   "See all history" link. The search and counts are done in the database,
   so they stay quick with a long history. What is recorded has not
   changed.
+- The Check batch table and the Protect library are paged the same way as
+  History: 10 rows to a page, Previous and Next, "Page 2 of 7", and 10, 20
+  or 50 rows per page, remembered for each list. A running batch stays on
+  the page you chose, and the totals and CSV still cover every file. In
+  Protect, a filter, search or sort goes back to page 1, a selection is
+  kept as you move between pages, and the select all box selects every
+  matching file on every page.
 
 Network activity (W48-17):
 
