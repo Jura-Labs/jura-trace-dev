@@ -735,6 +735,28 @@
     for fast viewing on the web have two by design. So this alone says nothing about
     editing, and Jura Trace does not flag it.
   </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
+    The PDF details in the Content Credentials card show more of what the file states.
+    None of it changes the band, and none of it is flagged.
+  </p>
+  <ul class="space-y-2 mb-6">
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span><strong class="font-medium">Title and author.</strong> The author is a person's name stored in the file. It is shown on the result screen and left out of the PDF report.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span><strong class="font-medium">The XMP record.</strong> A PDF can record its details in two places: its document information and an XMP record. Jura Trace shows both, with any history the XMP record lists. When the two disagree on the software or the dates, the result says so in one sentence. A tool that updates one place and not the other can cause this.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span><strong class="font-medium">Redaction marks.</strong> A redaction mark is an area marked for removal. The content is removed when the tool applies the mark, so the text under a mark that is not yet applied may still be in the file. Jura Trace counts these marks. It does not read what is under them.</span>
+    </li>
+    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+      <span><strong class="font-medium">Signatures.</strong> For each signature, the result gives the signer name and signing time the file states, and how much of the file the signature covers: the whole file, or up to a given byte, with the number of later saves added after signing. A later signature or time stamp is a common reason for a later save. An empty signature box is not counted as a signature. Jura Trace does not check who the signer is or whether their certificate is trusted.</span>
+    </li>
+  </ul>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">

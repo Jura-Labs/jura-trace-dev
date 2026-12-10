@@ -16,6 +16,7 @@
  * made it, not where it came from; a signature field has not been checked.
  */
 import { PDF_NAME_NOT_READ, cleanPdfText, formatPdfDateTime } from './pdfDetails';
+import { pdfDetailGroups, type PdfDetailGroup } from './pdfDocumentDetails';
 import type { PdfProvenance, VerdictBand, VerificationResult } from './types';
 
 export const DOCUMENT_MODE_HEADLINE = 'Document mode';
@@ -172,11 +173,14 @@ export function pdfProvenanceRows(pdf: PdfProvenance): PdfProvenanceRow[] {
   if (pdf.hasIncrementalSaves) {
     rows.push({ label: 'Saved sections', value: PDF_SAVED_SECTIONS_NOTE });
   }
-  if (pdf.hasRedactionAnnotations) {
-    rows.push({ label: 'Redaction marks', value: 'Present.' });
+  // A result that counts the marks shows them in their own group, with what
+  // an unapplied mark means. An older result has the yes or no alone.
+  if (pdf.hasRedactionAnnotations && !(pdf.redactionMarkCount && pdf.redactionMarkCount > 0)) {
+    rows.push({ label: 'Redaction marks', value: 'Present. The text under them may still be in the file.' });
   }
   if (pdf.isPdfA) rows.push({ label: 'PDF/A', value: 'The file declares PDF/A.' });
-  if (pdf.hasDigitalSignature) {
+  // A result that lists the signatures shows them in their own group.
+  if (pdf.hasDigitalSignature && !(pdf.signatures && pdf.signatures.length > 0)) {
     rows.push({ label: 'Signature field', value: `Present. ${PDF_SIGNATURE_NOT_CHECKED}` });
   }
   return rows;
@@ -193,6 +197,11 @@ export interface DocumentReportSection {
   rows: PdfProvenanceRow[];
   /** Present only when there is a Producer or Creator row to explain. */
   producerNote: string | null;
+  /**
+   * Title, the XMP record, redaction marks and signatures. Without the
+   * author and signer names: the report leaves out people's names.
+   */
+  groups: PdfDetailGroup[];
 }
 
 /** The report section for a result in document mode, or null for anything else. */
@@ -208,5 +217,6 @@ export function documentReportSection(
     credentialsNote: PDF_CREDENTIALS_REPORT_LINE,
     rows: pdf ? pdfProvenanceRows(pdf) : [],
     producerNote: pdf && (pdf.producer || pdf.creator) ? PDF_PRODUCER_NOTE : null,
+    groups: pdf ? pdfDetailGroups(pdf, { personal: false }) : [],
   };
 }

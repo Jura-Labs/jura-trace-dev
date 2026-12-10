@@ -615,6 +615,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     if (docSection.readError) paragraph(docSection.readError);
     for (const r of docSection.rows) wrappedRowEarly(r.label, r.value);
     if (docSection.producerNote) paragraph(docSection.producerNote, 7);
+    // Title, the XMP record, redaction marks and signatures. People's names
+    // (author, signer) are left out of the report by documentReportSection.
+    for (const g of docSection.groups) {
+      paragraph(g.heading);
+      for (const r of g.rows) wrappedRowEarly(r.label, r.value);
+      for (const line of g.lines) paragraph(line, 7);
+    }
     paragraph(docSection.credentialsNote, 7);
     y += SECTION_GAP;
   }

@@ -286,6 +286,15 @@ Easier to read (W48-17):
   PDFs showed the tag. The PDF details now carry a plain line that says
   the file has more than one saved section and that this alone says
   nothing about editing.
+- The PDF details on a Check result show more of what the file states:
+  its title and author, its XMP record beside the document information
+  (with one plain sentence when the two disagree on the software or the
+  dates), the number of redaction marks not yet applied, and how much of
+  the file each signature covers, with the saves added after signing.
+  None of this changes a band or a score, and nothing is flagged. The
+  author and signer names are shown on screen and left out of the PDF
+  report. Jura Trace does not check who a signer is or whether their
+  certificate is trusted.
 - File details in a Check result read as sentences. A file with no
   camera details says so, reads Inconclusive in place of Flagged, and has
   no warning tag. Findings start with "Does not fit", "Worth a look" or

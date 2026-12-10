@@ -175,6 +175,67 @@ test.describe('Verify, document mode', () => {
     await expect(page.getByText('Saved more than once')).toHaveCount(0);
   });
 
+  test('the PDF details show the XMP record, redaction marks and signature coverage in neutral text', async ({ page }) => {
+    const base = pdfResult().pdfProvenance as Record<string, unknown>;
+    await injectResult(
+      page,
+      pdfResult({
+        pdfProvenance: {
+          ...base,
+          modDate: "D:20261202093000+01'00'",
+          title: 'Quarterly report',
+          author: 'Test Author',
+          xmp: {
+            creatorTool: 'Example Writer',
+            producer: 'Other PDF Editor 4.2',
+            createDate: '2026-12-01T12:00:00Z',
+            modifyDate: '2026-12-09T10:10:10Z',
+            history: [{ action: 'saved', softwareAgent: 'Other PDF Editor 4.2', when: '2026-12-09T10:10:10Z' }],
+          },
+          hasRedactionAnnotations: true,
+          redactionMarkCount: 2,
+          signatures: [
+            {
+              isTimeStamp: false,
+              signerName: 'Test Signer',
+              signingTime: "D:20261203101500+01'00'",
+              coveredUpTo: 3125,
+              fileLen: 3699,
+              coversWholeFile: false,
+              laterSaves: 1,
+            },
+          ],
+          emptySignatureFields: 1,
+        },
+      }),
+    );
+
+    const panel = page.getByTestId('pdf-provenance');
+    await expect(page.getByTestId('pdf-group-names')).toContainText('Test Author');
+    await expect(page.getByTestId('pdf-group-xmp')).toContainText(
+      'The two places a PDF records its details disagree on the date it was last changed and the software that made it.',
+    );
+    await expect(page.getByTestId('pdf-group-history')).toContainText(
+      'Saved with Other PDF Editor 4.2, 9 December 2026, 10:10:10 (UTC).',
+    );
+    await expect(page.getByTestId('pdf-group-redaction')).toContainText(
+      '2 redaction marks not yet applied. The text under them may still be in the file.',
+    );
+    const signatures = page.getByTestId('pdf-group-signatures');
+    await expect(signatures).toContainText(
+      'This signature covers the file up to byte 3,125 of 3,699. 1 later save was added after signing.',
+    );
+    await expect(signatures).toContainText('1 signature box is empty. An empty box is not a signature.');
+    await expect(signatures).toContainText(
+      'Jura Trace does not check who the signer is or whether their certificate is trusted.',
+    );
+    // Display only: nothing in the PDF details is amber or red.
+    await expect(panel.locator('[class*="amber"], [class*="cinnabar"]')).toHaveCount(0);
+    // The band and the File details status do not move.
+    await expect(page.getByTestId('document-mode-band')).toHaveText('Inconclusive');
+    await expect(page.getByTestId('evidence-status-file')).toHaveText('Found');
+  });
+
   test('the File details row says Could not be read when no document details came back', async ({ page }) => {
     await injectResult(page, pdfResult({ pdfProvenance: null }));
 

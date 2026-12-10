@@ -930,6 +930,50 @@ export interface PdfProvenance {
   embeddedFontCount: number;
   /** Human-readable provenance summary. */
   summary: string;
+  /** Info dictionary Title. */
+  title?: string | null;
+  /** Info dictionary Author. Personal data: shown on the result screen only. */
+  author?: string | null;
+  /** What the PDF's XMP record states. Absent when there is none. */
+  xmp?: PdfXmp | null;
+  /** Redaction marks not yet applied. Counting stops at a cap. */
+  redactionMarkCount?: number;
+  redactionMarksCapped?: boolean;
+  /** Filled signatures and what each covers. Nothing is checked cryptographically. */
+  signatures?: PdfSignature[];
+  signaturesCapped?: boolean;
+  /** Signature boxes with no signature in them. */
+  emptySignatureFields?: number;
+}
+
+/** What a PDF's XMP record states (display only). */
+export interface PdfXmp {
+  creatorTool?: string | null;
+  producer?: string | null;
+  createDate?: string | null;
+  modifyDate?: string | null;
+  metadataDate?: string | null;
+  documentId?: string | null;
+  instanceId?: string | null;
+  title?: string | null;
+  /** Personal data: shown on the result screen only. */
+  author?: string | null;
+  history?: { action: string; softwareAgent: string; when?: string | null; parameters?: string | null }[];
+  historyCapped?: boolean;
+}
+
+/** One filled PDF signature and the bytes it covers (display only). */
+export interface PdfSignature {
+  isTimeStamp: boolean;
+  /** As the file states. A person's name: shown on the result screen only. */
+  signerName?: string | null;
+  signingTime?: string | null;
+  /** Null or absent when the byte range could not be read. */
+  coveredUpTo?: number | null;
+  fileLen: number;
+  coversWholeFile: boolean;
+  laterSaves: number;
+  laterSavesCapped?: boolean;
 }
 
 /** EXIF thumbnail vs main image consistency check. */

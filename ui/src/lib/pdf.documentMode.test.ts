@@ -41,7 +41,7 @@ vi.mock('jspdf', () => {
 
 import { generateTrustReport, onlineLookupSentences, whereItRanText } from './pdf';
 import { DOCUMENT_MODE_SENTENCE, PDF_CREDENTIALS_REPORT_LINE, PDF_SIGNATURE_NOT_CHECKED } from './documentMode';
-import type { VerificationResult } from './types';
+import type { PdfProvenance, VerificationResult } from './types';
 
 const meta = { fileName: 'report.pdf', fileSize: 2048, analysedAt: '2026-12-02T12:00:00Z' };
 
@@ -122,6 +122,33 @@ describe('trust report for a PDF', () => {
     expect(all).not.toMatch(/Conformant|Conforming Products/);
     expect(all).not.toContain('Conforms to: Coalition for Content Provenance');
     expect(all).not.toMatch(/compliant|archival compliance/i);
+  });
+
+  it('prints the XMP record, redaction marks and signature coverage, without people\'s names', async () => {
+    const base = pdfResult().pdfProvenance as PdfProvenance;
+    await generateTrustReport(
+      pdfResult({
+        pdfProvenance: {
+          ...base,
+          title: 'Quarterly report',
+          author: 'Test Author',
+          xmp: { creatorTool: 'Other Tool', author: 'Another Name', modifyDate: '2026-12-09T10:10:10Z' },
+          redactionMarkCount: 2,
+          signatures: [
+            { isTimeStamp: false, signerName: 'Test Signer', signingTime: null, coveredUpTo: 3125, fileLen: 3699, coversWholeFile: false, laterSaves: 1 },
+          ],
+        },
+      }),
+      meta,
+    );
+    const all = written.join('\n');
+    expect(all).toContain('Quarterly report');
+    expect(all).toContain('The two places a PDF records its details disagree on the software that made it.');
+    expect(all).toContain('2 redaction marks not yet applied. The text under them may still be in the file.');
+    expect(all).toContain('This signature covers the file up to byte 3,125 of 3,699. 1 later save was added after signing.');
+    expect(all).toContain('Jura Trace does not check who the signer is or whether their certificate is trusted.');
+    // The author and the signer are people's names: on screen, not in the report.
+    expect(all).not.toMatch(/Test Author|Another Name|Test Signer/);
   });
 
   it('shows the read error instead of saying there are no credentials', async () => {
