@@ -95,7 +95,8 @@ curl -s http://127.0.0.1:8300/api/v1/health
   "status": "ok",
   "version": "1.1.0",
   "sidecarAvailable": true,
-  "uptimeSeconds": 412
+  "uptimeSeconds": 412,
+  "keylessLocal": false
 }
 ```
 
@@ -119,7 +120,8 @@ curl -s http://127.0.0.1:8300/api/v1/ready
     "sidecar": "ready",
     "sidecarSince": "2026-11-02T09:14:07Z",
     "sidecarPort": 51873,
-    "detail": null
+    "detail": null,
+    "keylessLocal": false
   },
   "apiVersion": "1.0",
   "degraded": false
@@ -236,7 +238,7 @@ has full access, and a wrong key gets `401` even when keyless access is on.
 **Two rules for a keyless request:**
 
 1. It must send an `X-Jura-Client` header naming your program (any
-   non-empty value). A web page cannot add a custom header without a CORS
+   non-empty value), and no `Origin` or `Sec-Fetch-Site` header. A web page cannot add a custom header without a CORS
    preflight, which the server refuses, so this header is how the server
    tells a program from a page. Without it the answer is `403`
    `ClientHeaderRequired`. The `jura` CLI sends it on every request.

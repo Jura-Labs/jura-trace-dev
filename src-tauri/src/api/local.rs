@@ -29,7 +29,7 @@
 //! --no-key-local`), a request with no `Authorization` header may use the
 //! checking routes in [`is_keyless_route`]. Everything else still needs a
 //! key. A keyless request is refused if it looks like it came from a
-//! browser (any `Origin` or `Sec-Fetch-*` header), and it must carry an
+//! browser (an `Origin` or `Sec-Fetch-Site` header), and it must carry an
 //! `X-Jura-Client` header, which no web page can add without a preflight
 //! that the guard above refuses. A keyless check is never saved to History.
 
@@ -160,13 +160,13 @@ pub fn is_keyless_route(method: &Method, path: &str) -> bool {
     method == Method::POST && matches!(path, "/v1/verify" | "/v1/verify/batch")
 }
 
-/// Whether a request carries any header that a browser adds and a program
-/// does not.
+/// Whether a request carries a header that a browser adds to a request
+/// from a page and a program does not: `Origin` or `Sec-Fetch-Site`. Not
+/// the other `Sec-Fetch-*` headers: Node's built-in `fetch` sends
+/// `Sec-Fetch-Mode: cors` from a script. A page's form post without either
+/// header is caught by the `X-Jura-Client` rule instead.
 fn from_a_browser(headers: &HeaderMap) -> bool {
-    headers.contains_key(ORIGIN)
-        || headers
-            .keys()
-            .any(|name| name.as_str().starts_with("sec-fetch-"))
+    headers.contains_key(ORIGIN) || headers.contains_key("sec-fetch-site")
 }
 
 fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<Result<&'a str, ()>> {
@@ -362,7 +362,10 @@ mod tests {
     fn browser_headers_are_recognised() {
         let mut h = HeaderMap::new();
         assert!(!from_a_browser(&h));
-        h.insert("sec-fetch-mode", "navigate".parse().unwrap());
+        // Node's fetch sends this from a script.
+        h.insert("sec-fetch-mode", "cors".parse().unwrap());
+        assert!(!from_a_browser(&h));
+        h.insert("sec-fetch-site", "none".parse().unwrap());
         assert!(from_a_browser(&h));
         let mut h = HeaderMap::new();
         h.insert(ORIGIN, "http://127.0.0.1:8300".parse().unwrap());

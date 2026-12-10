@@ -251,6 +251,7 @@ fn start_with(
         .args(["--port", &port.to_string(), "--no-sidecar", "--db", db])
         .env_remove("JURA_API_NO_KEY_LOCAL")
         .env_remove("JURA_API_ALLOW_ORIGINS")
+        .env_remove("RUST_LOG")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for (k, v) in env {
@@ -356,15 +357,12 @@ fn keyless_local_access_is_off_by_default_and_announced_when_on() {
 }
 
 /// The `jura` CLI against the real server with keyless local access on: no
-/// key anywhere, and the check still runs. Needs the `cli` feature, which
-/// builds `jura` (`cargo test --features api,cli --test headless_api`);
-/// without it the test has nothing to run and passes.
+/// key anywhere, and the check still runs. Compiled with the `cli` feature,
+/// which builds `jura` (`cargo test --features api,cli --test headless_api`).
+#[cfg(feature = "cli")]
 #[test]
 fn the_cli_checks_a_file_without_a_key_when_the_server_allows_it() {
-    let Some(jura) = option_env!("CARGO_BIN_EXE_jura") else {
-        eprintln!("skipped: build with --features api,cli to run the jura binary");
-        return;
-    };
+    let jura = env!("CARGO_BIN_EXE_jura");
     let (dir, db) = temp_db();
     let photo = std::path::Path::new(&dir.path()).join("t.png");
     std::fs::write(&photo, tiny_png()).unwrap();

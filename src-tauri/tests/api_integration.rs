@@ -3054,6 +3054,18 @@ async fn test_keyless_on_allows_checks_and_nothing_else() {
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(history_rows(&state), 0, "a keyless check was saved");
 
+    // Node's built-in fetch adds Sec-Fetch-Mode: cors from a script; that
+    // alone does not make it a browser.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("X-Jura-Client", "node-script")
+        .header("Sec-Fetch-Mode", "cors")
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
     // Asking to save it is refused.
     let resp = client
         .post(format!("{base}/api/v1/verify?record=history"))
