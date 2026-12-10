@@ -897,10 +897,9 @@
         Report a wrong result
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        If you think a result is wrong, choose Report a wrong result under the result. Jura
-        Trace saves the case on your computer and opens an email to Jura Labs with the
-        reason, file type, app version, platform and time. The file and your notes are not
-        sent. You decide whether to send the email.
+        If you think a result is wrong, tell us through Feedback in the menu, or by
+        email to feedback@juralabs.org. Nothing is sent automatically, and the file is
+        not sent unless you choose to attach it.
       </p>
     </div>
 

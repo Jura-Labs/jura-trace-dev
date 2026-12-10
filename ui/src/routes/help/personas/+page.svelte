@@ -414,7 +414,6 @@
     <li>ZIP case export: complete evidence bundle per item</li>
     <li>Per-detector detail panels including forensic heatmaps</li>
     <li>Regional checks: regional ELA and colour temperature, plus shadow consistency and splice boundary on demand</li>
-    <li>False positive reporting to improve classifier performance over time</li>
   </ul>
 
   <!-- Tips callout -->
@@ -443,9 +442,8 @@
         generators outside that distribution.
       </li>
       <li>
-        Use Report a wrong result under a check result to flag
-        incorrectly-classified items. Reports are saved on this computer. To help improve
-        the model, send one by email from the report window.
+        If a check result looks wrong, tell us through Feedback in the menu, or by
+        email to feedback@juralabs.org.
       </li>
     </ul>
   </div>

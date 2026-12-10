@@ -12,7 +12,7 @@
   import { ENGINE_NOT_ASKED, ENGINE_STATUS_LABEL, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
   import { writable } from 'svelte/store';
   import {
-    verifyFile, verifyUrl, verifySample, getSampleImagePath, SAMPLE_IMAGES, markFalsePositive, exportVerificationRecord,
+    verifyFile, verifyUrl, verifySample, getSampleImagePath, SAMPLE_IMAGES, exportVerificationRecord,
     parseAppError, getLicenceTier, getVersion,
     openBatchFileDialog,
     getNetworkMode, getPowerSaverMode,
@@ -65,13 +65,7 @@
     trustListLine,
     trustSourceLine,
   } from '$lib/resultWording';
-  import {
-    buildFpPayload,
-    openFpMailto,
-    copyFpReport,
-    FP_FEEDBACK_EMAIL,
-    type FpReportPayload,
-  } from '$lib/fp-report';
+  import { FP_FEEDBACK_EMAIL } from '$lib/fp-report';
   import {
     C2PA_ACTION_LABELS,
     C2PA_STATUS_INVALID,
@@ -226,16 +220,6 @@
   let analystDate = $state('');
   let analystNote = $state('');
   let reportFormat = $state<ReportFormat>('standard');
-  let showFalsePositiveModal = $state(false);
-  let fpReasonCode = $state('modern_codec');
-  let fpReasonNote = $state('');
-  let fpSubmitting = $state(false);
-  let fpSubmitted = $state(false);
-  // Tier 1 payload retained after submit so the success state can offer
-  // a clipboard-copy fallback if the mailto launch didn't open the user's
-  // mail client (no reliable way to detect that — always show the option).
-  let fpPayload = $state<FpReportPayload | null>(null);
-  let fpClipboardCopied = $state(false);
 
   // Forensic question card expand state
   type CardKey = 'credentials' | 'file' | 'integrity' | 'ai';
@@ -1663,7 +1647,6 @@
     function handleEsc(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (showImageOverlay) showImageOverlay = false;
-        else if (showFalsePositiveModal) handleFpModalClose();
         else if (showReportModal) showReportModal = false;
       }
     }
@@ -1949,57 +1932,6 @@
     } finally {
       exportingRecord = false;
     }
-  }
-
-  async function handleFalsePositiveSubmit() {
-    if (!result || fpSubmitting) return;
-    fpSubmitting = true;
-    try {
-      // 1. Local SQLite write — only the API fields that are written to disk.
-      //    Tier 2 fields (deepfake_score, deepfake_verdict, signalScoresJson)
-      //    are intentionally NOT passed: per an internal decision note
-      //    they stay absent from the v1.0 payload. The Rust API still accepts
-      //    them so the contract is forward-compatible; we just stop sending.
-      await markFalsePositive(
-        fpReasonCode,
-        fpReasonNote.trim() || undefined,
-        result.contentType,
-      );
-
-      // 2. Build the Tier 1 payload for the clipboard / mailto export.
-      //    reason_note is deliberately excluded — free text inherently carries
-      //    PII risk and the saved-locally write above is the user's audit
-      //    trail of that text. Nothing else leaves the device automatically.
-      fpPayload = buildFpPayload(fpReasonCode, result.contentType, appVersion);
-
-      // 3. Best-effort attempt to launch the user's mail client. There is no
-      //    reliable way to detect whether the OS actually handled the URI, so
-      //    the success state always renders the clipboard fallback as well.
-      openFpMailto(fpPayload);
-
-      fpSubmitted = true;
-      // Do NOT auto-close the modal — the user needs the clipboard / email
-      // fallback to remain visible.
-    } finally {
-      fpSubmitting = false;
-    }
-  }
-
-  async function handleFpCopyToClipboard() {
-    if (!fpPayload) return;
-    fpClipboardCopied = await copyFpReport(fpPayload);
-    if (fpClipboardCopied) {
-      setTimeout(() => { fpClipboardCopied = false; }, 2000);
-    }
-  }
-
-  function handleFpModalClose() {
-    showFalsePositiveModal = false;
-    fpSubmitted = false;
-    fpPayload = null;
-    fpClipboardCopied = false;
-    fpReasonCode = 'modern_codec';
-    fpReasonNote = '';
   }
 
   // ── Signal dot scroll ─────────────────────────────────────────────
@@ -2333,105 +2265,6 @@
           onclick={handleExportReport}
         >{exportingReport ? 'Generating…' : 'Export PDF'}</button>
       </div>
-    </div>
-  </div>
-{/if}
-
-<!-- ─── False positive modal ───────────────────────────────────────── -->
-{#if showFalsePositiveModal}
-  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-  <!-- Backdrop onclick is a redundant pointer convenience; Escape (via focusTrap) and the close button are the keyboard paths. -->
-  <div
-    class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-    role="dialog"
-    aria-label="Report a wrong result"
-    aria-modal="true"
-    tabindex="-1"
-    use:focusTrap={{ onEscape: () => { handleFpModalClose(); } }}
-    onclick={(e) => { if (e.target === e.currentTarget) handleFpModalClose(); }}
-  >
-    <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl p-6 w-full max-w-md space-y-4 raised-panel dark:shadow-none">
-      <h2 class="font-serif text-lg text-obsidian dark:text-quartz">Report a wrong result</h2>
-      {#if fpSubmitted}
-        <!-- Success state — user has saved locally + a mailto launch was attempted.
-             We cannot reliably detect whether the OS handled the mailto:, so the
-             clipboard fallback is always offered alongside the verbal hint. -->
-        <div role="status" aria-live="polite" class="space-y-3">
-          <p class="text-malachite-dark dark:text-malachite-light text-sm">
-            ✓ Saved locally.
-          </p>
-          <p class="text-xs muted-help leading-relaxed">
-            Your email client should have opened with a pre-filled report. Review and send
-            it to contribute this case to model improvement.
-          </p>
-          <p class="text-xs muted-help leading-relaxed">
-            If nothing opened, you can copy the report and email it manually:
-          </p>
-          <div class="flex flex-wrap gap-2 items-center pt-1">
-            <button
-              type="button"
-              class="px-3 py-2 min-h-[44px] text-xs bg-gray-100 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg text-obsidian dark:text-quartz hover:bg-gray-200 dark:hover:bg-graphite-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-              onclick={handleFpCopyToClipboard}
-              aria-live="polite"
-            >{fpClipboardCopied ? '✓ Copied' : 'Copy report to clipboard'}</button>
-            <span class="text-xs muted-help">Send to</span>
-            <a
-              href="mailto:{FP_FEEDBACK_EMAIL}"
-              class="text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-            >{FP_FEEDBACK_EMAIL}</a>
-          </div>
-          <p class="text-xs muted-help leading-relaxed pt-2 border-t border-border-light dark:border-border-dark">
-            The email holds only the reason, the file type, the app version, your operating system and the time. Your notes stay on this computer.
-          </p>
-          <div class="flex justify-end pt-2">
-            <button
-              class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-              onclick={handleFpModalClose}
-            >Close</button>
-          </div>
-        </div>
-      {:else}
-        <div class="space-y-3">
-          <div>
-            <label for="v2-fp-reason" class="block text-xs muted-help mb-1">Reason</label>
-            <select id="v2-fp-reason" bind:value={fpReasonCode}
-              class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis">
-              <option value="modern_codec">Modern codec (AVIF/WebP)</option>
-              <option value="high_iso">High ISO / grain</option>
-              <option value="heavy_editing">Heavy post-processing</option>
-              <option value="scanner">Scanned document</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div>
-            <label for="v2-fp-note" class="block text-xs muted-help mb-1">
-              Additional notes (optional, max 500 characters)
-            </label>
-            <p id="v2-fp-note-help" class="text-xs muted-help mb-1">
-              Do not include personal data. Notes stay on this computer and are not added to the email.
-            </p>
-            <textarea id="v2-fp-note" bind:value={fpReasonNote} rows="3" maxlength="500"
-              aria-describedby="v2-fp-note-help"
-              class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"></textarea>
-          </div>
-          <p class="text-xs muted-help leading-relaxed">
-            Your report is saved on this device. Clicking <strong>Save &amp; prepare email</strong>
-            will also open your email client with a pre-filled draft. Nothing is sent
-            automatically. You choose whether to send it.
-          </p>
-        </div>
-        <div class="flex gap-3 justify-end pt-2">
-          <button
-            class="px-4 py-2 min-h-[44px] text-sm text-flint-dark dark:text-flint-light border border-border-light dark:border-border-dark rounded-lg hover:text-obsidian dark:hover:text-quartz transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-            onclick={handleFpModalClose}
-          >Cancel</button>
-          <button
-            class="px-4 py-2 min-h-[44px] text-sm bg-lapis text-white rounded-lg font-medium hover:bg-lapis-dark transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-            disabled={fpSubmitting}
-            onclick={handleFalsePositiveSubmit}
-          >{fpSubmitting ? 'Saving…' : 'Save & prepare email'}</button>
-        </div>
-      {/if}
     </div>
   </div>
 {/if}
@@ -5755,8 +5588,7 @@
     {/if}
 
     <!-- ── Save evidence (DES-017) ────────────────────────────────────
-         One primary action with the three exports that exist today, and a
-         separate text link to report a wrong result. A disclosure, not an
+         One primary action with the three exports that exist today. A disclosure, not an
          ARIA menu: the items are ordinary buttons in the tab order. -->
     <div class="bg-white dark:bg-graphite border border-border-light dark:border-border-dark rounded-xl px-5 py-4">
       <div class="flex items-center gap-4 flex-wrap">
@@ -5820,12 +5652,6 @@
           {/if}
         </div>
 
-        <button
-          type="button"
-          class="text-sm text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline min-h-[44px] px-1
-                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
-          onclick={() => showFalsePositiveModal = true}
-        >Report a wrong result</button>
       </div>
 
       {#if recordExportNote}
