@@ -175,6 +175,8 @@
   import { focusTrap } from '$lib/actions/focusTrap';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
+  import Pager from '$lib/components/Pager.svelte';
+  import { PAGE_SIZES, PAGE_SIZE_KEYS, browserStore, clampPage, pageSlice, readStoredPageSize, saveStoredPageSize, showingLine } from '$lib/paging';
   import Banner from '$lib/components/ui/Banner.svelte';
   import ErrorBanner from '$lib/components/ui/ErrorBanner.svelte';
 
@@ -252,6 +254,11 @@
   let batchRunning = $state(false);
   let batchDragOver = $state(false);
   let expandedBatchId = $state<string | null>(null);
+  // Batch table pages (W48-17). Paged on screen only: the totals above the
+  // table and the CSV cover every item. Running a batch keeps the page the
+  // person chose; removing items never leaves them past the last page.
+  let batchPage = $state(1);
+  let batchPageSize = $state(readStoredPageSize(browserStore(), PAGE_SIZE_KEYS.batch));
   // True while the full forensic result of a single batch item is shown
   // (the "investigate further" drill-in). Hides the batch list and reveals a
   // "back to results" control on the result view.
@@ -2041,6 +2048,14 @@
 
   const batchCompleted = $derived(batchItems.filter(i => i.status === 'done' || i.status === 'error').length);
   const batchQueued = $derived(batchItems.filter(i => i.status === 'queued').length);
+  const batchShownPage = $derived(clampPage(batchPage, batchItems.length, batchPageSize));
+  const batchPageItems = $derived(pageSlice(batchItems, batchShownPage, batchPageSize));
+
+  function setBatchPageSize(size: number) {
+    batchPageSize = size;
+    saveStoredPageSize(browserStore(), PAGE_SIZE_KEYS.batch, size);
+    batchPage = 1;
+  }
 
   function addBatchFiles(files: { filePath: string; fileName: string }[]) {
     const existing = new Set(batchItems.map(i => i.filePath));
@@ -2133,12 +2148,14 @@
 
   function removeBatchItem(id: string) {
     batchItems = batchItems.filter(i => i.id !== id);
+    batchPage = clampPage(batchPage, batchItems.length, batchPageSize);
     if (expandedBatchId === id) expandedBatchId = null;
     if (!batchRunning) persistBatchList();
   }
 
   function clearBatch() {
     batchItems = [];
+    batchPage = 1;
     expandedBatchId = null;
     batchDrilldownActive = false;
     clearBatchSession();
@@ -2712,8 +2729,13 @@
               </div>
             </div>
 
+            <!-- "Showing 11 to 20 of 64" once the table has pages (W48-17). -->
+            <p role="status" aria-live="polite" class="mt-4 text-xs muted-help tabular-nums lining-nums" data-testid="batch-showing">
+              {batchItems.length > PAGE_SIZES[0] ? showingLine(batchShownPage, batchItems.length, batchPageSize) : ''}
+            </p>
+
             <!-- Results table -->
-            <div class="mt-4 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg overflow-x-auto">
+            <div class="mt-1 bg-gray-50 dark:bg-obsidian border border-border-light dark:border-border-dark rounded-lg overflow-x-auto">
               <div class="grid grid-cols-[1fr_90px_70px_70px_36px] gap-3 px-4 py-2 border-b border-border-light dark:border-border-dark
                           text-xs section-label min-w-[480px]">
                 <span>File</span>
@@ -2722,7 +2744,7 @@
                 <span>Duration</span>
                 <span></span>
               </div>
-              {#each batchItems as item (item.id)}
+              {#each batchPageItems as item (item.id)}
                 <div class="border-b border-border-light dark:border-border-dark/50 last:border-0 min-w-[480px]">
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                   <!-- role="button" and tabindex=0 are set together when status is 'done'; the element is interactive in that state. -->
@@ -2839,6 +2861,16 @@
                 </div>
               {/each}
             </div>
+            <Pager
+              page={batchShownPage}
+              total={batchItems.length}
+              size={batchPageSize}
+              label="Batch result pages"
+              testid="batch"
+              sizeId="batch-page-size"
+              onpage={(p) => { batchPage = p; }}
+              onsize={setBatchPageSize}
+            />
           {/if}
         </div>
       {/if}

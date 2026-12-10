@@ -9,6 +9,7 @@
   import Badge from '$lib/components/ui/Badge.svelte';
   import Banner from '$lib/components/ui/Banner.svelte';
   import Card from '$lib/components/ui/Card.svelte';
+  import Pager from '$lib/components/Pager.svelte';
   import { V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
   import { monitorWatermarkLine, MONITOR_WATERMARK_NOTE } from '$lib/resultWording';
   import { restoreVerifySession } from '$lib/stores/verifySession';
@@ -24,13 +25,11 @@
     DATE_PRESETS,
     DEFAULT_PAGE_SIZE,
     NO_FILTERS,
-    PAGE_SIZES,
     buildQuery,
     clearedFilters,
     emptyText,
     filtersActive,
     pageCount,
-    pageLine,
     parseKind,
     presetRange,
     readPageSize,
@@ -78,7 +77,6 @@
 
   let activityHeading = $state<HTMLElement | null>(null);
   let searchBox = $state<HTMLInputElement | null>(null);
-  let pagerStatus = $state<HTMLElement | null>(null);
 
   // ── Watchlist state ───────────────────────────────────────────
 
@@ -234,11 +232,9 @@
     const target = Math.min(lastPage, Math.max(1, next));
     if (target === page) return;
     page = target;
-    await loadHistory();
-    await tick();
     // The buttons stay usable while a page loads, so the keyboard keeps its
-    // place. At either end the button just pressed is disabled and loses focus.
-    if (document.activeElement === document.body || document.activeElement === null) pagerStatus?.focus();
+    // place; at either end the Pager moves it to the page line.
+    await loadHistory();
   }
 
   function setPageSize(size: number) {
@@ -646,38 +642,17 @@
         </ul>
 
         <!-- Pages. Shown once there is more than the smallest page holds. -->
-        {#if historyTotal > PAGE_SIZES[0]}
-          <nav class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3" aria-label="Activity pages" data-testid="history-pager">
-            <div class="flex items-center gap-3">
-              <Button onclick={() => goToPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
-                Previous
-              </Button>
-              <span
-                bind:this={pagerStatus}
-                tabindex="-1"
-                aria-current="page"
-                class="text-sm text-text-light dark:text-quartz tabular-nums lining-nums rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis"
-                data-testid="history-page"
-              >{pageLine(shownPage, historyTotal, pageSize)}</span>
-              <Button onclick={() => goToPage(page + 1)} disabled={page >= lastPage} aria-label="Next page">
-                Next
-              </Button>
-            </div>
-            <div class="flex items-center gap-2">
-              <label for="history-page-size" class="text-xs muted-help">Rows per page</label>
-              <select
-                id="history-page-size"
-                value={pageSize}
-                onchange={(e) => setPageSize(Number(e.currentTarget.value))}
-                class={FIELD}
-              >
-                {#each PAGE_SIZES as size (size)}
-                  <option value={size}>{size}</option>
-                {/each}
-              </select>
-            </div>
-          </nav>
-        {/if}
+        <Pager
+          {page}
+          shown={shownPage}
+          total={historyTotal}
+          size={pageSize}
+          label="Activity pages"
+          testid="history"
+          sizeId="history-page-size"
+          onpage={goToPage}
+          onsize={setPageSize}
+        />
       {/if}
     </div>
   </section>

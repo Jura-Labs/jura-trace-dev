@@ -37,6 +37,8 @@
   import ErrorBanner from '$lib/components/ui/ErrorBanner.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Card from '$lib/components/ui/Card.svelte';
+  import Pager from '$lib/components/Pager.svelte';
+  import { PAGE_SIZES, PAGE_SIZE_KEYS, browserStore, clampPage, pageOfIndex, pageSlice, readStoredPageSize, saveStoredPageSize, showingLine } from '$lib/paging';
   import { browser } from '$app/environment';
   import { createBlobTracker, triggerDownload, escapeCsvField } from '$lib/blob';
   import {
@@ -554,6 +556,7 @@
     lastCheckedAssetId = null;
   }
 
+  /** Every file that matches the filters and search, on every page. */
   function selectAllVisible() {
     selectedAssetIds = new Set(displayedAssets.map(a => a.assetId));
   }
@@ -595,6 +598,8 @@
     if (!linked) return;
     untrack(() => {
       linkedAssetId = null;
+      // Go to the page that holds it (W48-17).
+      libraryPage = pageOfIndex(displayedAssets.findIndex(a => a.assetId === id), libraryPageSize);
       if (selectedAsset?.assetId !== id) selectAsset(linked);
     });
     void tick().then(() => {
@@ -630,6 +635,36 @@
         return sortDir === 'asc' ? cmp : -cmp;
       })
   );
+
+  // ── Library pages (W48-17) ───────────────────────────────────────
+  // Paged on screen after the filters, search and sort. The file count,
+  // the CSV export, "select all" and the bulk actions still cover every
+  // matching file; a selection is kept by ID, so it holds across pages.
+  let libraryPage = $state(1);
+  let libraryPageSize = $state(readStoredPageSize(browserStore(), PAGE_SIZE_KEYS.library));
+  const libraryShownPage = $derived(clampPage(libraryPage, displayedAssets.length, libraryPageSize));
+  const pagedAssets = $derived(pageSlice(displayedAssets, libraryShownPage, libraryPageSize));
+  const libraryPaged = $derived(displayedAssets.length > PAGE_SIZES[0]);
+
+  // Any change to the filters, the search or the sort starts again from page 1.
+  $effect(() => {
+    void [filterContentType, filterStatus, searchDebounced, sortKey, sortDir];
+    untrack(() => { libraryPage = 1; });
+  });
+
+  function setLibraryPageSize(size: number) {
+    libraryPageSize = size;
+    saveStoredPageSize(browserStore(), PAGE_SIZE_KEYS.library, size);
+    libraryPage = 1;
+  }
+
+  /** Selected files that are not on the page on screen. */
+  const selectedOffPage = $derived.by(() => {
+    const here = new Set(pagedAssets.map(a => a.assetId));
+    let n = 0;
+    for (const id of selectedAssetIds) if (!here.has(id)) n++;
+    return n;
+  });
 
   // ── Multi-select derived state (after displayedAssets is defined) ──
   const allVisibleSelected = $derived(
@@ -2501,6 +2536,11 @@
         <p class="text-sm text-text-light dark:text-quartz">
           <span class="font-medium">{selectedAssetIds.size}</span>
           {selectedAssetIds.size === 1 ? 'asset' : 'assets'} selected.
+          {#if selectedOffPage > 0}
+            <span class="text-xs muted-help" data-testid="selection-off-page">
+              ({selectedOffPage} not on this page)
+            </span>
+          {/if}
           {#if unsignedAssets.length < selectedAssetIds.size}
             <span class="text-xs muted-help">
               ({unsignedAssets.length} eligible for signing)
@@ -2528,6 +2568,11 @@
       </div>
     {/if}
 
+    <!-- "Showing 11 to 20 of 64" once the library has pages (W48-17). -->
+    <p role="status" aria-live="polite" class="text-xs muted-help tabular-nums lining-nums {libraryPaged ? 'mb-2' : ''}" data-testid="library-showing">
+      {libraryPaged ? showingLine(libraryShownPage, displayedAssets.length, libraryPageSize) : ''}
+    </p>
+
     <!-- ── Grid view ──────────────────────────────────────────────── -->
     {#if viewLayout === 'grid'}
       <div
@@ -2536,7 +2581,7 @@
         role="list"
         aria-label="Asset grid"
       >
-        {#each displayedAssets as asset (asset.assetId)}
+        {#each pagedAssets as asset (asset.assetId)}
           <div role="listitem" use:loadThumbnailEffect={asset}>
             <button
               class="w-full flex flex-col rounded-lg border overflow-hidden text-left transition-all duration-150 group
@@ -2680,7 +2725,7 @@
         <!-- Select-all-visible checkbox (44 px column matching the rows) -->
         <label
           class="flex items-center justify-center cursor-pointer w-11 h-10 flex-shrink-0"
-          title={allVisibleSelected ? 'Clear selection' : 'Select all visible'}
+          title={allVisibleSelected ? 'Clear selection' : libraryPaged ? `Select all ${displayedAssets.length} matching files, on every page` : 'Select all visible'}
         >
           <input
             type="checkbox"
@@ -2688,7 +2733,7 @@
             indeterminate={someVisibleSelected}
             onchange={() => allVisibleSelected ? clearSelection() : selectAllVisible()}
             class="w-4 h-4 rounded border-flint cursor-pointer accent-lapis"
-            aria-label={allVisibleSelected ? 'Clear all selections' : 'Select all visible assets'}
+            aria-label={allVisibleSelected ? 'Clear all selections' : libraryPaged ? `Select all ${displayedAssets.length} matching files, on every page` : 'Select all visible assets'}
           />
         </label>
         <div class="flex-1 min-w-0 grid grid-cols-[1fr_80px_220px_90px_130px] gap-4 px-4 py-2">
@@ -2755,7 +2800,7 @@
       </div>
 
       <!-- Rows -->
-      {#each displayedAssets as asset (asset.assetId)}
+      {#each pagedAssets as asset (asset.assetId)}
         <!-- Mobile card row with leading checkbox -->
         <div
           class="sm:hidden flex items-start gap-2 px-4 py-3 border-b border-border-light/50 dark:border-graphite-light/50
@@ -3910,6 +3955,17 @@
     <!-- End list view -->
     {/if}
     <!-- End viewLayout conditional -->
+
+    <Pager
+      page={libraryShownPage}
+      total={displayedAssets.length}
+      size={libraryPageSize}
+      label="Library pages"
+      testid="library"
+      sizeId="library-page-size"
+      onpage={(p) => { libraryPage = p; }}
+      onsize={setLibraryPageSize}
+    />
 
   {/if}
   <!-- End displayedAssets conditional -->
