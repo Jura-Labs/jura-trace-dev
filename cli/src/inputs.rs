@@ -610,7 +610,7 @@ mod tests {
     fn a_pattern_is_expanded_and_filtered() {
         let d = tree();
         assert_eq!(
-            expand(d.path(), &["*"], false, Rules::UNIX),
+            expand(d.path(), &["*"], false, Rules::native()),
             [
                 "check a.PNG",
                 "check b.jpg",
@@ -622,13 +622,19 @@ mod tests {
             ]
         );
         assert_eq!(
-            expand(d.path(), &["sub/*.pdf"], false, Rules::UNIX),
+            expand(d.path(), &["sub/*.pdf"], false, Rules::native()),
             ["check sub/d.pdf"]
         );
         assert_eq!(
-            expand(d.path(), &["**/*.webp"], false, Rules::UNIX),
+            expand(d.path(), &["**/*.webp"], false, Rules::native()),
             ["check sub/deeper/f.webp"]
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_bracket_class_is_a_pattern_on_unix() {
+        let d = tree();
         assert_eq!(
             expand(d.path(), &["[ab].*"], false, Rules::UNIX),
             ["check a.PNG", "check b.jpg"]

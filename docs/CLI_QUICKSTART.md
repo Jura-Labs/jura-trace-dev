@@ -234,8 +234,8 @@ tried, except that a server that cannot be reached (2) or that refuses the
 key (3) stops the run, because every later file would fail the same way. A
 folder with no file Check reads, or a pattern that matches none, counts as a
 failure with exit 4, and the other arguments are still checked. If the
-server's rate limit is reached during a long run, `jura` waits as the server
-asks and tries again.
+server's rate limit is reached, `jura` waits as the server asks and tries
+again.
 
 In PowerShell the exit code of the last command is `$LASTEXITCODE`, not
 `$?`, and `Out-File -Encoding utf8` keeps the results readable by JSON tools,

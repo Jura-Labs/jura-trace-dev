@@ -1088,8 +1088,8 @@ sent. Files go in sorted name order, one at a time, and each result is
 written as it arrives. A folder with no file Check reads, or a pattern with
 no match, is a failure with exit 4 (with its own NDJSON line), and the rule
 above applies to the batch. A summary line goes to stderr. A
-`RateLimitExceeded` answer during a batch is waited out (as `Retry-After`
-asks, up to 60 seconds, three times) before it counts as exit 6.
+`RateLimitExceeded` answer to `verify` is waited out (for the seconds its
+message names, up to 60, three times) before it counts as exit 6.
 
 **`jura auth setup` (v1.3.0)** runs the `jura-trace-api` beside `jura` (then
 the install folders, then `PATH`; `JURA_TRACE_API` names another) as

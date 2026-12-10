@@ -29,7 +29,7 @@ pub type Reply = (u16, String);
 pub fn stub(
     handler: impl Fn(&Seen, usize) -> Reply + Send + Sync + 'static,
 ) -> (String, Arc<Mutex<Vec<Seen>>>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let listener = listener();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&seen);
@@ -111,13 +111,28 @@ fn serve(
     );
 }
 
+/// Ports handed out by `refused_port`. No stub ever listens on one: a
+/// freed port can be handed to a stub in a parallel test, which then
+/// answers (seen on CI for PR #210; see exit_codes.rs).
+static REFUSED: Mutex<Vec<u16>> = Mutex::new(Vec::new());
+
 /// A port with nothing listening on it.
 pub fn refused_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    REFUSED.lock().unwrap().push(port);
+    port
+}
+
+/// A listener on a free port that is not one of `refused_port`'s.
+fn listener() -> TcpListener {
+    loop {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        if !REFUSED.lock().unwrap().contains(&port) {
+            return l;
+        }
+    }
 }
 
 /// `jura` with no inherited key, address or keyring, and its home and data
