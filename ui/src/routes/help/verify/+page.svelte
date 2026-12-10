@@ -655,11 +655,34 @@
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>Jura Trace never signs or watermarks PDF files.</span>
     </li>
-    <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
-      <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span>Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.</span>
-    </li>
   </ul>
+
+  <h3 id="pdf-content-credentials" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+    Content Credentials in PDF files
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Jura Trace reads Content Credentials in a PDF and checks their signature. The Content
+    Credentials row of the result shows what it found: the signer, whether the signature
+    is valid, and whether the credentials say AI was used.
+  </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
+    So what a PDF result says about Content Credentials is a reading of the file, without
+    the conformance listing behind it. Weigh it with the other evidence you have.
+  </p>
+
+  <h3 id="pdf-file-details" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+    File details for a PDF
+  </h3>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    A PDF has no camera details. The File details row shows what the PDF records about
+    itself instead: the software it names as its creator and producer, the dates it gives
+    for when it was created and last changed, its PDF version, its number of pages, and
+    whether it was saved more than once. The row reads Found when Jura Trace read these
+    details, and Could not be read when it could not. The file states these details
+    itself and anyone who edits a PDF can change them, so treat them as leads. They do
+    not change the band.
+  </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">

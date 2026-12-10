@@ -23,7 +23,8 @@
   import {
     DOCUMENT_MODE_HEADLINE,
     DOCUMENT_MODE_SENTENCE,
-    PDF_CONFORMANCE_NOTE,
+    PDF_CREDENTIALS_HELP_HREF,
+    PDF_CREDENTIALS_HELP_LINE,
     PDF_PANEL_SCOPE_NOTE,
     PDF_PRODUCER_NOTE,
     bandLabel,
@@ -954,9 +955,14 @@
     ai: 'ai',
     file: 'file',
   };
-  // A PDF shows only the Content Credentials card, so only that row opens one.
+  // A PDF shows only the Content Credentials card. Its File details row opens
+  // that card too when the PDF's own details were read, because they are
+  // listed there ("What the PDF records about itself").
   function rowHasCard(id: EvidenceRowId): boolean {
-    return !documentMode || id === 'credentials';
+    return !documentMode || id === 'credentials' || (id === 'file' && !!result?.pdfProvenance);
+  }
+  function rowCard(id: EvidenceRowId): CardKey {
+    return documentMode ? 'credentials' : ROW_CARD[id];
   }
   const evidence = $derived((): EvidenceRow[] => {
     if (!result) return [];
@@ -993,6 +999,8 @@
         highFindings: (result.exifAnalysis?.findings ?? [])
           .filter(isSeriousFinding)
           .map((f: AnomalyFinding) => f.title),
+        pdf: result.pdfProvenance ?? null,
+        checksNotRecorded: result.detectorsRun == null,
       },
     });
   });
@@ -3317,7 +3325,7 @@
                   class="w-full grid grid-cols-1 sm:grid-cols-[10rem_9rem_1fr_auto] gap-x-4 gap-y-0.5 items-baseline px-5 py-3 min-h-[44px] text-left
                          hover:bg-gray-50 dark:hover:bg-obsidian/40 transition-colors
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
-                  onclick={() => jumpToCard(ROW_CARD[row.id])}
+                  onclick={() => jumpToCard(rowCard(row.id))}
                   data-testid="evidence-row-{row.id}"
                 >
                   {@render evidenceRowBody(row)}
@@ -3593,9 +3601,10 @@
                     {/if}
 
                     {#if documentMode}
-                      <!-- B5: the conformance listing does not cover PDF. -->
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-conformance-note">
-                        {PDF_CONFORMANCE_NOTE}
+                      <!-- A short pointer. What the conformance listing covers
+                           is explained in Help, not on the result. -->
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-credentials-help">
+                        <a href={PDF_CREDENTIALS_HELP_HREF} class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">{PDF_CREDENTIALS_HELP_LINE}</a>
                       </p>
                     {/if}
 

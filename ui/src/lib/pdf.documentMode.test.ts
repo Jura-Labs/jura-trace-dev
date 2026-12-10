@@ -40,7 +40,7 @@ vi.mock('jspdf', () => {
 });
 
 import { generateTrustReport, onlineLookupSentences, whereItRanText } from './pdf';
-import { DOCUMENT_MODE_SENTENCE, PDF_CONFORMANCE_NOTE, PDF_SIGNATURE_NOT_CHECKED } from './documentMode';
+import { DOCUMENT_MODE_SENTENCE, PDF_CREDENTIALS_REPORT_LINE, PDF_SIGNATURE_NOT_CHECKED } from './documentMode';
 import type { VerificationResult } from './types';
 
 const meta = { fileName: 'report.pdf', fileSize: 2048, analysedAt: '2026-12-02T12:00:00Z' };
@@ -110,13 +110,16 @@ describe('trust report for a PDF', () => {
     expect(written).toContain('Document provenance');
     expect(written).not.toContain('Combined signal score');
     expect(written).not.toContain('Trust formula:');
-    expect(all).toContain(PDF_CONFORMANCE_NOTE);
+    expect(all).toContain(PDF_CREDENTIALS_REPORT_LINE);
   });
 
-  it('says the conformance listing does not cover PDF, and never cites conformance for it', async () => {
+  it('points to Help for Content Credentials in a PDF, and never cites conformance for it', async () => {
     await generateTrustReport(pdfResult(), meta);
     const all = written.join('\n');
-    expect(all).toContain(PDF_CONFORMANCE_NOTE);
+    expect(all).toContain(PDF_CREDENTIALS_REPORT_LINE);
+    // Once, in the Document provenance section. No listing claim anywhere.
+    expect(all.split(PDF_CREDENTIALS_REPORT_LINE).length - 1).toBe(1);
+    expect(all).not.toMatch(/Conformant|Conforming Products/);
     expect(all).not.toContain('Conforms to: Coalition for Content Provenance');
     expect(all).not.toMatch(/compliant|archival compliance/i);
   });
@@ -149,7 +152,7 @@ describe('trust report for an image is unchanged', () => {
     expect(written).toContain('Combined signal score');
     expect(all).toContain('82 out of 100 (High Trust)');
     expect(written).not.toContain('Document provenance');
-    expect(all).not.toContain(PDF_CONFORMANCE_NOTE);
+    expect(all).not.toContain(PDF_CREDENTIALS_REPORT_LINE);
   });
 });
 

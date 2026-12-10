@@ -18,8 +18,7 @@ import type { Locator, Page } from '@playwright/test';
 const SENTENCE =
   'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
   'The image checks did not run, and images inside the PDF were not examined.';
-const CONFORMANCE_NOTE =
-  'Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.';
+const CREDENTIALS_HELP_LINE = 'Content Credentials in PDF files: see Help for what this check covers.';
 const READ_ERROR =
   'Content Credentials could not be read from this PDF, so this result cannot say whether it has any.';
 
@@ -144,14 +143,36 @@ test.describe('Verify, document mode', () => {
     await expect(header).not.toContainText('Pass');
   });
 
-  test('shows the conformance note and makes no other conformance claim', async ({ page }) => {
+  test('points to Help for Content Credentials and makes no conformance claim', async ({ page }) => {
     await injectResult(page, pdfResult());
 
-    await expect(page.getByTestId('pdf-conformance-note')).toHaveText(CONFORMANCE_NOTE);
-    // The only "Conformant" anywhere on the result is the note that says the
-    // listing does not cover PDF.
-    await expect(page.getByText(/Conformant/)).toHaveCount(1);
-    await expect(page.getByText(/Validator-Conformant|Conforming Products/)).toHaveCount(0);
+    // A short line that links to Help. The account of what the conformance
+    // listing covers lives there, not on the result.
+    const note = page.getByTestId('pdf-credentials-help');
+    await expect(note).toHaveText(CREDENTIALS_HELP_LINE);
+    await expect(note.getByRole('link')).toHaveAttribute('href', '/help/verify#pdf-content-credentials');
+    await expect(page.getByText(/Conformant|Conforming Products|That listing does not cover/)).toHaveCount(0);
+  });
+
+  test('the File details row shows what the PDF records about itself', async ({ page }) => {
+    await injectResult(page, pdfResult());
+
+    await expect(page.getByTestId('evidence-status-file')).toHaveText('Found');
+    await expect(page.getByTestId('evidence-subline-file')).toHaveText(
+      'Made with: Example Writer (producer: Example PDF Library 15.0). Created 1 December 2026. ' +
+        'PDF version 1.7, 4 pages. Saved more than once, with later changes added to the end of the file. ' +
+        'The file states these details itself, and they are easy to change. Camera details do not apply to PDF files.',
+    );
+    // The row opens the card that lists the PDF's details.
+    await page.getByTestId('evidence-row-file').click();
+    await expect(page.getByTestId('pdf-provenance')).toBeVisible();
+  });
+
+  test('the File details row says Could not be read when no document details came back', async ({ page }) => {
+    await injectResult(page, pdfResult({ pdfProvenance: null }));
+
+    await expect(page.getByTestId('evidence-status-file')).toHaveText('Could not be read');
+    await expect(page.getByTestId('evidence-subline-file')).toContainText('Camera details do not apply to PDF files.');
   });
 
   test('the PDF panel words Producer as what the file states and says the signature is unchecked', async ({ page }) => {

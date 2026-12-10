@@ -246,7 +246,10 @@ A PDF never reaches High Trust. A signer on no trust list adds nothing.
 - Signature fields in the PDF are listed, but Jura Trace does not check the signature.
 - A PDF with more than one set of Content Credentials cannot be read yet. The result says the credentials could not be read.
 - Jura Trace never signs or watermarks PDF files.
-- Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF.
+
+**Content Credentials in PDF files.** Jura Trace reads Content Credentials in a PDF and checks their signature. Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF. So what a PDF result says about Content Credentials is a reading of the file, without the conformance listing behind it.
+
+**File details for a PDF.** A PDF has no camera details. The File details row shows what the PDF records about itself: the software it names as its creator and producer, the dates it gives for when it was created and last changed, its PDF version, its number of pages, and whether it was saved more than once. The file states these details itself and they are easy to change. They do not change the band.
 
 ---
 

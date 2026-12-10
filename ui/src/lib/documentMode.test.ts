@@ -9,7 +9,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   DOCUMENT_MODE_SENTENCE,
-  PDF_CONFORMANCE_NOTE,
+  PDF_CREDENTIALS_HELP_HREF,
+  PDF_CREDENTIALS_HELP_LINE,
+  PDF_CREDENTIALS_REPORT_LINE,
   PDF_SIGNATURE_NOT_CHECKED,
   bandLabel,
   conformanceMethodologyLines,
@@ -122,6 +124,20 @@ describe('pdfProvenanceRows', () => {
     expect(PDF_SIGNATURE_NOT_CHECKED).toBe('Jura Trace has not checked this signature.');
   });
 
+  it('shows dates in words and cleans text the engine could not decode', () => {
+    const rows = pdfProvenanceRows(
+      provenance({ modDate: "D:20261202093000+01'00'", producer: '\uFFFD\uFFFD\u0000W\u0000o\u0000r\u0000d' }),
+    );
+    expect(rows.find((r) => r.label === 'Created, as the file states')?.value).toBe('1 December 2026, 12:00:00 (UTC)');
+    expect(rows.find((r) => r.label === 'Modified, as the file states')?.value).toBe('2 December 2026, 09:30:00 (UTC+01:00)');
+    expect(rows.find((r) => r.label === 'Producer, as the file states')?.value).toBe('Word');
+    // A name that cannot be shown keeps its row and says so.
+    const unread = pdfProvenanceRows(provenance({ producer: '\uFFFD\uFFFD\u0004\u001F\u0004@' }));
+    expect(unread.find((r) => r.label === 'Producer, as the file states')?.value).toBe(
+      'Present, but Jura Trace could not read the name.',
+    );
+  });
+
   it('shows no signature row when there is no signature field', () => {
     expect(pdfProvenanceRows(provenance()).some((r) => r.label === 'Signature field')).toBe(false);
   });
@@ -147,9 +163,10 @@ describe('conformanceMethodologyLines', () => {
     },
   );
 
-  it('says the listing does not cover PDF for a PDF', () => {
+  it('points a PDF to Help and makes no listing claim for it', () => {
     const text = conformanceMethodologyLines('report.pdf', pdfResult).join(' ');
-    expect(text).toBe(PDF_CONFORMANCE_NOTE);
+    expect(text).toBe(PDF_CREDENTIALS_REPORT_LINE);
+    expect(text).not.toContain('Conformant');
     expect(text).not.toContain('recordId');
   });
 
@@ -165,10 +182,10 @@ describe('zip methodology.txt', () => {
     expect(text).not.toContain('does not cover PDF');
   });
 
-  it('for a PDF, says the listing does not cover PDF and leads with document mode', () => {
+  it('for a PDF, points to Help, makes no listing claim and leads with document mode', () => {
     const text = methodologyText(pdfResult, 'report.pdf');
-    expect(text).toContain(PDF_CONFORMANCE_NOTE.split('. ')[1]);
-    expect(text).not.toContain('Validator-Conformant');
+    expect(text).toContain(PDF_CREDENTIALS_REPORT_LINE);
+    expect(text).not.toContain('Conformant');
     expect(text).not.toContain('recordId');
     expect(text).toContain('Document mode');
     expect(text).toContain(DOCUMENT_MODE_SENTENCE);
@@ -184,7 +201,7 @@ describe('documentReportSection (trust report)', () => {
     expect(documentReportSection({ ...imageResult, pdfProvenance: null, c2paReadError: null })).toBeNull();
   });
 
-  it('carries the sentence, the rows, the read error and the conformance note for a PDF', () => {
+  it('carries the sentence, the rows, the read error and the pointer to Help for a PDF', () => {
     const section = documentReportSection({
       ...pdfResult,
       pdfProvenance: provenance({ hasDigitalSignature: true }),
@@ -193,7 +210,7 @@ describe('documentReportSection (trust report)', () => {
     expect(section?.heading).toBe('Document provenance');
     expect(section?.sentence).toBe(DOCUMENT_MODE_SENTENCE);
     expect(section?.readError).toBe('Content Credentials could not be read from this PDF.');
-    expect(section?.conformanceNote).toBe(PDF_CONFORMANCE_NOTE);
+    expect(section?.credentialsNote).toBe(PDF_CREDENTIALS_REPORT_LINE);
     expect(section?.rows.some((r) => r.value.includes(PDF_SIGNATURE_NOT_CHECKED))).toBe(true);
     expect(section?.producerNote).not.toBeNull();
   });
@@ -208,9 +225,14 @@ describe('documentReportSection (trust report)', () => {
 
 describe('copy rules', () => {
   it('hold for the fixed strings', () => {
-    for (const s of [DOCUMENT_MODE_SENTENCE, PDF_CONFORMANCE_NOTE, PDF_SIGNATURE_NOT_CHECKED]) {
+    for (const s of [DOCUMENT_MODE_SENTENCE, PDF_CREDENTIALS_HELP_LINE, PDF_CREDENTIALS_REPORT_LINE, PDF_SIGNATURE_NOT_CHECKED]) {
       expectCopyRules(s);
     }
+    // The result carries a short pointer. What the conformance listing
+    // covers is explained in Help (Paul, 10 Dec 2026).
+    expect(PDF_CREDENTIALS_HELP_LINE).toBe('Content Credentials in PDF files: see Help for what this check covers.');
+    expect(PDF_CREDENTIALS_HELP_HREF).toBe('/help/verify#pdf-content-credentials');
+    expect(PDF_CREDENTIALS_REPORT_LINE).not.toMatch(/Conformant|listing/);
     expect(DOCUMENT_MODE_SENTENCE).toBe(
       'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
         'The image checks did not run, and images inside the PDF were not examined.',
