@@ -754,7 +754,7 @@
     </li>
     <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span><strong class="font-medium">Signatures.</strong> For each signature, the result gives the signer name and signing time the file states, and how much of the file the signature covers: the whole file, or up to a given byte, with the number of later saves added after signing. A later signature or time stamp is a common reason for a later save. An empty signature box is not counted as a signature. Jura Trace does not check who the signer is or whether their certificate is trusted.</span>
+      <span><strong class="font-medium">Signatures.</strong> For each signature, the result gives the signer name and signing time the file states, and how much of the file the signature covers: the whole file, or up to a given byte, with the number of later saves added after signing. A later signature or timestamp is a common reason for a later save. An empty signature box is not counted as a signature. Jura Trace does not check who the signer is or whether their certificate is trusted.</span>
     </li>
   </ul>
 

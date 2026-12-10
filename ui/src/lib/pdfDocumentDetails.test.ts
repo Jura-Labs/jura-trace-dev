@@ -290,7 +290,7 @@ describe('signatures', () => {
       'Signature 1: filled. Signer name, as the file states: Test Signer. ' +
         'Signing time, as the file states: 5 March 2025, 10:15:00 (UTC+01:00). ' +
         `This signature covers the file up to byte 671 of 900. 1 later save was added after signing. ${PDF_LATER_SAVE_NOTE}`,
-      'Time stamp 1: filled. This time stamp covers the whole file.',
+      'Timestamp 1: filled. This timestamp covers the whole file.',
       '2 signature boxes are empty. An empty box is not a signature.',
       PDF_SIGNATURE_CAVEAT,
     ]);

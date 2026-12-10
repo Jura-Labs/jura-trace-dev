@@ -350,6 +350,11 @@ fn read_signatures(
     let mut signatures = Vec::new();
     let mut capped = false;
     let mut empty_fields = 0u32;
+    // The end of the file is scanned once, from the earliest signed end, and
+    // shared by every signature. One scan per signature would let a crafted
+    // file with many signatures make the engine read the file many times.
+    let mut tail: Option<TailScan> = None;
+    let mut ranges: Vec<Option<u64>> = Vec::new();
     for obj in doc.objects.values() {
         let Ok(dict) = obj.as_dict() else { continue };
         if matches!(dict.get(b"FT"), Ok(Object::Name(n)) if n == b"Sig") && dict.get(b"V").is_err()
@@ -374,23 +379,29 @@ fn read_signatures(
             _ => None,
         };
         let covered_up_to = signed_end(range, file_len);
-        let (covers_whole_file, later_saves, later_saves_capped) = match covered_up_to {
-            Some(end) => {
-                let (saves, capped, rest_is_blank) = sections_after(path, end, file_len);
-                (end == file_len || rest_is_blank, saves, capped)
-            }
-            None => (false, 0, false),
-        };
+        ranges.push(covered_up_to);
         signatures.push(PdfSignature {
             is_time_stamp,
             signer_name: text(b"Name"),
             signing_time: text(b"M"),
             covered_up_to,
             file_len,
-            covers_whole_file,
-            later_saves,
-            later_saves_capped,
+            covers_whole_file: false,
+            later_saves: 0,
+            later_saves_capped: false,
         });
+    }
+    if let Some(earliest) = ranges.iter().flatten().min().copied() {
+        tail = Some(scan_tail(path, earliest, file_len));
+    }
+    if let Some(tail) = &tail {
+        for s in &mut signatures {
+            let Some(end) = s.covered_up_to else { continue };
+            let (saves, saves_capped, rest_is_blank) = tail.after(end);
+            s.covers_whole_file = end == file_len || rest_is_blank;
+            s.later_saves = saves;
+            s.later_saves_capped = saves_capped;
+        }
     }
     // Earliest signed part first, so the list reads in signing order.
     signatures.sort_by_key(|s| s.covered_up_to.unwrap_or(u64::MAX));
@@ -417,39 +428,75 @@ fn signed_end(range: &Object, file_len: u64) -> Option<u64> {
     Some(end)
 }
 
-/// Count `%%EOF` markers in the file after `from`, stopping at the cap, and
-/// say whether everything after `from` is white space.
-fn sections_after(path: &std::path::Path, from: u64, file_len: u64) -> (u32, bool, bool) {
+/// What follows a point in the file: where the `%%EOF` markers are, and
+/// where the last byte that is not white space is.
+struct TailScan {
+    /// Offsets of `%%EOF` markers, at most [`MAX_LATER_SAVES`] + 1.
+    markers: Vec<u64>,
+    /// The scan stopped at the marker cap, so the file was not read to its end.
+    capped: bool,
+    /// Offset of the last byte that is not white space, if the scan saw one.
+    last_nonblank: Option<u64>,
+}
+
+impl TailScan {
+    /// For a signed part that ends at `end`: the saved sections after it,
+    /// whether that count stopped at the cap, and whether everything after
+    /// `end` is white space.
+    fn after(&self, end: u64) -> (u32, bool, bool) {
+        let count = self.markers.iter().filter(|&&m| m >= end).count() as u32;
+        let capped = self.capped || count > MAX_LATER_SAVES;
+        let blank = !self.capped && self.last_nonblank.is_none_or(|at| at < end);
+        (count.min(MAX_LATER_SAVES), capped, blank)
+    }
+}
+
+/// Read the file once from `from` to its end, noting `%%EOF` markers. The
+/// read stops after [`MAX_LATER_SAVES`] + 1 markers.
+fn scan_tail(path: &std::path::Path, from: u64, file_len: u64) -> TailScan {
     use std::io::{Read, Seek, SeekFrom};
     const NEEDLE: &[u8] = b"%%EOF";
+    let mut scan = TailScan {
+        markers: Vec::new(),
+        capped: false,
+        last_nonblank: None,
+    };
     if from >= file_len {
-        return (0, false, true);
+        return scan;
     }
     let Ok(mut file) = std::fs::File::open(path) else {
-        return (0, false, false);
+        // Unknown, so never "the whole file".
+        scan.capped = true;
+        return scan;
     };
     if file.seek(SeekFrom::Start(from)).is_err() {
-        return (0, false, false);
+        scan.capped = true;
+        return scan;
     }
-    let mut count = 0u32;
-    let mut blank = true;
     let mut buf = vec![0u8; 256 * 1024];
     // Bytes carried over so a marker split across two reads is still found.
     let mut carry: Vec<u8> = Vec::new();
+    // File offset of carry[0].
+    let mut carry_at = from;
+    let mut read_at = from;
     loop {
         let read = match file.read(&mut buf) {
             Ok(0) | Err(_) => break,
             Ok(n) => n,
         };
-        blank = blank && buf[..read].iter().all(u8::is_ascii_whitespace);
+        if let Some(i) = buf[..read].iter().rposition(|b| !b.is_ascii_whitespace()) {
+            scan.last_nonblank = Some(read_at + i as u64);
+        }
+        read_at += read as u64;
         carry.extend_from_slice(&buf[..read]);
         let mut pos = 0;
         while pos + NEEDLE.len() <= carry.len() {
             if &carry[pos..pos + NEEDLE.len()] == NEEDLE {
-                if count == MAX_LATER_SAVES {
-                    return (count, true, false);
+                if scan.markers.len() > MAX_LATER_SAVES as usize {
+                    scan.capped = true;
+                    return scan;
                 }
-                count += 1;
+                scan.markers.push(carry_at + pos as u64);
                 pos += NEEDLE.len();
             } else {
                 pos += 1;
@@ -457,9 +504,18 @@ fn sections_after(path: &std::path::Path, from: u64, file_len: u64) -> (u32, boo
         }
         // A counted marker cannot be counted again from its last four bytes.
         let keep = carry.len().min(NEEDLE.len() - 1);
-        carry.drain(..carry.len() - keep);
+        let drop = carry.len() - keep;
+        carry.drain(..drop);
+        carry_at += drop as u64;
     }
-    (count, false, blank)
+    scan
+}
+
+/// Saved sections after `from`, whether the count stopped at the cap, and
+/// whether everything after `from` is white space.
+#[cfg(test)]
+fn sections_after(path: &std::path::Path, from: u64, file_len: u64) -> (u32, bool, bool) {
+    scan_tail(path, from, file_len).after(from)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1222,6 +1278,37 @@ mod tests {
             assert!(s.is_time_stamp);
             assert!(s.signer_name.is_none());
         }
+    }
+
+    #[test]
+    fn many_signatures_share_one_scan_of_the_file() {
+        use lopdf::dictionary;
+        // Fifty signatures with a byte range of nothing. Each would have had
+        // its own read of the whole file; they now share one.
+        let bytes = pdf_with(|doc, _| {
+            for _ in 0..(MAX_SIGNATURES + 5) {
+                doc.add_object(dictionary! {
+                    "ByteRange" => vec![0.into(), 0.into(), 0.into(), 0.into()],
+                    "Contents" => Object::String(vec![0u8; 8], lopdf::StringFormat::Hexadecimal),
+                });
+            }
+        });
+        let p = analyse_bytes(&bytes);
+        assert_eq!(p.signatures.len(), MAX_SIGNATURES);
+        assert!(p.signatures_capped);
+        for s in &p.signatures {
+            assert_eq!(s.covered_up_to, Some(0));
+            assert!(!s.covers_whole_file);
+            assert_eq!((s.later_saves, s.later_saves_capped), (1, false));
+        }
+        // One scan answers for every signed end.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.bin");
+        std::fs::write(&path, b"aaaa%%EOF\nbbbb%%EOF\n  \n").unwrap();
+        let tail = scan_tail(&path, 0, 22);
+        assert_eq!(tail.after(0), (2, false, false));
+        assert_eq!(tail.after(10), (1, false, false));
+        assert_eq!(tail.after(19), (0, false, true));
     }
 
     #[test]

@@ -42,7 +42,7 @@ export const PDF_REDACTION_NOTE = 'The text under them may still be in the file.
 export const PDF_SIGNATURE_CAVEAT =
   'Jura Trace does not check who the signer is or whether their certificate is trusted.';
 
-export const PDF_LATER_SAVE_NOTE = 'A later signature or time stamp is a common reason for a later save.';
+export const PDF_LATER_SAVE_NOTE = 'A later signature or timestamp is a common reason for a later save.';
 
 function plural(n: number, one: string, many: string): string {
   return `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
@@ -191,7 +191,7 @@ function redactionGroup(pdf: PdfProvenance): PdfDetailGroup | null {
 
 /** What one signature covers, from its byte range. */
 export function pdfSignatureCoverage(s: PdfSignature): string {
-  const what = s.isTimeStamp ? 'time stamp' : 'signature';
+  const what = s.isTimeStamp ? 'timestamp' : 'signature';
   if (s.coveredUpTo == null) return `Jura Trace could not read which part of the file this ${what} covers.`;
   if (s.coversWholeFile) return `This ${what} covers the whole file.`;
   const upTo =
@@ -212,7 +212,7 @@ function signaturesGroup(pdf: PdfProvenance, personal: boolean): PdfDetailGroup 
   let sigNo = 0;
   let stampNo = 0;
   for (const s of signatures) {
-    const name = s.isTimeStamp ? `Time stamp ${++stampNo}` : `Signature ${++sigNo}`;
+    const name = s.isTimeStamp ? `Timestamp ${++stampNo}` : `Signature ${++sigNo}`;
     const parts = [`${name}: filled.`];
     const signer = cleanPdfText(s.signerName);
     if (personal && signer) parts.push(`Signer name, as the file states: ${signer.replace(/[.\s]+$/, '')}.`);
