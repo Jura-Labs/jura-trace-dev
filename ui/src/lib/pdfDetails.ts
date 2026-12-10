@@ -31,36 +31,59 @@ export function cleanPdfText(raw: string | null | undefined): string {
     .trim();
 }
 
-interface PdfDateParts {
+export interface PdfDateParts {
+  /** The day in words ("3 March 2025"), or the year when the file gives no day. */
   date: string;
   time: string | null;
   zone: string | null;
+  /** Whole days since 1 January 1970 for the date as written. No zone applied. */
+  dayNumber: number;
+  /** Seconds since 1 January 1970 UTC. Null unless the file gives a time and a zone. */
+  instant: number | null;
+  hasDay: boolean;
 }
 
 /**
- * A PDF date ("D:20250303091500+01'00'") split into the day in words, the
- * time and the time zone, all as the file wrote them. No time zone is
- * applied, so the day never shifts. Null when the text is not a real date.
+ * A date the file wrote, split into the day in words, the time and the time
+ * zone. Reads the PDF form ("D:20250303091500+01'00'") and the XMP form
+ * ("2025-03-03T09:15:00+01:00"). No time zone is applied to what is shown,
+ * so the day never shifts. Null when the text is not a real date.
  */
-function pdfDateParts(raw: string | null | undefined): PdfDateParts | null {
+export function pdfDateParts(raw: string | null | undefined): PdfDateParts | null {
   const text = cleanPdfText(raw);
-  const m = text.match(/^(?:D:)?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?\s*(Z|[+-]\d{2}(?:'?\d{2})?)?/);
-  if (!m) return null;
-  // Without the "D:" prefix, a bare number is taken as a date when it has a full day.
-  if (!text.startsWith('D:') && m[3] == null) return null;
+  let m = text.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/);
+  if (!m) {
+    m = text.match(/^(?:D:)?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?\s*(Z|[+-]\d{2}(?:'?\d{2})?)?/);
+    if (!m) return null;
+    // Without the "D:" prefix, a bare number is taken as a date when it has a full day.
+    if (!text.startsWith('D:') && m[3] == null) return null;
+  }
   const ymd = `${m[1]}-${m[2] ?? '01'}-${m[3] ?? '01'}`;
   const date = formatCameraDate(ymd);
   if (date === ymd) return null; // not a real month or day
+  const hasDay = m[2] != null && m[3] != null;
   // A date with no month or day says less than a full day; show the year.
-  const shown = m[2] == null || m[3] == null ? m[1] : date;
+  const shown = hasDay ? date : m[1];
   const time = m[4] != null && m[5] != null ? `${m[4]}:${m[5]}${m[6] != null ? `:${m[6]}` : ''}` : null;
   let zone: string | null = null;
-  if (m[7] === 'Z') zone = 'UTC';
-  else if (m[7]) {
-    const z = m[7].replace(/'/g, '');
+  let offsetMinutes: number | null = null;
+  if (m[7] === 'Z') {
+    zone = 'UTC';
+    offsetMinutes = 0;
+  } else if (m[7]) {
+    const z = m[7].replace(/[':]/g, '');
+    const hours = Number(z.slice(1, 3));
+    const minutes = Number(z.slice(3, 5) || '0');
     zone = `UTC${z.slice(0, 3)}:${z.slice(3, 5) || '00'}`;
+    offsetMinutes = (z[0] === '-' ? -1 : 1) * (hours * 60 + minutes);
   }
-  return { date: shown, time, zone };
+  const dayMs = Date.UTC(Number(m[1]), Number(m[2] ?? '1') - 1, Number(m[3] ?? '1'));
+  const dayNumber = Math.round(dayMs / 86_400_000);
+  const instant =
+    time != null && offsetMinutes != null
+      ? dayMs / 1000 + Number(m[4]) * 3600 + Number(m[5]) * 60 + Number(m[6] ?? '0') - offsetMinutes * 60
+      : null;
+  return { date: shown, time, zone, dayNumber, instant, hasDay };
 }
 
 /** "D:20250303091500+01'00'" as "3 March 2025". Null when it is not a date. */

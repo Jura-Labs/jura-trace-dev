@@ -31,6 +31,7 @@
     isDocumentMode,
     pdfProvenanceRows,
   } from '$lib/documentMode';
+  import { pdfDetailGroups } from '$lib/pdfDocumentDetails';
   import type {
     VerificationResult, SidecarHealth, VerifyMode, LicenceTier, Verdict, DisplayTrustLevel,
     AnomalyFinding, InputQualityAssessment, ManifestInfo,
@@ -4240,7 +4241,8 @@
                         <!-- More than one saved section is a neutral row below, not a
                              chip: Office writes two sections in a single save. -->
                         {#if pdf.hasRedactionAnnotations}
-                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
+                          <!-- Neutral: a mark is information, not a finding. -->
+                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Redaction marks</span>
                         {/if}
                       </div>
                       <p class="text-xs text-flint-dark dark:text-flint-light italic mb-2" data-testid="pdf-scope-note">
@@ -4257,6 +4259,28 @@
                       {#if pdf.producer || pdf.creator}
                         <p class="text-xs text-flint-dark dark:text-flint-light mt-2">{PDF_PRODUCER_NOTE}</p>
                       {/if}
+                      <!-- Title and author, the XMP record, redaction marks and
+                           signatures. Display only: neutral colours, no finding.
+                           The screen shows the author and signer names; the
+                           report does not (lib/pdfDocumentDetails.ts). -->
+                      {#each pdfDetailGroups(pdf, { personal: true }) as group (group.id)}
+                        <div class="mt-3 pt-3 border-t border-border-light/70 dark:border-border-dark/40" data-testid="pdf-group-{group.id}">
+                          <h4 class="text-xs font-medium text-obsidian dark:text-quartz mb-1.5">{group.heading}</h4>
+                          {#if group.rows.length > 0}
+                            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs mb-1.5">
+                              {#each group.rows as row (row.label)}
+                                <div>
+                                  <dt class="text-xs section-label">{row.label}</dt>
+                                  <dd class="text-obsidian dark:text-quartz break-words">{row.value}</dd>
+                                </div>
+                              {/each}
+                            </dl>
+                          {/if}
+                          {#each group.lines as line (line)}
+                            <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1 break-words">{line}</p>
+                          {/each}
+                        </div>
+                      {/each}
                     </div>
                   </div>
                 </li>

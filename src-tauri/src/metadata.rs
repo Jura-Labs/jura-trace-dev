@@ -36,7 +36,7 @@ use std::path::Path;
 /// individual tool names (Clone Stamp, Content-Aware Fill) are NOT part of
 /// the standard vocabulary but may appear in `stEvt:parameters` or in
 /// custom pipelines.
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XmpHistoryEvent {
     /// The action performed: "created", "saved", "converted", etc.
@@ -317,7 +317,7 @@ pub fn parse_xmp_packet(bytes: &[u8]) -> Option<XmpMetadata> {
 /// Extract a single-valued XMP field. Handles both the element form
 /// `<ns:Name>value</ns:Name>` and the attribute form `ns:Name="value"`
 /// that Adobe's toolkit emits when the value is scalar.
-fn extract_xmp_field(packet: &str, qualified_name: &str) -> Option<String> {
+pub(crate) fn extract_xmp_field(packet: &str, qualified_name: &str) -> Option<String> {
     // Attribute form first — it is the more common shape for short scalar
     // fields like `xmp:CreatorTool` when the emitter is Adobe / Lightroom.
     let attr_key = format!("{qualified_name}=\"");
@@ -367,7 +367,7 @@ fn extract_digital_source_type(packet: &str) -> Option<String> {
 
 /// Extract `dc:creator`. Stored as an `rdf:Seq` / `rdf:Bag` of `rdf:li`
 /// entries — we return the first non-empty list item.
-fn extract_dc_creator(packet: &str) -> Option<String> {
+pub(crate) fn extract_dc_creator(packet: &str) -> Option<String> {
     // Simple scalar form first (rare for dc:creator but possible).
     if let Some(v) = extract_xmp_field(packet, "dc:creator") {
         // If the scalar is a container literal like "<rdf:Seq>...</rdf:Seq>",
@@ -403,7 +403,7 @@ fn extract_dc_creator(packet: &str) -> Option<String> {
 /// `stEvt:action`, `stEvt:softwareAgent`, `stEvt:when`, `stEvt:parameters`,
 /// and optionally `stEvt:changed`. Fields appear as either XML attributes
 /// on the `<rdf:li>` element or as child elements — both forms are handled.
-fn extract_xmp_history(packet: &str) -> Vec<XmpHistoryEvent> {
+pub(crate) fn extract_xmp_history(packet: &str) -> Vec<XmpHistoryEvent> {
     // Locate the xmpMM:History block.
     let history_start = match packet.find("<xmpMM:History") {
         Some(pos) => pos,
