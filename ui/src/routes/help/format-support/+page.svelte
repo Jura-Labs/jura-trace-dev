@@ -8,7 +8,7 @@
   // in the pipeline. This page surfaces the same content to pilots so
   // they can decide before dropping a file rather than after.
 
-  type Coverage = 'full' | 'partial' | 'provenance-only' | 'none';
+  type Coverage = 'full' | 'partial' | 'provenance-only' | 'protect-only' | 'none';
 
   type Row = {
     family: string;
@@ -24,7 +24,7 @@
       family: 'Photographs (JPEG)',
       formats: 'JPEG',
       protect:
-        'Content Credentials, perceptual fingerprint, full metadata',
+        'Content Credentials, invisible watermark, perceptual fingerprint, full metadata',
       verify:
         'All image checks. Quick mode: camera metadata, Content Credentials, ELA, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, JPEG ghost, regional ELA and colour temperature.',
       coverage: 'full',
@@ -33,7 +33,7 @@
       family: 'Lossless images',
       formats: 'PNG, TIFF',
       protect:
-        'Content Credentials, perceptual fingerprint, full metadata',
+        'Content Credentials, invisible watermark, perceptual fingerprint, full metadata',
       verify:
         'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
       coverage: 'partial',
@@ -42,7 +42,7 @@
       family: 'Modern codecs',
       formats: 'WebP, HEIC/HEIF, AVIF',
       protect:
-        'WebP only: Content Credentials and perceptual fingerprint. HEIC, HEIF and AVIF cannot be signed in this release.',
+        'WebP: Content Credentials, invisible watermark and perceptual fingerprint. HEIC, HEIF and AVIF: perceptual fingerprint only, made once the Analysis Engine is running. They cannot be signed or watermarked.',
       verify:
         'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
       coverage: 'partial',
@@ -51,11 +51,18 @@
     {
       family: 'Documents',
       formats: 'PDF',
-      protect: 'Not supported. Jura Trace does not sign or watermark PDF files.',
+      protect: 'Jura Trace protects images only. You can still check PDFs on the Check page.',
       verify:
-        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and bulk verify, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
+        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and batch checks, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
       coverage: 'provenance-only',
       note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
+    },
+    {
+      family: 'Bitmap images',
+      formats: 'BMP',
+      protect: 'Invisible watermark and perceptual fingerprint. BMP files cannot be signed.',
+      verify: 'Not supported. BMP files are left out of the Check file picker.',
+      coverage: 'protect-only',
     },
   ];
 
@@ -86,7 +93,7 @@
       family: 'Office and text documents',
       formats: 'DOCX, DOC, ODT, RTF, EPUB, TXT, CSV, spreadsheets and presentations',
       protect: 'Not supported',
-      verify: 'Refused. No detector path, so they are left out of the file picker, and bulk verify, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What this does not prove on the How analysis works page).',
+      verify: 'Refused. No detector path, so they are left out of the file picker, and batch checks, the jura command line and the REST API refuse them too. Among documents, Jura Trace reads PDF files only. It does not say whether text was written by AI (see What a check cannot show on the How analysis works page).',
       coverage: 'none',
     },
     {
@@ -115,6 +122,7 @@
       case 'partial':
         return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'provenance-only':
+      case 'protect-only':
         return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
       case 'none':
         return 'text-flint-dark dark:text-flint-light border-border-light dark:border-border-dark';
@@ -129,6 +137,8 @@
         return 'Partial';
       case 'provenance-only':
         return 'Provenance only';
+      case 'protect-only':
+        return 'Protect only';
       case 'none':
         return 'Not supported';
     }
@@ -136,7 +146,7 @@
 </script>
 
 <article aria-labelledby="format-support-heading">
-  <PageHeader title="Format support" id="format-support-heading" description="This page lists the files Jura Trace can check, what each type gets, and what it refuses. If your file type isn’t listed under supported formats, the app refuses it rather than giving a score with no analysis behind it. The Protect file picker signs JPEG, PNG, TIFF and WebP only." />
+  <PageHeader title="Format support" id="format-support-heading" description="This page lists the files Jura Trace can check, what each type gets, and what it refuses. If your file type isn’t listed under supported formats, the app refuses it rather than giving a score with no analysis behind it. Protect signs JPEG, PNG, TIFF and WebP. It can also watermark BMP and fingerprint HEIC and AVIF." />
   <div class="earth-line mb-8" aria-hidden="true"></div>
 
   <section aria-labelledby="supported-heading" class="mb-12">

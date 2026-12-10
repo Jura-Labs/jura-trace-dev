@@ -729,7 +729,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     paragraph(
       'Chain of custody: This file was analysed on the analyst\u2019s device using Jura Trace. ' +
       onlineLookupSentences(result, meta.onlineLookups) + ' ' +
-      'The SHA-256 hash above can be used to verify that any subsequent copy matches the file as analysed.',
+      'The SHA-256 hash above can be used to check that any subsequent copy matches the file as analysed.',
       7
     );
     y += SECTION_GAP;
@@ -847,7 +847,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     }
     if (m.verificationMode) {
       wrappedRow(
-        'Network mode at time of verification',
+        'Network mode at time of check',
         (m.verificationMode === 'enhanced' ? 'Enhanced. ' : 'Standard (offline). ') +
           'This setting controls optional online features such as historical ' +
           'weather lookup, reverse image search and fetching credentials a file keeps online. ' +
@@ -1434,7 +1434,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       doc.setFontSize(7);
       doc.setFont('helvetica', 'italic');
       doc.setTextColor(120);
-      const legacyNote = 'Legacy verification. Detector lineup inferred from result fields. ' +
+      const legacyNote = 'Older check record. Detector lineup inferred from result fields. ' +
         'Regenerate in this build for an authoritative list.';
       const legacyLines = doc.splitTextToSize(legacyNote, CONTENT_WIDTH);
       doc.text(legacyLines, MARGIN, y);

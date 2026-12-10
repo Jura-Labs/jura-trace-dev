@@ -71,7 +71,7 @@
       </a>
     </li>
     <li>
-      <a href="#document-analysis"
+      <a href="#weather-context"
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
         10. Weather context lookup
       </a>
@@ -665,7 +665,7 @@
     regional ELA, colour temperature, the AI image comparison) apply to these formats.
   </p>
 
-  <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
+  <h3 id="document-analysis" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
     PDF files: document mode
   </h3>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
@@ -837,7 +837,7 @@
         <li>
           <strong class="text-text-light dark:text-text-dark">Hand and finger anatomy.</strong>
           Do hands have the right number of fingers? Older AI tools often got this wrong;
-          recent ones rarely do, so a correct hand proves nothing. AI image generators
+          recent ones rarely do, so a correct hand tells you nothing. AI image generators
           have produced hands with extra, fused, or missing fingers, and joints that bend
           at implausible angles.
         </li>
@@ -1041,7 +1041,7 @@
       </li>
       <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
         <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-        <span>The PDF comes in two lengths, Short and Full. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What this does not prove on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
+        <span>The PDF comes in two lengths, Short and Full. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What a check cannot show on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
       </li>
     </ul>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -1119,7 +1119,7 @@
 <!-- ══════════════════════════════════════════════════════════════════
      10. Weather Context
      ══════════════════════════════════════════════════════════════════ -->
-<section id="document-analysis" class="mb-12">
+<section id="weather-context" class="mb-12">
   <h2 class="text-xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4">
     10. Weather context lookup
   </h2>

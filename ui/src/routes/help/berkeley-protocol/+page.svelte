@@ -227,7 +227,7 @@
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
     Jura Trace keeps an activity log in the local SQLite database. Every consequential
     action (file import, signing,
-    verification, and export) writes an entry to the log. Each
+    checking, and export) writes an entry to the log. Each
     entry records:
   </p>
 
@@ -476,7 +476,7 @@
         Result levels, not a yes or no
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        Jura Trace deliberately avoids a binary real or fake answer. The result levels
+        Jura Trace deliberately avoids a simple yes or no answer. The result levels
         (High Trust, Uncertain, Low Trust, Inconclusive) reflect the Protocol's principle
         that findings should not overstate what the evidence supports. An inconclusive AI
         result is common for real-world photos. Treat it as a signal for further
@@ -690,7 +690,7 @@
                    text-lapis dark:text-lapis-light text-xs font-semibold
                    flex items-center justify-center mt-0.5">3</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">Run verification in Deep mode.</strong>
+        <strong class="text-text-light dark:text-text-dark">Run the check in Deep mode.</strong>
         Check each file in Deep mode, which adds the regional detectors (regional ELA,
         colour temperature). Quick mode suits first triage. The results are recorded in
         the activity log.
@@ -768,8 +768,8 @@
       satisfy any court, tribunal, or UN mechanism's evidentiary requirements.
     </p>
     <p>
-      Organisations using Jura Trace for human rights documentation should conduct
-      independent verification that the tool meets their specific evidentiary and
+      Organisations using Jura Trace for human rights documentation should
+      check independently that the tool meets their specific evidentiary and
       operational requirements, consult their legal counsel, and consider the Protocol
       alongside other relevant frameworks and institutional guidelines.
     </p>
@@ -796,7 +796,7 @@
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
         Checking a file
       </a>
-      <span class="muted-help">: step-by-step guide to submitting files for verification and reading the results</span>
+      <span class="muted-help">: step-by-step guide to submitting files for a check and reading the results</span>
     </li>
     <li>
       <a href="/help/protect"

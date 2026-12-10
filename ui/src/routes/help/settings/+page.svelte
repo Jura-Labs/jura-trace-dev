@@ -233,7 +233,7 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Jura Trace stores all asset records, fingerprints, verification history, and audit
+    Jura Trace stores all asset records, fingerprints, check history, and audit
     logs in a single SQLite database file named
     <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">jura_trace.db</span>.
     The current file path is shown at the top of the Database location section.
@@ -344,7 +344,7 @@
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="flex-none w-6 h-6 rounded-full bg-lapis/10 dark:bg-lapis/15 text-lapis dark:text-lapis-light text-xs font-semibold flex items-center justify-center">3</span>
       <span>
-        Jura Trace copies the existing database to the new location, verifies the copy is
+        Jura Trace copies the existing database to the new location, checks the copy is
         intact, then updates
         <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">config.json</span>
         to point to the new path. The original file remains in place until the move is
@@ -366,7 +366,7 @@
       <strong class="text-text-light dark:text-text-dark">Back up your database regularly.</strong>
       The
       <span class="font-mono text-xs bg-graphite/60 dark:bg-graphite-light/20 px-1 py-0.5 rounded">jura_trace.db</span>
-      file contains your entire asset catalogue, fingerprint records, verification history,
+      file contains your entire asset catalogue, fingerprint records, check history,
       and audit log. It is a single file and can be copied to any backup destination
       whilst Jura Trace is closed.
     </p>
@@ -457,7 +457,7 @@
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Confirms the bundled Analysis Engine (Python sidecar) is running and responding on
         the 127.0.0.1 loopback interface. The Analysis Engine is started automatically at
-        launch; this step verifies the startup completed successfully.
+        launch; this step checks that the startup completed successfully.
       </p>
     </div>
 
@@ -828,7 +828,7 @@
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-      <span>In either mode, actions you start still connect: checking for updates by hand, verifying a URL and Check now in Watched Locations.</span>
+      <span>In either mode, actions you start still connect: checking for updates by hand, checking a URL and Check now in Watched Locations.</span>
     </li>
   </ul>
 

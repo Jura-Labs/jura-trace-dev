@@ -95,7 +95,7 @@
           No network connection is required at any stage: not to generate the
           signing certificate, not to sign a file, not to verify a signature. A
           laptop in an air-gapped archive room, a camera in a conflict zone, or a
-          processing station on a research vessel can protect and verify content
+          processing station on a research vessel can protect and check content
           with identical behaviour to a fully connected desktop.
         </p>
       </div>
@@ -176,7 +176,7 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       For use cases where this warning is acceptable (institutional archives,
-      internal workflows, Jura Trace-to-Jura Trace verification, evidence chains
+      internal workflows, files signed and checked in Jura Trace, evidence chains
       whose audit trail is separate from the cryptographic signature), Local Signing is
       the right choice. For use cases where the warning is not acceptable
       (cross-vendor interoperability, public-facing provenance display, enterprise
@@ -196,7 +196,7 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       The right choice depends on what happens to your content after it leaves
-      Jura Trace and who needs to verify it.
+      Jura Trace and who needs to check it.
     </p>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -216,7 +216,7 @@
       <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-5">
         <h3 class="font-medium text-base text-text-light dark:text-quartz mb-3">Conformant Signing will fit when (planned)</h3>
         <ul class="list-disc pl-4 space-y-1.5 text-sm text-text-light dark:text-quartz leading-relaxed">
-          <li>Your files will be verified by external parties using Adobe or other vendor tools</li>
+          <li>Your files will be checked by external parties using Adobe or other vendor tools</li>
           <li>Your downstream workflow includes enterprise procurement or compliance gates</li>
           <li>Your institution has been issued a C2PA trust-list certificate</li>
           <li>You want the signing identity displayed consistently across vendors</li>

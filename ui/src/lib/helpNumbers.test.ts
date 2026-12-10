@@ -30,9 +30,11 @@ describe('help/methodology quotes the numbers the code uses', () => {
   it('band boundaries', () => {
     const trusted = pct(constant(verdict, 'BAND_TRUSTED_MIN'));
     const uncertain = pct(constant(verdict, 'BAND_UNCERTAIN_MIN'));
-    expect(page).toContain(`${trusted}% to 100%`);
-    expect(page).toContain(`${uncertain}% to ${trusted - 1}%`);
-    expect(page).toContain(`0% to ${uncertain - 1}%`);
+    // Scores read as plain numbers, as on help/verify ("70 to 100"), never with a per cent sign.
+    expect(page).toContain(`>${trusted} to 100</td>`);
+    expect(page).toContain(`>${uncertain} to ${trusted - 1}</td>`);
+    expect(page).toContain(`>0 to ${uncertain - 1}</td>`);
+    expect(page).not.toMatch(/\d+% to \d+%/);
   });
 
   it('manipulation weights: ELA, noise and copy-move at 1.0, JPEG Ghost formula', () => {

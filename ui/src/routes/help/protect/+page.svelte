@@ -335,7 +335,7 @@
       <span class="text-flint-dark dark:text-flint-light flex-none">✓</span>
       <span><strong class="text-text-light dark:text-text-dark">Content hash:</strong>
       a cryptographic hash of the file's pixel or media data. Any subsequent modification
-      to the file will cause the hash to fail verification.</span>
+      to the file will make the hash check fail.</span>
     </li>
   </ul>
 
@@ -560,7 +560,7 @@
       <span><strong class="text-text-light dark:text-text-dark">Perceptual fingerprints:</strong>
       three hash values are computed: aHash (average hash), dHash (difference hash), and
       pHash (perceptual hash). These fingerprints let Jura Trace identify near-duplicate
-      or modified copies of an asset during verification.</span>
+      or modified copies of an asset during a check.</span>
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none font-semibold">→</span>

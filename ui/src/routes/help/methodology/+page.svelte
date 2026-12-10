@@ -30,7 +30,7 @@
         { href: '#trust-score',         label: 'Combined signal score' },
         { href: '#investigation-modes', label: 'Investigation modes' },
         { href: '#detector-reference',  label: 'Detector reference' },
-        { href: '#limitations',         label: 'What this does not prove' },
+        { href: '#limitations',         label: 'What a check cannot show' },
         { href: '#signal-weighting',    label: 'Signal weighting' },
       ] as item}
         <li>
@@ -84,7 +84,7 @@
                 <span class="text-text-light dark:text-quartz font-medium">High Trust</span>
               </span>
             </td>
-            <td class="py-2.5 pr-6 tabular-nums muted-help">70% to 100%</td>
+            <td class="py-2.5 pr-6 tabular-nums muted-help">70 to 100</td>
             <td class="py-2.5 muted-help">No check flagged anything, and at least one positive sign was found, such as camera details or valid credentials (see below).</td>
           </tr>
           <tr>
@@ -94,7 +94,7 @@
                 <span class="text-text-light dark:text-quartz font-medium">Uncertain</span>
               </span>
             </td>
-            <td class="py-2.5 pr-6 tabular-nums muted-help">40% to 69%</td>
+            <td class="py-2.5 pr-6 tabular-nums muted-help">40 to 69</td>
             
             <td class="py-2.5 muted-help">Some signals raised concerns, or no positive sign was found. Human review is recommended.</td>
           </tr>
@@ -105,7 +105,7 @@
                 <span class="text-text-light dark:text-quartz font-medium">Low Trust</span>
               </span>
             </td>
-            <td class="py-2.5 pr-6 tabular-nums muted-help">0% to 39%</td>
+            <td class="py-2.5 pr-6 tabular-nums muted-help">0 to 39</td>
             
             <td class="py-2.5 muted-help">Strong signals point to manipulation or AI generation.</td>
           </tr>
@@ -182,8 +182,8 @@
       <li>
         <span class="font-medium text-text-light dark:text-quartz">Content Credentials adjustment.</span>
         When valid Content Credentials are present and their signer
-        is on a C2PA trust list, the score receives a +0.10 uplift (10 percentage points, capped at
-        100%). Valid credentials from a self-signed certificate, including
+        is on a C2PA trust list, the score receives a +0.10 uplift (10 points, capped at
+        100). Valid credentials from a self-signed certificate, including
         Local Signing, add nothing: they do not say who signed. When the credentials or the
         file's XMP metadata declares AI generation (IPTC <code class="font-mono text-xs">trainedAlgorithmicMedia</code>),
         the score is reduced by 0.25 instead. A self-declared origin is the
@@ -245,7 +245,7 @@
       headline 20% EXIF / 80% forensic ratio describes only step 2 above.
       The caps in steps 4 to 7 can each hold the score between 25 and 55,
       whatever the weighted sum. An image whose Content Credentials declare
-      it AI-generated, for example, lands at or below 25% however clean its
+      it AI-generated, for example, lands at or below 25 however clean its
       EXIF is.
     </p>
 
@@ -255,7 +255,7 @@
     </h3>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      A PDF is analysed read only, in single and bulk verify, the
+      A PDF is analysed read only, in single and batch checks, the
       <code class="font-mono text-xs">jura</code> command line and the REST API
       (see
       <a href="/help/format-support" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Format support</a>).
@@ -327,7 +327,7 @@
     >
       <span class="font-medium text-text-light dark:text-quartz">Important: </span>
       The combined signal score is a confidence indicator, not legal proof. A score of 100 means no check found anything to flag. It does not mean the content is real. See
-      <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What this does not prove</a>
+      <a href="#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">What a check cannot show</a>
       below.
     </div>
 
@@ -792,7 +792,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the verify-page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, false-positive rate on real photographs 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison into one AI score. The AI image comparison is a logistic regression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its results will be published with v1.3.0. A combined AI score above 0.58 counts as a synthetic verdict, and one below 0.25 as looking like a camera photo.
+                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the Check page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, false-positive rate on real photographs 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison into one AI score. The AI image comparison is a logistic regression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its results will be published with v1.3.0. A combined AI score above 0.58 counts as a synthetic verdict, and one below 0.25 as looking like a camera photo.
               </dd>
             </div>
             <div>
@@ -1311,14 +1311,14 @@
   </section>
 
 
-  <!-- ── 4. What This Does Not Prove ──────────────────────────────────────── -->
+  <!-- ── 4. What a Check Cannot Show ──────────────────────────────────────── -->
   <section aria-labelledby="limitations-heading" class="mb-12" id="limitations">
 
     <h2
       id="limitations-heading"
       class="font-heading text-2xl text-text-light dark:text-quartz mb-4 leading-tight tracking-heading"
     >
-            What this does not prove
+            What a check cannot show
     </h2>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">

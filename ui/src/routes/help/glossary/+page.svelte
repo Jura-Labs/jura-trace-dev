@@ -162,7 +162,7 @@
           (provenance manifests) directly into digital files. Supported by Adobe, Microsoft,
           and major camera manufacturers. C2PA manifests record who created or edited a
           file, when, and with what tools. Jura Trace can both sign assets with new C2PA
-          provenance manifests and verify the integrity of existing manifests.
+          provenance manifests and check the integrity of existing manifests.
         </dd>
       </div>
 
@@ -226,7 +226,7 @@
           standard. A C2PA provenance manifest contains information about the creator,
           creation date, editing tools, and any subsequent modifications. Each
           edit by a C2PA-aware tool adds a signed entry to the file's history. Jura Trace signs with a C2PA
-          provenance manifest and verifies manifests from other signers including Adobe,
+          provenance manifest and checks manifests from other signers including Adobe,
           BBC, Canon, Leica, Microsoft, and Nikon.
           <span class="block mt-2 text-xs muted-help">
             See also:
@@ -599,7 +599,7 @@
           automatic update check, weather lookup, scheduled Watched Locations checks,
           reverse image search and fetching Content Credentials that a file keeps
           online. Standard turns these off. In either mode,
-          checking for updates by hand and verifying a web address still connect out,
+          checking for updates by hand and checking a web address still connect out,
           and in Standard mode signing adds a trusted timestamp only if you choose it.
           Analysis itself always runs on your computer.
         </dd>
@@ -857,7 +857,7 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Trust list</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          A list of certificate authorities whose certificates are accepted as proof of
+          A list of certificate authorities whose certificates are accepted as evidence of
           a legitimate Content Credentials signer, kept by the C2PA. Jura Trace ships a
           copy of the C2PA trust list, together with the older
           <a href="#term-interim-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Interim Trust List</a>,
