@@ -93,7 +93,7 @@
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">What does my verification history show?</strong>
+        <strong class="text-text-light dark:text-text-dark">What does my check history show?</strong>
         Results of your checks shows how many results were High Trust, Uncertain, Low Trust and Inconclusive.
       </span>
     </li>

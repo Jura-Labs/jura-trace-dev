@@ -510,10 +510,11 @@
         main image. When they match, the card says &ldquo;The small preview picture stored in
         the file matches the main image.&rdquo; When they differ, a Note says so. That can happen
         when an image is changed after the camera saved it, and some cameras and editing apps
-        cause it too. When the two could not be compared, the PDF report says Not compared, and
-        the result data gives the reason: the file has no preview, its file type has none, the
-        preview could not be read, or the preview has a different shape from the image. The
-        preview check adds nothing to the score and does not move the band.
+        cause it too. When the file has a preview that could not be read, or that has a
+        different shape from the image, the PDF report says Not compared. The result data gives
+        the reason in every case, including a file with no preview or a file type that has none;
+        the card and the PDF say nothing about the preview then. The preview check adds nothing
+        to the score and does not move the band.
       </p>
     </div>
 
@@ -843,7 +844,7 @@
 
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
-        Report a false positive
+        Report a wrong result
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         If you think a result is wrong, choose Report a wrong result under the result. Jura
@@ -1013,8 +1014,8 @@
         A formatted document containing the band, combined signal score, investigation mode, a
         summary of each detector's findings, camera metadata, and Content Credentials details where
         present. The PDF also records the Jura Trace version and the date and time of
-        analysis. Each picture in the report carries a line saying it is brightened or scaled
-        for display.
+        analysis. The ELA, noise and AI classifier pictures in the report each carry a line
+        saying they are brightened or scaled for display.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         Use the PDF report when you need a human-readable record to share with a colleague,
@@ -1029,7 +1030,7 @@
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         A compressed archive containing the full machine-readable result data (JSON), the
         method notes and the pictures from the checks. A README in the pictures folder says
-        how each picture is brightened or scaled for display. Jura Trace does not copy the
+        what each picture shows and how it is brightened or scaled for display. Jura Trace does not copy the
         original file into the archive. Add it yourself if you need it.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
