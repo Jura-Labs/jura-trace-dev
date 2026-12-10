@@ -1868,6 +1868,16 @@
                   Copy
                 </button>
               </div>
+              <p class="text-xs text-text-light dark:text-quartz mb-3" data-testid="api-key-next-step">
+                <strong>Next step:</strong> to use this key with the <code>jura</code> command, run
+                <code>jura auth set-key -</code> in a terminal and paste the key when asked. If the
+                terminal says <code>jura</code> is not found,
+                <a
+                  href="/help/settings#cli-commands"
+                  class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
+                >Help</a> gives the full command for your system.
+                If you lose the key, make a new one and revoke this one.
+              </p>
               <div class="flex items-center justify-between text-xs text-flint-dark dark:text-flint-light">
                 <span>Name: <strong>{newlyCreatedKey.name}</strong> &middot; Rate limit: {newlyCreatedKey.rateLimit} requests per minute</span>
                 <button
@@ -1947,11 +1957,13 @@
               <span class="w-3 h-3 border-2 border-lapis border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
               Loading keys...
             </div>
-          {:else if apiKeys.length === 0}
-            <p class="text-sm text-flint-dark dark:text-flint-light py-4">
-              No API keys created yet. Create one above to get started.
-            </p>
           {:else}
+            {#if activeKeyCount === 0}
+              <p class="text-sm text-flint-dark dark:text-flint-light py-4" data-testid="api-keys-empty">
+                No active API keys. Create one above to get started.
+              </p>
+            {/if}
+            {#if apiKeys.length > 0}
             <div class="overflow-x-auto">
               <table class="w-full text-sm" aria-label="API keys">
                 <thead>
@@ -2020,6 +2032,7 @@
             <p class="mt-3 text-xs text-flint-dark dark:text-flint-light">
               {activeKeyCount} active key{activeKeyCount === 1 ? '' : 's'} &middot; {apiKeys.length} total
             </p>
+            {/if}
           {/if}
       </Card>
       {/if}

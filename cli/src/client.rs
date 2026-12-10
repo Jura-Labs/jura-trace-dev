@@ -83,11 +83,7 @@ impl Client {
     ) -> Result<reqwest::blocking::RequestBuilder, Failure> {
         match &self.key {
             Some(k) => Ok(req.bearer_auth(k)),
-            None => Err(Failure::new(
-                Exit::Auth,
-                "no API key. Set JURA_API_KEY, or store one with `jura auth set-key`. \
-                 To create one: `jura-trace-api keys add --name <label>`",
-            )),
+            None => Err(Failure::new(Exit::Auth, crate::config::NO_KEY_HELP)),
         }
     }
 
@@ -216,13 +212,7 @@ impl Client {
             return Failure::new(Exit::Usage, format!("bad API address {base}: {e}"));
         }
         if e.is_connect() || !reachable(base) {
-            return Failure::new(
-                Exit::Unreachable,
-                format!(
-                    "could not connect to {base}. Is Jura Trace or jura-trace-api running? \
-                     Start one with `jura-trace-api`"
-                ),
-            );
+            return Failure::new(Exit::Unreachable, unreachable_help(base));
         }
         // The server is there, but the request broke before its answer
         // could be read. While a file is uploading, the server's middleware
@@ -273,6 +263,24 @@ impl Client {
             }
             Err(_) => None,
         }
+    }
+}
+
+/// What to do when nothing answers at `base`. The app always answers on
+/// 8300; `jura-trace-api` takes `--port` for any other.
+fn unreachable_help(base: &str) -> String {
+    let port = reqwest::Url::parse(base)
+        .ok()
+        .and_then(|u| u.port_or_known_default());
+    match port {
+        Some(8300) | None => format!(
+            "could not connect to {base}. Open the Jura Trace app, or start \
+             `jura-trace-api` in another terminal. Either one answers on port 8300."
+        ),
+        Some(port) => format!(
+            "could not connect to {base}. Start `jura-trace-api --port {port}` in another \
+             terminal. The Jura Trace app answers on port 8300, not {port}."
+        ),
     }
 }
 
@@ -356,6 +364,25 @@ pub fn check_local_file(path: &Path) -> Result<(), Failure> {
     std::fs::File::open(path)
         .map(drop)
         .map_err(|e| Failure::new(Exit::File, format!("{}: cannot read: {e}", path.display())))
+}
+
+#[cfg(test)]
+mod unreachable_tests {
+    use super::unreachable_help;
+
+    #[test]
+    fn names_the_app_and_the_server_with_the_port() {
+        let m = unreachable_help("http://127.0.0.1:8300");
+        assert!(m.contains("Open the Jura Trace app"), "{m}");
+        assert!(m.contains("`jura-trace-api`"), "{m}");
+        assert!(m.contains("port 8300"), "{m}");
+        let m = unreachable_help("http://127.0.0.1:9123");
+        assert!(m.contains("`jura-trace-api --port 9123`"), "{m}");
+        assert!(
+            m.contains("could not connect to http://127.0.0.1:9123"),
+            "{m}"
+        );
+    }
 }
 
 #[cfg(test)]

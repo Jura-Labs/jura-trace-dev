@@ -3,7 +3,7 @@
 //! SQLite persistence layer for Jura Trace.
 //!
 //! Owns the [`Database`] wrapper (a `Mutex<Connection>` opened in WAL mode)
-//! and the versioned schema (currently v10, tracked via SQLite `user_version`
+//! and the versioned schema (currently v13, tracked via SQLite `user_version`
 //! with incremental migrations). Tables cover protected assets, perceptual
 //! fingerprints, verification results, monitor URLs and events, annotations,
 //! false-positive reports, API keys, and a hash-chained audit log whose
@@ -82,7 +82,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 12;
+    const SCHEMA_VERSION: i32 = 13;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -320,6 +320,40 @@ impl Database {
             conn.execute_batch(NETWORK_EVENTS_SCHEMA)?;
             conn.pragma_update(None, "user_version", 12)?;
             log::info!("Database migrated to schema version 12 (network activity log)");
+        }
+
+        // v13: revoke the API key named `bootstrap` that the desktop app made
+        // at every start when no key was active (March 2026 to v1.2.0). Its
+        // value was never shown or stored, so nobody could use it, and it
+        // hid the Settings hint and the jura-trace-api "no active key"
+        // warning (W48-17, 10 December 2026). The app no longer makes it.
+        // Only a row that matches all of the following is touched: named
+        // `bootstrap`, still active, the default rate limit of 100, and no
+        // older key still active (the app made it only when none was). A
+        // key a person named `bootstrap` themselves as their first key
+        // looks the same and is revoked too; they can make a new one. The
+        // row is kept, marked revoked, so the list still shows it.
+        if current_version < 13 {
+            let revoked = conn.execute(
+                "UPDATE api_keys SET revoked = 1
+                 WHERE key_id IN (
+                     SELECT b.key_id FROM api_keys b
+                     WHERE b.name = 'bootstrap'
+                       AND b.revoked = 0
+                       AND b.rate_limit = 100
+                       AND NOT EXISTS (
+                           SELECT 1 FROM api_keys o
+                           WHERE o.revoked = 0
+                             AND o.key_id != b.key_id
+                             AND o.created_at < b.created_at
+                       )
+                 )",
+                [],
+            )?;
+            conn.pragma_update(None, "user_version", 13)?;
+            log::info!(
+                "Database migrated to schema version 13 ({revoked} unusable bootstrap API key(s) revoked)"
+            );
         }
 
         // Prune the network activity log at every start (90 days, 5,000 rows).
@@ -3079,23 +3113,18 @@ impl Database {
         Ok(count > 0)
     }
 
-    /// Create a bootstrap API key if none exist yet.
-    ///
-    /// Returns `Some(raw_key)` when a new key was created, or `None` when
-    /// active keys already existed.  The raw key is returned exactly once —
-    /// it is the caller's responsibility to log it securely.
-    pub fn ensure_bootstrap_api_key(&mut self) -> SqliteResult<Option<String>> {
-        if self.has_active_api_keys()? {
-            return Ok(None);
-        }
-        use sha2::{Digest, Sha256};
-        let raw_key = uuid::Uuid::new_v4().to_string().replace('-', "");
-        let key_id = uuid::Uuid::new_v4().to_string();
-        let mut hasher = Sha256::new();
-        hasher.update(raw_key.as_bytes());
-        let key_hash = format!("{:x}", hasher.finalize());
-        self.create_api_key(&key_id, "bootstrap", &key_hash, 100)?;
-        Ok(Some(raw_key))
+    /// Whether a key hash is stored, and if so whether it is revoked:
+    /// `None` for a hash this database has never seen, `Some(true)` for a
+    /// revoked key. Used only to word a refusal, after
+    /// [`Self::verify_api_key`] has refused the key.
+    pub fn api_key_revoked(&self, key_hash: &str) -> SqliteResult<Option<bool>> {
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare("SELECT revoked FROM api_keys WHERE key_hash = ?1 LIMIT 1")?;
+        let mut rows = stmt.query_map(params![key_hash], |row| Ok(row.get::<_, i64>(0)? != 0))?;
+        rows.next().transpose()
     }
 }
 
@@ -6142,12 +6171,114 @@ mod tests {
             .unwrap();
         drop(conn);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 12);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert!(db.list_network_events(10, 0, None).unwrap().is_empty());
-        // A second start at v12 changes nothing.
+        // A second start changes nothing.
         drop(db);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 12);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
+    }
+
+    /// Insert an api_keys row the way a v1.2.0 install would have.
+    fn old_key(conn: &rusqlite::Connection, id: &str, name: &str, created: &str, revoked: i64) {
+        conn.execute(
+            "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at)
+             VALUES (?1, ?2, ?3, 100, ?4, ?5)",
+            params![id, name, format!("hash-{id}"), revoked, created],
+        )
+        .unwrap();
+    }
+
+    fn revoked_ids(db: &Database) -> Vec<String> {
+        let mut ids: Vec<String> = db
+            .list_api_keys()
+            .unwrap()
+            .into_iter()
+            .filter(|k| k.revoked)
+            .map(|k| k.key_id)
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// A v12 database as v1.2.0 left it, with these keys.
+    fn v12_db_with(dir: &std::path::Path, keys: &[(&str, &str, &str, i64)]) -> std::path::PathBuf {
+        let path = dir.join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        for (id, name, created, revoked) in keys {
+            old_key(&conn, id, name, created, *revoked);
+        }
+        conn.pragma_update(None, "user_version", 12).unwrap();
+        drop(conn);
+        path
+    }
+
+    #[test]
+    fn v13_revokes_the_unusable_bootstrap_key_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        // The app's key at first start, then two keys the person made.
+        let path = v12_db_with(
+            dir.path(),
+            &[
+                ("boot", "bootstrap", "2026-10-20T08:00:00+00:00", 0),
+                ("mine", "my-laptop", "2026-10-21T08:00:00+00:00", 0),
+                ("old", "ci", "2026-10-22T08:00:00+00:00", 1),
+            ],
+        );
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 13);
+        assert_eq!(revoked_ids(&db), vec!["boot", "old"]);
+        // The person's key is still accepted; the row is kept.
+        assert!(db.verify_api_key("hash-mine").unwrap().is_some());
+        assert_eq!(db.list_api_keys().unwrap().len(), 3);
+        assert_eq!(db.api_key_revoked("hash-boot").unwrap(), Some(true));
+        assert_eq!(db.api_key_revoked("hash-mine").unwrap(), Some(false));
+        assert_eq!(db.api_key_revoked("hash-none").unwrap(), None);
+        // A second start changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(revoked_ids(&db), vec!["boot", "old"]);
+    }
+
+    #[test]
+    fn v13_with_only_the_bootstrap_key_leaves_no_active_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = v12_db_with(
+            dir.path(),
+            &[("boot", "bootstrap", "2026-10-20T08:00:00+00:00", 0)],
+        );
+        let db = Database::open(&path).unwrap();
+        // So Settings shows its hint and jura-trace-api warns again.
+        assert!(!db.has_active_api_keys().unwrap());
+    }
+
+    #[test]
+    fn v13_leaves_a_bootstrap_named_key_made_after_another_active_key() {
+        let dir = tempfile::tempdir().unwrap();
+        // The app never made its key while another was active, so this one
+        // was made by a person, and it stays. An already revoked bootstrap
+        // row also stays as it was.
+        let path = v12_db_with(
+            dir.path(),
+            &[
+                ("gone", "bootstrap", "2026-09-01T08:00:00+00:00", 1),
+                ("mine", "my-laptop", "2026-10-20T08:00:00+00:00", 0),
+                ("named", "bootstrap", "2026-10-21T08:00:00+00:00", 0),
+            ],
+        );
+        let db = Database::open(&path).unwrap();
+        assert_eq!(revoked_ids(&db), vec!["gone"]);
+        assert!(db.verify_api_key("hash-named").unwrap().is_some());
+    }
+
+    #[test]
+    fn a_new_database_has_no_api_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
+        assert!(db.list_api_keys().unwrap().is_empty());
+        assert!(!db.has_active_api_keys().unwrap());
     }
 
     #[test]

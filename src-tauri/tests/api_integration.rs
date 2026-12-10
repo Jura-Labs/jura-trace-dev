@@ -127,20 +127,24 @@ async fn start_test_server(state: Arc<Mutex<AppState>>, listener: TcpListener) -
     base_url
 }
 
-/// Insert a bootstrap key directly into the database and return its raw key.
+/// Store a new key named `test-key` in the database and return the part
+/// after `jt_` (the call sites add the prefix). The app no longer makes a
+/// key by itself (v1.3.0), so every test that needs one makes it here.
 ///
 /// Runs inside `spawn_blocking` to avoid calling rusqlite from an async context.
-async fn insert_bootstrap_key(state: Arc<Mutex<AppState>>) -> String {
+async fn insert_test_key(state: Arc<Mutex<AppState>>) -> String {
     tokio::task::spawn_blocking(move || {
-        let mut guard = state.lock().unwrap();
+        let guard = state.lock().unwrap();
+        let (key, hash) = api::auth::new_key();
+        let key_id = uuid::Uuid::new_v4().to_string();
         guard
             .db
-            .ensure_bootstrap_api_key()
-            .expect("bootstrap")
-            .expect("should create new key")
+            .create_api_key(&key_id, "test-key", &hash, 100)
+            .expect("store test key");
+        key.strip_prefix("jt_").expect("jt_ prefix").to_string()
     })
     .await
-    .expect("insert_bootstrap_key spawn_blocking failed")
+    .expect("insert_test_key spawn_blocking failed")
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -226,6 +230,33 @@ async fn test_verify_requires_auth() {
 
     let body: Value = resp.json().await.expect("json");
     assert_eq!(body["code"], "Unauthorized");
+    assert_eq!(body["reason"], "missing_key");
+    let message = body["message"].as_str().expect("message");
+    assert!(message.contains("No API key was sent"), "{message}");
+    assert!(message.contains("Settings, API keys"), "{message}");
+}
+
+/// A header that is not `Bearer jt_<key>` is `malformed_key`, still 401
+/// with code `Unauthorized` (v1.3.0).
+#[tokio::test]
+async fn test_malformed_auth_header_says_so() {
+    let state = build_test_state_async().await;
+    let (listener, _) = bind_random_port();
+    let base_url = start_test_server(state, listener).await;
+
+    let client = reqwest::Client::new();
+    for header in ["Bearer sk_abc", "jt_abc", "Bearer jt_", "Basic abc"] {
+        let resp = client
+            .get(format!("{base_url}/api/v1/stats"))
+            .header("Authorization", header)
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{header}");
+        let body: Value = resp.json().await.expect("json");
+        assert_eq!(body["code"], "Unauthorized", "{header}");
+        assert_eq!(body["reason"], "malformed_key", "{header}");
+    }
 }
 
 /// Test 3: Verify endpoint returns 401 with an invalid / random key.
@@ -256,6 +287,14 @@ async fn test_verify_invalid_key() {
         .expect("request");
 
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let body: Value = resp.json().await.expect("json");
+    assert_eq!(body["code"], "Unauthorized");
+    assert_eq!(body["reason"], "unknown_key");
+    let message = body["message"].as_str().expect("message");
+    assert!(
+        message.contains("not known to this Jura Trace database"),
+        "{message}"
+    );
 }
 
 /// Test 4: Auth key creation — POST /api/v1/auth/keys creates a key, then
@@ -264,9 +303,9 @@ async fn test_verify_invalid_key() {
 async fn test_create_key_and_authenticate() {
     let state = build_test_state_async().await;
 
-    // Seed a bootstrap key so we can call POST /auth/keys with auth.
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let bootstrap_key = format!("jt_{bootstrap_raw}");
+    // Seed a key so we can call POST /auth/keys with auth.
+    let seed_raw = insert_test_key(state.clone()).await;
+    let seed_key = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -276,7 +315,7 @@ async fn test_create_key_and_authenticate() {
     // Create a new named key.
     let resp = client
         .post(format!("{base_url}/api/v1/auth/keys"))
-        .header("Authorization", format!("Bearer {bootstrap_key}"))
+        .header("Authorization", format!("Bearer {seed_key}"))
         .json(&serde_json::json!({ "name": "test-key", "rate_limit": 200 }))
         .send()
         .await
@@ -308,8 +347,8 @@ async fn test_create_key_and_authenticate() {
 #[tokio::test]
 async fn test_list_keys() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -326,14 +365,11 @@ async fn test_list_keys() {
 
     let body: Value = resp.json().await.expect("json");
     let keys = body["data"].as_array().expect("array");
-    assert!(!keys.is_empty(), "should list at least the bootstrap key");
+    assert!(!keys.is_empty(), "should list at least the test key");
 
-    // Verify that the bootstrap key appears.
-    let bootstrap_entry = keys.iter().find(|k| k["name"] == "bootstrap");
-    assert!(
-        bootstrap_entry.is_some(),
-        "bootstrap key should appear in list"
-    );
+    // Verify that the test key appears.
+    let test_entry = keys.iter().find(|k| k["name"] == "test-key");
+    assert!(test_entry.is_some(), "test key should appear in list");
 
     // Key hash must NOT be present in the response.
     for key in keys {
@@ -349,8 +385,8 @@ async fn test_list_keys() {
 #[tokio::test]
 async fn test_revoke_key() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let bootstrap_key = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let seed_key = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -360,7 +396,7 @@ async fn test_revoke_key() {
     // Create a secondary key to revoke.
     let create_resp = client
         .post(format!("{base_url}/api/v1/auth/keys"))
-        .header("Authorization", format!("Bearer {bootstrap_key}"))
+        .header("Authorization", format!("Bearer {seed_key}"))
         .json(&serde_json::json!({ "name": "to-revoke" }))
         .send()
         .await
@@ -393,7 +429,7 @@ async fn test_revoke_key() {
     // Revoke the secondary key.
     let revoke_resp = client
         .delete(format!("{base_url}/api/v1/auth/keys/{secondary_id}"))
-        .header("Authorization", format!("Bearer {bootstrap_key}"))
+        .header("Authorization", format!("Bearer {seed_key}"))
         .send()
         .await
         .expect("request");
@@ -414,6 +450,11 @@ async fn test_revoke_key() {
         StatusCode::UNAUTHORIZED,
         "revoked key should be rejected"
     );
+    let after_body: Value = after_resp.json().await.expect("json");
+    assert_eq!(after_body["code"], "Unauthorized");
+    assert_eq!(after_body["reason"], "revoked_key");
+    let message = after_body["message"].as_str().expect("message");
+    assert!(message.contains("has been revoked"), "{message}");
 }
 
 /// Test 7: Verify file upload — POST /api/v1/verify with a small test image
@@ -421,8 +462,8 @@ async fn test_revoke_key() {
 #[tokio::test]
 async fn test_verify_file_upload() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -468,8 +509,8 @@ async fn test_verify_file_upload() {
 #[tokio::test]
 async fn test_stats_endpoint() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -506,8 +547,8 @@ async fn test_stats_endpoint() {
 #[tokio::test]
 async fn test_rate_limiting_429() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let bootstrap_auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let seed_auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -517,7 +558,7 @@ async fn test_rate_limiting_429() {
     // Create a key with a limit of 2 requests per minute.
     let create_resp = client
         .post(format!("{base_url}/api/v1/auth/keys"))
-        .header("Authorization", format!("Bearer {bootstrap_auth}"))
+        .header("Authorization", format!("Bearer {seed_auth}"))
         .json(&serde_json::json!({ "name": "limited", "rate_limit": 2 }))
         .send()
         .await
@@ -710,8 +751,8 @@ async fn test_swagger_ui_served_locally() {
 #[tokio::test]
 async fn test_verify_empty_file_rejected() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -742,8 +783,8 @@ async fn test_verify_empty_file_rejected() {
 #[tokio::test]
 async fn test_fingerprint_endpoint() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -789,8 +830,8 @@ async fn test_fingerprint_endpoint() {
 #[tokio::test]
 async fn test_rate_limit_headers_on_success() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -824,8 +865,8 @@ async fn test_rate_limit_headers_on_success() {
 #[tokio::test]
 async fn test_batch_verify() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -876,8 +917,8 @@ async fn test_batch_verify() {
 #[tokio::test]
 async fn test_batch_verify_no_files() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -906,8 +947,8 @@ async fn test_batch_verify_no_files() {
 #[tokio::test]
 async fn test_verify_file_streaming_returns_200() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -964,8 +1005,8 @@ async fn test_verify_file_streaming_returns_200() {
 #[tokio::test]
 async fn test_non_image_standard_verify_not_degraded() {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
-    let auth = format!("jt_{bootstrap_raw}");
+    let seed_raw = insert_test_key(state.clone()).await;
+    let auth = format!("jt_{seed_raw}");
 
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
@@ -1599,12 +1640,12 @@ async fn test_a6_the_api_document_matches_the_wire() {
 
 async fn post_verify_url(target: &str) -> (StatusCode, Value) {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
+    let seed_raw = insert_test_key(state.clone()).await;
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state, listener).await;
     let resp = reqwest::Client::new()
         .post(format!("{base_url}/api/v1/verify/url"))
-        .header("Authorization", format!("Bearer jt_{bootstrap_raw}"))
+        .header("Authorization", format!("Bearer jt_{seed_raw}"))
         .json(&serde_json::json!({ "url": target, "mode": "quick" }))
         .send()
         .await
@@ -1676,10 +1717,10 @@ async fn test_verify_url_still_fetches_a_public_url() {
 /// Start a server on a fresh state and return its base URL and a key.
 async fn server_with_key() -> (String, String, Arc<Mutex<AppState>>) {
     let state = build_test_state_async().await;
-    let bootstrap_raw = insert_bootstrap_key(state.clone()).await;
+    let seed_raw = insert_test_key(state.clone()).await;
     let (listener, _) = bind_random_port();
     let base_url = start_test_server(state.clone(), listener).await;
-    (base_url, format!("Bearer jt_{bootstrap_raw}"), state)
+    (base_url, format!("Bearer jt_{seed_raw}"), state)
 }
 
 fn png_part() -> reqwest::multipart::Part {

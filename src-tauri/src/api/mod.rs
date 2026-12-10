@@ -8,8 +8,10 @@
 //!
 //! # Authentication
 //! Every endpoint except `GET /api/v1/health` and `GET /api/v1/ready` requires a valid API key
-//! supplied via `Authorization: Bearer jt_<key>`.  Keys are created via
-//! `POST /api/v1/auth/keys` or auto-generated on first launch.
+//! supplied via `Authorization: Bearer jt_<key>`.  Keys are created in the
+//! app (Settings, API keys), with `jura-trace-api keys add`, or with
+//! `POST /api/v1/auth/keys` (which needs a key already). None is made
+//! automatically.
 //!
 //! # Rate Limiting
 //! Each key is limited to `rate_limit` requests per minute (default 100).
@@ -138,7 +140,7 @@ impl utoipa::Modify for BearerSecurityAddon {
                     .scheme(HttpAuthScheme::Bearer)
                     .bearer_format("jt_<key>")
                     .description(Some(
-                        "API key with jt_ prefix. Obtain via POST /api/v1/auth/keys.",
+                        "API key with jt_ prefix. Create one in the Jura Trace app (Settings, API keys) or with `jura-trace-api keys add --name <label>`. A 401 answer has a `reason`: missing_key, malformed_key, unknown_key or revoked_key.",
                     ))
                     .build(),
             ),

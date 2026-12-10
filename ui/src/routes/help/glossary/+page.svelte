@@ -485,8 +485,8 @@
         ><code class="font-mono">jura</code> <span class="font-normal muted-help">(command line)</span></dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           A command-line tool included with every installer since v1.2.0.
-          <code class="font-mono text-xs">jura verify</code> checks files, folders or a web
-          address, <code class="font-mono text-xs">jura sign</code> adds Content Credentials,
+          <code class="font-mono text-xs">jura verify</code> checks one or more files, or a
+          web address (not a folder), <code class="font-mono text-xs">jura sign</code> adds Content Credentials,
           and <code class="font-mono text-xs">jura auth</code> stores an
           <a href="#term-api-key" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">API key</a>.
           It talks to the local
