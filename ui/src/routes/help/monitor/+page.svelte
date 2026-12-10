@@ -389,7 +389,7 @@
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Using the chain as evidence.</strong>
       The hash chain shows careless edits to the activity log, not deliberate ones by
-      someone with access to the database. If you need to show your verification history
+      someone with access to the database. If you need to show your check history
       (for example, in a dispute or institutional review), export the reports from the Check page
       and keep copies somewhere else.
     </p>
@@ -639,7 +639,7 @@
       <span>
         <strong class="text-text-light dark:text-text-dark">Review your activity log regularly.</strong>
         A monthly review of the activity log helps you spot gaps, such as assets that have
-        been imported but not yet signed, or verification sessions that were started but
+        been imported but not yet signed, or check sessions that were started but
         not completed.
       </span>
     </li>
@@ -647,7 +647,7 @@
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Export Content Check Reports before sharing findings.</strong>
-        When communicating verification results to a colleague, client, or institution,
+        When communicating check results to a colleague, client, or institution,
         export a PDF trust report or a case ZIP from the Check page. This captures the
         full evidence package (including signal scores, the verdict, and a timestamp)
         in a shareable format.

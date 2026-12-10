@@ -368,7 +368,7 @@
       role="note"
     >
       <p class="text-xs text-lapis dark:text-lapis-light font-semibold mb-1">Standalone caveat</p>
-      <p>This check is a rough guide to light direction, not a measurement of real shadows (Kee &amp; Farid, 2010). Do not cite it in a report as proof that the lighting does not match.</p>
+      <p>This check is a rough guide to light direction, not a measurement of real shadows (Kee &amp; Farid, 2010). Do not cite it in a report as evidence that the lighting does not match.</p>
     </div>
   </section>
 

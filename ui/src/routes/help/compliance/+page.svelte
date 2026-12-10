@@ -118,7 +118,7 @@
       Data at rest
     </h3>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-      All asset metadata, fingerprints, verification results, and audit logs are stored in a
+      All asset metadata, fingerprints, check results, and audit logs are stored in a
       single SQLite database file under the user's application data directory. Default locations:
     </p>
     <div class="overflow-x-auto mb-4">
@@ -149,7 +149,7 @@
       The database is not encrypted at the application level. The data-at-rest control
       is OS-level full-disk encryption: FileVault on macOS (default on macOS Catalina
       and later), BitLocker on Windows (default on Windows 11 24H2 and later), and LUKS
-      or equivalent on Linux. We recommend deployments verify FDE is enabled.
+      or equivalent on Linux. We recommend deployments check that FDE is enabled.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       The database location can be overridden via the <code class="font-mono text-xs bg-gray-100 dark:bg-graphite-light px-1 py-0.5 rounded">JURA_DB_PATH</code> environment variable
@@ -168,7 +168,7 @@
       listed below. Standard network mode (Settings) turns off the automatic update check,
       the weather lookup, the scheduled checks of Watched Locations and fetching Content
       Credentials kept online, and asks before
-      signing timestamps are requested. Checking for updates by hand, verifying a URL and
+      signing timestamps are requested. Checking for updates by hand, checking a URL and
       Check now in Watched Locations make their connections in either mode. Enhanced mode
       is the default.
     </p>
@@ -190,7 +190,7 @@
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Checking a URL:</strong>
-        when you verify a web address, the app downloads the content at that address.
+        when you check a web address, the app downloads the content at that address.
       </li>
       <li>
         <strong class="font-semibold text-text-light dark:text-text-dark">Watched Locations:</strong>
@@ -320,7 +320,7 @@
           <strong class="font-semibold text-text-light dark:text-text-dark">Residual risk: unencrypted SQLite database.</strong>
           The database is not encrypted at the application level. The mitigation is
           OS-level full-disk encryption (FileVault, BitLocker, or LUKS), which is the
-          default on modern macOS and Windows. Deployments should verify FDE is enabled.
+          default on modern macOS and Windows. Deployments should check that FDE is enabled.
         </span>
       </li>
       <li class="flex gap-3">
@@ -347,7 +347,7 @@
     </p>
     <ul class="space-y-1 text-sm muted-help ml-4 list-disc mb-3">
       <li>Processing images of identifiable individuals at scale (e.g. systematic monitoring of public content).</li>
-      <li>Using verification outputs as part of automated decision-making with significant effects on individuals.</li>
+      <li>Using check results as part of automated decision-making with significant effects on individuals.</li>
       <li>Deploying the tool across a large organisation with centralised audit log storage.</li>
     </ul>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">

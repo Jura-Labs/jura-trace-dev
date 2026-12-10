@@ -74,7 +74,7 @@
     </li>
     <li>
       Add Content Credentials to each asset. This creates a cryptographic
-      record of who signed the file and when. It does not prove ownership.
+      record of who signed the file and when. It does not show who owns it.
     </li>
     <li>
       Use batch C2PA signing for large collections: select multiple assets and apply
@@ -118,7 +118,7 @@
       </li>
       <li>
         Back up your database regularly: it holds all perceptual fingerprints and
-        verification history. The default location is shown under
+        check history. The default location is shown under
         <strong class="text-text-light dark:text-text-dark">Settings → Database location</strong>.
       </li>
     </ul>
@@ -171,7 +171,7 @@
       which diverge.
     </li>
     <li>
-      Check C2PA credentials: if present, verify the claim generator and signing
+      Check C2PA credentials: if present, check the claim generator and signing
       authority. A valid manifest shows the file has not changed since it was signed. It
       tells you more when the signer is on a trust list.
     </li>
@@ -202,7 +202,7 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>URL verification: paste a link without downloading the file first</li>
+    <li>URL check: paste a link without downloading the file first</li>
     <li>Result levels: High Trust, Uncertain, Low Trust, Inconclusive</li>
     <li>Signal Agreement panel: per-detector consensus at a glance</li>
     <li>PDF trust reports and ZIP case export for editorial records</li>
@@ -217,7 +217,7 @@
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
         <strong class="text-text-light dark:text-text-dark">"Uncertain" is a common
-        result</strong>. It does not mean fake. It means the automated analysis
+        result</strong>. It does not mean the image was made with AI. It means the automated analysis
         cannot make a confident determination. Always apply editorial judgement alongside
         the forensic result.
       </li>
@@ -366,7 +366,7 @@
       register all items and generate perceptual fingerprints.
     </li>
     <li>
-      Run verification in
+      Run the check in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode for
       maximum signal coverage. This includes the regional detectors needed for
       composite analysis.
@@ -481,7 +481,7 @@
       Import into Jura Trace to create a fingerprint and audit trail entry.
     </li>
     <li>
-      Run verification in
+      Run the check in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode for full
       detector coverage, including the regional detectors (regional ELA, colour temperature).
     </li>
@@ -518,7 +518,7 @@
     <li>Methodology versioning: detector versions recorded with every report</li>
     <li>Raw signal scores for all detectors</li>
     <li>Activity log with each entry linked to the one before by a SHA-256 hash</li>
-    <li>C2PA credential verification</li>
+    <li>C2PA credential check</li>
   </ul>
 
   <!-- Tips callout -->
@@ -588,7 +588,7 @@
       multi-image analysis.
     </li>
     <li>
-      Run verification in
+      Run the check in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode across all
       case images.
     </li>
@@ -619,7 +619,7 @@
     Key features to explore
   </h3>
   <ul class="list-disc pl-6 space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-5">
-    <li>Batch verification for multi-image case processing</li>
+    <li>Batch checks for multi-image case processing</li>
     <li>Copy-move detection: flags cloned regions within an image</li>
     <li>JPEG ghost analysis: reveals regions composited from a differently-compressed source</li>
     <li>Error Level Analysis (ELA)</li>
@@ -700,7 +700,7 @@
     </li>
     <li>
       Check C2PA credentials. Legitimate corporate content from modern production tools
-      may carry provenance records you can verify.
+      may carry provenance records you can check.
     </li>
     <li>
       Export a PDF report for your internal communications team or board briefing.
@@ -745,7 +745,7 @@
       <li>
         Consider signing your own genuine corporate communications with C2PA Content
         Credentials to establish a provenance baseline. Legitimate content that carries
-        verifiable credentials is harder to dispute.
+        Content Credentials that anyone can check is harder to dispute.
       </li>
     </ul>
   </div>
@@ -769,7 +769,7 @@
     environments. Your evidence must be tamper-evident and its analysis
     methodology transparent for international accountability mechanisms. Jura Trace
     analyses files on this computer. Content leaves it only if you use reverse image
-    search or verify a URL, so avoid both for sensitive material.
+    search or check a URL, so avoid both for sensitive material.
   </p>
 
   <!-- Recommended workflow -->
@@ -785,7 +785,7 @@
       The timestamp records when you signed it.
     </li>
       <li>
-      Run verification in
+      Run the check in
       <strong class="text-text-light dark:text-text-dark">Deep</strong> mode for full
       detector coverage, including the regional detectors for composite images (regional
       ELA, colour temperature).
@@ -830,7 +830,7 @@
     <ul class="list-disc pl-5 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <li>
         Analysis runs on your device. Content leaves it only if you use reverse image
-        search or verify a URL. Avoid both when handling evidence from hostile or
+        search or check a URL. Avoid both when handling evidence from hostile or
         restricted environments.
       </li>
       <li>

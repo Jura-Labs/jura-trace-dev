@@ -164,6 +164,13 @@ On-screen wording reviewed (copy review, W48-17):
   the export notes on pictures, the Analysis Engine status on Home, Check
   and Settings, the key store message, and History rows, pages and
   filters with Recent checks on Home.
+- Help and report text say "check" where they said "verify" or
+  "verification" in ordinary prose (check a URL, check history, check
+  results). The methodology band table reads "70 to 100", its limits
+  section is now "What a check cannot show", the glossary's PDF link
+  lands on the PDF section of Checking a file, and Format support lists
+  what Protect does with each type (HEIC and AVIF fingerprint only, BMP
+  watermark and fingerprint, PDFs checked but not protected).
 
 New layout (design review, W48-17):
 

@@ -57,7 +57,7 @@
         <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
           Jura Trace stores all data in a local SQLite database on your device.
           SQLite is an open, well-documented format readable by hundreds of tools.
-          Your asset records, verification results, fingerprints, annotations, and
+          Your asset records, check results, fingerprints, annotations, and
           activity log are always accessible, with or without the Jura Trace
           application. No data is stored on our servers.
         </p>
