@@ -37,6 +37,12 @@ pub(crate) struct AppConfig {
     /// to free ~300–500 MB of RAM. Default `false` — opt-in only.
     #[serde(default)]
     pub(crate) power_saver_mode: bool,
+    /// Keyless local access to the REST API (v1.3.0): programs on this
+    /// computer may check files through it without a key. Default `false`.
+    /// Read by the desktop app and by `jura-trace-api` when it uses the
+    /// app's data folder. See `api::local`.
+    #[serde(default)]
+    pub(crate) api_keyless_local: bool,
 }
 
 /// Read the persisted config.json from app_data_dir.

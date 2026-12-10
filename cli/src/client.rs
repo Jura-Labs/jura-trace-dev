@@ -19,7 +19,14 @@ pub struct Client {
     base: String,
     key: Option<String>,
     http: reqwest::blocking::Client,
+    /// Whether the server takes checks without a key, asked once (v1.3.0).
+    keyless: std::cell::OnceCell<bool>,
 }
+
+/// Sent on every request. With no key, the server's keyless local access
+/// (v1.3.0) needs it: a web page cannot add a custom header without a
+/// preflight the server refuses, so it marks the request as a program's.
+const CLIENT_HEADER: &str = "X-Jura-Client";
 
 /// A successful response: the HTTP body, verbatim, and the parsed JSON.
 pub struct Response {
@@ -50,8 +57,14 @@ impl Client {
         key: Option<String>,
         timeout: Option<Duration>,
     ) -> Result<Self, Failure> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            CLIENT_HEADER,
+            reqwest::header::HeaderValue::from_static(concat!("jura/", env!("CARGO_PKG_VERSION"))),
+        );
         let mut builder = reqwest::blocking::Client::builder()
             .timeout(timeout)
+            .default_headers(headers)
             .user_agent(concat!("jura/", env!("CARGO_PKG_VERSION")));
         if is_loopback(base) {
             // The usual case, `jura-trace-api` on this machine. A proxy set
@@ -66,7 +79,38 @@ impl Client {
             base: base.trim_end_matches('/').to_string(),
             key,
             http,
+            keyless: std::cell::OnceCell::new(),
         })
+    }
+
+    /// With no key: whether this computer's server says it takes checks
+    /// without one (`keylessLocal` in `GET /api/v1/ready`). Never for a
+    /// server on another machine. Asked once per run.
+    fn server_takes_checks_without_a_key(&self) -> bool {
+        *self.keyless.get_or_init(|| {
+            is_loopback(&self.base)
+                && self
+                    .http
+                    .get(self.url("/api/v1/ready"))
+                    .timeout(Duration::from_secs(10))
+                    .send()
+                    .ok()
+                    .and_then(|r| r.json::<Value>().ok())
+                    .and_then(|j| j["data"]["keylessLocal"].as_bool())
+                    .unwrap_or(false)
+        })
+    }
+
+    /// As [`Self::authorised`], for a check: with no key, go ahead without
+    /// one if the server allows it.
+    fn authorised_check(
+        &self,
+        req: reqwest::blocking::RequestBuilder,
+    ) -> Result<reqwest::blocking::RequestBuilder, Failure> {
+        if self.key.is_none() && self.server_takes_checks_without_a_key() {
+            return Ok(req);
+        }
+        self.authorised(req)
     }
 
     pub fn base(&self) -> &str {
@@ -108,7 +152,8 @@ impl Client {
         if let Some(m) = mode {
             form = form.text("mode", m.to_string());
         }
-        let req = self.authorised(self.http.post(self.url("/api/v1/verify")).multipart(form))?;
+        let req =
+            self.authorised_check(self.http.post(self.url("/api/v1/verify")).multipart(form))?;
         self.send(req)
     }
 
@@ -221,8 +266,11 @@ impl Client {
         // sees a broken pipe and never the response. Found 4 October 2026 on
         // a Linux CI runner, where a rejected key exited 6, not 3. Ask the
         // question again with a request that has no body.
-        if let Some(f) = self.probe_key() {
-            return f;
+        // Not without a key (keyless local access): /stats would say 401.
+        if self.key.is_some() {
+            if let Some(f) = self.probe_key() {
+                return f;
+            }
         }
         Failure::new(Exit::Server, format!("request to {base} failed: {e}"))
     }

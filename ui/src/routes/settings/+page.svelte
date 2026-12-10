@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-  import { getVersion, checkSidecarHealth, getSidecarStartupStatus, onSidecarStatusChanged, getDbPath, setDbPath, getLicenceTier, setLicenceTier, getPowerSaverMode, setPowerSaverMode, createApiKey, listApiKeys, revokeApiKey, getSigningMode, setSigningMode, getConformantCertInfo, importConformantCertificate, clearConformantCert, getNetworkMode, setNetworkMode, getSigningTimestampChoice, setSigningTimestampChoice, clearAssetLibrary } from '$lib/api';
+  import { getVersion, checkSidecarHealth, getSidecarStartupStatus, onSidecarStatusChanged, getDbPath, setDbPath, getLicenceTier, setLicenceTier, getPowerSaverMode, setPowerSaverMode, getApiKeylessLocal, setApiKeylessLocal, createApiKey, listApiKeys, revokeApiKey, getSigningMode, setSigningMode, getConformantCertInfo, importConformantCertificate, clearConformantCert, getNetworkMode, setNetworkMode, getSigningTimestampChoice, setSigningTimestampChoice, clearAssetLibrary } from '$lib/api';
   import type { ApiKeyInfo, CreateKeyResult } from '$lib/api';
   import type { ConformantCertificateInfo, LicenceTier, NetworkMode, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, TierInfo } from '$lib/types';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_API_KEYS, V1_SHOW_WATCHED_LOCATIONS } from '$lib/featureFlags';
@@ -318,6 +318,7 @@
     currentDbPath = await getDbPath();
     currentTier = await getLicenceTier();
     powerSaverMode = await getPowerSaverMode();
+    apiKeylessLocal = await getApiKeylessLocal();
     await loadApiKeys();
     // Load signing mode + conformant cert (BYOC)
     try {
@@ -470,6 +471,36 @@
       powerSaverChanging = false;
       if (powerSaverFeedbackTimer !== null) clearTimeout(powerSaverFeedbackTimer);
       powerSaverFeedbackTimer = setTimeout(() => { powerSaverFeedback = null; }, 5000);
+    }
+  }
+
+  // ── Keyless local API access (v1.3.0) ──────────────────────────────────
+  // Off by default. When on, programs on this computer may check files
+  // through the REST API without a key; everything else still needs one.
+  let apiKeylessLocal = $state(false);
+  let apiKeylessChanging = $state(false);
+  let apiKeylessFeedback = $state<{ ok: boolean; message: string } | null>(null);
+
+  async function handleApiKeylessToggle(event: Event) {
+    const checkbox = event.currentTarget as HTMLInputElement;
+    const next = checkbox.checked;
+    apiKeylessChanging = true;
+    apiKeylessFeedback = null;
+    try {
+      await setApiKeylessLocal(next);
+      apiKeylessLocal = next;
+      apiKeylessFeedback = {
+        ok: true,
+        message: next
+          ? 'Programs on this computer can now check files without a key.'
+          : 'Programs on this computer need a key again.',
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      apiKeylessFeedback = { ok: false, message: `Could not change this setting: ${msg}` };
+      checkbox.checked = apiKeylessLocal;
+    } finally {
+      apiKeylessChanging = false;
     }
   }
 
@@ -1844,6 +1875,51 @@
             class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
           >Help</a> says where they are and how to run a first check.
         </p>
+
+        <!-- Keyless local access (v1.3.0). Off by default. -->
+        <div class="mb-5 flex items-start justify-between gap-4 p-4 rounded-lg border border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40" data-testid="api-keyless">
+          <div class="min-w-0 flex-1">
+            <label for="api-keyless-toggle" class="block text-[13px] font-medium text-text-light dark:text-quartz">
+              Let programs on this computer use the API without a key
+            </label>
+            <p id="api-keyless-hint" class="text-xs muted-help mt-1 leading-relaxed">
+              Off unless you turn it on. When it is on, any program on this computer, and anyone else who has an account on this computer, can check files through Jura Trace without a key. Those checks are not saved to History. Signing, keys, settings and History still need a key, and web pages are refused either way.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+            <input
+              id="api-keyless-toggle"
+              type="checkbox"
+              class="sr-only peer"
+              checked={apiKeylessLocal}
+              disabled={apiKeylessChanging}
+              onchange={handleApiKeylessToggle}
+              aria-describedby="api-keyless-hint"
+            />
+            <span
+              class="w-11 h-6 bg-gray-300 dark:bg-flint/40 rounded-full peer peer-checked:bg-lapis dark:peer-checked:bg-lapis-light
+                     peer-focus-visible:ring-2 peer-focus-visible:ring-lapis peer-focus-visible:ring-offset-2
+                     dark:peer-focus-visible:ring-offset-graphite
+                     peer-disabled:opacity-50 peer-disabled:cursor-not-allowed
+                     after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full
+                     after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-5"
+              aria-hidden="true"
+            ></span>
+          </label>
+        </div>
+        {#if apiKeylessFeedback !== null}
+          <p
+            class="-mt-3 mb-5 text-sm px-3 py-2 rounded border
+                   {apiKeylessFeedback.ok
+                     ? 'text-text-light dark:text-quartz border-border-light dark:border-border-dark bg-gray-50 dark:bg-obsidian/40'
+                     : 'text-cinnabar-dark dark:text-cinnabar-light border-cinnabar/20 bg-cinnabar/5'}"
+            role="status"
+            aria-live="polite"
+            data-testid="api-keyless-feedback"
+          >
+            {apiKeylessFeedback.message}
+          </p>
+        {/if}
 
           <!-- Newly created key banner (shown once, dismissed by user) -->
           {#if newlyCreatedKey}

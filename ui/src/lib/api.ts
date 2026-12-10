@@ -1075,6 +1075,28 @@ export async function setPowerSaverMode(enabled: boolean): Promise<void> {
   return invoke<void>('set_power_saver_mode', { enabled });
 }
 
+// ── Keyless local API access (v1.3.0) ──────────────────────────────
+
+/**
+ * Whether programs on this computer may check files through the local
+ * REST API without a key. Off by default; `false` outside Tauri.
+ */
+export async function getApiKeylessLocal(): Promise<boolean> {
+  try {
+    return await invoke<boolean>('get_api_keyless_local');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Turn keyless local access on or off. Saved, and applied to the running
+ * API at once. Signing, keys, settings and History still need a key.
+ */
+export async function setApiKeylessLocal(enabled: boolean): Promise<void> {
+  return invoke<void>('set_api_keyless_local', { enabled });
+}
+
 // ── API Key Management ─────────────────────────────────────────────
 
 export interface ApiKeyInfo {

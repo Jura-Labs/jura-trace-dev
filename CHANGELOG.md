@@ -1001,6 +1001,36 @@ The local API refuses requests for other host names:
   then reads the API's open routes, such as health and the API description.
   The API still listens on this computer only.
 
+The local API refuses requests from web pages, and can be used without a key
+(W48-17):
+
+- **Change for API users:** a request that carries an `Origin` header, or a
+  `Sec-Fetch-Site` other than `none` or `same-origin`, now gets `403`
+  (`OriginNotAllowed` or `CrossSiteRequest`), with a key or without. A web
+  page could send a file upload to the API before, because a form post
+  needs no CORS preflight. Browser-based clients are now refused, including
+  pages on `localhost:1420` that the old CORS list named. The Swagger UI the
+  API serves still works. To allow a browser client, name its origin with
+  `jura-trace-api --allow-origin <origin>` or `JURA_API_ALLOW_ORIGINS`; it
+  still needs a key. The `jura` CLI, curl, Python and other programs send no
+  `Origin` and are not affected.
+- New setting, off by default: Settings, API keys, **Let programs on this
+  computer use the API without a key**. For the headless server,
+  `jura-trace-api serve --no-key-local` (or `JURA_API_NO_KEY_LOCAL=1`), which
+  it announces on stderr at start-up. When on, `POST /api/v1/verify` and
+  `/api/v1/verify/batch` take a request with no key if it sends an
+  `X-Jura-Client` header. Such checks are not saved to History. Checking a
+  URL, signing, fingerprints, keys and stats still need a key. Any program
+  or other user account on the computer can use it, and the Settings switch
+  says so.
+- `[schema]` `GET /api/v1/health` and `GET /api/v1/ready` have a new field,
+  `keylessLocal`. New error codes: `OriginNotAllowed`, `CrossSiteRequest`,
+  `ClientHeaderRequired`, `KeyRequired`. `jura-trace-api serve` now works
+  as another way to start the server.
+- The `jura` CLI, with no key, asks the server whether keyless checks are on
+  and, if so, checks files without a key. It sends `X-Jura-Client` on every
+  request.
+
 The headless server:
 
 - Starting `jura-trace-api` no longer ends the analysis engine of another
