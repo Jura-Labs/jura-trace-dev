@@ -403,7 +403,7 @@ local certificate (the per-install Sovereign mode), with the action
 
 | Field | Required | Notes |
 |---|---|---|
-| `file` | yes | The file to sign |
+| `file` | yes | The file to sign. **(v1.3.0)** JPEG, PNG, TIFF or WebP, the formats in Jura Trace's C2PA conformance listing. Before v1.3.0 the route also signed AVIF, HEIC, HEIF, MP4, QuickTime, WAV and MPEG audio |
 | `creator_name` | yes | Creator or rights holder |
 | `made_with` | yes | **(v1.3.0)** How the signer says the content was made: `capture` (camera or scanner, no AI), `digital_creation` (people using software, no AI), `ai_assisted` (people with help from AI) or `ai_generated`. Written as the IPTC digital source type. Before v1.3.0 the route always wrote `digitalCapture` |
 | `model` | no | **(v1.3.0)** The AI tool or model, for `ai_assisted` and `ai_generated`; ignored otherwise. Trimmed, at most 80 characters |
@@ -419,7 +419,7 @@ filename="<name>_signed.<ext>"`.
 | `200` | Signed file in the body |
 | `400` | Missing `file`, `creator_name` or **(v1.3.0)** `made_with`, an empty file, or an unknown `made_with` value |
 | `409` | `TimestampChoiceRequired`: the app is in Standard network mode and nobody has yet chosen whether signatures should carry a trusted timestamp. The API cannot ask, so it refuses. Send `timestamp` (v1.2.0), sign once in the app, or set it in Settings, Network Access, then retry |
-| `422` | `C2pa`: the format cannot be signed or the certificate failed. **(v1.3.0)** `UnsupportedFormat` for a PDF, or any other format Jura Trace does not sign, before the other fields are checked |
+| `422` | `C2pa`: signing failed, for example the certificate. **(v1.3.0)** `UnsupportedFormat`, before the other fields are checked, for a PDF ("Jura Trace does not sign or watermark PDF files.") or any format other than JPEG, PNG, TIFF and WebP ("Jura Trace signs JPEG, PNG, TIFF and WebP images only."). The format is read from the file's bytes, not its name |
 
 ### POST /api/v1/protect/fingerprint
 
