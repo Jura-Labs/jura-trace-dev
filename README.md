@@ -143,14 +143,23 @@ From v1.2.0 the installers include `jura`, a command-line client, and
 `jura-trace-api`, the analysis server without the window. Analysis still
 runs on your machine.
 
+Once, make a key and store it for `jura` (or make the key in the app,
+Settings, API keys, and paste it into `jura auth set-key -`):
+
 ```bash
-jura-trace-api keys add --name my-laptop   # once
-jura auth set-key -                        # paste the key
+jura-trace-api keys add --name my-laptop | jura auth set-key -
+```
+
+Then:
+
+```bash
 jura verify photo.jpg --wait-ready
 ```
 
-See [docs/CLI_QUICKSTART.md](docs/CLI_QUICKSTART.md) for where each installer
-puts them and how to script with them. In the app, Help, Settings, "API keys
+On macOS and Windows the installers do not put `jura` on your `PATH`, so
+type the full path or add it to the `PATH`. See
+[docs/CLI_QUICKSTART.md](docs/CLI_QUICKSTART.md) for where each installer
+puts them, the full-path commands, and how to script with them. In the app, Help, Settings, "API keys
 and the command line" covers the same ground.
 
 ## Documentation

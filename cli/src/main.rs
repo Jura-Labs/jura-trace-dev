@@ -661,9 +661,5 @@ fn auth(ctx: &Ctx, cmd: AuthCommand) -> Result<Exit, Failure> {
 }
 
 fn no_key() -> Failure {
-    Failure::new(
-        Exit::Auth,
-        "no API key. Set JURA_API_KEY, or store one with `jura auth set-key`. \
-         To create one: `jura-trace-api keys add --name <label>`",
-    )
+    Failure::new(Exit::Auth, config::NO_KEY_HELP)
 }

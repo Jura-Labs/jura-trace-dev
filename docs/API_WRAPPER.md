@@ -1,8 +1,8 @@
 ---
 title: "Jura Trace local REST API"
 description: "What the local REST API on 127.0.0.1:8300 does today, checked against the source: how it starts, authentication, endpoints, request and response shapes, errors, limits, and the planned CLI exit-code contract."
-last-updated: 2 October 2026
-status: implemented in the desktop application (v1.0 onwards). Headless binary and CLI planned for v1.2.0.
+last-updated: 10 December 2026
+status: implemented in the desktop application (v1.0 onwards), in the headless jura-trace-api binary and in the jura CLI (v1.2.0 onwards).
 ---
 
 # Jura Trace local REST API
@@ -42,20 +42,21 @@ and are marked **(v1.2.0)** where they matter to a caller.
 
 ## Status at a glance
 
-| | Today (v1.1.0) | v1.2.0 plan |
+| | v1.1.0 | From v1.2.0 |
 |---|---|---|
 | Where it runs | Inside the desktop app, only while the app is open | Also as a separate `jura-trace-api` binary with no window |
 | Address | `127.0.0.1:8300`, fixed | Same by default; `--port`, and an explicit opt-in to listen beyond loopback |
-| Getting an API key | **No supported way.** See [Authentication](#authentication) | `jura-trace-api keys add --name <label>` |
+| Getting an API key | No supported way | Settings, API keys in the app, or `jura-trace-api keys add --name <label>`. See [Authentication](#authentication) |
 | Configuration file | None. Nothing reads one | None planned |
 | Readiness endpoint | None; use `GET /api/v1/health` | [`GET /api/v1/ready`](#checking-it-is-up) |
 | Trust band in the response | None; computed only on screen | [`verdict`](#verdict) on every verification result |
 | CLI | None | [`jura`](#the-jura-cli): `verify`, `version`, `auth`, with the exit codes below |
 | Licence tier gate | None. Every installation runs the API | No change planned |
 
-There is no `jura-trace-api` binary, no `jura-trace --api` flag and no TOML
-configuration in any released version. Earlier versions of this document
-described all three; they were never built.
+From v1.2.0 every installer includes `jura-trace-api` and `jura`
+([CLI_QUICKSTART.md](CLI_QUICKSTART.md) says where). There is no
+`jura-trace --api` flag and no TOML configuration in any released version.
+Earlier versions of this document described both; they were never built.
 
 ---
 
@@ -151,23 +152,43 @@ Authorization: Bearer jt_<key>
 The `jt_` prefix is required. Keys are stored as SHA-256 hashes in the app's
 SQLite database; the raw key is shown once, at creation, and never again.
 A missing, malformed, unknown or revoked key gets `401` with the code
-`Unauthorized`.
+`Unauthorized`. **(v1.3.0)** The body also has a `reason`, `missing_key`,
+`malformed_key`, `unknown_key` or `revoked_key`, and a message that says what
+to do. Branch on `code` and `reason`, not on `message`.
 
-### Obtaining a key: the honest position
+### Getting a key
 
-**In v1.1.0 there is no supported way for a user to obtain a key.**
+From v1.2.0 there are two ways, and neither needs a key already:
 
-- On first start the app creates a key named `bootstrap`. Its full value is
-  never stored or displayed: only its first eight characters are written to
-  the application log.
-- The Settings panel that would show and create keys is switched off in v1.x
-  (`V1_SHOW_API_KEYS = false` in `ui/src/lib/featureFlags.ts`).
-- `POST /api/v1/auth/keys` creates keys, but itself needs a key.
+- **In the app:** Settings, API keys. Type a name and choose Create key. The
+  key is shown once.
+- **In a terminal:** `jura-trace-api keys add --name <label>` writes a key to
+  the same database the app uses (or the one given with `--db`), prints the
+  key and nothing else on standard output, and exits. Messages go to standard
+  error, so a script can capture the key:
 
-So the API answers, and every authenticated call fails. **(v1.2.0)**
-`jura-trace-api keys add --name <label>` creates a key directly in the
-database, prints it once and exits, without a window and without an existing
-key.
+  ```bash
+  export JURA_API_KEY=$(jura-trace-api keys add --name ci)
+  ```
+
+  To store a new key for `jura` without it appearing on screen (macOS and
+  Linux; on Windows, paste it into `jura auth set-key -`):
+
+  ```bash
+  jura-trace-api keys add --name my-laptop | jura auth set-key -
+  ```
+
+A lost key cannot be shown again. Make a new one, give it to the program
+that used the old one, then revoke the old one.
+
+Until v1.3.0 the app also made a key named `bootstrap` at every start when
+no key was active. Its value was never shown or stored, so it could not be
+used. v1.3.0 no longer makes it, and revokes an existing one when it
+upgrades the database (schema version 13). The row stays in the list,
+marked revoked.
+
+`POST /api/v1/auth/keys` creates keys too, but itself needs a key.
+`/swagger-ui/` describes every route and needs no key.
 
 ### Managing keys
 
@@ -800,7 +821,8 @@ Every error has a JSON body:
 
 `code` is the machine-readable part and is stable across releases; branch on
 it, not on `message`. The type also defines `requestId`, but the server does
-not set it, so it is never present. A `429` adds `rateLimitInfo`.
+not set it, so it is never present. A `429` adds `rateLimitInfo`, and
+**(v1.3.0)** a `401` adds `reason` (see [Authentication](#authentication)).
 
 | `code` | Status | Meaning |
 |---|---|---|
@@ -810,7 +832,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`.
 | `InvalidParameter` | 400 | **(v1.2.0)** `mode` is not a known value, or the query and the body give different ones. **(v1.3.0)** The same for `record` |
 | `UnsupportedParameter` | 400 | **(v1.2.0)** `mime_type` or `concurrency` was sent; neither is implemented |
 | `PayloadTooLarge` | 413 | **(v1.2.0)** The request body is over 200 MB |
-| `Unauthorized` | 401 | No usable key |
+| `Unauthorized` | 401 | No usable key. **(v1.3.0)** `reason` says which: `missing_key`, `malformed_key`, `unknown_key` or `revoked_key` |
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |
 | `C2pa` | 422 | A Content Credentials operation failed |
@@ -1004,25 +1026,24 @@ The two corrections to what was published before:
 
 ## Examples
 
-All assume a key in `JT_KEY`, including its `jt_` prefix. See
-[Obtaining a key](#obtaining-a-key-the-honest-position) for why that is not
-yet straightforward.
+All assume a key in `JURA_API_KEY`, including its `jt_` prefix: the same
+variable `jura` reads. See [Getting a key](#getting-a-key).
 
 ### cURL
 
 ```bash
 # One file, full detector set
-curl -s -H "Authorization: Bearer $JT_KEY" \
+curl -s -H "Authorization: Bearer $JURA_API_KEY" \
   -F "file=@photo.jpg" -F "mode=deep" \
   http://127.0.0.1:8300/api/v1/verify | jq '.data.overallTrust, .degraded'
 
 # A URL, with the mode stated (its default is standard)
-curl -s -H "Authorization: Bearer $JT_KEY" -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $JURA_API_KEY" -H "Content-Type: application/json" \
   -d '{"url":"https://example.org/photo.jpg","mode":"deep"}' \
   http://127.0.0.1:8300/api/v1/verify/url
 
 # Three files in one request
-curl -s -H "Authorization: Bearer $JT_KEY" \
+curl -s -H "Authorization: Bearer $JURA_API_KEY" \
   -F "files=@a.jpg" -F "files=@b.png" -F "files=@c.webp" -F "mode=deep" \
   http://127.0.0.1:8300/api/v1/verify/batch | jq '.data.items[] | {filename, success}'
 ```
@@ -1034,7 +1055,7 @@ import os
 import requests
 
 API = "http://127.0.0.1:8300/api/v1"
-headers = {"Authorization": f"Bearer {os.environ['JT_KEY']}"}
+headers = {"Authorization": f"Bearer {os.environ['JURA_API_KEY']}"}
 
 with open("photo.jpg", "rb") as fh:
     r = requests.post(
@@ -1066,7 +1087,7 @@ form.append('mode', 'deep');
 
 const res = await fetch('http://127.0.0.1:8300/api/v1/verify', {
   method: 'POST',
-  headers: { Authorization: `Bearer ${process.env.JT_KEY}` },
+  headers: { Authorization: `Bearer ${process.env.JURA_API_KEY}` },
   body: form,
 });
 const body = await res.json();

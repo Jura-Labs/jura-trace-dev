@@ -507,7 +507,8 @@ fn serve(args: ServeArgs) -> i32 {
     if !has_key {
         eprintln!(
             "jura-trace-api: there is no active API key, so every request except \
-             /api/v1/health will get 401. Create one with: jura-trace-api keys add --name <label>"
+             /api/v1/health will get 401. Create one with: jura-trace-api keys add --name <label> \
+             (or in the Jura Trace app, Settings, API keys, when it uses the same database)"
         );
     }
 

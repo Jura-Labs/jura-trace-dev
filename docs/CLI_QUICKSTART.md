@@ -1,8 +1,8 @@
 ---
 title: "Jura Trace from the command line"
-description: "Run Jura Trace's analysis from a terminal or a script: the jura client and the jura-trace-api server, where the installers put them, getting a key, and a first verification."
-last-updated: 4 October 2026
-status: v1.2.0
+description: "Run Jura Trace's analysis from a terminal or a script: the jura client and the jura-trace-api server, where the installers put them, getting a key, and checking a file."
+last-updated: 10 December 2026
+status: v1.3.0
 ---
 
 # Jura Trace from the command line
@@ -29,7 +29,8 @@ genuine or fake.
 | | `jura` | `jura-trace-api` |
 |---|---|---|
 | macOS | `/Applications/Jura Trace.app/Contents/MacOS/jura` | `/Applications/Jura Trace.app/Contents/MacOS/jura-trace-api` |
-| Windows (setup.exe or .msi) | `%LOCALAPPDATA%\Jura Trace\jura.exe` | `%LOCALAPPDATA%\Jura Trace\jura-trace-api.exe` |
+| Windows, setup.exe | `%LOCALAPPDATA%\Jura Trace\jura.exe` | `%LOCALAPPDATA%\Jura Trace\jura-trace-api.exe` |
+| Windows, .msi | the same folder, or `%ProgramFiles%\Jura Trace\` | beside `jura.exe` |
 | Linux, .deb | `/usr/bin/jura` | `/usr/bin/jura-trace-api` |
 | Linux server tarball | `jura` in the folder you unpack | `jura-trace-api` beside it |
 
@@ -41,6 +42,22 @@ release page, `JuraTrace-<version>-Linux-x86_64-server.tar.gz`. It holds
 `jura-trace-api`, `jura`, the analysis engine and its models, needs no
 desktop libraries (only glibc 2.35 or later), and has a `README.txt`.
 
+On macOS and Windows the install folder is not on your `PATH`, so `jura` on
+its own gives "command not found". Either type the full path:
+
+```bash
+"/Applications/Jura Trace.app/Contents/MacOS/jura" --version
+```
+
+```powershell
+$jura = "$env:LOCALAPPDATA\Jura Trace\jura.exe"
+if (-not (Test-Path $jura)) { $jura = "$env:ProgramFiles\Jura Trace\jura.exe" }
+& $jura --version
+```
+
+or add the folder to your `PATH` once, as below. The rest of this page
+writes `jura` and `jura-trace-api` as if they were on it.
+
 **macOS**, to type `jura` rather than the full path, link both into a
 directory on your `PATH`:
 
@@ -50,11 +67,11 @@ sudo ln -sf "/Applications/Jura Trace.app/Contents/MacOS/jura" /usr/local/bin/ju
 sudo ln -sf "/Applications/Jura Trace.app/Contents/MacOS/jura-trace-api" /usr/local/bin/jura-trace-api
 ```
 
-**Windows**, in PowerShell, to add the install folder to your own `PATH`.
-Open a new terminal afterwards.
+**Windows**, in PowerShell, after the two `$jura` lines above, to add the
+install folder to your own `PATH`. Open a new terminal afterwards.
 
 ```powershell
-$dir = "$env:LOCALAPPDATA\Jura Trace"
+$dir = Split-Path $jura
 $user = [Environment]::GetEnvironmentVariable("Path", "User")
 [Environment]::SetEnvironmentVariable("Path", "$user;$dir", "User")
 ```
@@ -67,24 +84,45 @@ jura --version
 
 ## 2. Create an API key
 
-Every request needs a key. Create one; it is printed once, so keep it:
+Every request needs a key. There are two places to make one, and both put it
+in the database the app uses, so it works with the app and with
+`jura-trace-api` alike.
+
+**In one step, on macOS or Linux.** This makes a key and stores it in your
+operating system's keyring, where `jura` finds it. The key never appears on
+screen or in your shell history:
 
 ```bash
-jura-trace-api keys add --name my-laptop
+jura-trace-api keys add --name my-laptop | jura auth set-key -
+jura auth status
 ```
 
-The key goes into the same database the app uses, so it works with the app
-and with `jura-trace-api` alike. Then store it in your operating system's
-keyring, where `jura` will find it. The `-` reads the key from what you
-paste, which keeps it out of your shell history:
+**From the app, or on Windows.** Make the key in the app (Settings, API
+keys), or with `jura-trace-api keys add --name my-laptop`, which prints it
+once. Then store it. `set-key -` asks for the key; paste it and press Enter.
+Reading it this way keeps it out of your shell history:
 
 ```bash
 jura auth set-key -
 jura auth status
 ```
 
-In CI, or anywhere without a keyring, set `JURA_API_KEY` instead, and
-`JURA_NO_KEYRING=1` to stop `jura` looking for one.
+In CI, or anywhere without a keyring, put the key in `JURA_API_KEY` instead.
+`keys add` prints the key and nothing else on standard output, so a script
+can capture it:
+
+```bash
+export JURA_API_KEY=$(jura-trace-api keys add --name ci)
+```
+
+`jura` reads `JURA_API_KEY` before it looks for a keyring.
+`JURA_NO_KEYRING=1` stops it looking at all, which a test that must not read
+your stored key may want.
+
+**A lost key** cannot be shown again. If you stored it with `jura auth
+set-key`, `jura auth show-key --reveal` prints it. Otherwise make a new one,
+give it to whatever used the old one, and revoke the old one in Settings,
+API keys.
 
 ## 3. Start Jura Trace
 
@@ -97,7 +135,7 @@ jura-trace-api
 The analysis engine takes a few seconds to start (longer the first time
 after installing). `jura verify --wait-ready` waits for it.
 
-## 4. Verify a file
+## 4. Check a file
 
 ```bash
 jura verify photo.jpg --wait-ready
@@ -147,13 +185,33 @@ too.
 
 ## Several files at once
 
+`jura verify` takes one or more files. It does not take a folder. On macOS
+and Linux the shell expands a pattern into the list of files:
+
 ```bash
-jura verify *.jpg --format ndjson > results.ndjson
+jura verify ~/Pictures/case/*.jpg --format ndjson > results.ndjson
 ```
+
+(One pattern at a time: in zsh, the macOS shell, a pattern that matches no
+file stops the whole command.)
 
 writes one line per file, each naming the file, its own exit code, and
 either the full result or the error. The whole command exits non-zero if any
 file failed.
+
+PowerShell does not expand `*.jpg` for other programs, so on Windows use a
+loop. `Out-File -Encoding utf8` keeps the file readable by JSON tools, which
+Windows PowerShell's `>` does not:
+
+```powershell
+Get-ChildItem "$HOME\Pictures\case" -File |
+  Where-Object { $_.Extension -in ".jpg", ".jpeg", ".png", ".webp" } |
+  ForEach-Object { & $jura verify $_.FullName --format ndjson } |
+  Out-File results.ndjson -Encoding utf8
+```
+
+In PowerShell the exit code of the last command is `$LASTEXITCODE`, not
+`$?`.
 
 ## Signing
 

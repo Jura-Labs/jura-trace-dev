@@ -26,6 +26,11 @@ pub struct ApiError {
     /// Optional request identifier for log correlation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
+    /// Why a 401 was given: `missing_key`, `malformed_key`, `unknown_key`
+    /// or `revoked_key`. Present on 401 answers only (from v1.3.0); `code`
+    /// stays `Unauthorized` for all four.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
     /// Rate-limit metadata included in 429 responses. Boxed, with the headers
     /// below, to keep the error small enough to return by value.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -35,6 +40,55 @@ pub struct ApiError {
     /// Rate-limit headers to attach to the response (skipped from JSON).
     #[serde(skip)]
     pub rate_limit_headers: Option<Box<RateLimitHeaders>>,
+}
+
+/// Why a request was refused with 401.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthFailure {
+    /// No `Authorization` header.
+    MissingKey,
+    /// A header that is not `Bearer jt_<key>`.
+    MalformedKey,
+    /// A well-formed key this database has never stored.
+    UnknownKey,
+    /// A key that was revoked.
+    RevokedKey,
+}
+
+/// Where a new key comes from, for the 401 messages.
+const MAKE_A_KEY: &str = "Make a key in the Jura Trace app (Settings, API keys) \
+     or with `jura-trace-api keys add --name <label>`.";
+
+impl AuthFailure {
+    /// The stable `reason` value in the JSON body.
+    pub fn code(self) -> &'static str {
+        match self {
+            AuthFailure::MissingKey => "missing_key",
+            AuthFailure::MalformedKey => "malformed_key",
+            AuthFailure::UnknownKey => "unknown_key",
+            AuthFailure::RevokedKey => "revoked_key",
+        }
+    }
+
+    pub fn message(self) -> String {
+        match self {
+            AuthFailure::MissingKey => format!(
+                "No API key was sent. Send an Authorization: Bearer jt_<key> header. {MAKE_A_KEY}"
+            ),
+            AuthFailure::MalformedKey => {
+                "The Authorization header is not in the form Bearer jt_<key>. \
+                 Jura Trace keys start with jt_."
+                    .to_string()
+            }
+            AuthFailure::UnknownKey => format!(
+                "This API key is not known to this Jura Trace database. It may have been \
+                 made for another database (jura-trace-api --db or --ephemeral). {MAKE_A_KEY}"
+            ),
+            AuthFailure::RevokedKey => {
+                format!("This API key has been revoked. {MAKE_A_KEY}")
+            }
+        }
+    }
 }
 
 /// Rate limit metadata embedded in 429 JSON bodies.
@@ -60,6 +114,7 @@ impl ApiError {
             code,
             message: message.into(),
             request_id: None,
+            reason: None,
             rate_limit_info: None,
             rate_limit_headers: None,
             status,
@@ -131,12 +186,12 @@ impl ApiError {
         }
     }
 
-    pub fn unauthorized() -> Self {
-        Self::new(
-            StatusCode::UNAUTHORIZED,
-            "Unauthorized",
-            "Valid API key required. Supply an Authorization: Bearer jt_<key> header.",
-        )
+    /// HTTP 401 with code `Unauthorized`, a `reason` and a message that
+    /// says what to do. Until v1.3.0 all four causes had one message.
+    pub fn unauthorized(reason: AuthFailure) -> Self {
+        let mut e = Self::new(StatusCode::UNAUTHORIZED, "Unauthorized", reason.message());
+        e.reason = Some(reason.code());
+        e
     }
 
     pub fn internal(message: impl Into<String>) -> Self {
@@ -170,6 +225,7 @@ impl ApiError {
                  Retry after {reset_seconds} seconds."
             ),
             request_id: None,
+            reason: None,
             rate_limit_info: Some(Box::new(info)),
             rate_limit_headers: Some(Box::new(headers)),
             status: StatusCode::TOO_MANY_REQUESTS,

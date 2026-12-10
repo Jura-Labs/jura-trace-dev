@@ -5196,29 +5196,12 @@ pub fn run() {
             {
                 let api_state = shared_state.clone();
                 tauri::async_runtime::spawn(async move {
-                    // Bootstrap a first API key if the database has none yet.
-                    if let Ok(mut guard) = api_state.lock() {
-                        match guard.db.ensure_bootstrap_api_key() {
-                            Ok(Some(key)) => {
-                                // SECURITY: log only a redacted prefix — full key
-                                // is shown once in the Settings → API Keys panel.
-                                let prefix = &key[..key.len().min(8)];
-                                log::info!(
-                                    "API server bootstrap key created (jt_{prefix}...). \
-                                     Retrieve the full key from Settings → API Keys."
-                                );
-                            }
-                            Ok(None) => {
-                                log::info!(
-                                    "API server: existing API key(s) found, no bootstrap needed"
-                                );
-                            }
-                            Err(e) => {
-                                log::warn!("API server: bootstrap key creation failed: {e}");
-                            }
-                        }
-                    }
-
+                    // No key is made here. Until v1.3.0 a `bootstrap` key was
+                    // made whenever none was active, but its value was never
+                    // shown, so nobody could use it, and it hid the Settings
+                    // hint and the jura-trace-api "no active key" warning.
+                    // Keys come from Settings, API keys, or
+                    // `jura-trace-api keys add`. Schema v13 revokes old ones.
                     if let Err(e) = api::start_server(api_state, 8300).await {
                         log::error!("API server error: {e}");
                     }

@@ -2,6 +2,50 @@
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   // No reactive state needed — this is a static help page.
   // Section IDs are used for deep linking from contextual help buttons.
+
+  // Commands for section 6, kept here so that PowerShell braces are not
+  // read as Svelte expressions. Each line runs as written, with no comment
+  // on it, so it can be copied whole. They never contain a key: set-key
+  // asks for it, which keeps it out of the shell history (W48-17).
+  const MAC_FIRST = [
+    '"/Applications/Jura Trace.app/Contents/MacOS/jura" auth set-key -',
+    '"/Applications/Jura Trace.app/Contents/MacOS/jura" auth status',
+    '"/Applications/Jura Trace.app/Contents/MacOS/jura" verify ~/Desktop/photo.jpg',
+  ].join('\n');
+  const WIN_FIRST = [
+    '$jura = "$env:LOCALAPPDATA\\Jura Trace\\jura.exe"',
+    'if (-not (Test-Path $jura)) { $jura = "$env:ProgramFiles\\Jura Trace\\jura.exe" }',
+    '& $jura auth set-key -',
+    '& $jura auth status',
+    '& $jura verify "$HOME\\Desktop\\photo.jpg"',
+  ].join('\n');
+  const LINUX_FIRST = [
+    'jura auth set-key -',
+    'jura auth status',
+    'jura verify ~/Desktop/photo.jpg',
+  ].join('\n');
+  const MAC_ONE_STEP = [
+    'cd "/Applications/Jura Trace.app/Contents/MacOS"',
+    './jura-trace-api keys add --name my-laptop | ./jura auth set-key -',
+  ].join('\n');
+  const LINUX_ONE_STEP = 'jura-trace-api keys add --name my-laptop | jura auth set-key -';
+  const MAC_PATH = [
+    'sudo mkdir -p /usr/local/bin',
+    'sudo ln -sf "/Applications/Jura Trace.app/Contents/MacOS/jura" /usr/local/bin/jura',
+    'sudo ln -sf "/Applications/Jura Trace.app/Contents/MacOS/jura-trace-api" /usr/local/bin/jura-trace-api',
+  ].join('\n');
+  const WIN_PATH = [
+    '$dir = Split-Path $jura',
+    '$user = [Environment]::GetEnvironmentVariable("Path", "User")',
+    '[Environment]::SetEnvironmentVariable("Path", "$user;$dir", "User")',
+  ].join('\n');
+  const UNIX_FOLDER = 'jura verify ~/Pictures/case/*.jpg --format ndjson > results.ndjson';
+  const WIN_FOLDER = [
+    'Get-ChildItem "$HOME\\Pictures\\case" -File |',
+    '  Where-Object { $_.Extension -in ".jpg", ".jpeg", ".png", ".webp" } |',
+    '  ForEach-Object { & $jura verify $_.FullName --format ndjson } |',
+    '  Out-File results.ndjson -Encoding utf8',
+  ].join('\n');
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
@@ -516,6 +560,11 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    This section is for people who use a terminal or write scripts. You do not need it to use
+    Jura Trace.
+  </p>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     While Jura Trace is open, it also answers on <code>http://127.0.0.1:8300</code>, a REST
     API that runs the same analysis as the app, on this machine. Nothing is sent anywhere else.
     Other programs on this computer can use it, but only with a key you have made.
@@ -534,12 +583,20 @@
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
       <span><strong class="text-text-light dark:text-text-dark">The rate limit</strong> is how many requests a minute the key may make. 100 suits most uses.</span>
     </li>
+    <li class="flex gap-2">
+      <span class="text-lapis dark:text-lapis-light flex-none">→</span>
+      <span><strong class="text-text-light dark:text-text-dark">Lost a key?</strong> It cannot be shown again. Make a new one, give it to the program that used the old one, then revoke the old one. If you stored it with <code>jura auth set-key</code>, <code>jura auth show-key --reveal</code> prints it.</span>
+    </li>
   </ul>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     A program sends the key in a request header:
     <code>Authorization: Bearer jt_...</code> (the full key in place of the dots).
   </p>
+
+  <h3 id="cli-commands" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-24">
+    The command line
+  </h3>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Two command-line programs are installed beside the app: <code>jura</code>, which sends files
@@ -563,27 +620,95 @@
         </tr>
         <tr class="border-b border-border-light dark:border-border-dark">
           <td class="py-2 pr-4">Windows</td>
-          <td class="py-2"><code>%LOCALAPPDATA%\Jura Trace\</code></td>
+          <td class="py-2"><code>%LOCALAPPDATA%\Jura Trace\</code> (the setup file), or <code>%ProgramFiles%\Jura Trace\</code> if the .msi installed it there</td>
+        </tr>
+        <tr class="border-b border-border-light dark:border-border-dark">
+          <td class="py-2 pr-4">Linux (.deb)</td>
+          <td class="py-2"><code>/usr/bin/</code>, already on your PATH</td>
         </tr>
         <tr>
-          <td class="py-2 pr-4">Linux (.deb)</td>
-          <td class="py-2"><code>/usr/bin/</code>, already on your path</td>
+          <td class="py-2 pr-4">Linux server download</td>
+          <td class="py-2">The folder you unpacked; type <code>./jura</code> there</td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-    With the app open and a key from Settings, in a terminal:
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    On macOS and Windows these folders are not on your PATH (the list of folders a terminal
+    looks in), so typing <code>jura</code> on its own gives "command not found". The commands
+    below use the full path, so they work straight after installing. To open a terminal: on
+    macOS, open Terminal from Applications, Utilities; on Windows, search the Start menu for
+    PowerShell.
   </p>
-  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>jura auth set-key -        (paste the key, then press Enter)
-jura verify photo.jpg      (prints the verdict and what each detector found)
-jura --help                (everything else)</code></pre>
 
-  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    With the app open and a key from Settings, run these lines one at a time. The <code>set-key</code> line asks
+    for the key: paste it and press Enter. It is stored in your system's key store, not in the
+    terminal's history. Put your own file in place of the photo path; dragging a file onto the
+    terminal window types its path.
+  </p>
+
+  <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">macOS (Terminal)</h4>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{MAC_FIRST}</code></pre>
+
+  <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">Windows (PowerShell)</h4>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{WIN_FIRST}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    The two lines that set <code>$jura</code> find <code>jura.exe</code> in either install folder. In a new PowerShell
+    window, run them again before the others.
+  </p>
+
+  <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">Linux (.deb)</h4>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{LINUX_FIRST}</code></pre>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    <strong class="text-text-light dark:text-text-dark">In one step, with no copying.</strong>
+    On macOS and Linux this line makes a key and stores it for <code>jura</code>, so the key is
+    never on screen. It is listed in Settings, API keys, under the name you give it.
+  </p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{MAC_ONE_STEP}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">On Linux with the .deb:</p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{LINUX_ONE_STEP}</code></pre>
+
+  <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">Checking a folder of pictures</h4>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    <code>jura verify</code> takes one or more files, not a folder. On macOS and Linux the
+    terminal expands <code>*.jpg</code> into the list of files (after adding <code>jura</code> to
+    your PATH, below, or with the full path in place of <code>jura</code>). Each file gets one
+    line in <code>results.ndjson</code>. For PNG files, run it again with <code>*.png</code>.
+  </p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{UNIX_FOLDER}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    PowerShell does not expand <code>*.jpg</code> for other programs, so on Windows use a loop
+    (after the two <code>$jura</code> lines above):
+  </p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{WIN_FOLDER}</code></pre>
+
+  <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">Typing <code>jura</code> on its own</h4>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    To add the programs to your PATH once. On macOS this asks for your password:
+  </p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{MAC_PATH}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+    On Windows, after the two <code>$jura</code> lines above, then open a new PowerShell window:
+  </p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{WIN_PATH}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    After that, <code>jura --version</code> works in a new terminal, and so do the commands above
+    with <code>jura</code> in place of the full path.
+  </p>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     <code>jura verify</code> exits 0 whenever an analysis was produced, even a low-trust one, so
     a script can tell a finished analysis from a failure. <code>jura verify --help</code> lists
-    the options for acting on the verdict.
+    the options for acting on the result, and <code>jura --help</code> lists everything else.
+  </p>
+
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
+    <code>jura-trace-api</code> is for machines without the app. On a computer where the app is
+    open, use the app: running both starts a second analysis engine, which an 8 GB laptop may not
+    have the memory for.
   </p>
 
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">

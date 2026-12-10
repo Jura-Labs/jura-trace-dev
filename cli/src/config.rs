@@ -14,6 +14,12 @@
 use crate::exit::{Exit, Failure};
 
 pub const DEFAULT_API_URL: &str = "http://127.0.0.1:8300";
+
+/// What `jura` says when it has no key, from `jura auth` and before any
+/// request. Names both places a key comes from (v1.3.0).
+pub const NO_KEY_HELP: &str = "no API key. Make one in the Jura Trace app (Settings, API keys) \
+     or with `jura-trace-api keys add --name <label>`, then store it with \
+     `jura auth set-key -` and paste it when asked. In scripts, set JURA_API_KEY instead.";
 const KEYRING_SERVICE: &str = "org.juralabs.jura";
 const KEYRING_ACCOUNT: &str = "api-key";
 

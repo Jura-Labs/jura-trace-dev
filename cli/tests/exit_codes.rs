@@ -354,6 +354,12 @@ fn exit_2_when_nothing_is_listening() {
         "{}",
         stderr(&out)
     );
+    // It says what to start, on which port (v1.3.0).
+    assert!(
+        stderr(&out).contains(&format!("jura-trace-api --port {port}")),
+        "{}",
+        stderr(&out)
+    );
     // A file large enough that the upload is under way when the connection
     // is refused: reqwest calls that a body error, not a connect error.
     // Found 4 October 2026 with a 163 KB JPEG, which exited 6.
@@ -376,11 +382,14 @@ fn exit_3_with_no_key_before_any_request() {
     let (_d, file) = photo();
     let out = jura(&base, None, &["verify", p(&file)]);
     assert_eq!(code(&out), 3, "{}", stderr(&out));
-    assert!(
-        stderr(&out).contains("jura-trace-api keys add"),
-        "{}",
-        stderr(&out)
-    );
+    // Both places a key comes from, and how to store it (v1.3.0).
+    for hint in [
+        "jura-trace-api keys add",
+        "Settings, API keys",
+        "jura auth set-key -",
+    ] {
+        assert!(stderr(&out).contains(hint), "{hint}: {}", stderr(&out));
+    }
     assert!(seen.lock().unwrap().is_empty());
 }
 
@@ -395,7 +404,7 @@ fn exit_3_when_the_key_is_refused_mid_upload() {
         for mut stream in listener.incoming().flatten() {
             let mut head = [0u8; 1024];
             let _ = stream.read(&mut head);
-            let body = r#"{"code":"Unauthorized","message":"Valid API key required."}"#;
+            let body = r#"{"code":"Unauthorized","reason":"unknown_key","message":"This API key is not known to this Jura Trace database."}"#;
             let _ = write!(
                 stream,
                 "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",

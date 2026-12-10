@@ -4,7 +4,8 @@
 //!
 //! Extracts the `Authorization: Bearer jt_<key>` header, SHA-256 hashes the
 //! raw key, and validates it against the `api_keys` table. Returns 401 when the
-//! key is missing, malformed, or revoked.
+//! key is missing, malformed, unknown or revoked, with a `reason` that says
+//! which (see [`AuthFailure`]).
 //!
 //! Routes that bypass auth: `GET /api/v1/health`, `GET /api/v1/ready` and
 //! `GET /openapi.json`.
@@ -20,7 +21,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::AppState;
 
-use super::error::ApiError;
+use super::error::{ApiError, AuthFailure};
 use super::rate_limit::AuthenticatedKey;
 
 /// Tauri v2 state extractor alias used inside middleware.
@@ -53,54 +54,78 @@ pub async fn require_api_key(
     }
 
     // Extract the raw key from the Authorization header.
-    let raw_key = extract_bearer_key(request.headers()).ok_or_else(ApiError::unauthorized)?;
+    let raw_key = extract_bearer_key(request.headers()).map_err(ApiError::unauthorized)?;
 
     // Hash the raw key for lookup.
     let key_hash = hash_key(&raw_key);
 
-    // Validate against the database and retrieve the key record.
-    let key_record = tokio::task::spawn_blocking({
+    // Validate against the database and retrieve the key record. A refused
+    // key is looked up once more, revoked rows included, only to word the
+    // refusal.
+    let lookup = tokio::task::spawn_blocking({
         let key_hash = key_hash.clone();
         move || {
             let guard = state
                 .lock()
                 .map_err(|_| ApiError::internal("State lock poisoned"))?;
-            guard
+            let record = guard
                 .db
                 .verify_api_key(&key_hash)
-                .map_err(|_| ApiError::internal("Database error during key verification"))
+                .map_err(|_| ApiError::internal("Database error during key check"))?;
+            if record.is_some() {
+                return Ok((record, None));
+            }
+            let revoked = guard
+                .db
+                .api_key_revoked(&key_hash)
+                .map_err(|_| ApiError::internal("Database error during key check"))?;
+            let failure = if revoked == Some(true) {
+                AuthFailure::RevokedKey
+            } else {
+                AuthFailure::UnknownKey
+            };
+            Ok::<_, ApiError>((None, Some(failure)))
         }
     })
     .await
     .map_err(|_| ApiError::internal("Auth task join error"))??;
 
-    if let Some(record) = key_record {
-        // Inject the key identity into extensions for the rate limiter.
-        request.extensions_mut().insert(AuthenticatedKey {
-            key_id: record.key_id,
-            key_hash,
-        });
-        Ok(next.run(request).await)
-    } else {
-        Err(ApiError::unauthorized())
+    match lookup {
+        (Some(record), _) => {
+            // Inject the key identity into extensions for the rate limiter.
+            request.extensions_mut().insert(AuthenticatedKey {
+                key_id: record.key_id,
+                key_hash,
+            });
+            Ok(next.run(request).await)
+        }
+        (None, failure) => Err(ApiError::unauthorized(
+            failure.unwrap_or(AuthFailure::UnknownKey),
+        )),
     }
 }
 
 /// Extract the raw key value from `Authorization: Bearer jt_<value>`.
 ///
-/// Returns `None` if the header is absent, malformed, or does not start with
-/// the expected `jt_` prefix.
-fn extract_bearer_key(headers: &axum::http::HeaderMap) -> Option<String> {
-    let value = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok())?;
+/// No header is [`AuthFailure::MissingKey`]; a header that is not text, not
+/// `Bearer `, or has nothing after `jt_` is [`AuthFailure::MalformedKey`].
+fn extract_bearer_key(headers: &axum::http::HeaderMap) -> Result<String, AuthFailure> {
+    let value = headers
+        .get(AUTHORIZATION)
+        .ok_or(AuthFailure::MissingKey)?
+        .to_str()
+        .map_err(|_| AuthFailure::MalformedKey)?;
 
-    let token = value.strip_prefix("Bearer ")?;
-    let key = token.strip_prefix("jt_")?;
+    let key = value
+        .strip_prefix("Bearer ")
+        .and_then(|token| token.strip_prefix("jt_"))
+        .ok_or(AuthFailure::MalformedKey)?;
 
     if key.is_empty() {
-        return None;
+        return Err(AuthFailure::MalformedKey);
     }
 
-    Some(key.to_string())
+    Ok(key.to_string())
 }
 
 /// A new API key: the key as a caller sends it (`jt_` and 64 hex
@@ -161,14 +186,14 @@ mod tests {
         use axum::http::HeaderMap;
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, "Bearer jt_abc123".parse().unwrap());
-        assert_eq!(extract_bearer_key(&headers), Some("abc123".to_string()));
+        assert_eq!(extract_bearer_key(&headers), Ok("abc123".to_string()));
     }
 
     #[test]
     fn extract_bearer_key_missing() {
         use axum::http::HeaderMap;
         let headers = HeaderMap::new();
-        assert!(extract_bearer_key(&headers).is_none());
+        assert_eq!(extract_bearer_key(&headers), Err(AuthFailure::MissingKey));
     }
 
     #[test]
@@ -176,7 +201,9 @@ mod tests {
         use axum::http::HeaderMap;
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, "Bearer sk_something".parse().unwrap());
-        assert!(extract_bearer_key(&headers).is_none());
+        assert_eq!(extract_bearer_key(&headers), Err(AuthFailure::MalformedKey));
+        headers.insert(AUTHORIZATION, "jt_abc123".parse().unwrap());
+        assert_eq!(extract_bearer_key(&headers), Err(AuthFailure::MalformedKey));
     }
 
     #[test]
@@ -184,6 +211,6 @@ mod tests {
         use axum::http::HeaderMap;
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, "Bearer jt_".parse().unwrap());
-        assert!(extract_bearer_key(&headers).is_none());
+        assert_eq!(extract_bearer_key(&headers), Err(AuthFailure::MalformedKey));
     }
 }

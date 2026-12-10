@@ -20,14 +20,19 @@ itself, and for models/ beside that.
 First run
 ---------
 
-    ./jura-trace-api keys add --name my-server    # prints a key, once
     ./jura-trace-api                              # serves on 127.0.0.1:8300
 
-In another terminal:
+It warns that there is no active API key yet. In another terminal, in the
+same folder:
 
-    export JURA_API_KEY=jt_...                    # the key printed above
-    export JURA_NO_KEYRING=1                      # servers have no keyring
+    export JURA_API_KEY=$(./jura-trace-api keys add --name my-server)
     ./jura verify photo.jpg --wait-ready
+
+keys add prints the new key on standard output and nothing else, so the
+export line puts it straight into JURA_API_KEY, for that terminal alone,
+without showing it. jura reads JURA_API_KEY before looking for a keyring,
+so a server needs none. To keep the key for later, save it in a file no other
+user can read; it cannot be shown again. A lost key: make a new one.
 
 Without --db, the server keeps its database where the desktop app would:
 $XDG_DATA_HOME/org.juralabs.trace, else ~/.local/share/org.juralabs.trace.

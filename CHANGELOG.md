@@ -296,6 +296,16 @@ Network activity (W48-17):
 - A test lists every part of the code allowed to connect out, so a new
   connection cannot be added without being reviewed and listed.
 
+Setting up the command line and API keys (W48-17):
+
+- Help, Settings, "API keys and the command line" now gives commands that run as written on macOS, Windows and Linux, using the full path to `jura`, since the macOS and Windows installers do not put it on the PATH. It also shows how to add it to the PATH, how to check a folder of pictures (a loop on Windows, where PowerShell does not expand `*.jpg`), and what to do about a lost key.
+- One line makes a key and stores it for `jura` without the key appearing on screen: `jura-trace-api keys add --name my-laptop | jura auth set-key -` (macOS and Linux).
+- Settings, API keys says what to do next after a key is made, and shows "No active API keys" when none is active.
+- The app no longer makes a key named `bootstrap` at start. Its value was never shown, so nobody could use it, and it hid the Settings hint and the `jura-trace-api` warning that no key exists. Upgrading the database (schema version 13) revokes an existing one. Other keys are not changed. A key someone named `bootstrap` themselves, before any other key on an install, is revoked too; make a new one.
+- **For API users:** a 401 answer still has the code `Unauthorized`, and now also a `reason` (`missing_key`, `malformed_key`, `unknown_key` or `revoked_key`) and a different `message` for each, saying what to do. The old message, "Valid API key required...", is gone; a client that matched on it should match on `code` and `reason`.
+- `jura` with no key names both places to make one (Settings, API keys, or `jura-trace-api keys add`) and how to store it. When nothing answers, it says to open the app or start `jura-trace-api`, with the port. Exit codes are unchanged.
+- The API reference, README, command-line quickstart and Linux server README now agree. The API examples read the key from `JURA_API_KEY`, the variable `jura` uses, instead of `JT_KEY`. The glossary no longer says `jura verify` takes folders.
+
 Windows updates from the setup .exe (BL-TEST-001):
 
 - A copy installed from the setup .exe is now offered the setup .exe as
