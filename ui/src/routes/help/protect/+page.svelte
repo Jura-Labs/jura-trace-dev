@@ -125,7 +125,7 @@
     </ul>
   </div>
 
-  <!-- v1.3.0: which files can be signed, watermarked or checked. -->
+  <!-- v1.3.0: which files can be signed, watermarked, fingerprinted or checked. -->
   <h3 id="file-types" class="scroll-mt-24 text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mt-8 mb-3">
     Which files you can protect
   </h3>
@@ -136,6 +136,7 @@
           <th scope="col" class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">File type</th>
           <th scope="col" class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">Sign</th>
           <th scope="col" class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">Watermark</th>
+          <th scope="col" class="text-left py-2 pr-4 text-text-light dark:text-text-dark font-semibold">Fingerprint</th>
           <th scope="col" class="text-left py-2 text-text-light dark:text-text-dark font-semibold">Check</th>
         </tr>
       </thead>
@@ -144,22 +145,33 @@
           <th scope="row" class="text-left py-2 pr-4 font-normal">JPEG, PNG, TIFF and WebP</th>
           <td class="py-2 pr-4">Yes</td>
           <td class="py-2 pr-4">Yes</td>
+          <td class="py-2 pr-4">Yes</td>
           <td class="py-2">Yes</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <th scope="row" class="text-left py-2 pr-4 font-normal">BMP</th>
           <td class="py-2 pr-4">No</td>
           <td class="py-2 pr-4">Yes</td>
+          <td class="py-2 pr-4">Yes</td>
           <td class="py-2">No</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <th scope="row" class="text-left py-2 pr-4 font-normal">PDF, HEIC and AVIF</th>
+          <th scope="row" class="text-left py-2 pr-4 font-normal">HEIC and AVIF</th>
+          <td class="py-2 pr-4">No</td>
+          <td class="py-2 pr-4">No</td>
+          <td class="py-2 pr-4">Yes</td>
+          <td class="py-2">Yes</td>
+        </tr>
+        <tr class="border-b border-border-light/50 dark:border-border-dark/50">
+          <th scope="row" class="text-left py-2 pr-4 font-normal">PDF</th>
+          <td class="py-2 pr-4">No</td>
           <td class="py-2 pr-4">No</td>
           <td class="py-2 pr-4">No</td>
           <td class="py-2">Yes</td>
         </tr>
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
           <th scope="row" class="text-left py-2 pr-4 font-normal">Video and audio</th>
+          <td class="py-2 pr-4">No</td>
           <td class="py-2 pr-4">No</td>
           <td class="py-2 pr-4">No</td>
           <td class="py-2">No</td>
@@ -169,6 +181,7 @@
   </div>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
     Signing follows the formats in Jura Trace's C2PA conformance listing: JPEG, PNG, TIFF and WebP.
+    The Analysis Engine reads HEIC and AVIF pictures for their fingerprints, so a fingerprint waits until the engine is running.
     The Check page does not read video or audio yet.
   </p>
 </section>

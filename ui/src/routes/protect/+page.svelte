@@ -3,11 +3,11 @@
   import { goto } from '$app/navigation';
   import HowMadeFields from '$lib/components/HowMadeFields.svelte';
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
-  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, allowAssetThumbnail, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
+  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, allowAssetThumbnail, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, retryPendingFingerprints, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
-  import { PROTECT_DROP_HINT, protectRefusal, splitProtectable, type ProtectRefusal, type RefusedFile } from '$lib/protectFormats';
+  import { FINGERPRINT_WAITING, PROTECT_DROP_HINT, fingerprintOnlyNote, protectRefusal, splitProtectable, type ProtectRefusal, type RefusedFile } from '$lib/protectFormats';
 
   // ── Tauri event listener types ────────────────────────────────────
   interface ImportProgressEvent {
@@ -21,6 +21,8 @@
     done: number;
     total: number;
     ok: boolean;
+    /** v1.3.0: a HEIC or AVIF picture waits for the Analysis Engine. */
+    waiting?: boolean;
     error: string | null;
   }
 
@@ -80,7 +82,19 @@
       _unlistenFingerprintProgress = await listen<FingerprintProgressEvent>(
         'protect:fingerprint-progress',
         (event) => {
-          const { assetId, ok } = event.payload;
+          const { assetId, ok, waiting } = event.payload;
+          const nextWaiting = new Set(fingerprintWaiting);
+          nextWaiting.delete(assetId);
+          if (waiting) {
+            // v1.3.0: not a failure; another event follows once the engine runs.
+            nextWaiting.add(assetId);
+            fingerprintWaiting = nextWaiting;
+            const nextPending = new Set(fingerprintPending);
+            nextPending.delete(assetId);
+            fingerprintPending = nextPending;
+            return;
+          }
+          fingerprintWaiting = nextWaiting;
           if (ok) {
             // Asset is now fingerprinted: remove from pending/failed,
             // flip the flag on the local asset list so the chip disappears.
@@ -187,11 +201,22 @@
     }
   }
 
+  // v1.3.0: HEIC and AVIF pictures added while the Analysis Engine was not
+  // running are fingerprinted now. If the engine is still starting, their
+  // rows say they wait for it.
+  async function retryWaitingFingerprints() {
+    const ids = await retryPendingFingerprints();
+    if (ids.length === 0) return;
+    const next = new Set(fingerprintPending);
+    for (const id of ids) next.add(id);
+    fingerprintPending = next;
+  }
+
   onMount(() => {
     // History links here with ?asset=<id> to show one file (W48-17).
     linkedAssetId = new URLSearchParams(window.location.search).get('asset');
     setupTauriProtectDragDrop();
-    setupProtectEventListeners();
+    setupProtectEventListeners().then(retryWaitingFingerprints);
     if (V1_SHOW_WATERMARK) refreshWatermarkReady(24);
   });
 
@@ -247,6 +272,8 @@
   // fingerprintFailed: assetIds whose ok:false result arrived.
   let fingerprintPending = $state<Set<string>>(new Set<string>());
   let fingerprintFailed  = $state<Set<string>>(new Set<string>());
+  // v1.3.0: HEIC and AVIF pictures waiting for the Analysis Engine to decode them.
+  let fingerprintWaiting = $state<Set<string>>(new Set<string>());
 
   // ── Post-import completion notice ────────────────────────────────
   // shown after a batch import finishes; holds the count of imported files.
@@ -2617,6 +2644,12 @@
                     class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-lapis text-white text-xs leading-tight"
                     aria-label="Fingerprinting in progress"
                   >Hashing</span>
+                {:else if fingerprintWaiting.has(asset.assetId)}
+                  <span
+                    class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-obsidian/80 text-white text-xs leading-tight"
+                    aria-label={FINGERPRINT_WAITING}
+                    title={FINGERPRINT_WAITING}
+                  >Waiting</span>
                 {:else if fingerprintFailed.has(asset.assetId)}
                   <span
                     class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-amber text-obsidian text-xs leading-tight"
@@ -2654,6 +2687,9 @@
                 {/if}
                 {#if meta?.cameraMake || meta?.cameraModel}
                   <p class="muted-help">{[meta.cameraMake, meta.cameraModel].filter(Boolean).join(' ')}</p>
+                {/if}
+                {#if fingerprintOnlyNote(asset)}
+                  <p class="text-text-light dark:text-quartz">{fingerprintOnlyNote(asset)}</p>
                 {/if}
                 <!-- Quick action buttons -->
                 <div class="flex flex-wrap gap-1.5 pt-1">
@@ -2927,6 +2963,8 @@
               <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/15 text-lapis-dark dark:bg-lapis/5 dark:text-lapis-light leading-tight">Fingerprinted</span>
             {:else if fingerprintPending.has(asset.assetId)}
               <span class="text-xs px-1.5 py-0.5 rounded bg-lapis/10 text-lapis dark:text-lapis-light leading-tight italic">Fingerprinting...</span>
+            {:else if fingerprintWaiting.has(asset.assetId)}
+              <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-quartz leading-tight">{FINGERPRINT_WAITING}</span>
             {:else if fingerprintFailed.has(asset.assetId)}
               <span class="text-xs px-1.5 py-0.5 rounded bg-amber/15 text-amber-dark dark:text-amber-light leading-tight">Fingerprint failed</span>
             {:else}
@@ -3223,6 +3261,10 @@
                   >
                     Fingerprinting...
                   </span>
+                {:else if fingerprintWaiting.has(asset.assetId)}
+                  <span class="text-xs px-2 py-0.5 rounded bg-gray-100 dark:bg-graphite-light text-text-light dark:text-quartz">
+                    {FINGERPRINT_WAITING}
+                  </span>
                 {:else if fingerprintFailed.has(asset.assetId)}
                   <span class="text-xs px-2 py-0.5 rounded bg-amber/15 text-amber-dark dark:text-amber-light">
                     Fingerprint failed
@@ -3255,6 +3297,9 @@
                    fingerprint does and does not do. Gated on image assets
                    (fingerprinting is image-only in v1.0). The find-similar
                    action is disabled while fingerprinting is still in progress. -->
+              {#if fingerprintOnlyNote(asset)}
+                <p class="col-span-full mt-1 text-sm text-text-light dark:text-quartz" data-testid="fingerprint-only-note">{fingerprintOnlyNote(asset)}</p>
+              {/if}
               {#if asset.contentType === 'image'}
                 <div class="col-span-full mt-1">
                   {#if fingerprintPending.has(asset.assetId)}
@@ -3277,6 +3322,10 @@
                         Matching tolerates re-uploads, re-encoding, format conversion, resizing and full-frame screenshots. It may not match heavy crops, rotations or flips, or images that have been edited or regenerated.
                       </p>
                     </div>
+                  {:else if fingerprintWaiting.has(asset.assetId)}
+                    <p class="text-xs muted-help">
+                      {FINGERPRINT_WAITING} It starts by itself once the engine is running.
+                    </p>
                   {:else if fingerprintFailed.has(asset.assetId)}
                     <p class="text-xs text-amber-dark dark:text-amber-light">
                       Fingerprinting failed for this asset. Re-import the file to retry.

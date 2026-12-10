@@ -336,6 +336,8 @@ const SIDECAR_IDLE_SECONDS_BEFORE_KILL: u64 = 300;
 struct FingerprintJob {
     asset_id: String,
     file_path: PathBuf,
+    /// Decides whether the Analysis Engine decodes the picture (v1.3.0).
+    mime_type: String,
 }
 
 /// Import files into the PROTECT pipeline.
@@ -582,6 +584,7 @@ async fn import_files(
             fingerprint_jobs.push(FingerprintJob {
                 asset_id: asset_id.clone(),
                 file_path: path.clone(),
+                mime_type: info.mime_type.clone(),
             });
         }
 
@@ -633,169 +636,329 @@ async fn import_files(
     //    batch (5–20 images) is < 2 s. This avoids spinning up N threads that
     //    each try to decode a full-resolution JPEG simultaneously, which would
     //    cause memory pressure on large batches.
-    if !fingerprint_jobs.is_empty() {
-        let app_handle = app.clone();
-        let state_arc = Arc::clone(&*state);
-        let fp_total = fingerprint_jobs.len();
-
-        tauri::async_runtime::spawn(async move {
-            // Clone the handle for use inside spawn_blocking (which requires 'static).
-            // The outer app_handle clone is used to emit the batch-complete event
-            // after spawn_blocking returns.
-            let app_handle_inner = app_handle.clone();
-
-            let result = tauri::async_runtime::spawn_blocking(move || {
-                let mut failed: usize = 0;
-
-                for (done_idx, job) in fingerprint_jobs.iter().enumerate() {
-                    let hashes = match image::open(&job.file_path) {
-                        Ok(img) => fingerprint::compute_hashes_from_image(&img),
-                        Err(e) => {
-                            log::warn!(
-                                "Background fingerprint: cannot decode {}: {e}",
-                                job.file_path.display()
-                            );
-                            vec![]
-                        }
-                    };
-
-                    let (ok, error_msg): (bool, Option<String>) = if hashes.is_empty() {
-                        failed += 1;
-                        (
-                            false,
-                            Some(format!(
-                                "Could not decode image for fingerprinting: {}",
-                                job.file_path
-                                    .file_name()
-                                    .map(|n| n.to_string_lossy().to_string())
-                                    .unwrap_or_default()
-                            )),
-                        )
-                    } else {
-                        // Build batch rows: (fp_id, asset_id, hash_type, hash_value)
-                        let rows: Vec<(String, String, String, String)> = hashes
-                            .iter()
-                            .map(|h| {
-                                (
-                                    uuid::Uuid::new_v4().to_string(),
-                                    job.asset_id.clone(),
-                                    h.algorithm.as_str().to_string(),
-                                    h.hash_hex.clone(),
-                                )
-                            })
-                            .collect();
-
-                        // Acquire the DB lock only for the writes, not across the
-                        // expensive image decode above.
-                        let write_ok = if let Ok(guard) = state_arc.lock() {
-                            let batch_result = guard.db.insert_fingerprints_batch(rows);
-                            if let Err(ref e) = batch_result {
-                                log::error!(
-                                    "Background fingerprint DB write failed for {}: {e}",
-                                    job.asset_id
-                                );
-                            }
-
-                            if batch_result.is_ok() {
-                                // Enriched "fingerprint" audit entry for acquisition-hash
-                                // citation (Berkeley Protocol / legal chain-of-custody).
-                                // Records: algorithm names, hash values, hash_size, filter,
-                                // crate version, and the UTC timestamp of computation.
-                                let hash_values: Vec<serde_json::Value> = hashes
-                                    .iter()
-                                    .map(|h| {
-                                        serde_json::json!({
-                                            "algorithm": h.algorithm.as_str(),
-                                            "value": h.hash_hex,
-                                        })
-                                    })
-                                    .collect();
-                                let algo_meta = serde_json::json!({
-                                    "hashes": hash_values,
-                                    "hash_size": "8x8",
-                                    "resize_filter": "Triangle",
-                                    "crate": "image_hasher",
-                                    "crate_version": "3.1",
-                                    "computed_at": chrono::Utc::now().to_rfc3339(),
-                                });
-                                let _ = guard.db.log_action(
-                                    "fingerprint",
-                                    "asset",
-                                    &job.asset_id,
-                                    Some(&format!("{{\"count\":{}}}", hashes.len())),
-                                    None,
-                                    Some(&algo_meta.to_string()),
-                                );
-                                true
-                            } else {
-                                false
-                            }
-                        } else {
-                            log::error!(
-                                "Background fingerprint: state lock poisoned for {}",
-                                job.asset_id
-                            );
-                            false
-                        };
-
-                        if !write_ok {
-                            failed += 1;
-                            (
-                                false,
-                                Some("Database write failed during fingerprinting".to_string()),
-                            )
-                        } else {
-                            (true, None)
-                        }
-                    };
-
-                    // Emit per-asset progress.
-                    //
-                    //    Event: `protect:fingerprint-progress`
-                    //    Payload: { assetId: string, done: number, total: number,
-                    //               ok: boolean, error: string | null }
-                    let _ = app_handle_inner.emit(
-                        "protect:fingerprint-progress",
-                        serde_json::json!({
-                            "assetId": job.asset_id,
-                            "done": done_idx + 1,
-                            "total": fp_total,
-                            "ok": ok,
-                            "error": error_msg,
-                        }),
-                    );
-                }
-
-                failed
-            })
-            .await;
-
-            let failed = result.unwrap_or_else(|e| {
-                log::error!("Background fingerprint task panicked: {e}");
-                fp_total
-            });
-
-            // Emit batch-complete summary.
-            //
-            //    Event: `protect:fingerprint-batch-complete`
-            //    Payload: { total: number, failed: number }
-            let _ = app_handle.emit(
-                "protect:fingerprint-batch-complete",
-                serde_json::json!({
-                    "total": fp_total,
-                    "failed": failed,
-                }),
-            );
-
-            log::info!(
-                "Background fingerprinting complete: {}/{} succeeded",
-                fp_total - failed,
-                fp_total
-            );
-        });
-    }
+    spawn_fingerprint_jobs(app.clone(), Arc::clone(&*state), fingerprint_jobs);
 
     Ok(imported)
+}
+
+/// Asset IDs with fingerprinting under way, so a retry never runs an asset
+/// twice at once (v1.3.0).
+static FINGERPRINTS_IN_FLIGHT: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+
+/// How long HEIC and AVIF pictures wait for the Analysis Engine before the
+/// task gives up for now: 120 checks, 5 seconds apart. Protect asks again
+/// with `retry_pending_fingerprints` each time the page opens.
+const ENGINE_WAIT_CHECKS: u32 = 120;
+const ENGINE_WAIT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
+
+enum FingerprintOutcome {
+    Stored,
+    Failed(String),
+    /// HEIC or AVIF, and the Analysis Engine is not running yet.
+    WaitingForEngine,
+}
+
+/// Fingerprint one asset. Pictures are opened one at a time, so a batch
+/// holds a single decoded picture in memory.
+fn fingerprint_one(
+    job: &FingerprintJob,
+    state_arc: &Arc<Mutex<AppState>>,
+    sidecar: Option<&sidecar::SidecarClient>,
+) -> FingerprintOutcome {
+    let decode = |p: &Path| -> Result<Vec<u8>, String> {
+        match sidecar {
+            Some(client) => client.decode_png(p),
+            None => Err("no engine".into()),
+        }
+    };
+    // Ask whether the engine is up for HEIC and AVIF only: one health
+    // request per picture is not needed for the formats read here.
+    let engine_up = fingerprint::needs_engine_decode(&job.mime_type)
+        && sidecar.is_some_and(|c| c.is_available());
+    let decode_ref: fingerprint::EngineDecode<'_> = if engine_up { Some(&decode) } else { None };
+    let img = match fingerprint::open_for_fingerprint(&job.file_path, &job.mime_type, decode_ref) {
+        Ok(img) => img,
+        Err(fingerprint::OpenError::EngineNotRunning) => {
+            return FingerprintOutcome::WaitingForEngine;
+        }
+        Err(fingerprint::OpenError::Failed(e)) => {
+            log::warn!(
+                "Background fingerprint: cannot decode {}: {e}",
+                job.file_path.display()
+            );
+            return FingerprintOutcome::Failed(format!(
+                "Could not decode image for fingerprinting: {}",
+                job.file_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default()
+            ));
+        }
+    };
+    let hashes = fingerprint::compute_hashes_from_image(&img);
+    drop(img);
+    if hashes.is_empty() {
+        return FingerprintOutcome::Failed("No fingerprint could be computed".into());
+    }
+    if store_fingerprints(state_arc, &job.asset_id, &hashes) {
+        FingerprintOutcome::Stored
+    } else {
+        FingerprintOutcome::Failed("Database write failed during fingerprinting".into())
+    }
+}
+
+/// Store an asset's fingerprints and log them for the chain of custody.
+/// Returns false when the database write failed.
+fn store_fingerprints(
+    state_arc: &Arc<Mutex<AppState>>,
+    asset_id: &str,
+    hashes: &[fingerprint::HashResult],
+) -> bool {
+    // Build batch rows: (fp_id, asset_id, hash_type, hash_value)
+    let rows: Vec<(String, String, String, String)> = hashes
+        .iter()
+        .map(|h| {
+            (
+                uuid::Uuid::new_v4().to_string(),
+                asset_id.to_string(),
+                h.algorithm.as_str().to_string(),
+                h.hash_hex.clone(),
+            )
+        })
+        .collect();
+
+    // Acquire the DB lock only for the writes, not across the
+    // expensive image decode above.
+    let write_ok = if let Ok(guard) = state_arc.lock() {
+        let batch_result = guard.db.insert_fingerprints_batch(rows);
+        if let Err(ref e) = batch_result {
+            log::error!(
+                "Background fingerprint DB write failed for {}: {e}",
+                asset_id
+            );
+        }
+
+        if batch_result.is_ok() {
+            // Enriched "fingerprint" audit entry for acquisition-hash
+            // citation (Berkeley Protocol / legal chain-of-custody).
+            // Records: algorithm names, hash values, hash_size, filter,
+            // crate version, and the UTC timestamp of computation.
+            let hash_values: Vec<serde_json::Value> = hashes
+                .iter()
+                .map(|h| {
+                    serde_json::json!({
+                        "algorithm": h.algorithm.as_str(),
+                        "value": h.hash_hex,
+                    })
+                })
+                .collect();
+            let algo_meta = serde_json::json!({
+                "hashes": hash_values,
+                "hash_size": "8x8",
+                "resize_filter": "Triangle",
+                "crate": "image_hasher",
+                "crate_version": "3.1",
+                "computed_at": chrono::Utc::now().to_rfc3339(),
+            });
+            let _ = guard.db.log_action(
+                "fingerprint",
+                "asset",
+                asset_id,
+                Some(&format!("{{\"count\":{}}}", hashes.len())),
+                None,
+                Some(&algo_meta.to_string()),
+            );
+            true
+        } else {
+            false
+        }
+    } else {
+        log::error!(
+            "Background fingerprint: state lock poisoned for {}",
+            asset_id
+        );
+        false
+    };
+    write_ok
+}
+
+/// Run one pass over `jobs`, emitting `protect:fingerprint-progress` for each.
+/// Returns the number that failed and the jobs left waiting for the engine.
+fn run_fingerprint_pass(
+    app: &tauri::AppHandle,
+    state_arc: &Arc<Mutex<AppState>>,
+    jobs: Vec<FingerprintJob>,
+) -> (usize, Vec<FingerprintJob>) {
+    let sidecar = state_arc.lock().ok().map(|g| g.sidecar.clone());
+    let total = jobs.len();
+    let mut failed = 0usize;
+    let mut waiting = Vec::new();
+    for (done_idx, job) in jobs.into_iter().enumerate() {
+        let outcome = fingerprint_one(&job, state_arc, sidecar.as_ref());
+        let (ok, is_waiting, error): (bool, bool, Option<String>) = match outcome {
+            FingerprintOutcome::Stored => (true, false, None),
+            FingerprintOutcome::Failed(e) => {
+                failed += 1;
+                (false, false, Some(e))
+            }
+            FingerprintOutcome::WaitingForEngine => (false, true, None),
+        };
+        //    Event: `protect:fingerprint-progress`
+        //    Payload: { assetId: string, done: number, total: number,
+        //               ok: boolean, waiting: boolean, error: string | null }
+        //    `waiting` (v1.3.0): a HEIC or AVIF picture waits for the
+        //    Analysis Engine. Not a failure; another event follows.
+        let _ = app.emit(
+            "protect:fingerprint-progress",
+            serde_json::json!({
+                "assetId": job.asset_id,
+                "done": done_idx + 1,
+                "total": total,
+                "ok": ok,
+                "waiting": is_waiting,
+                "error": error,
+            }),
+        );
+        if is_waiting {
+            waiting.push(job);
+        } else if let Ok(mut set) = FINGERPRINTS_IN_FLIGHT.lock() {
+            set.remove(&job.asset_id);
+        }
+    }
+    (failed, waiting)
+}
+
+/// Fingerprint `jobs` in the background, one picture at a time.
+///
+/// CPU-bound hash computation runs inside `spawn_blocking` so it does not
+/// starve the Tokio I/O thread pool, in one sequential loop so a batch never
+/// decodes several full-resolution pictures at once. HEIC and AVIF pictures
+/// that arrive before the Analysis Engine is running wait for it (v1.3.0).
+fn spawn_fingerprint_jobs(
+    app: tauri::AppHandle,
+    state_arc: Arc<Mutex<AppState>>,
+    jobs: Vec<FingerprintJob>,
+) -> Vec<String> {
+    let jobs: Vec<FingerprintJob> = match FINGERPRINTS_IN_FLIGHT.lock() {
+        Ok(mut set) => jobs
+            .into_iter()
+            .filter(|j| set.insert(j.asset_id.clone()))
+            .collect(),
+        Err(_) => jobs,
+    };
+    if jobs.is_empty() {
+        return Vec::new();
+    }
+    let ids: Vec<String> = jobs.iter().map(|j| j.asset_id.clone()).collect();
+    let fp_total = jobs.len();
+
+    tauri::async_runtime::spawn(async move {
+        let mut failed = 0usize;
+        let mut pending = jobs;
+        let mut checks_left = ENGINE_WAIT_CHECKS;
+        let mut first = true;
+        while !pending.is_empty() {
+            if !first {
+                if checks_left == 0 {
+                    break;
+                }
+                checks_left -= 1;
+                tokio::time::sleep(ENGINE_WAIT_INTERVAL).await;
+                let state_probe = Arc::clone(&state_arc);
+                let up = tauri::async_runtime::spawn_blocking(move || {
+                    state_probe
+                        .lock()
+                        .ok()
+                        .map(|g| g.sidecar.clone())
+                        .is_some_and(|c| c.is_available())
+                })
+                .await
+                .unwrap_or(false);
+                if !up {
+                    continue;
+                }
+            }
+            first = false;
+            let (app_pass, state_pass) = (app.clone(), Arc::clone(&state_arc));
+            let batch = std::mem::take(&mut pending);
+            let batch_len = batch.len();
+            match tauri::async_runtime::spawn_blocking(move || {
+                run_fingerprint_pass(&app_pass, &state_pass, batch)
+            })
+            .await
+            {
+                Ok((f, w)) => {
+                    failed += f;
+                    pending = w;
+                }
+                Err(e) => {
+                    log::error!("Background fingerprint task panicked: {e}");
+                    failed += batch_len;
+                }
+            }
+        }
+
+        let still_waiting = pending.len();
+        if let Ok(mut set) = FINGERPRINTS_IN_FLIGHT.lock() {
+            for job in &pending {
+                set.remove(&job.asset_id);
+            }
+        }
+        if still_waiting > 0 {
+            log::info!(
+                "Background fingerprinting: {still_waiting} HEIC or AVIF picture(s) still wait for the Analysis Engine"
+            );
+        }
+
+        //    Event: `protect:fingerprint-batch-complete`
+        //    Payload: { total: number, failed: number, waiting: number }
+        let _ = app.emit(
+            "protect:fingerprint-batch-complete",
+            serde_json::json!({
+                "total": fp_total,
+                "failed": failed,
+                "waiting": still_waiting,
+            }),
+        );
+        log::info!(
+            "Background fingerprinting complete: {}/{} succeeded",
+            fp_total - failed - still_waiting,
+            fp_total
+        );
+    });
+    ids
+}
+
+/// Fingerprint the HEIC and AVIF pictures in the library that have no
+/// fingerprints yet, for example because the Analysis Engine was not
+/// running when they were added (v1.3.0). Protect calls this when it opens.
+/// Returns the IDs now being fingerprinted.
+#[tauri::command]
+fn retry_pending_fingerprints(
+    app: tauri::AppHandle,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<Vec<String>, AppError> {
+    let assets = {
+        let guard = state
+            .lock()
+            .map_err(|_| AppError::Internal("State lock failed".into()))?;
+        guard
+            .db
+            .get_all_assets(100_000, 0)
+            .map_err(AppError::from)?
+    };
+    let jobs: Vec<FingerprintJob> = assets
+        .into_iter()
+        .filter(|a| !a.fingerprinted && fingerprint::needs_engine_decode(&a.mime_type))
+        .map(|a| FingerprintJob {
+            asset_id: a.asset_id,
+            file_path: PathBuf::from(a.file_path),
+            mime_type: a.mime_type,
+        })
+        .filter(|j| j.file_path.is_file())
+        .collect();
+    Ok(spawn_fingerprint_jobs(app, Arc::clone(&*state), jobs))
 }
 
 /// Get all assets from the local database.
@@ -1765,7 +1928,27 @@ fn find_catalogue_matches(
     }
 
     // ── Compute pHash for the query image ───────────────────────────────────
-    let query_phash = match fingerprint::compute_phash(&canonical) {
+    // HEIC and AVIF are decoded by the Analysis Engine, as for the library
+    // (v1.3.0); without the engine they return no matches, as before.
+    let query_phash = if fingerprint::needs_engine_decode(&format_info.mime_type) {
+        let client = state
+            .lock()
+            .map_err(|e| AppError::Internal(format!("State lock poisoned: {e}")))?
+            .sidecar
+            .clone();
+        let decode = |p: &Path| client.decode_png(p);
+        let engine: fingerprint::EngineDecode<'_> = if client.is_available() {
+            Some(&decode)
+        } else {
+            None
+        };
+        fingerprint::open_for_fingerprint(&canonical, &format_info.mime_type, engine)
+            .ok()
+            .map(|img| fingerprint::compute_phash_from_image(&img))
+    } else {
+        fingerprint::compute_phash(&canonical)
+    };
+    let query_phash = match query_phash {
         Some(h) => h,
         None => {
             log::warn!(
@@ -5356,6 +5539,7 @@ pub fn run() {
             set_network_mode,
             fetch_weather_context,
             get_power_saver_mode,
+            retry_pending_fingerprints,
             set_power_saver_mode,
             ris_get_status,
             ris_set_key,

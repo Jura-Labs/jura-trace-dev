@@ -476,6 +476,26 @@ async def trustmark_read(file: UploadFile = File(...)) -> TrustmarkReadResponse:
 # (2026-06-11).
 
 
+@router.post("/decode-png")
+async def decode_png(
+    file: UploadFile = File(...),
+):
+    """Return a HEIC or AVIF picture as PNG, for the app to fingerprint (v1.3.0).
+
+    Any other format, or a picture over the pixel limit, is refused with 415.
+    """
+    from fastapi import Response  # noqa: PLC0415
+
+    from app.services.fingerprint_decode import DecodeRefused, decode_to_png  # noqa: PLC0415
+
+    image_bytes = await _read_and_validate(file)
+    try:
+        png = decode_to_png(image_bytes)
+    except DecodeRefused as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
+    return Response(content=png, media_type="image/png")
+
+
 @router.post("/noise-visualisation")
 async def noise_visualisation(
     file: UploadFile = File(...),

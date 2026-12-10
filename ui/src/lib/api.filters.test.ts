@@ -45,6 +45,8 @@ const REQUIRED_PROTECT_V1_0 = [
   'jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp',
   // v1.3.0: watermarked, never signed.
   'bmp',
+  // v1.3.0: fingerprinted, never signed or watermarked.
+  'heic', 'heif', 'avif',
 ];
 
 const REQUIRED_VERIFY_V1_0 = [
@@ -57,8 +59,6 @@ const REQUIRED_VERIFY_V1_0 = [
 ];
 
 const PROHIBITED_FOR_PROTECT_V1_0 = [
-  // Signable by c2pa-rs but outside our Validator-conformant scope.
-  'heic', 'heif', 'avif',
   // B5: Jura Trace does not sign or watermark PDF files.
   'pdf',
 ];
@@ -86,7 +86,7 @@ describe('PROTECT_FILE_FILTERS', () => {
   );
 
   it.each(REQUIRED_PROTECT_V1_0)(
-    'lists %s (a format Protect signs or watermarks)',
+    'lists %s (a format Protect takes)',
     (ext) => {
       expect(all).toContain(ext);
     },

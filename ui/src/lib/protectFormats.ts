@@ -5,8 +5,10 @@
  * rest (v1.3.0).
  *
  * Signing follows the formats in Jura Trace's C2PA conformance listing:
- * JPEG, PNG, TIFF and WebP. BMP can be watermarked but not signed. Any other
- * file is refused at the drop, before it is imported, with a sentence that
+ * JPEG, PNG, TIFF and WebP. BMP can be watermarked but not signed. HEIC and
+ * AVIF join the library for fingerprinting, decoded by the Analysis Engine,
+ * and are neither signed nor watermarked. Any other file is refused at the
+ * drop, before it is imported, with a sentence that
  * says where to take it. Whether the Check page reads a file comes from
  * `$lib/supportedFormats`, so this page never offers a Check it cannot do.
  *
@@ -16,13 +18,36 @@
  */
 import { isSupportedFile } from './supportedFormats';
 
-/** Extensions the Protect page imports: the four it signs, plus BMP for watermarking. */
-export const PROTECT_EXTENSIONS = ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'bmp'] as const;
+/**
+ * Extensions the Protect page imports: the four it signs, BMP for
+ * watermarking, and HEIC and AVIF for fingerprinting.
+ */
+export const PROTECT_EXTENSIONS = ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'bmp', 'heic', 'heif', 'avif'] as const;
 
 /** Drop zone text. */
 export const PROTECT_DROP_HINT =
   'You can protect JPEG, PNG, TIFF and WebP images. BMP images can be watermarked but not signed. ' +
-  'PDF, HEIC and AVIF files can be checked on the Check page, but not protected.';
+  'HEIC and AVIF images can be added for fingerprinting but not signed. ' +
+  'PDF files can be checked on the Check page, but not protected.';
+
+/** A HEIC or AVIF row while the Analysis Engine is not running yet. */
+export const FINGERPRINT_WAITING = 'Fingerprinting waits for the Analysis Engine.';
+
+/**
+ * The line a HEIC or AVIF row carries, or `null` for any other file. The
+ * MIME type is read from the file's bytes on import; the extension is the
+ * fallback.
+ */
+export function fingerprintOnlyNote(asset: { mimeType: string; fileName: string }): string | null {
+  const ext = extensionOf(asset.fileName);
+  if (asset.mimeType === 'image/avif' || (asset.mimeType === '' && ext === 'avif')) {
+    return 'AVIF files can be fingerprinted but not signed or watermarked.';
+  }
+  if (['image/heic', 'image/heif'].includes(asset.mimeType) || (asset.mimeType === '' && ['heic', 'heif'].includes(ext))) {
+    return 'HEIC files can be fingerprinted but not signed or watermarked.';
+  }
+  return null;
+}
 
 export const PROTECT_IMAGES_ONLY = 'Jura Trace protects images only.';
 
