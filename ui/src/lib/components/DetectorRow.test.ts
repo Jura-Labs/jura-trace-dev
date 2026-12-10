@@ -28,7 +28,7 @@ describe('DetectorRow', () => {
 		});
 
 		expect(getByText('ELA Detector')).toBeInTheDocument();
-		expect(getByText('42%')).toBeInTheDocument();
+		expect(getByText('42 out of 100')).toBeInTheDocument();
 	});
 
 	it('rounds the score to the nearest whole percent', () => {
@@ -42,7 +42,7 @@ describe('DetectorRow', () => {
 		});
 
 		// Math.round(0.314159 * 100) === 31
-		expect(getByText('31%')).toBeInTheDocument();
+		expect(getByText('31 out of 100')).toBeInTheDocument();
 	});
 
 	it('applies the amber-dark title class when suspicious (light-mode WCAG fix)', () => {
@@ -209,7 +209,7 @@ describe('DetectorRow', () => {
 
 	describe('score percentage (DES-014)', () => {
 		it('renders the score in neutral text, whatever the score', () => {
-			for (const [score, text] of [[0.1, '10%'], [0.45, '45%'], [0.75, '75%']] as const) {
+			for (const [score, text] of [[0.1, '10 out of 100'], [0.45, '45 out of 100'], [0.75, '75 out of 100']] as const) {
 				const { getByText, unmount } = render(DetectorRow, {
 					props: { name: 'X', score, suspicious: score > 0.6, helpAnchor: 'ela' },
 				});
@@ -226,7 +226,7 @@ describe('DetectorRow', () => {
 			const { queryByText } = render(DetectorRow, {
 				props: { name: 'X', score: 0.42, suspicious: false, helpAnchor: 'ela', showScore: false },
 			});
-			expect(queryByText('42%')).toBeNull();
+			expect(queryByText('42 out of 100')).toBeNull();
 		});
 	});
 

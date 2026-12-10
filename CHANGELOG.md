@@ -149,6 +149,11 @@ On-screen wording reviewed (copy review, W48-17):
   Protect help privacy line, the support text, the continuity page, the
   first-run screen (which now says no check can show for certain that a
   picture is genuine) and the user group invitation.
+- Each check's score, the "flagged above" line, the content-type,
+  camera-note and edit-boundary confidence figures and the PDF report's
+  scores now read "NN out of 100" instead of a per cent figure. The
+  "Uncertain" note now says it does not mean the image was made with
+  AI, and the methods panel heading is now "What a check cannot show".
 
 New layout (design review, W48-17):
 

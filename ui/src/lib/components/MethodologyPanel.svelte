@@ -351,7 +351,7 @@
     <!-- ── Section: Disclaimer ───────────────────────────────────────── -->
     <section class="px-4 py-4" aria-labelledby="methodology-disclaimer-heading">
       <h3 id="methodology-disclaimer-heading" class="text-xs section-label mb-2">
-        What this does and does not prove
+        What a check cannot show
       </h3>
       <p class="text-xs muted-help leading-relaxed">
         These checks give signs, not proof. Any of them can be wrong, depending on the file and what

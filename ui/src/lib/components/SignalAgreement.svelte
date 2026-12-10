@@ -325,7 +325,7 @@
 
   <!-- ── Table header ────────────────────────────────────────────────── -->
   <div
-    class="grid grid-cols-[1fr_120px_80px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label"
+    class="grid grid-cols-[1fr_120px_80px] sm:grid-cols-[1fr_120px_96px] gap-3 px-4 py-2 border-b border-border-light dark:border-graphite text-xs section-label"
     aria-hidden="true"
   >
     <span>Detector</span>
@@ -341,11 +341,11 @@
   >
     {#each rows as row (row.id)}
       <li
-        class="grid grid-cols-[1fr_120px_80px] gap-3 items-center px-4 py-2.5
+        class="grid grid-cols-[1fr_120px_80px] sm:grid-cols-[1fr_120px_96px] gap-3 items-center px-4 py-2.5
                border-l-2 transition-colors duration-150
                {rowBorderClass(row)}"
         role="listitem"
-        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.score != null ? ', score ' + scorePercent(row.score) + ' per cent' : ''}"
+        aria-label="{row.detector.replace(' *', '')}: {outcomeLabel(row.outcome)}{row.score != null ? ', score ' + scorePercent(row.score) + ' out of 100' : ''}"
       >
 
         <!-- Detector name -->
@@ -365,8 +365,10 @@
         <!-- Score: the check's own score, coloured as on its card -->
         <div class="flex flex-col items-end gap-1" aria-hidden="true">
           {#if row.score != null}
-            <span class="text-xs tabular-nums {forensicScoreClass(row.score)}">
-              {scorePercent(row.score)}%
+            <!-- "NN out of 100" on one line from sm up; on a phone the
+                 words drop under the number so the 80px column holds. -->
+            <span class="text-xs tabular-nums text-right {forensicScoreClass(row.score)}">
+              {scorePercent(row.score)}<span class="block sm:inline whitespace-nowrap">{' '}out of 100</span>
             </span>
             <!-- Mini progress bar -->
             <div
