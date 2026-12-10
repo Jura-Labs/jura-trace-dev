@@ -63,6 +63,10 @@ Better AI image detection (B2):
 - Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
   Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
   `THIRD-PARTY-LICENSES.txt`.
+- Each release now attaches `model-card-b2.json` next to the v10onnx and
+  GBM cards: the B2 probe's training counts, encoders and the SHA-256 of
+  every file it reads, including the content gate. Its evaluation figures
+  come with the sealed test results.
 
 What the AI image check cannot do:
 

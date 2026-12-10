@@ -186,7 +186,7 @@ jobs:
 
           **Software bill of materials (CycloneDX):** [Rust app](${base}/JuraTrace-${ver}-sbom-rust.cdx.json) • [Python sidecar](${base}/JuraTrace-${ver}-sbom-sidecar.cdx.json) • [UI](${base}/JuraTrace-${ver}-sbom-ui.cdx.json).
 
-          **Model cards:** training and evaluation metadata for the two AI-detection models, including recall by generator family, is in **[model-card-univfd.json](${base}/model-card-univfd.json)** and **[model-card-gbm.json](${base}/model-card-gbm.json)**.
+          **Model cards:** training metadata for the three AI-detection models. The B2 AI-image probe, the main image check from v1.3.0: **[model-card-b2.json](${base}/model-card-b2.json)** (its evaluation figures come with the sealed test results). The v10onnx probe it replaces, which is still in the installer, with recall by generator family: **[model-card-univfd.json](${base}/model-card-univfd.json)**. The GBM classifier: **[model-card-gbm.json](${base}/model-card-gbm.json)**.
 
           Full install + first-test walkthrough: **[GETTING_STARTED.md](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)**.
 
@@ -2679,6 +2679,8 @@ jobs:
           sparse-checkout: |
             models
             scripts/build_model_card_assets.py
+            scripts/b2-model-sha256.manifest
+            scripts/onnx-model-sha256.manifest
             src-tauri/models/deepfake_classifier.joblib
             src-tauri/models/univfd_probe.joblib
           sparse-checkout-cone-mode: false
