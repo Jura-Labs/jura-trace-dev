@@ -89,8 +89,9 @@ enum Command {
     /// Add Content Credentials (a C2PA manifest) naming you as the creator,
     /// and write the signed copy.
     ///
-    /// The original is never changed. The signed copy goes beside it as
-    /// <name>_signed.<ext> unless --output says otherwise.
+    /// Signs JPEG, PNG, TIFF and WebP images. The original is never changed.
+    /// The signed copy goes beside it as <name>_signed.<ext> unless --output
+    /// says otherwise.
     Sign(SignArgs),
     /// Print the versions of this client, the server and its API.
     Version,
@@ -101,7 +102,7 @@ enum Command {
 
 #[derive(Args)]
 struct SignArgs {
-    /// The file to sign.
+    /// The file to sign: a JPEG, PNG, TIFF or WebP image.
     #[arg(value_name = "PATH")]
     path: PathBuf,
     /// The creator or rights holder to name in the credentials.

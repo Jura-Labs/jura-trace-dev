@@ -93,8 +93,8 @@
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
-        <strong class="text-text-light dark:text-text-dark">What does my verification history show?</strong>
-        Results of your checks shows how many results were High Trust, Uncertain and Low Trust.
+        <strong class="text-text-light dark:text-text-dark">What does my check history show?</strong>
+        Results of your checks shows how many results were High Trust, Uncertain, Low Trust and Inconclusive.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -135,7 +135,9 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     The History screen has three panels, plus Watched Locations. Each reads from the local
-    database and updates as you add assets or check files.
+    database and updates as you add assets or check files. Home also lists your last five
+    checks under Recent checks. Choose <strong class="text-text-light dark:text-text-dark">See all history</strong>
+    there to open this screen with the checks listed.
   </p>
 
   <div class="space-y-6">
@@ -182,7 +184,7 @@
         Results of your checks
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
-        A bar showing how the results of your checks are spread. It uses three result levels:
+        A bar showing how the results of your checks are spread. It uses the four bands:
       </p>
       <div class="overflow-x-auto mb-3">
         <table class="w-full text-sm border-collapse">
@@ -201,16 +203,20 @@
               <td class="py-2 pr-4 font-semibold text-amber-dark dark:text-amber-light">Uncertain</td>
               <td class="py-2">A score of 40 to 69, or mixed signals. Review the file yourself.</td>
             </tr>
-            <tr>
+            <tr class="border-b border-border-light/50 dark:border-border-dark/50">
               <td class="py-2 pr-4 font-semibold text-cinnabar-dark dark:text-cinnabar-light">Low Trust</td>
               <td class="py-2">A score below 40. Several checks raised concerns.</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Inconclusive</td>
+              <td class="py-2">The main checks could not run, so the score says little.</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI check also gives its own reading on each file. Synthetic means the AI check
-        found strong signs of AI generation. A high proportion of Uncertain results often
+        Checks made before Jura Trace kept the band are counted apart, as No band kept.
+        A high proportion of Uncertain results often
         indicates a library of highly compressed or heavily processed images. Consider running those files through the
         Check page on Deep mode for a more thorough analysis.
       </p>
@@ -221,8 +227,14 @@
         Everything that happened here
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        A list of logged actions, newest first. Each entry shows the action, the file or
-        asset involved, the time and the outcome. It is drawn directly from the activity log
+        A list of logged actions, newest first.
+        Each entry is one plain sentence, such as
+        &ldquo;Signed photo.jpg as Sam Lee&rdquo;, with its time. A check shows the result it
+        gave: the band in words and the score, such as 61 out of 100. The latest check has an
+        <strong class="text-text-light dark:text-text-dark">Open result</strong> link while its
+        result is still open on the Check page. A signed file has a
+        <strong class="text-text-light dark:text-text-dark">Show in Protect</strong> link, or
+        says it is no longer in your Protect library. Technical values sit under Details. It is drawn directly from the activity log
         in the local database. See <a href="#the-audit-trail" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis">The activity log</a>
         for a full description of what gets recorded.
       </p>
@@ -278,15 +290,15 @@
       <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed">
         <li class="flex gap-2">
           <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-          <span><strong class="text-text-light dark:text-text-dark">File verification:</strong> file path, investigation mode, combined signal score, verdict, and timestamp.</span>
+          <span><strong class="text-text-light dark:text-text-dark">File check:</strong> file path, investigation mode, combined signal score, verdict, and timestamp.</span>
         </li>
         <li class="flex gap-2">
           <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-          <span><strong class="text-text-light dark:text-text-dark">URL verification:</strong> the URL submitted (with any query strings redacted for privacy), verdict, and timestamp.</span>
+          <span><strong class="text-text-light dark:text-text-dark">Web address check:</strong> the URL submitted (with any query strings redacted for privacy), verdict, and timestamp.</span>
         </li>
         <li class="flex gap-2">
           <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-          <span><strong class="text-text-light dark:text-text-dark">Batch verification:</strong> file count, individual verdicts, and completion timestamp.</span>
+          <span><strong class="text-text-light dark:text-text-dark">Batch check:</strong> file count, individual verdicts, and completion timestamp.</span>
         </li>
       </ul>
     </div>
@@ -398,9 +410,11 @@
   </p>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     You can also search by file name, choose a result (such as Uncertain) to list the checks that gave it,
-    and set a From and To date. Both days are included. These work together with the filters above, and
+    and set a From and To date. Both days are included. Today, Last 7 days and Last 30 days fill in the dates
+    for you. These work together with the filters above, and
     Clear filters removes them. The list shows 10 rows to a page; use Previous and Next to move between pages,
-    or choose 20 or 50 rows per page.
+    or choose 20 or 50 rows per page. Jura Trace remembers your choice. A line such as
+    &ldquo;Showing 11 to 20 of 64&rdquo; says where you are in the list.
   </p>
 
 </section>

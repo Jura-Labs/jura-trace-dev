@@ -652,7 +652,7 @@
         >PDF analysis</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           How Jura Trace checks a PDF. It reads the file's structure and recorded history
-          (the software that made it, whether it was saved more than once, signature fields,
+          (the software that made it, whether it has more than one saved section, signature fields,
           redaction marks) and its Content Credentials, if it has any. The image checks do
           not run, a PDF gets no score, and Jura Trace never changes the file. See
           <a href="/help/verify#document-analysis" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Checking a file</a>.

@@ -43,6 +43,8 @@ const PROHIBITED_FOR_V1_0 = [
 const REQUIRED_PROTECT_V1_0 = [
   // C2PA Validator-conformant scope only (Validator submission 2026-05-06)
   'jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp',
+  // v1.3.0: watermarked, never signed.
+  'bmp',
 ];
 
 const REQUIRED_VERIFY_V1_0 = [
@@ -56,7 +58,7 @@ const REQUIRED_VERIFY_V1_0 = [
 
 const PROHIBITED_FOR_PROTECT_V1_0 = [
   // Signable by c2pa-rs but outside our Validator-conformant scope.
-  'heic', 'heif', 'avif', 'bmp',
+  'heic', 'heif', 'avif',
   // B5: Jura Trace does not sign or watermark PDF files.
   'pdf',
 ];
@@ -84,15 +86,15 @@ describe('PROTECT_FILE_FILTERS', () => {
   );
 
   it.each(REQUIRED_PROTECT_V1_0)(
-    'lists %s (validator-conformant signing format)',
+    'lists %s (a format Protect signs or watermarks)',
     (ext) => {
       expect(all).toContain(ext);
     },
   );
 
-  it('has a single category labelled for C2PA scope', () => {
+  it('has a single category', () => {
     const names = PROTECT_FILE_FILTERS.map((f) => f.name);
-    expect(names).toEqual(['C2PA-signable images']);
+    expect(names).toEqual(['Images Jura Trace can protect']);
   });
 });
 

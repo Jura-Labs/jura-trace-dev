@@ -110,6 +110,13 @@
       differently and show up brighter in the resulting map.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+      <strong class="text-text-light dark:text-quartz">The picture:</strong>
+      Bright areas changed more when the file was saved again. Edges and fine
+      texture are often bright in an untouched photo. The picture is brightened
+      so that small differences can be seen. A file that is not a JPEG has no
+      ELA picture.
+    </p>
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>
       One or more regions were edited, pasted in, or saved separately before
       the final file was assembled.
@@ -141,6 +148,12 @@
       Examines the fine-grain randomness that every camera sensor naturally
       introduces, looking for patches where that randomness is statistically
       too uniform or too erratic compared with the rest of the image.
+    </p>
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+      <strong class="text-text-light dark:text-quartz">The picture:</strong>
+      Each square is one block of the photo. Blue blocks are smooth, and green,
+      yellow and red blocks have more fine grain. The colours compare the blocks
+      within this picture. They do not show how much grain the photo has.
     </p>
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <strong class="text-text-light dark:text-quartz">What a high reading means:</strong>

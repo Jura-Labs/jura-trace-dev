@@ -37,9 +37,11 @@ pub struct PdfProvenance {
     /// Whether the file contains at least one digital signature dictionary
     /// (`/Type /Sig`).
     pub has_digital_signature: bool,
-    /// Whether the cross-reference table has more than one section, indicating
-    /// the document was saved incrementally (i.e. at least one round of
-    /// post-creation edits). Requires a linear scan of the file bytes.
+    /// Whether the end of the file holds more than one cross-reference
+    /// section. This does NOT show that the file was edited after it was
+    /// made: Office writes two sections in a single save (a hybrid-reference
+    /// file), and a linearized file has two by design. Shown as a neutral
+    /// note, never as a finding. Requires a scan of the file's last bytes.
     pub has_incremental_saves: bool,
     /// Whether the document contains at least one redaction annotation
     /// (`/Subtype /Redact`).
@@ -129,8 +131,12 @@ pub fn analyse_pdf(path: &std::path::Path) -> Option<PdfProvenance> {
 
 /// Extract a string value from the document's Info dictionary.
 ///
-/// PDF Info dictionary values are `Object::String` (bytes + encoding).
-/// We decode as UTF-8 with lossy replacement.
+/// PDF Info dictionary values are text strings: UTF-16BE with a byte order
+/// mark (Word and other Office exports write these), UTF-8 with a byte order
+/// mark, or PDFDocEncoding. `lopdf::decode_text_string` reads all three.
+/// Reading them as UTF-8 garbled every UTF-16 name, and the AI tool check
+/// in `ai_tool_named` then missed names written that way. Malformed text
+/// falls back to lossy UTF-8.
 fn extract_info_string(doc: &Document, key: &[u8]) -> Option<String> {
     let info_id = doc.trailer.get(b"Info").ok()?;
     let info_ref = match info_id {
@@ -140,9 +146,17 @@ fn extract_info_string(doc: &Document, key: &[u8]) -> Option<String> {
     let info_dict = doc.get_object(info_ref).ok()?.as_dict().ok()?;
     let value = info_dict.get(key).ok()?;
     match value {
-        Object::String(bytes, _) => Some(String::from_utf8_lossy(bytes).trim().to_string()),
+        Object::String(bytes, _) => Some(decode_info_text(value, bytes)),
         _ => None,
     }
+}
+
+/// Decode one Info text string, without NUL or surrounding white space.
+fn decode_info_text(value: &Object, bytes: &[u8]) -> String {
+    let text = lopdf::decode_text_string(value)
+        .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned());
+    text.trim_matches(|c: char| c == '\0' || c.is_whitespace())
+        .to_string()
 }
 
 /// Count the total number of pages by walking the page tree.
@@ -167,10 +181,11 @@ fn detect_signatures(doc: &Document) -> bool {
     false
 }
 
-/// Detect incremental saves by scanning the raw file bytes for multiple
-/// `startxref` markers. Each `startxref` entry in a PDF indicates one
-/// cross-reference table section — one section means a single linear save,
-/// more than one means incremental updates were applied.
+/// True when the last 128 KB of the file holds more than one `startxref`
+/// marker, so more than one cross-reference section. This is not evidence
+/// of a later save: Office writes two sections in one save, and linearized
+/// files have two by design. Telling a real later save apart is not
+/// attempted here.
 fn detect_incremental_saves(path: &std::path::Path) -> bool {
     use std::io::Read;
     let mut file = match std::fs::File::open(path) {
@@ -342,7 +357,9 @@ fn build_summary(
         parts.push("Contains a digital signature.".to_string());
     }
     if has_incremental_saves {
-        parts.push("Incrementally saved (multiple edit rounds detected).".to_string());
+        // Not "saved incrementally": Office and linearized files have more
+        // than one section after a single save.
+        parts.push("More than one saved section.".to_string());
     }
     if has_redaction_annotations {
         parts.push("Contains redaction annotations.".to_string());
@@ -452,6 +469,116 @@ mod tests {
         assert!(analyse_pdf(&small).is_some());
     }
 
+    /// A one-page PDF whose Info dictionary holds these entries.
+    fn pdf_with_info(entries: Vec<(&str, Object)>) -> Vec<u8> {
+        use lopdf::{dictionary, Dictionary};
+        let mut doc = Document::with_version("1.7");
+        let pages_id = doc.new_object_id();
+        let page_id = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id });
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![page_id.into()],
+                "Count" => 1,
+            }),
+        );
+        let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        let mut info = Dictionary::new();
+        for (key, value) in entries {
+            info.set(key, value);
+        }
+        let info_id = doc.add_object(info);
+        doc.trailer.set("Root", catalog_id);
+        doc.trailer.set("Info", info_id);
+        let mut out = Vec::new();
+        doc.save_to(&mut out).expect("save PDF");
+        out
+    }
+
+    /// Text as UTF-16BE with a byte order mark, as Word writes Info strings.
+    fn utf16be(text: &str) -> Object {
+        let mut bytes = vec![0xFE, 0xFF];
+        for unit in text.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_be_bytes());
+        }
+        Object::String(bytes, lopdf::StringFormat::Hexadecimal)
+    }
+
+    fn analyse_bytes(bytes: &[u8]) -> PdfProvenance {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("info.pdf");
+        std::fs::write(&path, bytes).unwrap();
+        analyse_pdf(&path).expect("the PDF loads")
+    }
+
+    #[test]
+    fn utf16_producer_is_decoded_and_its_ai_tool_is_found() {
+        // Before the repair this read as two replacement characters and
+        // letters separated by NUL, and the AI tool check missed it.
+        let p = analyse_bytes(&pdf_with_info(vec![
+            ("Producer", utf16be("OpenAI ChatGPT export \u{2713}")),
+            ("Creator", utf16be("Microsoft\u{ae} Word for Microsoft 365")),
+        ]));
+        assert_eq!(
+            p.producer.as_deref(),
+            Some("OpenAI ChatGPT export \u{2713}")
+        );
+        assert_eq!(
+            p.creator.as_deref(),
+            Some("Microsoft\u{ae} Word for Microsoft 365")
+        );
+        assert_eq!(
+            ai_tool_named(&p),
+            Some(("Producer", "OpenAI".to_string())),
+            "an AI tool named in a UTF-16 Producer is found"
+        );
+        assert!(!p.summary.contains('\0') && !p.summary.contains('\u{fffd}'));
+    }
+
+    #[test]
+    fn utf16_word_producer_names_no_ai_tool() {
+        let p = analyse_bytes(&pdf_with_info(vec![(
+            "Producer",
+            utf16be("Microsoft\u{ae} Word for Microsoft 365"),
+        )]));
+        assert_eq!(
+            p.producer.as_deref(),
+            Some("Microsoft\u{ae} Word for Microsoft 365")
+        );
+        assert_eq!(ai_tool_named(&p), None);
+    }
+
+    #[test]
+    fn pdfdoc_and_plain_info_strings_are_decoded() {
+        // Byte AE is the registered sign in PDFDocEncoding; it is not UTF-8.
+        let p = analyse_bytes(&pdf_with_info(vec![
+            (
+                "Producer",
+                Object::String(b"Microsoft\xae Word".to_vec(), lopdf::StringFormat::Literal),
+            ),
+            ("Creator", Object::string_literal("Example Writer 2.0")),
+            (
+                "CreationDate",
+                Object::string_literal("D:20250303091500+01'00'"),
+            ),
+        ]));
+        assert_eq!(p.producer.as_deref(), Some("Microsoft\u{ae} Word"));
+        assert_eq!(p.creator.as_deref(), Some("Example Writer 2.0"));
+        assert_eq!(p.creation_date.as_deref(), Some("D:20250303091500+01'00'"));
+    }
+
+    #[test]
+    fn malformed_utf16_falls_back_and_does_not_fail() {
+        // A lone high surrogate: not valid UTF-16.
+        let bad = Object::String(
+            vec![0xFE, 0xFF, 0xD8, 0x00, 0x00, 0x41],
+            lopdf::StringFormat::Hexadecimal,
+        );
+        let p = analyse_bytes(&pdf_with_info(vec![("Producer", bad)]));
+        assert!(p.producer.is_some());
+    }
+
     fn prov(producer: Option<&str>, creator: Option<&str>) -> PdfProvenance {
         PdfProvenance {
             producer: producer.map(str::to_string),
@@ -515,7 +642,14 @@ mod tests {
         assert!(s.contains("Microsoft Word"), "creator in summary");
         assert!(s.contains("5 pages"), "page count in summary");
         assert!(s.contains("digital signature"), "signature in summary");
-        assert!(s.contains("Incrementally"), "incremental saves in summary");
+        assert!(
+            s.contains("More than one saved section."),
+            "saved sections in summary"
+        );
+        assert!(
+            !s.contains("edit rounds") && !s.contains("Incrementally"),
+            "the summary does not say the file was edited"
+        );
         assert!(s.contains("PDF/A"), "pdfa in summary");
         assert!(s.contains("3 embedded font"), "fonts in summary");
     }

@@ -1080,6 +1080,52 @@ fn allow_preview(app: &tauri::AppHandle, path: &Path) {
     }
 }
 
+/// The file a Protect thumbnail may show for this library asset, if any.
+///
+/// The asset is looked up by its ID, so the window can never name a path of
+/// its own. It must be a picture, and its working file must still exist as a
+/// regular file. Anything else gets no thumbnail.
+fn library_thumbnail_file(db: &db::Database, asset_id: &str) -> Option<PathBuf> {
+    let asset = db.get_asset_by_id(asset_id).ok().flatten()?;
+    if asset.content_type != "image" || !preview_allowed_for("file", &asset.content_type) {
+        return None;
+    }
+    let path = PathBuf::from(asset.file_path);
+    std::fs::metadata(&path)
+        .ok()
+        .filter(|m| m.is_file())
+        .map(|_| path)
+}
+
+/// Let Protect show the thumbnail of one library picture (W48-17).
+///
+/// Protect built `asset://` URLs for every library picture, but the asset
+/// protocol allows just the folders in `tauri.conf.json` and the files Tauri
+/// added for a dialog or a drop in this session. A picture kept anywhere
+/// else, or any picture after a restart, showed no thumbnail (Paul, 10
+/// December 2026). The page calls this once per visible row before it
+/// builds the URL. One file, never its folder. Returns whether it was allowed.
+#[tauri::command]
+fn allow_asset_thumbnail(
+    asset_id: String,
+    state: State<'_, Arc<Mutex<AppState>>>,
+    app_handle: tauri::AppHandle,
+) -> Result<bool, AppError> {
+    let path = {
+        let app = state
+            .lock()
+            .map_err(|_| AppError::Internal("State lock failed".into()))?;
+        library_thumbnail_file(&app.db, &asset_id)
+    };
+    match path {
+        Some(path) => {
+            allow_preview(&app_handle, &path);
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
 /// Returned by signing when Standard mode has no remembered answer to the
 /// timestamp question. The UI asks before signing, so reaching this means a
 /// caller skipped the question; the text says what to do.
@@ -1180,10 +1226,7 @@ fn sign_asset(
         return Err(AppError::Validation(c2pa::PDF_SIGNING_REFUSAL.into()));
     }
     if !c2pa::supports_signing(&asset.content_type, &asset.mime_type) {
-        return Err(AppError::Validation(format!(
-            "C2PA signing not supported for {} ({})",
-            asset.content_type, asset.mime_type
-        )));
+        return Err(AppError::Validation(c2pa::FORMAT_SIGNING_REFUSAL.into()));
     }
 
     let source = PathBuf::from(&asset.file_path);
@@ -5270,6 +5313,7 @@ pub fn run() {
             get_monitor_alert_counts,
             update_monitor_case_status,
             embed_watermark_asset,
+            allow_asset_thumbnail,
             get_watermark_thumbnail,
             analyse_video_deepfake,
             run_npr_on_demand,
@@ -5376,6 +5420,72 @@ mod tests {
         assert!(!preview_allowed_for("file", "document"));
         assert!(!preview_allowed_for("file", "unknown"));
         assert!(!preview_allowed_for("", "image"));
+    }
+
+    // ── Protect thumbnails (W48-17) ────────────────────────────────────
+
+    fn thumbnail_db(dir: &Path, file_path: &Path, content_type: &str) -> db::Database {
+        let db = db::Database::open(&dir.join("test.db")).unwrap();
+        db.insert_asset(&db::AssetRow {
+            asset_id: "a1".to_string(),
+            file_path: file_path.to_string_lossy().into_owned(),
+            file_name: "harbour.jpg".to_string(),
+            content_type: content_type.to_string(),
+            mime_type: "image/jpeg".to_string(),
+            file_size: 4,
+            width: None,
+            height: None,
+            metadata_json: None,
+            c2pa_signed: false,
+            watermarked: false,
+            created_at: "2026-12-10T00:00:00Z".to_string(),
+            sha256_hash: None,
+        })
+        .unwrap();
+        db
+    }
+
+    #[test]
+    fn a_library_picture_on_disk_gets_a_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("harbour.jpg");
+        std::fs::write(&file, b"jpeg").unwrap();
+        let db = thumbnail_db(dir.path(), &file, "image");
+        assert_eq!(library_thumbnail_file(&db, "a1"), Some(file));
+    }
+
+    #[test]
+    fn an_unknown_asset_id_gets_no_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("harbour.jpg");
+        std::fs::write(&file, b"jpeg").unwrap();
+        let db = thumbnail_db(dir.path(), &file, "image");
+        assert_eq!(library_thumbnail_file(&db, "nope"), None);
+        // A path in place of an ID is just an unknown ID.
+        assert_eq!(library_thumbnail_file(&db, &file.to_string_lossy()), None);
+    }
+
+    #[test]
+    fn a_library_file_that_is_not_a_picture_gets_no_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("clip.mp4");
+        std::fs::write(&file, b"mp4").unwrap();
+        for content_type in ["video", "audio", "document", "unknown"] {
+            let sub = tempfile::tempdir().unwrap();
+            let db = thumbnail_db(sub.path(), &file, content_type);
+            assert_eq!(library_thumbnail_file(&db, "a1"), None, "{content_type}");
+        }
+    }
+
+    #[test]
+    fn a_missing_file_or_a_folder_gets_no_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = thumbnail_db(dir.path(), &dir.path().join("gone.jpg"), "image");
+        assert_eq!(library_thumbnail_file(&db, "a1"), None);
+
+        let other = tempfile::tempdir().unwrap();
+        let db = thumbnail_db(other.path(), dir.path(), "image");
+        assert_eq!(library_thumbnail_file(&db, "a1"), None);
     }
 
     // ── Network activity (W48-17 P13) ──────────────────────────────────

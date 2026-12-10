@@ -915,7 +915,10 @@ export interface PdfProvenance {
   pageCount: number;
   /** Whether the file contains a digital signature. */
   hasDigitalSignature: boolean;
-  /** Whether the file was saved incrementally (multiple edit rounds). */
+  /**
+   * The end of the file holds more than one cross-reference section. Not a
+   * sign of editing: Office writes two in a single save. A neutral note.
+   */
   hasIncrementalSaves: boolean;
   /** Whether the file contains redaction annotations. */
   hasRedactionAnnotations: boolean;
