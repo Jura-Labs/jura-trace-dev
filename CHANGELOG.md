@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pictures on the Check page:
 
 - A signed or watermarked copy checked from the Protect page now shows its preview. Before, a file that reached the Check page without being chosen or dropped there, and that was kept outside the usual folders (Desktop, Documents, Downloads, Pictures and so on), showed no preview. If a preview still cannot be loaded, the page says so.
+- The Protect page shows thumbnails again for pictures kept outside the usual folders, and after Jura Trace restarts. The page now asks the app to allow each picture in your library as it scrolls into view, one file at a time, looked up by its library entry.
 - The error level analysis (ELA) picture is no longer a dark box. Its brightness was set by the single largest difference in the image, which left an ordinary photo almost black. The picture now shows the local average, stretched so the pattern can be seen. The DCT picture is stretched in the same way. Scores and results are unchanged.
 - The noise check now shows its picture, with a line on how to read it. The picture was made before but never shown.
 - A file that is not a JPEG now says why it has no ELA picture, and a picture that can no longer be loaded is replaced by a sentence in place of an empty box.
