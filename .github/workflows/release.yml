@@ -186,7 +186,7 @@ jobs:
 
           **Software bill of materials (CycloneDX):** [Rust app](${base}/JuraTrace-${ver}-sbom-rust.cdx.json) • [Python sidecar](${base}/JuraTrace-${ver}-sbom-sidecar.cdx.json) • [UI](${base}/JuraTrace-${ver}-sbom-ui.cdx.json).
 
-          **Model cards:** training metadata for the three AI-detection models. The B2 AI-image probe, the main image check from v1.3.0: **[model-card-b2.json](${base}/model-card-b2.json)** (its evaluation figures come with the sealed test results). The v10onnx probe it replaces, which is still in the installer, with recall by generator family: **[model-card-univfd.json](${base}/model-card-univfd.json)**. The GBM classifier: **[model-card-gbm.json](${base}/model-card-gbm.json)**.
+          **Model cards:** from v1.3.0 the AI image check is the B2 AI-image probe, combined with the GBM v4 classifier. B2 replaces the v10onnx probe and is not blended with it. B2 card: **[model-card-b2.json](${base}/model-card-b2.json)** (its evaluation figures come with the sealed test results). GBM v4 card: **[model-card-gbm.json](${base}/model-card-gbm.json)**. The v10onnx probe is still in the installer as a fallback, used when the B2 probe file is missing, so its card stays here, with recall by generator family: **[model-card-univfd.json](${base}/model-card-univfd.json)**.
 
           Full install + first-test walkthrough: **[GETTING_STARTED.md](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)**.
 

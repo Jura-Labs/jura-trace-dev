@@ -142,6 +142,11 @@ def univfd_card(labels: dict) -> dict:
         "per_variant_auc": meta["per_variant_auc"],
         "per_generator_family_recall": families,
         "regression_gates": meta["regression_gates"],
+        "note": (
+            "From v1.3.0 the B2 probe (model-card-b2.json) replaces this probe. "
+            "This probe still ships and runs only when univfd_probe_b2.joblib "
+            "is missing."
+        ),
     }
 
 
@@ -204,9 +209,14 @@ def b2_card(labels: dict) -> dict:
             None if recall is None else family_recall(recall, labels)
         ),
         "note": (
-            "Evaluation figures are published with v1.3.0, from one sealed run "
-            "on generator families held out of training. Human-readable card: "
-            "docs/model-cards/b2-probe.md."
+            "From v1.3.0 this probe replaces the v10onnx probe; the two are not "
+            "blended. Its score is combined with the GBM v4 classifier and a "
+            "heuristic (0.50 probe, 0.30 GBM, 0.20 heuristic). The v10onnx probe "
+            "runs only when univfd_probe_b2.joblib is missing; if this file is "
+            "present and an encoder is missing or fails its hash, the probe "
+            "reports itself unavailable. Evaluation figures are published with "
+            "v1.3.0, from one sealed run on generator families held out of "
+            "training. Human-readable card: docs/model-cards/b2-probe.md."
         ),
     }
 
