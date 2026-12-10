@@ -197,6 +197,44 @@ pub fn supports_fingerprinting(content_type: &str) -> bool {
     content_type == "image"
 }
 
+/// Formats the `image` crate does not read. The Analysis Engine decodes
+/// them to PNG for fingerprinting (v1.3.0).
+pub fn needs_engine_decode(mime_type: &str) -> bool {
+    matches!(mime_type, "image/heic" | "image/heif" | "image/avif")
+}
+
+/// The Analysis Engine's decoder: PNG bytes for a picture, or `None` when
+/// the engine is not running.
+pub type EngineDecode<'a> = Option<&'a dyn Fn(&Path) -> Result<Vec<u8>, String>>;
+
+/// Why a picture could not be opened for fingerprinting.
+#[derive(Debug, PartialEq, Eq)]
+pub enum OpenError {
+    /// A HEIC or AVIF picture and the Analysis Engine is not running yet.
+    /// Not a failure: the picture is fingerprinted once the engine is up.
+    EngineNotRunning,
+    /// The picture could not be read.
+    Failed(String),
+}
+
+/// Open a picture for fingerprinting. JPEG, PNG, TIFF, WebP and BMP are read
+/// here; HEIC and AVIF are sent to the Analysis Engine through `decode`,
+/// which returns PNG bytes, or is `None` when the engine is not running. The
+/// fingerprints are then made from the same pixels as for any other copy.
+pub fn open_for_fingerprint(
+    path: &Path,
+    mime_type: &str,
+    decode: EngineDecode<'_>,
+) -> Result<DynamicImage, OpenError> {
+    if !needs_engine_decode(mime_type) {
+        return image::open(path).map_err(|e| OpenError::Failed(e.to_string()));
+    }
+    let decode = decode.ok_or(OpenError::EngineNotRunning)?;
+    let png = decode(path).map_err(OpenError::Failed)?;
+    image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+        .map_err(|e| OpenError::Failed(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,6 +357,64 @@ mod tests {
         for (a, b) in h1.iter().zip(h2.iter()) {
             assert_eq!(a.hash_hex, b.hash_hex);
         }
+    }
+
+    // ── open_for_fingerprint (v1.3.0) ───────────────────────────────
+
+    #[test]
+    fn engine_decode_formats() {
+        for m in ["image/heic", "image/heif", "image/avif"] {
+            assert!(needs_engine_decode(m), "{m}");
+        }
+        for m in [
+            "image/jpeg",
+            "image/png",
+            "image/tiff",
+            "image/webp",
+            "image/bmp",
+        ] {
+            assert!(!needs_engine_decode(m), "{m}");
+        }
+    }
+
+    #[test]
+    fn heic_waits_for_the_engine_and_then_matches_its_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let png_path = dir.path().join("p.png");
+        let img = image::RgbImage::from_fn(96, 64, |x, y| {
+            image::Rgb([(x * 2) as u8, (y * 3) as u8, (x ^ y) as u8])
+        });
+        img.save(&png_path).unwrap();
+        let heic = dir.path().join("p.heic");
+        std::fs::write(&heic, b"stand-in bytes; the engine is faked below").unwrap();
+
+        // No engine: waiting, not a failure.
+        assert_eq!(
+            open_for_fingerprint(&heic, "image/heic", None).err(),
+            Some(OpenError::EngineNotRunning)
+        );
+
+        // The engine returns the PNG; the hashes match the PNG's own.
+        let png_bytes = std::fs::read(&png_path).unwrap();
+        let decode = move |_: &Path| -> Result<Vec<u8>, String> { Ok(png_bytes.clone()) };
+        let opened = open_for_fingerprint(&heic, "image/heic", Some(&decode)).unwrap();
+        let a: Vec<String> = compute_hashes_from_image(&opened)
+            .into_iter()
+            .map(|h| h.hash_hex)
+            .collect();
+        let b: Vec<String> = compute_hashes(&png_path)
+            .into_iter()
+            .map(|h| h.hash_hex)
+            .collect();
+        assert!(!a.is_empty());
+        assert_eq!(a, b);
+
+        // An engine error is a failure.
+        let refuse = |_: &Path| -> Result<Vec<u8>, String> { Err("415".into()) };
+        assert_eq!(
+            open_for_fingerprint(&heic, "image/avif", Some(&refuse)).err(),
+            Some(OpenError::Failed("415".into()))
+        );
     }
 
     // ── compute_phash_from_image ─────────────────────────────────────

@@ -100,12 +100,13 @@ export async function getStats(): Promise<AppStats> {
 // file dialog to the four conformant formats so users cannot inadvertently
 // produce non-conformant signed output.
 
-// v1.3.0: BMP is listed too, because Protect watermarks it (it is never
-// signed). The drop zone takes the same set; see $lib/protectFormats.
+// v1.3.0: BMP is listed too, because Protect watermarks it, and HEIC and
+// AVIF, which are fingerprinted. None of the three is signed. The drop zone
+// takes the same set; see $lib/protectFormats.
 export const PROTECT_FILE_FILTERS: { name: string; extensions: string[] }[] = [
   {
     name: 'Images Jura Trace can protect',
-    extensions: ['jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp', 'bmp'],
+    extensions: ['jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp', 'bmp', 'heic', 'heif', 'avif'],
   },
 ];
 
@@ -155,6 +156,20 @@ export async function importFiles(paths: string[]): Promise<Asset[]> {
  * Open a native file picker dialog and import selected files.
  * Returns the imported assets or an empty array if cancelled.
  */
+/**
+ * v1.3.0: fingerprint the HEIC and AVIF pictures in the library that have
+ * none yet (the Analysis Engine decodes them). Returns the asset IDs now
+ * being fingerprinted. The browser mock has none.
+ */
+export async function retryPendingFingerprints(): Promise<string[]> {
+  if (!isTauri) return [];
+  try {
+    return await invoke<string[]>('retry_pending_fingerprints');
+  } catch {
+    return [];
+  }
+}
+
 export async function openFileDialog(): Promise<Asset[]> {
   if (!isTauri) {
     // Browser fallback: use HTML file input

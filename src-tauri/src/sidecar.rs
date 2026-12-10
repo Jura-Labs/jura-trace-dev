@@ -1418,6 +1418,29 @@ impl SidecarClient {
             .map_err(|e| format!("Failed to parse watermark read response: {e}"))
     }
 
+    /// Decode a HEIC or AVIF picture to PNG bytes via `POST /forensics/decode-png`
+    /// (v1.3.0), so the app can fingerprint a format the `image` crate does
+    /// not read. The sidecar refuses any other format, and pictures over
+    /// 64 MP, with 415.
+    pub fn decode_png(&self, image_path: &Path) -> Result<Vec<u8>, String> {
+        let form = self.build_image_form(image_path)?;
+        let resp = self
+            .client
+            .post(format!("{}/forensics/decode-png", self.base_url))
+            .multipart(form)
+            .timeout(Duration::from_secs(60))
+            .send()
+            .map_err(|e| format!("Sidecar decode request failed: {e}"))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().unwrap_or_default();
+            return Err(format!("Sidecar decode returned {status}: {body}"));
+        }
+        resp.bytes()
+            .map(|b| b.to_vec())
+            .map_err(|e| format!("Failed to read decoded picture: {e}"))
+    }
+
     /// Extract basic metadata from a video file.
     ///
     /// Sends the file as a multipart upload to `POST /forensics/video/metadata`.

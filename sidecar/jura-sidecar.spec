@@ -256,6 +256,8 @@ hiddenimports += [
     "app.services.jpeg_grid",
     "app.services.roi_analysis",
     "app.services.gan_fingerprint",
+    # v1.3.0: HEIC and AVIF to PNG for the app's fingerprints (lazy import).
+    "app.services.fingerprint_decode",
 
     # scipy submodule used by gan_fingerprint.py
     "scipy.ndimage",
