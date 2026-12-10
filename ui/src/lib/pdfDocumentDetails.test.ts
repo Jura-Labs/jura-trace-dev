@@ -74,20 +74,25 @@ describe('pdfDatesDisagree', () => {
     expect(pdfDatesDisagree("D:20250304003000+02'00'", '2025-03-03T22:30:00Z')).toBe(false);
   });
 
-  it('allows for dropped seconds', () => {
+  it('allows for dropped seconds and for anything up to one day', () => {
     expect(pdfDatesDisagree("D:20250303091559+01'00'", '2025-03-03T09:15+01:00')).toBe(false);
+    // The same clock time read in two zones, one hour apart.
+    expect(pdfDatesDisagree("D:20250303091500+01'00'", '2025-03-03T09:15:00Z')).toBe(false);
+    // Exactly 24 hours apart is not more than one day.
+    expect(pdfDatesDisagree("D:20250303091500+01'00'", '2025-03-04T09:15:00+01:00')).toBe(false);
   });
 
-  it('compares days, with a day of leeway, when a zone is missing', () => {
+  it('says they disagree when the moments are more than one day apart', () => {
+    expect(pdfDatesDisagree("D:20250303091500+01'00'", '2025-03-04T09:15:01+01:00')).toBe(true);
+    expect(pdfDatesDisagree("D:20250304164210+01'00'", '2025-06-10T10:10:10Z')).toBe(true);
+  });
+
+  it('compares the days as written when a time or zone is missing', () => {
     expect(pdfDatesDisagree('D:20250303233000', '2025-03-04T04:30:00Z')).toBe(false);
     expect(pdfDatesDisagree('D:20250303233000', '2025-03-06T04:30:00Z')).toBe(true);
     expect(pdfDatesDisagree('D:20250303', '2025-03-03')).toBe(false);
-    expect(pdfDatesDisagree('D:20250303', '2025-03-04')).toBe(true);
-  });
-
-  it('says they disagree when the moments differ', () => {
-    expect(pdfDatesDisagree("D:20250304164210+01'00'", '2025-06-10T10:10:10Z')).toBe(true);
-    expect(pdfDatesDisagree("D:20250303091500+01'00'", '2025-03-03T09:15:00Z')).toBe(true);
+    expect(pdfDatesDisagree('D:20250303', '2025-03-04')).toBe(false);
+    expect(pdfDatesDisagree('D:20250303', '2025-03-05')).toBe(true);
   });
 
   it('says nothing when one side is missing or is not a date', () => {

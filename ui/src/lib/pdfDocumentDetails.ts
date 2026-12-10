@@ -63,19 +63,19 @@ function toolsDisagree(a: string | null | undefined, b: string | null | undefine
 }
 
 /**
- * True when two dates the file gives cannot be the same moment. Tools write
- * one place with a local time zone and the other in UTC, or leave out the
- * seconds or the zone, so: with a time and a zone on both sides the moments
- * are compared, with a minute's leeway; otherwise the days are compared,
- * with a day's leeway when a zone is missing.
+ * True when two dates the file gives are more than one day (24 hours)
+ * apart (Paul, 10 Dec 2026). Tools write one place with a local time zone
+ * and the other in UTC, or leave out the seconds or the zone, and the one
+ * measured rate for ordinary files is for dates more than 24 hours apart.
+ * With a time and a zone on both sides the moments are compared; otherwise
+ * the days as written are compared.
  */
 export function pdfDatesDisagree(a: string | null | undefined, b: string | null | undefined): boolean {
   const x = pdfDateParts(a);
   const y = pdfDateParts(b);
   if (!x || !y || !x.hasDay || !y.hasDay) return false;
-  if (x.instant != null && y.instant != null) return Math.abs(x.instant - y.instant) > 60;
-  const bothBare = x.zone == null && y.zone == null;
-  return Math.abs(x.dayNumber - y.dayNumber) > (bothBare ? 0 : 1);
+  if (x.instant != null && y.instant != null) return Math.abs(x.instant - y.instant) > 86_400;
+  return Math.abs(x.dayNumber - y.dayNumber) > 1;
 }
 
 /**

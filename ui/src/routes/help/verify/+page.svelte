@@ -746,7 +746,7 @@
     </li>
     <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-      <span><strong class="font-medium">The XMP record.</strong> A PDF can record its details in two places: its document information and an XMP record. Jura Trace shows both, with any history the XMP record lists. When the two disagree on the software or the dates, the result says so in one sentence. A tool that updates one place and not the other can cause this.</span>
+      <span><strong class="font-medium">The XMP record.</strong> A PDF can record its details in two places: its document information and an XMP record. Jura Trace shows both, with any history the XMP record lists. When the two disagree on the software, or give dates more than one day apart, the result says so in one sentence. A tool that updates one place and not the other can cause this.</span>
     </li>
     <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>

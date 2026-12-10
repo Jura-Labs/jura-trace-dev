@@ -254,7 +254,7 @@ A PDF never reaches High Trust. A signer on no trust list adds nothing.
 The PDF details also show, without changing the band or flagging anything:
 
 - **Title and author.** The author is a person's name stored in the file. It is shown on the result screen and left out of the PDF report.
-- **The XMP record.** A PDF can record its details in two places: its document information and an XMP record. Jura Trace shows both, with any history the XMP record lists. When the two disagree on the software or the dates, the result says so in one sentence.
+- **The XMP record.** A PDF can record its details in two places: its document information and an XMP record. Jura Trace shows both, with any history the XMP record lists. When the two disagree on the software, or give dates more than one day apart, the result says so in one sentence.
 - **Redaction marks.** The text under a redaction mark that is not yet applied may still be in the file. Jura Trace counts these marks and does not read what is under them.
 - **Signatures.** The signer name and signing time the file states, and how much of the file each signature covers, with the number of later saves added after signing. Jura Trace does not check who the signer is or whether their certificate is trusted.
 

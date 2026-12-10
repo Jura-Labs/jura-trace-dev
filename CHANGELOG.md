@@ -288,8 +288,8 @@ Easier to read (W48-17):
   nothing about editing.
 - The PDF details on a Check result show more of what the file states:
   its title and author, its XMP record beside the document information
-  (with one plain sentence when the two disagree on the software or the
-  dates), the number of redaction marks not yet applied, and how much of
+  (with one plain sentence when the two disagree on the software, or
+  give dates more than one day apart), the number of redaction marks not yet applied, and how much of
   the file each signature covers, with the saves added after signing.
   None of this changes a band or a score, and nothing is flagged. The
   author and signer names are shown on screen and left out of the PDF
