@@ -147,13 +147,14 @@ Once, make a key and store it for `jura` (or make the key in the app,
 Settings, API keys, and paste it into `jura auth set-key -`):
 
 ```bash
-jura-trace-api keys add --name my-laptop | jura auth set-key -
+jura auth setup
 ```
 
-Then:
+Then check a file, or a folder (`--recursive` for its subfolders too):
 
 ```bash
 jura verify photo.jpg --wait-ready
+jura verify ~/Pictures/case
 ```
 
 On macOS and Windows the installers do not put `jura` on your `PATH`, so

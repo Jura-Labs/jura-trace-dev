@@ -6,6 +6,10 @@
 //! Codes 1 to 8 mean no usable verification was produced. 0 and 20 mean one
 //! was: a low trust score is not a failure, and exits 0 unless `--fail-on`
 //! asked otherwise.
+//!
+//! Several inputs (files, folders, patterns): the earliest failure's code,
+//! else 20 if any result met `--fail-on`, else 0. A folder or pattern that
+//! gives no file to check is a failure with code 4 (v1.3.0).
 
 use std::fmt;
 

@@ -84,22 +84,30 @@ jura --version
 
 ## 2. Create an API key
 
-Every request needs a key. There are two places to make one, and both put it
-in the database the app uses, so it works with the app and with
-`jura-trace-api` alike.
+Every request needs a key. Keys live in the database the app uses, so a key
+works with the app and with `jura-trace-api` alike.
 
-**In one step, on macOS or Linux.** This makes a key and stores it in your
-operating system's keyring, where `jura` finds it. The key never appears on
-screen or in your shell history:
+**In one step, on any system:**
 
 ```bash
-jura-trace-api keys add --name my-laptop | jura auth set-key -
-jura auth status
+jura auth setup
 ```
 
-**From the app, or on Windows.** Make the key in the app (Settings, API
-keys), or with `jura-trace-api keys add --name my-laptop`, which prints it
-once. Then store it. `set-key -` asks for the key; paste it and press Enter.
+This runs the `jura-trace-api` installed beside `jura` to make a key named
+after this computer (the name Settings, API keys shows), stores it in your
+operating system's keyring where `jura` finds it, and checks that Jura Trace
+accepts it. The key never appears on screen, on the clipboard or in your
+shell history. It is safe to run while the app is open. If the app is not
+open, the key is still stored, and `jura auth status` checks it later.
+
+`--name <label>` chooses the name. If a key is already stored, setup says so
+and changes nothing; `--force` makes a new one and replaces it (revoke the
+old one in Settings, API keys, if nothing else uses it). For a
+`jura-trace-api` started with `--db`, pass the same `--db` to setup.
+
+**From the app.** Make the key in the app (Settings, API keys), or with
+`jura-trace-api keys add --name my-laptop`, which prints it once. Then store
+it. `set-key -` asks for the key; paste it and press Enter.
 Reading it this way keeps it out of your shell history:
 
 ```bash
@@ -107,13 +115,20 @@ jura auth set-key -
 jura auth status
 ```
 
-In CI, or anywhere without a keyring, put the key in `JURA_API_KEY` instead.
-`keys add` prints the key and nothing else on standard output, so a script
-can capture it:
+In CI, or anywhere without a keyring (a Linux server with no desktop, for
+example), put the key in `JURA_API_KEY` instead. `jura auth setup` says when
+there is no keyring, and makes no key unless you add `--print-key`, which
+prints the key alone on standard output so a script can capture it:
 
 ```bash
-export JURA_API_KEY=$(jura-trace-api keys add --name ci)
+export JURA_API_KEY="$(jura auth setup --print-key)"
 ```
+
+```powershell
+$env:JURA_API_KEY = (& $jura auth setup --print-key)
+```
+
+`jura-trace-api keys add --name ci` does the same without the check.
 
 `jura` reads `JURA_API_KEY` before it looks for a keyring.
 `JURA_NO_KEYRING=1` stops it looking at all, which a test that must not read
@@ -183,35 +198,54 @@ Every exit code is in [API_WRAPPER.md](API_WRAPPER.md#exit-codes), with
 and the rest of the options. `jura --help` and `jura verify --help` list them
 too.
 
-## Several files at once
+## Several files, folders and patterns
 
-`jura verify` takes one or more files. It does not take a folder. On macOS
-and Linux the shell expands a pattern into the list of files:
+`jura verify` takes files, folders and wildcard patterns, and checks the
+files one at a time:
 
 ```bash
-jura verify ~/Pictures/case/*.jpg --format ndjson > results.ndjson
+jura verify ~/Pictures/case --format ndjson > results.ndjson
+jura verify ~/Pictures/case --recursive
+jura verify "*.jpg" "*.png"
 ```
 
-(One pattern at a time: in zsh, the macOS shell, a pattern that matches no
-file stops the whole command.)
+- **A folder** is read one level deep. Add `--recursive` (`-r`) to read its
+  subfolders too.
+- **A pattern** (`*`, `?`, and `[abc]` except on Windows) is expanded by
+  `jura` itself, so `*.jpg` works the same in PowerShell, cmd, bash and zsh,
+  quoted or not. On Windows the match ignores case.
+- **Files found in a folder or by a pattern** are limited to the types Check
+  reads: JPEG, PNG, TIFF, WebP, HEIC, AVIF and PDF. Others are skipped and
+  counted, and hidden files (names starting with a dot) are left out. A file
+  you name directly is always sent.
+- Files are taken in sorted name order. A folder link that loops back is
+  read once.
+- After a folder or pattern, one summary line goes to standard error: how
+  many files were sent, done and failed, how many were skipped, and how many
+  subfolders were not opened.
 
-writes one line per file, each naming the file, its own exit code, and
-either the full result or the error. The whole command exits non-zero if any
-file failed.
+With `--format ndjson` each file gets one line naming the file, its own exit
+code, and either the full result or the error. Results are written as each
+file finishes, so a large folder needs no more memory than a single file.
 
-PowerShell does not expand `*.jpg` for other programs, so on Windows use a
-loop. `Out-File -Encoding utf8` keeps the file readable by JSON tools, which
-Windows PowerShell's `>` does not:
-
-```powershell
-Get-ChildItem "$HOME\Pictures\case" -File |
-  Where-Object { $_.Extension -in ".jpg", ".jpeg", ".png", ".webp" } |
-  ForEach-Object { & $jura verify $_.FullName --format ndjson } |
-  Out-File results.ndjson -Encoding utf8
-```
+**The exit code for a batch** is the code of the earliest file that failed (1
+to 8), otherwise 20 if any file met `--fail-on`, otherwise 0. Every file is
+tried, except that a server that cannot be reached (2) or that refuses the
+key (3) stops the run, because every later file would fail the same way. A
+folder with no file Check reads, or a pattern that matches none, counts as a
+failure with exit 4, and the other arguments are still checked. If the
+server's rate limit is reached, `jura` waits as the server asks and tries
+again.
 
 In PowerShell the exit code of the last command is `$LASTEXITCODE`, not
-`$?`.
+`$?`, and `Out-File -Encoding utf8` keeps the results readable by JSON tools,
+which Windows PowerShell's `>` does not:
+
+```powershell
+& $jura verify "$HOME\Pictures\case" --recursive --format ndjson |
+  Out-File results.ndjson -Encoding utf8
+$LASTEXITCODE
+```
 
 ## Signing
 

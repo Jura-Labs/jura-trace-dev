@@ -11,10 +11,13 @@
 mod client;
 mod config;
 mod exit;
+mod inputs;
 mod pretty;
+mod setup;
 mod verdict;
 
 use std::io::{IsTerminal, Write};
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -35,9 +38,11 @@ use verdict::FailOn;
         The analysis runs in Jura Trace (the app, or jura-trace-api), on this \
         machine by default. Results are evidence for a person to weigh, not a \
         finding that content is genuine or false.\n\n\
+        To start: `jura auth setup` stores a key for this computer.\n\n\
         Exit codes: 0 done (whatever the verdict), 1 usage, 2 unreachable, 3 auth, \
         4 local file, 5 unsupported content, 6 server error, 7 timeout, \
-        8 incomplete, 20 --fail-on threshold met."
+        8 incomplete, 20 --fail-on threshold met. With several files, the \
+        earliest failure's code, else 20 if any file met --fail-on, else 0."
 )]
 struct Cli {
     #[command(flatten)]
@@ -80,11 +85,22 @@ enum Format {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Analyse files, or a URL, and print the result.
+    /// Check files, folders or a URL, and print the results.
     ///
     /// Exits 0 whenever an analysis was produced, including a low-trust one.
     /// Use --fail-on to exit 20 on a band, and --require-complete to exit 8 on
     /// a degraded result.
+    ///
+    /// Folders and wildcard patterns (such as *.jpg, quoted or not, in any
+    /// shell, PowerShell included) are expanded by jura. Files found that way
+    /// are limited to the types Check reads (JPEG, PNG, TIFF, WebP, HEIC,
+    /// AVIF and PDF); others are skipped and counted, and hidden files are
+    /// left out. A file named directly is always sent. Files are checked one
+    /// at a time, in sorted order, and a summary goes to stderr.
+    ///
+    /// With several files the exit code is the earliest failure's (1 to 8), else
+    /// 20 if any file met --fail-on, else 0. Every file is tried, except that
+    /// an unreachable server (2) or a refused key (3) stops the run.
     Verify(VerifyArgs),
     /// Add Content Credentials (a C2PA manifest) naming you as the creator,
     /// and write the signed copy.
@@ -168,13 +184,17 @@ impl MadeWith {
 
 #[derive(Args)]
 struct VerifyArgs {
-    /// Files to upload, analysed one after another.
+    /// Files, folders or wildcard patterns, checked one after another.
     #[arg(
         value_name = "PATH",
         required_unless_present = "url",
         conflicts_with = "url"
     )]
     paths: Vec<PathBuf>,
+    /// Look in subfolders of each folder too. Without it, a folder is read
+    /// one level deep and its subfolders are counted, not opened.
+    #[arg(long, short = 'r', conflicts_with = "url")]
+    recursive: bool,
     /// Ask the server to download and analyse this URL instead.
     #[arg(long, value_name = "URL")]
     url: Option<String>,
@@ -214,6 +234,35 @@ impl Mode {
 
 #[derive(Subcommand)]
 enum AuthCommand {
+    /// Make a key for this computer and store it in the OS keyring, in one
+    /// step.
+    ///
+    /// Runs the jura-trace-api installed beside jura to add a key to the
+    /// Jura Trace app's database (safe while the app is open), stores the
+    /// key without showing it, then checks that the API accepts it. The key
+    /// is named after this computer, as Settings, API Keys will show it.
+    ///
+    /// Exits 0 when a key is stored (also when nothing is answering yet to
+    /// check it), 1 when setup could not finish, 3 when the API refused the
+    /// key.
+    Setup {
+        /// The key's name, as shown in Settings, API Keys. Default: this
+        /// computer's name.
+        #[arg(long, value_name = "LABEL")]
+        name: Option<String>,
+        /// Replace a key already stored in the OS keyring. The old key stays
+        /// active until you revoke it in Settings, API Keys.
+        #[arg(long)]
+        force: bool,
+        /// Also print the key, alone, on stdout. For machines with no OS
+        /// keyring: export JURA_API_KEY="$(jura auth setup --print-key)".
+        #[arg(long)]
+        print_key: bool,
+        /// The database to add the key to, for a jura-trace-api started with
+        /// --db. Default: the Jura Trace app's database.
+        #[arg(long, value_name = "PATH")]
+        db: Option<PathBuf>,
+    },
     /// Store a key in the OS keyring. Pass `-` to read it from stdin, which
     /// keeps it out of shell history.
     SetKey {
@@ -279,6 +328,13 @@ impl Ctx {
         )
     }
 
+    /// True when a key from --api-key or JURA_API_KEY would be used before
+    /// the keyring.
+    fn key_overridden(&self) -> bool {
+        let set = |v: Option<String>| v.is_some_and(|v| !v.trim().is_empty());
+        set(self.global.api_key.clone()) || set(std::env::var("JURA_API_KEY").ok())
+    }
+
     fn client(&self) -> Result<Client, Failure> {
         let timeout = (self.global.timeout > 0).then(|| Duration::from_secs(self.global.timeout));
         Client::new(&self.api_url(), self.key().map(|(k, _)| k), timeout)
@@ -322,29 +378,186 @@ fn verify(ctx: &Ctx, args: VerifyArgs) -> Result<Exit, Failure> {
         wait_ready(&client, Duration::from_secs(secs))?;
     }
     let mode = args.mode.map(Mode::as_str);
-
-    // A URL, or the files in the order given.
-    let inputs: Vec<Input> = match &args.url {
-        Some(url) => vec![Input::Url(url.clone())],
-        None => args.paths.iter().cloned().map(Input::File).collect(),
-    };
+    let mut batch = Batch::default();
 
     // Every input is attempted. The exit code is the first failure's, if any
-    // (codes 1 to 8 mean no usable verification), otherwise 20 if any verdict
+    // (codes 1 to 8 mean no usable result), otherwise 20 if any verdict
     // met --fail-on, otherwise 0. A server that cannot be reached, or will
     // not take the key, fails the same way for every input, so it stops the
-    // run.
-    let mut first_failure: Option<Exit> = None;
-    let mut threshold_met = false;
-    for input in inputs {
-        let (label, sent) = match &input {
-            Input::Url(url) => (url.clone(), client.verify_url(url, mode)),
-            Input::File(path) => (path.display().to_string(), client.verify_file(path, mode)),
+    // run. Folders and patterns are expanded as the run goes, one file at a
+    // time, so counters are kept, never the results.
+    let expanded =
+        match &args.url {
+            Some(url) => {
+                let _ = check_one(ctx, &args, &mut batch, Input::Url(url.clone()), |_| {
+                    client.verify_url(url, mode)
+                });
+                false
+            }
+            None => {
+                let mut ex =
+                    inputs::Expander::new(args.recursive, inputs::Rules::native(), |found| {
+                        match found {
+                            inputs::Found::Check(path) => {
+                                check_one(ctx, &args, &mut batch, Input::File(path.clone()), |_| {
+                                    client.verify_file(&path, mode)
+                                })
+                            }
+                            inputs::Found::Skipped(_) => {
+                                batch.skipped += 1;
+                                ControlFlow::Continue(())
+                            }
+                            inputs::Found::Subfolder(_) => {
+                                batch.subfolders += 1;
+                                ControlFlow::Continue(())
+                            }
+                            inputs::Found::Problem(label, f) => {
+                                batch.problems += 1;
+                                batch.fail(ctx, &label, f)
+                            }
+                            inputs::Found::Note(note) => {
+                                eprintln!("jura: {note}");
+                                ControlFlow::Continue(())
+                            }
+                        }
+                    });
+                let _ = ex.run(&args.paths);
+                ex.expanded
+            }
         };
-        let ndjson = ctx.global.format == Format::Ndjson;
-        let mut written = false;
-        let outcome = sent.and_then(|resp| {
-            written = true;
+    if expanded || batch.attempted > 1 {
+        batch.summary();
+    }
+    Ok(match (batch.first_failure, batch.threshold_met) {
+        (Some(code), _) => code,
+        (None, true) => Exit::Verdict,
+        (None, false) => Exit::Success,
+    })
+}
+
+/// Counters for a run of `verify`.
+#[derive(Default)]
+struct Batch {
+    attempted: usize,
+    done: usize,
+    failed: usize,
+    /// Arguments that gave nothing to check (a pattern with no match, a
+    /// folder with no file Check reads, a folder that could not be read).
+    problems: usize,
+    met: usize,
+    skipped: usize,
+    subfolders: usize,
+    first_failure: Option<Exit>,
+    threshold_met: bool,
+    stopped: bool,
+}
+
+impl Batch {
+    /// Record a failure for `label`: its NDJSON line if that format is on,
+    /// a line on stderr, and the code. Stops on 2 and 3.
+    fn fail(&mut self, ctx: &Ctx, label: &str, f: Failure) -> ControlFlow<()> {
+        if ctx.global.format == Format::Ndjson {
+            ndjson_line(label, f.exit, None, Some(&f.message));
+        }
+        self.record_failure(label, &f)
+    }
+
+    fn record_failure(&mut self, label: &str, f: &Failure) -> ControlFlow<()> {
+        // A local file message already names the file.
+        if f.message.starts_with(label) {
+            eprintln!("jura: {f}");
+        } else {
+            eprintln!("jura: {label}: {f}");
+        }
+        self.first_failure.get_or_insert(f.exit);
+        if matches!(f.exit, Exit::Unreachable | Exit::Auth) {
+            self.stopped = true;
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn summary(&self) {
+        let files = |n: usize| if n == 1 { "file" } else { "files" };
+        let mut line = format!(
+            "jura: {} {} sent: {} done, {} failed",
+            self.attempted,
+            files(self.attempted),
+            self.done,
+            self.failed
+        );
+        if self.met > 0 {
+            line.push_str(&format!(" ({} met --fail-on)", self.met));
+        }
+        line.push('.');
+        if self.problems > 0 {
+            line.push_str(&format!(
+                " {} {} gave nothing to check.",
+                self.problems,
+                if self.problems == 1 {
+                    "folder or pattern"
+                } else {
+                    "folders or patterns"
+                }
+            ));
+        }
+        if self.stopped {
+            line.push_str(" Stopped early: the rest were not tried.");
+        }
+        if self.skipped > 0 {
+            line.push_str(&format!(
+                " Skipped {} {} that Check does not read (it reads {}).",
+                self.skipped,
+                files(self.skipped),
+                inputs::SUPPORTED_LABEL
+            ));
+        }
+        if self.subfolders > 0 {
+            line.push_str(&format!(
+                " {} {} not opened; add --recursive to include {}.",
+                self.subfolders,
+                if self.subfolders == 1 {
+                    "subfolder was"
+                } else {
+                    "subfolders were"
+                },
+                if self.subfolders == 1 { "it" } else { "them" }
+            ));
+        }
+        eprintln!("{line}");
+    }
+}
+
+/// Send one input and print its result. Waits and tries again, up to three
+/// times, when the server's rate limit is reached, so a long run does not
+/// fail every file after the hundredth in a minute.
+fn check_one(
+    ctx: &Ctx,
+    args: &VerifyArgs,
+    batch: &mut Batch,
+    input: Input,
+    send: impl Fn(&Input) -> Result<client::Response, Failure>,
+) -> ControlFlow<()> {
+    let label = match &input {
+        Input::Url(url) => url.clone(),
+        Input::File(path) => path.display().to_string(),
+    };
+    batch.attempted += 1;
+    let mut sent = send(&input);
+    for _ in 0..3 {
+        match &sent {
+            Err(f) if f.exit == Exit::Server && f.message.contains("RateLimitExceeded") => {
+                let secs = retry_after(&f.message);
+                eprintln!("jura: the server's rate limit was reached; waiting {secs} s");
+                std::thread::sleep(Duration::from_secs(secs));
+                sent = send(&input);
+            }
+            _ => break,
+        }
+    }
+    let ndjson = ctx.global.format == Format::Ndjson;
+    match sent {
+        Ok(resp) => {
             let judged = verdict::judge(&resp.json, args.fail_on, args.require_complete);
             if ndjson {
                 let exit = judged.as_ref().map_or_else(|f| f.exit, |e| *e);
@@ -352,30 +565,38 @@ fn verify(ctx: &Ctx, args: VerifyArgs) -> Result<Exit, Failure> {
             } else {
                 ctx.print(&label, &resp);
             }
-            judged
-        });
-        // A failure with no response (unreachable, refused, a local file
-        // problem) still gets its line; one with a response was written above.
-        if let (true, false, Err(f)) = (ndjson, written, &outcome) {
-            ndjson_line(&label, f.exit, None, Some(&f.message));
-        }
-        match outcome {
-            Ok(Exit::Verdict) => threshold_met = true,
-            Ok(_) => {}
-            Err(f) => {
-                eprintln!("jura: {label}: {f}");
-                first_failure.get_or_insert(f.exit);
-                if matches!(f.exit, Exit::Unreachable | Exit::Auth) {
-                    break;
+            match judged {
+                Ok(exit) => {
+                    batch.done += 1;
+                    if exit == Exit::Verdict {
+                        batch.met += 1;
+                        batch.threshold_met = true;
+                    }
+                    ControlFlow::Continue(())
+                }
+                Err(f) => {
+                    batch.failed += 1;
+                    batch.record_failure(&label, &f)
                 }
             }
         }
+        Err(f) => {
+            batch.failed += 1;
+            batch.fail(ctx, &label, f)
+        }
     }
-    Ok(match (first_failure, threshold_met) {
-        (Some(code), _) => code,
-        (None, true) => Exit::Verdict,
-        (None, false) => Exit::Success,
-    })
+}
+
+/// The wait the server asks for in "Retry after N seconds", between 1 and
+/// 60 seconds; 60 if it does not say.
+fn retry_after(message: &str) -> u64 {
+    message
+        .split("Retry after ")
+        .nth(1)
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|n| n.parse::<u64>().ok())
+        .unwrap_or(60)
+        .clamp(1, 60)
 }
 
 /// One NDJSON line. The API body is embedded as the server sent it, with
@@ -626,6 +847,29 @@ fn auth(ctx: &Ctx, cmd: AuthCommand) -> Result<Exit, Failure> {
             println!("Stored {} in the OS keyring.", config::mask(&key));
             println!("Run `jura auth status` to check the server accepts it.");
             Ok(Exit::Success)
+        }
+        AuthCommand::Setup {
+            name,
+            force,
+            print_key,
+            db,
+        } => {
+            let opts = setup::Options {
+                name,
+                force,
+                print_key,
+                db,
+            };
+            let world = setup::System {
+                api_url: ctx.api_url(),
+                overridden: ctx.key_overridden(),
+            };
+            setup::run(
+                &opts,
+                &world,
+                &mut std::io::stdout().lock(),
+                &mut std::io::stderr().lock(),
+            )
         }
         AuthCommand::ShowKey { reveal } => {
             let (key, source) = ctx.key().ok_or_else(no_key)?;

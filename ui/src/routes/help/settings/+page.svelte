@@ -24,11 +24,9 @@
     'jura auth status',
     'jura verify ~/Desktop/photo.jpg',
   ].join('\n');
-  const MAC_ONE_STEP = [
-    'cd "/Applications/Jura Trace.app/Contents/MacOS"',
-    './jura-trace-api keys add --name my-laptop | ./jura auth set-key -',
-  ].join('\n');
-  const LINUX_ONE_STEP = 'jura-trace-api keys add --name my-laptop | jura auth set-key -';
+  const MAC_ONE_STEP = '"/Applications/Jura Trace.app/Contents/MacOS/jura" auth setup';
+  const WIN_ONE_STEP = '& $jura auth setup';
+  const LINUX_ONE_STEP = 'jura auth setup';
   const MAC_PATH = [
     'sudo mkdir -p /usr/local/bin',
     'sudo ln -sf "/Applications/Jura Trace.app/Contents/MacOS/jura" /usr/local/bin/jura',
@@ -39,13 +37,9 @@
     '$user = [Environment]::GetEnvironmentVariable("Path", "User")',
     '[Environment]::SetEnvironmentVariable("Path", "$user;$dir", "User")',
   ].join('\n');
-  const UNIX_FOLDER = 'jura verify ~/Pictures/case/*.jpg --format ndjson > results.ndjson';
-  const WIN_FOLDER = [
-    'Get-ChildItem "$HOME\\Pictures\\case" -File |',
-    '  Where-Object { $_.Extension -in ".jpg", ".jpeg", ".png", ".webp" } |',
-    '  ForEach-Object { & $jura verify $_.FullName --format ndjson } |',
-    '  Out-File results.ndjson -Encoding utf8',
-  ].join('\n');
+  const UNIX_FOLDER = 'jura verify ~/Pictures/case --format ndjson > results.ndjson';
+  const WIN_FOLDER =
+    '& $jura verify "$HOME\\Pictures\\case" --format ndjson | Out-File results.ndjson -Encoding utf8';
 </script>
 
 <!-- ── Page header ────────────────────────────────────────────────── -->
@@ -664,24 +658,29 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
     <strong class="text-text-light dark:text-text-dark">In one step, with no copying.</strong>
-    On macOS and Linux this line makes a key and stores it for <code>jura</code>, so the key is
-    never on screen. It is listed in Settings, API keys, under the name you give it.
+    Instead of making a key in Settings, this line makes one, stores it for <code>jura</code> and
+    checks that the app accepts it, so the key is never on screen. It is listed in Settings, API
+    keys, under this computer's name. On macOS:
   </p>
   <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{MAC_ONE_STEP}</code></pre>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">On Windows, after the two <code>$jura</code> lines above:</p>
+  <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{WIN_ONE_STEP}</code></pre>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">On Linux with the .deb:</p>
   <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{LINUX_ONE_STEP}</code></pre>
 
   <h4 class="text-sm font-semibold text-text-light dark:text-text-dark mb-1">Checking a folder of pictures</h4>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-    <code>jura verify</code> takes one or more files, not a folder. On macOS and Linux the
-    terminal expands <code>*.jpg</code> into the list of files (after adding <code>jura</code> to
-    your PATH, below, or with the full path in place of <code>jura</code>). Each file gets one
-    line in <code>results.ndjson</code>. For PNG files, run it again with <code>*.png</code>.
+    Give <code>jura verify</code> a folder and it checks each picture or PDF in it, one at a
+    time; add <code>--recursive</code> to include its subfolders. Patterns such as
+    <code>*.jpg</code> work too, in every terminal. Other files are skipped, and a summary at the
+    end says how many were done, failed or skipped. Each file gets one line in
+    <code>results.ndjson</code> (after adding <code>jura</code> to your PATH, below, or with the
+    full path in place of <code>jura</code>):
   </p>
   <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{UNIX_FOLDER}</code></pre>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
-    PowerShell does not expand <code>*.jpg</code> for other programs, so on Windows use a loop
-    (after the two <code>$jura</code> lines above):
+    On Windows, after the two <code>$jura</code> lines above. <code>Out-File</code> keeps the
+    results readable by other tools:
   </p>
   <pre class="text-xs bg-white dark:bg-graphite rounded border border-border-light dark:border-border-dark p-3 mb-4 overflow-x-auto"><code>{WIN_FOLDER}</code></pre>
 
