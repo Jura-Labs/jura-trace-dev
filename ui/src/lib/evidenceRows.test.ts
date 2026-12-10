@@ -243,5 +243,17 @@ describe('scorePercent', () => {
         .map((line) => `${f.replace(root, '')}: ${line.trim()}`),
     );
     expect(found).toEqual(['/lib/evidenceRows.ts: return Math.min(100, Math.max(0, Math.round(overallTrust * 100)));']);
+
+    // Scores are written "NN out of 100", never with a per cent sign
+    // (decision 6 Dec 2026). Bar widths and "% similar" match figures are
+    // not scores and stay as they are.
+    const perCent = files.flatMap((f) =>
+      readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((line) => /(scorePercent\([^)]*\)|\*\s*100\)(\.toFixed\(\d\))?)\}%/.test(line))
+        .filter((line) => !/width:|% similar/.test(line))
+        .map((line) => `${f.replace(root, '')}: ${line.trim()}`),
+    );
+    expect(perCent).toEqual([]);
   });
 });

@@ -507,18 +507,18 @@ test.describe('Integrity card — detector rows', () => {
 
   // ── Score rendering invariant ──
 
-  test('every active detector row shows a percentage score when raw scores are on', async ({ page, context }) => {
-    // DES-014: the percentage sits behind the raw-scores preference.
+  test('every active detector row shows an "out of 100" score when raw scores are on', async ({ page, context }) => {
+    // DES-014: the score sits behind the raw-scores preference.
     await context.addInitScript(() => {
       localStorage.setItem('jura-raw-scores-default', 'true');
     });
     await injectAndOpenIntegrityCard(page, allSuspiciousFixture());
 
     const cardBody = page.locator('#card-integrity-body');
-    // 11 detector rows × 1 percentage element each.  Use the
-    // tabular-nums + % suffix selector to count score elements.
-    const scoreCells = cardBody.locator('span.tabular-nums', { hasText: '%' });
-    // Allow some slack — there may be additional %ages in raw-scores
+    // 11 detector rows × 1 score element each.  Use the
+    // tabular-nums + "out of 100" selector to count score elements.
+    const scoreCells = cardBody.locator('span.tabular-nums', { hasText: 'out of 100' });
+    // Allow some slack: there may be additional scores in raw-scores
     // mode (currently off by default).
     const count = await scoreCells.count();
     expect(count).toBeGreaterThanOrEqual(11);
@@ -801,7 +801,7 @@ test.describe('DetectorRow — prop-matrix', () => {
     await injectAndOpenIntegrityCard(page, fx);
 
     const cardBody = page.locator('#card-integrity-body');
-    for (const pct of ['10%', '45%', '75%']) {
+    for (const pct of ['10 out of 100', '45 out of 100', '75 out of 100']) {
       const cell = cardBody.locator('span.tabular-nums', { hasText: pct }).first();
       await expect(cell).toHaveClass(/text-flint-dark/);
       await expect(cell).not.toHaveClass(/text-malachite|text-amber|text-cinnabar/);
