@@ -73,7 +73,6 @@ import type { ContentCategory } from './generated/expectedDetectors';
 import {
   DOCUMENT_BAND_RULE,
   DOCUMENT_MODE_HEADLINE,
-  PDF_CONFORMANCE_NOTE,
   documentReportSection,
   isDocumentMode,
 } from './documentMode';
@@ -607,8 +606,8 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   y += SECTION_GAP;
 
   // ── Document provenance (B5 document mode) ─────────────────
-  // What a PDF records about itself, what document mode checked, and the
-  // scope of the conformance listing. No score.
+  // What a PDF records about itself, what document mode checked, and where
+  // Help says what the Content Credentials check covers. No score.
   const docSection = documentReportSection(result);
   if (docSection) {
     heading(docSection.heading);
@@ -616,7 +615,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     if (docSection.readError) paragraph(docSection.readError);
     for (const r of docSection.rows) wrappedRowEarly(r.label, r.value);
     if (docSection.producerNote) paragraph(docSection.producerNote, 7);
-    paragraph(docSection.conformanceNote, 7);
+    paragraph(docSection.credentialsNote, 7);
     y += SECTION_GAP;
   }
 
@@ -1115,7 +1114,6 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // Provenance review A5 follow-up: a shared copy has lost what could show
   // where it came from, so the report says what to ask for.
   if (looksLikeSharedCopy(result.credentials)) paragraph(SHARED_COPY_NOTE);
-  if (documentMode) paragraph(PDF_CONFORMANCE_NOTE, 7);
   y += SECTION_GAP;
 
   // ── EXIF Analysis ───────────────────────────────────────────
@@ -1174,13 +1172,13 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     heading('Forensic Analysis');
 
     if (result.elaScore != null) {
-      row('ELA score', `${(result.elaScore * 100).toFixed(1)}%`);
+      row('ELA score', `${scorePercent(result.elaScore)} out of 100`);
     }
     if (result.noiseScore != null) {
-      row('Noise score', `${(result.noiseScore * 100).toFixed(1)}%`);
+      row('Noise score', `${scorePercent(result.noiseScore)} out of 100`);
     }
     if (result.copyMoveScore != null) {
-      row('Copy-move score', `${(result.copyMoveScore * 100).toFixed(1)}%`);
+      row('Copy-move score', `${scorePercent(result.copyMoveScore)} out of 100`);
     }
 
     // Embed heatmap images (paths resolved via Tauri asset protocol).
@@ -1238,7 +1236,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   if (result.deepfakeResult) {
     heading(DETECTOR_ID_LABELS.deepfake);
     const df = result.deepfakeResult;
-    row('Score', `${(df.score * 100).toFixed(1)}%`);
+    row('Score', `${scorePercent(df.score)} out of 100`);
     row('Confidence', df.confidence);
     row('Suspicious', df.suspicious ? 'Yes' : 'No');
 
@@ -1250,7 +1248,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
       y += LINE_HEIGHT;
       for (const wm of df.watermarks) {
         checkPage(LINE_HEIGHT);
-        row(wm.watermarkType, `${wm.detected ? 'Detected' : 'Not detected'} (${(wm.confidence * 100).toFixed(0)}%)`);
+        row(wm.watermarkType, `${wm.detected ? 'Detected' : 'Not detected'} (${scorePercent(wm.confidence)} out of 100)`);
       }
     }
 
@@ -1708,8 +1706,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     },
     {
       text:
-        `${DETECTOR_ID_LABELS.c2pa}: Reads the signed Content Credentials embedded in the file and checks them against the C2PA Technical Specification, version 2.2.` +
-        (documentMode ? ` ${PDF_CONFORMANCE_NOTE}` : ''),
+        `${DETECTOR_ID_LABELS.c2pa}: Reads the signed Content Credentials embedded in the file and checks them against the C2PA Technical Specification, version 2.2.`,
       citationKey: 'c2pa',
     },
     {

@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Pictures on the Check page:
 
 - A signed or watermarked copy checked from the Protect page now shows its preview. Before, a file that reached the Check page without being chosen or dropped there, and that was kept outside the usual folders (Desktop, Documents, Downloads, Pictures and so on), showed no preview. If a preview still cannot be loaded, the page says so.
+- The Protect page shows thumbnails again for pictures kept outside the usual folders, and after Jura Trace restarts. The page now asks the app to allow each picture in your library as it scrolls into view, one file at a time, looked up by its library entry.
 - The error level analysis (ELA) picture is no longer a dark box. Its brightness was set by the single largest difference in the image, which left an ordinary photo almost black. The picture now shows the local average, stretched so the pattern can be seen. The DCT picture is stretched in the same way. Scores and results are unchanged.
 - The noise check now shows its picture, with a line on how to read it. The picture was made before but never shown.
 - A file that is not a JPEG now says why it has no ELA picture, and a picture that can no longer be loaded is replaced by a sentence in place of an empty box.
@@ -63,6 +64,10 @@ Better AI image detection (B2):
 - Model card: [`docs/model-cards/b2-probe.md`](docs/model-cards/b2-probe.md).
   Licences for PE-Core (Apache-2.0) and Community Forensics (MIT) are in
   `THIRD-PARTY-LICENSES.txt`.
+- Each release now attaches `model-card-b2.json` next to the v10onnx and
+  GBM cards: the B2 probe's training counts, its encoders, and the SHA-256
+  of the probe, the content gate and each encoder file. Its evaluation figures
+  come with the sealed test results.
 
 What the AI image check cannot do:
 
@@ -149,6 +154,16 @@ On-screen wording reviewed (copy review, W48-17):
   Protect help privacy line, the support text, the continuity page, the
   first-run screen (which now says no check can show for certain that a
   picture is genuine) and the user group invitation.
+- Each check's score, the "flagged above" line, the content-type,
+  camera-note and edit-boundary confidence figures and the PDF report's
+  scores now read "NN out of 100" instead of a per cent figure. The
+  "Uncertain" note now says it does not mean the image was made with
+  AI, and the methods panel heading is now "What a check cannot show".
+- Help describes the latest changes: the Protect step ticks, the File
+  details sentences and preview picture check, the ELA and noise pictures,
+  the export notes on pictures, the Analysis Engine status on Home, Check
+  and Settings, the key store message, and History rows, pages and
+  filters with Recent checks on Home.
 
 New layout (design review, W48-17):
 
@@ -252,6 +267,25 @@ Easier to read (W48-17):
   Check, Files, Sign, Search and Export. What is recorded has not changed.
   A score is always shown between 0 and 100, on every page and in the PDF
   report and case ZIP.
+- A PDF result shows what the PDF records about itself in the File
+  details row: the software it names, the dates it gives for when it was
+  created and last changed, its PDF version and its number of pages. The
+  row reads Found in place of "Not checked", and says that camera details
+  do not apply to PDF files. Dates in the PDF details are written in
+  words. The sentence about the C2PA conformance listing moves from the
+  result to Help (Checking a file, Content Credentials in PDF files); the
+  result, the PDF report and the case ZIP now carry a short line that
+  points there.
+- PDF names written by Word and other Office apps are now read properly.
+  They are stored as UTF-16 text, which Jura Trace read as garbled
+  characters. A PDF whose Producer or Creator names an AI tool in such
+  text is now recognised, so its band can change to Low Trust, as it
+  already did for the same name in plain text.
+- "Saved more than once" is no longer an amber tag on a PDF result.
+  Office writes two saved sections in a single save, so untouched Word
+  PDFs showed the tag. The PDF details now carry a plain line that says
+  the file has more than one saved section and that this alone says
+  nothing about editing.
 - File details in a Check result read as sentences. A file with no
   camera details says so, reads Inconclusive in place of Flagged, and has
   no warning tag. Findings start with "Does not fit", "Worth a look" or
@@ -818,6 +852,11 @@ Signing in your own name:
   Existing installs keep their certificate until someone sets a name.
 - The Protect page shows the signer name other tools will see, read from
   the certificate.
+
+Which files can be protected:
+
+- The Protect drop zone now says which files it takes: JPEG, PNG, TIFF and WebP images can be signed and watermarked, BMP images can be watermarked but not signed, and PDF, HEIC and AVIF files can be checked on the Check page, but not protected. A dropped PDF, HEIC or AVIF file is refused with a button that opens it on the Check page. A dropped video, audio file or any other file is refused with a message too. Before, these files were added to the library with no Sign or Watermark button. They are no longer added to the library or fingerprinted from Protect. The drop zone heading reads "Drop files here", because a dropped folder was never imported. The file picker now lists BMP. Help, Protecting your content, has a table of what each file type allows.
+- **Change for REST API and CLI users:** `POST /api/v1/protect/sign` and `jura sign` now sign JPEG, PNG, TIFF and WebP images, the formats in Jura Trace's C2PA conformance listing, and nothing else. AVIF, HEIC, HEIF, MP4, QuickTime, WAV and MPEG audio, which they signed before, are now refused with `422 UnsupportedFormat` and "Jura Trace signs JPEG, PNG, TIFF and WebP images only." (`jura sign` exits 5). Reading Content Credentials is unchanged for every format.
 
 A first run you can finish in one screen:
 

@@ -2560,6 +2560,43 @@ async fn test_sign_refuses_a_pdf_as_unsupported_format() {
     );
 }
 
+/// v1.3.0: the route signs JPEG, PNG, TIFF and WebP and refuses the rest,
+/// HEIC and MP4 included. The bytes are the headers that
+/// `c2pa::tests::signing_guard_refuses_heic_and_mp4_read_as_such` shows are
+/// read as HEIF and MP4.
+#[tokio::test]
+async fn test_sign_refuses_heic_and_mp4() {
+    let (base_url, auth, _) = server_with_key().await;
+    let mut heic = vec![0, 0, 0, 0x18];
+    heic.extend(b"ftypheic\0\0\0\0mif1heic");
+    let mut mp4 = vec![0, 0, 0, 0x18];
+    mp4.extend(b"ftypisom\0\0\x02\0isomiso2");
+    for (name, bytes) in [("photo.heic", heic), ("clip.mp4", mp4)] {
+        let form = reqwest::multipart::Form::new()
+            .part(
+                "file",
+                reqwest::multipart::Part::bytes(bytes).file_name(name),
+            )
+            .text("creator_name", "Test Creator")
+            .text("made_with", "capture")
+            .text("timestamp", "no");
+        let resp = reqwest::Client::new()
+            .post(format!("{base_url}/api/v1/protect/sign"))
+            .header("Authorization", &auth)
+            .multipart(form)
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY, "{name}");
+        let body: Value = resp.json().await.expect("json");
+        assert_eq!(body["code"], "UnsupportedFormat", "{name}: {body}");
+        assert_eq!(
+            body["message"], "Jura Trace signs JPEG, PNG, TIFF and WebP images only.",
+            "{name}: {body}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn test_verify_refuses_docx_but_reads_a_pdf() {
     let (base_url, auth, _) = server_with_key().await;

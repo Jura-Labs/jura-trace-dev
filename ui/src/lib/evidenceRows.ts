@@ -14,6 +14,8 @@ import {
   type CheckState,
   type CredentialsRowState,
 } from './scoring';
+import { PDF_DETAILS_NOT_READ, PDF_DETAILS_NOT_RECORDED, pdfDetailsLine } from './pdfDetails';
+import type { PdfProvenance } from './types';
 
 export type EvidenceRowId = 'credentials' | 'editing' | 'ai' | 'file';
 
@@ -65,6 +67,10 @@ export interface FileRowInput {
   state: CheckState;
   /** Titles of the high or critical findings. */
   highFindings: string[];
+  /** What a PDF records about itself, when the engine read it. */
+  pdf?: PdfProvenance | null;
+  /** The saved result has no record of which checks ran (an older result). */
+  checksNotRecorded?: boolean;
 }
 
 export interface EvidenceInput {
@@ -211,7 +217,17 @@ function fileRow(f: FileRowInput, documentMode: boolean): EvidenceRow {
     subLine,
     secondLines: [],
   });
-  if (documentMode) return row('not-run', 'Camera details are not read for PDF files.');
+  if (documentMode) {
+    // A PDF has document details, not camera details. The word says whether
+    // they were read. It is a neutral word: nothing here is flagged or scored.
+    const pdfRow = (status: string, subLine: string): EvidenceRow => ({
+      ...row('not-run', subLine),
+      status,
+    });
+    if (f.pdf) return pdfRow(CREDENTIALS_STATUS.fetched, pdfDetailsLine(f.pdf));
+    if (f.checksNotRecorded) return pdfRow(CREDENTIALS_STATUS['not-checked'], PDF_DETAILS_NOT_RECORDED);
+    return pdfRow(CREDENTIALS_STATUS.unread, PDF_DETAILS_NOT_READ);
+  }
   switch (f.state) {
     case 'concern':
       if (f.highFindings.length === 1) {

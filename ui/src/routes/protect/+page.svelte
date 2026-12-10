@@ -3,11 +3,11 @@
   import { goto } from '$app/navigation';
   import HowMadeFields from '$lib/components/HowMadeFields.svelte';
   import { sourceSummary, toHowMade, usesAi, type SourceKind } from '$lib/howMade';
-  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
+  import { getFilteredAssets, deleteAsset, importFiles, openFileDialog, signAsset, checkMetadataBeforeSign, embedWatermark, allowAssetThumbnail, getVideoMetadata, getAudioMetadata, getVideoFrames, getSigningMode, getSigningDisclosure, getSigningTimestampChoice, setSigningTimestampChoice, findCatalogueMatches, parseAppError, checkSidecarHealth, type SignAction, type SigningDisclosure } from '$lib/api';
   import { V1_SHOW_CONFORMANT_SIGNING, V1_SHOW_WATERMARK } from '$lib/featureFlags';
   import WatermarkAbout from '$lib/components/WatermarkAbout.svelte';
   import { focusTrap } from '$lib/actions/focusTrap';
-  import { PDF_SIGN_REFUSAL, splitOutPdfs } from '$lib/documentMode';
+  import { PROTECT_DROP_HINT, protectRefusal, splitProtectable, type ProtectRefusal, type RefusedFile } from '$lib/protectFormats';
 
   // ── Tauri event listener types ────────────────────────────────────
   interface ImportProgressEvent {
@@ -132,9 +132,10 @@
           dragOver = false;
         } else if (event.payload.type === 'drop') {
           dragOver = false;
-          // B5: PDFs are never imported for signing or watermarking.
-          const { accepted: paths, refusedPdfs } = splitOutPdfs(event.payload.paths ?? []);
-          error = refusedPdfs.length > 0 ? PDF_SIGN_REFUSAL : null;
+          // B5, v1.3.0: a file Protect cannot sign or watermark is refused, not imported.
+          const { accepted: paths, refused } = splitProtectable(event.payload.paths ?? []);
+          error = null;
+          refusal = protectRefusal(refused);
           if (paths.length > 0) {
             importingCount = paths.length;
             importProgressDone  = 0;
@@ -227,6 +228,12 @@
   let importingCount = $state(0);   // 0 = not importing; >0 = N files in flight
   let dragOver       = $state(false);
   let error: string | null = $state(null);
+  /** Files refused at the drop (v1.3.0), kept apart from `error`. */
+  let refusal: ProtectRefusal | null = $state(null);
+  function checkRefusedFile(f: RefusedFile) {
+    setVerifyHandoff({ filePath: f.filePath, fileName: f.fileName });
+    goto('/verify');
+  }
 
   // ── Import progress (protect:import-progress events) ─────────────
   // done/total come from the backend; currentImportFile is the filename
@@ -717,6 +724,7 @@
     importProgressTotal = 0;
     currentImportFile   = '';
     error = null;
+    refusal = null;
     try {
       const imported = await openFileDialog();
       if (imported.length) {
@@ -768,9 +776,10 @@
       // In Tauri but no full paths — the Tauri drag-drop listener should handle
       return;
     }
-    // B5: PDFs are never imported for signing or watermarking.
-    const { accepted: paths, refusedPdfs } = splitOutPdfs(allPaths);
-    error = refusedPdfs.length > 0 ? PDF_SIGN_REFUSAL : null;
+    // B5, v1.3.0: a file Protect cannot sign or watermark is refused, not imported.
+    const { accepted: paths, refused } = splitProtectable(allPaths);
+    error = null;
+    refusal = protectRefusal(refused);
     if (paths.length === 0) return;
     importingCount = paths.length;
     importProgressDone  = 0;
@@ -1348,6 +1357,9 @@
   // ── Image thumbnail URLs ──────────────────────────────────────────
   // Reactive map of assetId -> safe asset:// URL for CSP-compliant thumbnail display
   let thumbnailUrls = $state<Record<string, string>>({});
+  // The file each thumbnail was asked for. Signing or watermarking gives an
+  // asset a new working file, and then its thumbnail is asked for again.
+  const thumbnailPaths: Record<string, string> = {};
 
   /**
    * Svelte action that resolves a thumbnail URL via Tauri's convertFileSrc
@@ -1363,13 +1375,25 @@
    */
   function loadThumbnailEffect(node: HTMLElement, asset: Asset) {
     let currentAsset = asset;
+    // Whether the row has been on screen; until then an update waits too.
+    let seen = false;
 
     function resolve(a: Asset) {
-      if (inTauri && a.contentType === 'image' && !thumbnailUrls[a.assetId]) {
-        import('@tauri-apps/api/core').then(({ convertFileSrc }) => {
+      if (!inTauri || a.contentType !== 'image' || thumbnailPaths[a.assetId] === a.filePath) return;
+      thumbnailPaths[a.assetId] = a.filePath;
+      // The asset protocol shows a file once the app has allowed it, so ask
+      // the app (one call per visible row), then build the URL (W48-17).
+      allowAssetThumbnail(a.assetId)
+        .then(async (allowed) => {
+          if (thumbnailPaths[a.assetId] !== a.filePath) return;
+          if (!allowed) {
+            if (thumbnailUrls[a.assetId]) thumbnailUrls = { ...thumbnailUrls, [a.assetId]: '' };
+            return;
+          }
+          const { convertFileSrc } = await import('@tauri-apps/api/core');
           thumbnailUrls = { ...thumbnailUrls, [a.assetId]: convertFileSrc(a.filePath) };
-        }).catch(() => { /* Tauri API unavailable */ });
-      }
+        })
+        .catch(() => { /* No thumbnail: the row shows its icon instead. */ });
     }
 
     // Fallback path: SSR, jsdom in tests, or any runtime without IO.
@@ -1384,6 +1408,7 @@
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
+            seen = true;
             resolve(currentAsset);
             // One-shot per row: once the URL is in thumbnailUrls the
             // subsequent intersections are cheap (the resolve early-returns)
@@ -1405,7 +1430,7 @@
         // If the row is already past the observer (URL resolved or
         // intersection fired) and the asset prop changes to a new image,
         // resolve immediately for the new asset.
-        if (thumbnailUrls[newAsset.assetId]) return;
+        if (!seen || thumbnailPaths[newAsset.assetId] === newAsset.filePath) return;
         resolve(newAsset);
       },
       destroy() {
@@ -1472,6 +1497,18 @@
   <!-- Error banner -->
   {#if error}
     <ErrorBanner message={error} aria-live="assertive" />
+  {/if}
+
+  <!-- v1.3.0: files dropped here that Protect does not take. -->
+  {#if refusal}
+    {#snippet refusalActions()}
+      {#each refusal?.files ?? [] as f (f.filePath)}
+        <Button size="sm" onclick={() => checkRefusedFile(f)}>Check {f.fileName}</Button>
+      {/each}
+    {/snippet}
+    <Banner tone="error" dismissLabel="Hide this message" ondismiss={() => { refusal = null; }} actions={refusal.files.length > 0 ? refusalActions : undefined} data-testid="protect-refusal">
+      {refusal.message}
+    </Banner>
   {/if}
 
   <!-- Import progress affordance (item 1) — visible while importingCount > 0
@@ -1575,6 +1612,7 @@
       onclick={handleFilePicker}
       disabled={importingCount > 0}
       aria-label={importingCount > 0 ? 'Importing files, please wait' : 'Drop files here or click to browse and import files'}
+      aria-describedby="protect-drop-hint"
     >
       {#if importingCount > 0}
         <div class="flex flex-col items-center gap-3">
@@ -1600,10 +1638,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M12 16V4m0 0L8 8m4-4l4 4M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4" />
           </svg>
-          <p class="font-heading text-text-light dark:text-quartz">Drop files or folders here</p>
-          <p class="text-xs muted-help mt-1">
-            or click to browse. Accepts JPEG, PNG, TIFF and WebP.
-          </p>
+          <p class="font-heading text-text-light dark:text-quartz">Drop files here</p>
+          <p class="text-sm muted-help mt-1">or click to browse.</p>
+          <p class="text-sm muted-help mt-1 max-w-md" id="protect-drop-hint" data-testid="protect-drop-hint">{PROTECT_DROP_HINT}</p>
         </div>
       {/if}
     </button>

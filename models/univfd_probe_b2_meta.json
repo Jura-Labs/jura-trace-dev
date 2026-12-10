@@ -1,0 +1,61 @@
+{
+  "_comment": "Training record for the B2 probe and the learned content gate (v1.3.0). No machine-written metadata was kept with the model files, so this was transcribed on 10 December 2026 from docs/model-cards/b2-probe.md (sections 1, 4 and 5) and the hashes pinned in sidecar/app/services/clip_detector.py and content_type.py. scripts/build_model_card_assets.py reads it and fails if a hash here does not match the file. Evaluation figures are not recorded here: they are published with v1.3.0 from the sealed run.",
+  "model_version": "b2-probe-clip-pecore-commfor-2026-12",
+  "trained_at": "2026-12-03",
+  "approach": "Linear probe on three joined image embeddings (CLIP ViT-B/32, PE-Core-B16-224, Community Forensics ViT-S/16-384)",
+  "lineage": "v10onnx (11 May 2026), then B2 (BL-DET-001)",
+  "embedding_dim": 1664,
+  "encoders": [
+    {
+      "name": "CLIP ViT-B/32 (OpenCLIP, LAION-2B), image tower",
+      "embedding_dim": 512,
+      "preprocessing": "bicubic resize to 224",
+      "licence": "MIT",
+      "files": ["clip-vit-b32-vision.onnx", "clip-vit-b32-vision.onnx.data"],
+      "manifest": "scripts/onnx-model-sha256.manifest",
+      "note": "Shared with the v10onnx probe."
+    },
+    {
+      "name": "PE-Core-B16-224 (Meta), image tower, fp16 ONNX",
+      "source": "timm/vit_pe_core_base_patch16_224.fb",
+      "revision": "0f9fb1ee",
+      "embedding_dim": 768,
+      "preprocessing": "bicubic resize to 224",
+      "licence": "Apache-2.0",
+      "files": ["pe-core-b16-224-features-fp16.onnx"],
+      "manifest": "scripts/b2-model-sha256.manifest"
+    },
+    {
+      "name": "Community Forensics ViT-S/16-384 (Park and Owens, University of Michigan), fp16 ONNX",
+      "source": "OwensLab/commfor-model-384",
+      "revision": "6076002bf0",
+      "embedding_dim": 384,
+      "preprocessing": "bilinear resize to 440, then a 384 centre crop",
+      "licence": "MIT, fine-tuned from an Apache-2.0 timm model",
+      "files": ["commfor-vits16-384-features-fp16.onnx"],
+      "manifest": "scripts/b2-model-sha256.manifest"
+    }
+  ],
+  "probe_params": {
+    "scaler": "StandardScaler",
+    "classifier": "LogisticRegression",
+    "C": 0.0005
+  },
+  "training_corpus": {
+    "n_train": 83110,
+    "n_train_real": 38575,
+    "n_train_ai": 44535,
+    "description": "The v10 training split, JPEG quality 75 copies of its real images, and AI images from 2026 generators (each as published and as a JPEG quality 75 copy). No new real photographs were added.",
+    "sources": "Held back while permissions from some image providers are confirmed."
+  },
+  "per_generator_recall": null,
+  "evaluation": null,
+  "sha256": "de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a",
+  "content_gate": {
+    "file": "content_gate.joblib",
+    "sha256": "b9d26881a69fa6ef6dd8dc96fbabb669c5db2acfe7b1c952709a7345fe140989",
+    "approach": "3-class LogisticRegression (photo-like, screenshot, scan) on the CLIP ViT-B/32 embedding",
+    "routing_threshold": 0.35759364345858136,
+    "runs_when": "The rule-based checks call the image a photograph and it has no camera EXIF."
+  }
+}

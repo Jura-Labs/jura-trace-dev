@@ -412,8 +412,8 @@ test.describe('AI card — GBM Deepfake row', () => {
     const cardBody = page.locator('#card-ai-body');
     await expect(cardBody.getByText('AI classifier', { exact: true })).toBeVisible();
     await expect(cardBody.getByText('high confidence')).toBeVisible();
-    // Threshold from verdictThresholds.syntheticMin (0.55 → 55%).
-    await expect(cardBody.getByText('flagged above 55%')).toBeVisible();
+    // Threshold from verdictThresholds.syntheticMin (0.55 → 55 out of 100).
+    await expect(cardBody.getByText('flagged above 55 out of 100')).toBeVisible();
   });
 
   test('bridging sentence appears when score>threshold but no signals triggered', async ({ page }) => {

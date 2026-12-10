@@ -6,7 +6,7 @@
   Consolidates the title-line pattern that was duplicated 11 times in
   `routes/verify/+page.svelte` before this component existed:
 
-    [status icon]  Detector name  [optional badges]  [?]   [score%]
+    [status icon]  Detector name  [optional badges]  [?]   [NN out of 100]
     [optional always-visible explanation line]
     {body content as children}
 
@@ -38,6 +38,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { scorePercent } from '$lib/evidenceRows';
   import ContextualHelpLink from './ContextualHelpLink.svelte';
   import FindingDetail from './FindingDetail.svelte';
   import type { CheckId } from '$lib/methodText';
@@ -133,7 +134,7 @@
     <span class="flex-1"></span>
     {@render rawScore?.()}
     {#if showScore}
-      <span class="text-xs tabular-nums text-flint-dark dark:text-flint-light">{Math.round(score * 100)}%</span>
+      <span class="text-xs tabular-nums whitespace-nowrap shrink-0 text-flint-dark dark:text-flint-light">{scorePercent(score)} out of 100</span>
     {/if}
   </div>
 

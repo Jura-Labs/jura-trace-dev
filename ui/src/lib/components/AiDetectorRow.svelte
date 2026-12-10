@@ -8,11 +8,11 @@
   structurally different:
 
     Integrity card (DetectorRow):
-      [icon] [name] [badges] [?]      [raw]  [score%]
+      [icon] [name] [badges] [?]      [raw]  [NN out of 100]
        py-3, items-center, single-line title
 
     AI card (AiDetectorRow):
-      [icon] [name + badges + ?]                [score%]
+      [icon] [name + badges + ?]                [NN out of 100]
              [summary, accordion, etc.]
        py-4, items-start, multi-line content column
 
@@ -40,6 +40,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { scorePercent } from '$lib/evidenceRows';
   import { forensicScoreClass, type CheckState } from '$lib/scoring';
   import FindingDetail from './FindingDetail.svelte';
   import type { CheckId } from '$lib/methodText';
@@ -109,6 +110,6 @@
       {/if}
     </div>
 
-    <span class="text-sm font-medium tabular-nums flex-shrink-0 {forensicScoreClass(score)}">{Math.round(score * 100)}%</span>
+    <span class="text-sm font-medium tabular-nums whitespace-nowrap flex-shrink-0 {forensicScoreClass(score)}">{scorePercent(score)} out of 100</span>
   </div>
 </li>

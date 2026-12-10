@@ -23,7 +23,7 @@ describe('AiDetectorRow', () => {
 		});
 
 		expect(getByText('GBM Deepfake')).toBeInTheDocument();
-		expect(getByText('42%')).toBeInTheDocument();
+		expect(getByText('42 out of 100')).toBeInTheDocument();
 	});
 
 	it('rounds the score to the nearest whole percent', () => {
@@ -36,7 +36,7 @@ describe('AiDetectorRow', () => {
 		});
 
 		// Math.round(0.876 * 100) === 88
-		expect(getByText('88%')).toBeInTheDocument();
+		expect(getByText('88 out of 100')).toBeInTheDocument();
 	});
 
 	it('applies amber-dark title class when suspicious (light-mode WCAG fix)', () => {
@@ -159,21 +159,21 @@ describe('AiDetectorRow', () => {
 			const { getByText } = render(AiDetectorRow, {
 				props: { name: 'X', score: 0.1, suspicious: false },
 			});
-			expect(getByText('10%')).toHaveClass('text-malachite-dark');
+			expect(getByText('10 out of 100')).toHaveClass('text-malachite-dark');
 		});
 
 		it('uses amber class for scores 0.30–0.59', () => {
 			const { getByText } = render(AiDetectorRow, {
 				props: { name: 'X', score: 0.45, suspicious: false },
 			});
-			expect(getByText('45%')).toHaveClass('text-amber-dark');
+			expect(getByText('45 out of 100')).toHaveClass('text-amber-dark');
 		});
 
 		it('uses cinnabar class for scores 0.60 and above', () => {
 			const { getByText } = render(AiDetectorRow, {
 				props: { name: 'X', score: 0.78, suspicious: true },
 			});
-			expect(getByText('78%')).toHaveClass('text-cinnabar-dark');
+			expect(getByText('78 out of 100')).toHaveClass('text-cinnabar-dark');
 		});
 	});
 });

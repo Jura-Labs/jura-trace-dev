@@ -23,7 +23,8 @@
   import {
     DOCUMENT_MODE_HEADLINE,
     DOCUMENT_MODE_SENTENCE,
-    PDF_CONFORMANCE_NOTE,
+    PDF_CREDENTIALS_HELP_HREF,
+    PDF_CREDENTIALS_HELP_LINE,
     PDF_PANEL_SCOPE_NOTE,
     PDF_PRODUCER_NOTE,
     bandLabel,
@@ -665,8 +666,8 @@
   });
 
   // Benign-uncertain: inconclusive verdict with no active manipulation or AI-generation signals.
-  // Used to surface the "Uncertain does not mean fake" explanation in both Simple and Expert views.
-  // Excluded from degraded-mode runs so the "Uncertain does not mean fake" note does not
+  // Used to surface the "Uncertain does not mean the image was made with AI" explanation in both Simple and Expert views.
+  // Excluded from degraded-mode runs so the "Uncertain" note does not
   // fire alongside the more important degraded-mode banner.
   const isBenignUncertain = $derived(
     result != null &&
@@ -961,9 +962,14 @@
     ai: 'ai',
     file: 'file',
   };
-  // A PDF shows only the Content Credentials card, so only that row opens one.
+  // A PDF shows only the Content Credentials card. Its File details row opens
+  // that card too when the PDF's own details were read, because they are
+  // listed there ("What the PDF records about itself").
   function rowHasCard(id: EvidenceRowId): boolean {
-    return !documentMode || id === 'credentials';
+    return !documentMode || id === 'credentials' || (id === 'file' && !!result?.pdfProvenance);
+  }
+  function rowCard(id: EvidenceRowId): CardKey {
+    return documentMode ? 'credentials' : ROW_CARD[id];
   }
   const evidence = $derived((): EvidenceRow[] => {
     if (!result) return [];
@@ -1000,6 +1006,8 @@
         highFindings: (result.exifAnalysis?.findings ?? [])
           .filter(isSeriousFinding)
           .map((f: AnomalyFinding) => f.title),
+        pdf: result.pdfProvenance ?? null,
+        checksNotRecorded: result.detectorsRun == null,
       },
     });
   });
@@ -2966,7 +2974,7 @@
         <p>
           The AI checks were not used: this file looks like
           <strong class="font-medium">{result.contentTypeResult.category}</strong>
-          content (confidence: {Math.round(result.contentTypeResult.confidence * 100)}%). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
+          content (confidence: {scorePercent(result.contentTypeResult.confidence)} out of 100). AI-detection models are calibrated for photographs and may produce unreliable results for this content type. Documents made with an AI image tool, such as fake receipts, look the same to this check, so this result says nothing about whether the document is real.
         </p>
         <details class="mt-2 group">
           <summary class="list-none text-xs text-lapis dark:text-lapis-light cursor-pointer inline-flex items-center gap-1.5 min-h-[24px]
@@ -3298,7 +3306,7 @@
             </div>
           {:else if isBenignUncertain}
             <div role="status" aria-live="polite" class="mb-3 px-3 py-2 rounded-lg border border-flint/30 bg-flint/5 text-xs text-flint-dark dark:text-flint-light leading-relaxed">
-              <strong class="text-text-light dark:text-quartz">"Uncertain" does not mean fake.</strong>
+              <strong class="text-text-light dark:text-quartz">"Uncertain" does not mean the image was made with AI.</strong>
               Re-saving, exporting from editing or collection software, cropping, or sending a photo
               through a messaging app re-compresses the image and strips its metadata, which weakens or
               removes the signals these checks rely on. Where you can, check the original file.
@@ -3349,7 +3357,7 @@
                   class="w-full grid grid-cols-1 sm:grid-cols-[10rem_9rem_1fr_auto] gap-x-4 gap-y-0.5 items-baseline px-5 py-3 min-h-[44px] text-left
                          hover:bg-gray-50 dark:hover:bg-obsidian/40 transition-colors
                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lapis"
-                  onclick={() => jumpToCard(ROW_CARD[row.id])}
+                  onclick={() => jumpToCard(rowCard(row.id))}
                   data-testid="evidence-row-{row.id}"
                 >
                   {@render evidenceRowBody(row)}
@@ -3625,9 +3633,10 @@
                     {/if}
 
                     {#if documentMode}
-                      <!-- B5: the conformance listing does not cover PDF. -->
-                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-conformance-note">
-                        {PDF_CONFORMANCE_NOTE}
+                      <!-- A short pointer. What the conformance listing covers
+                           is explained in Help, not on the result. -->
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-1" data-testid="pdf-credentials-help">
+                        <a href={PDF_CREDENTIALS_HELP_HREF} class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">{PDF_CREDENTIALS_HELP_LINE}</a>
                       </p>
                     {/if}
 
@@ -4228,9 +4237,8 @@
                         {#if pdf.hasDigitalSignature}
                           <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-flint/15 text-flint-dark dark:text-flint-light border border-flint/30">Signature field</span>
                         {/if}
-                        {#if pdf.hasIncrementalSaves}
-                          <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Saved more than once</span>
-                        {/if}
+                        <!-- More than one saved section is a neutral row below, not a
+                             chip: Office writes two sections in a single save. -->
                         {#if pdf.hasRedactionAnnotations}
                           <span class="text-xs px-1.5 py-0.5 rounded-full font-medium bg-amber/15 text-amber-dark dark:text-amber-light border border-amber/30">Redaction marks</span>
                         {/if}
@@ -4380,7 +4388,7 @@
                             </p>
                             <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed mt-0.5">
                               Camera firmware writes this block in its own format, and AI generators do not usually write one. It can be copied from another photo, and its content is not checked.
-                              Confidence: <span class="tabular-nums font-medium">{Math.round((result.exifAnalysis as any).cameraAuthenticityBonus * 100)}%</span>.
+                              Confidence: <span class="tabular-nums font-medium">{scorePercent((result.exifAnalysis as any).cameraAuthenticityBonus)} out of 100</span>.
                             </p>
                           </div>
                         </div>
@@ -5039,7 +5047,7 @@
                               {#if boundary.jpegGridAligned}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">JPEG grid</span>{/if}
                               {#if boundary.noiseAsymmetric}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Noise</span>{/if}
                               {#if boundary.featheringDetected}<span class="text-xs px-1 py-px rounded bg-amber/10 text-amber-dark dark:text-amber-light">Feathering</span>{/if}
-                              <span class="tabular-nums">{(boundary.confidence * 100).toFixed(0)}%</span>
+                              <span class="tabular-nums">{scorePercent(boundary.confidence)} out of 100</span>
                             </span>
                           </li>
                         {/each}
@@ -5392,7 +5400,7 @@
                            version-pinned fallback.  See comment on the
                            constant above for the rollout policy. -->
                       <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">
-                        flagged above {Math.round((gbm.verdictThresholds?.syntheticMin ?? GBM_SYNTHETIC_THRESHOLD_FALLBACK) * 100)}%
+                        flagged above {scorePercent(gbm.verdictThresholds?.syntheticMin ?? GBM_SYNTHETIC_THRESHOLD_FALLBACK)} out of 100
                       </span>
                     {/snippet}
                     <!-- VER-047: 10,712 training images (docs/model-cards/gbm-v4.md);
@@ -5520,13 +5528,13 @@
                           {#each Object.entries(clip.classProbs) as [cls, prob]}
                             <div class="flex items-center gap-2">
                               <span class="text-xs text-flint-dark dark:text-flint-light w-20 shrink-0 truncate" title={cls}>{cls}</span>
-                              <div class="flex-1 bg-gray-200 dark:bg-graphite-light/50 rounded-full h-1.5 overflow-hidden" role="progressbar" aria-valuenow={Math.round(prob * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="{cls}: {Math.round(prob * 100)}%">
+                              <div class="flex-1 bg-gray-200 dark:bg-graphite-light/50 rounded-full h-1.5 overflow-hidden" role="progressbar" aria-valuenow={Math.round(prob * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="{cls}: {scorePercent(prob)} out of 100">
                                 <div
                                   class="h-full rounded-full {prob > 0.5 ? 'bg-amber dark:bg-amber-light' : 'bg-lapis dark:bg-lapis-light'}"
                                   style="width: {Math.round(prob * 100)}%"
                                 ></div>
                               </div>
-                              <span class="text-xs tabular-nums {forensicScoreClass(prob)} w-8 text-right">{Math.round(prob * 100)}%</span>
+                              <span class="text-xs tabular-nums {forensicScoreClass(prob)} shrink-0 whitespace-nowrap text-right">{scorePercent(prob)} out of 100</span>
                             </div>
                           {/each}
                         </div>

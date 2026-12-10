@@ -640,7 +640,7 @@ test.describe('Provenance card — EXIF section', () => {
     await expect(cardBody.getByText('Authentic', { exact: true })).toHaveCount(0);
     await expect(cardBody.getByText(/MakerNote signature verified/)).toHaveCount(0);
     // Confidence percentage rendered
-    await expect(cardBody.getByText(/Confidence: 85%/)).toBeVisible();
+    await expect(cardBody.getByText(/Confidence: 85 out of 100/)).toBeVisible();
   });
 
   test('camera-authenticity badge NOT rendered when bonus <= 0.5', async ({ page }) => {

@@ -93,8 +93,8 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     The Service status panel shows the current availability of the Analysis Engine,
-    which powers the forensic pipeline. The core protect and verify features require
-    the Analysis Engine to be running.
+    which powers the forensic pipeline. Most image checks on the Check page, and the
+    invisible watermark on the Protect page, need the Analysis Engine to be running.
   </p>
 
   <div class="space-y-5 mb-6">
@@ -119,22 +119,45 @@
           </thead>
           <tbody class="muted-help">
             <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Online</td>
-              <td class="py-2">The Analysis Engine is running and responding. Forensic analysis is available.</td>
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Ready</td>
+              <td class="py-2">The Analysis Engine is running and responding. Forensic analysis is available. The panel lists its version and the checks it offers.</td>
+            </tr>
+            <tr class="border-b border-border-light/50 dark:border-border-dark/50">
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Connecting</td>
+              <td class="py-2">The Analysis Engine is starting, with a count of the seconds so far. Straight after installing, starting can take 1 to 2 minutes. Content Credentials and metadata checks work meanwhile.</td>
+            </tr>
+            <tr class="border-b border-border-light/50 dark:border-border-dark/50">
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Initialising</td>
+              <td class="py-2">The engine has started but has not yet reported what it can do. This usually lasts a moment.</td>
             </tr>
             <tr>
-              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Offline</td>
-              <td class="py-2">The Analysis Engine is not running or is not reachable. Forensic analysis will be skipped during verification. C2PA checking and EXIF analysis still work.</td>
+              <td class="py-2 pr-4 font-semibold text-text-light dark:text-quartz">Not running</td>
+              <td class="py-2">The Analysis Engine did not start or is not responding. The forensic and AI checks do not run during a check. Content Credentials and metadata checks still work.</td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
 
+    <div>
+      <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
+        On Home and Check
+      </h3>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+        A short status line at the top of Home and Check shows the same thing. It reads
+        <strong class="text-text-light dark:text-text-dark">Starting the Analysis Engine</strong>
+        in grey until the engine answers,
+        <strong class="text-text-light dark:text-text-dark">Analysis Engine running</strong>
+        in green once it does, and
+        <strong class="text-text-light dark:text-text-dark">Analysis Engine not running</strong>
+        in red when it has stopped or did not start.
+      </p>
+    </div>
+
   </div>
 
   <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-3">
-    What to do when the Analysis Engine is offline
+    What to do when the Analysis Engine is not running
   </h3>
 
   <div class="space-y-3 mb-4">
@@ -142,7 +165,7 @@
     <div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
         The Analysis Engine starts automatically when you launch Jura Trace. If it shows as
-        <strong class="text-text-light dark:text-text-dark">Offline</strong>, try restarting
+        <strong class="text-text-light dark:text-text-dark">Not running</strong>, try restarting
         the application. The Engine binds to a free local port chosen at startup, so port
         conflicts are unlikely. Once the service is running, click
         <strong class="text-text-light dark:text-text-dark">Refresh</strong> in the Service
@@ -156,9 +179,9 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Tip:</strong>
-      The Service status panel does not update automatically. Click
+      The Service status panel changes by itself when the engine starts or stops. Click
       <strong class="text-text-light dark:text-text-dark">Refresh</strong>
-      after starting a service to get the current status.
+      to ask the engine again and update its list of checks.
     </p>
   </div>
 </section>
@@ -593,7 +616,7 @@ jura --help                (everything else)</code></pre>
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
-      <span><strong class="text-text-light dark:text-text-dark">Save the key</strong> in Settings, Reverse image search. It is kept in your operating system's key store (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux), not in Jura Trace's files, and it is never shown again. On Linux without a Secret Service, such as GNOME Keyring or KWallet, a key cannot be saved.</span>
+      <span><strong class="text-text-light dark:text-text-dark">Save the key</strong> in Settings, Reverse image search. It is kept in your operating system's key store (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux), not in Jura Trace's files, and it is never shown again. On Linux without a Secret Service, such as GNOME Keyring or KWallet, a key cannot be saved. If the key store cannot be used, the message names the store on your computer and what to try, such as unlocking your login keychain on a Mac or restarting Jura Trace on Windows.</span>
     </li>
     <li class="flex gap-2">
       <span class="text-lapis dark:text-lapis-light flex-none">→</span>
