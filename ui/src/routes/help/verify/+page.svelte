@@ -409,6 +409,12 @@
     or synthetic (found patterns often seen in AI images). That reading comes from the
     AI score (0 to 1), not from the combined signal score.
   </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    The two can differ. A result can be Low Trust while the AI check reads inconclusive,
+    because the other checks also count. The AI image comparison row has its own line
+    (0.60), so it can read synthetic while the combined AI check, whose line is 0.66,
+    reads inconclusive. The combined AI score decides, not one row.
+  </p>
 
   <div class="space-y-4 mb-6">
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">

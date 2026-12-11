@@ -1228,7 +1228,9 @@ def _perform_deepfake_detection_impl(
     # shape of a generator's output (no camera EXIF, at most 2.5 MP, no
     # ICC profile), the blend is raised to at least PROBE_FLOOR_SCORE.
     # Raise only, before the camera caps, which still apply. Paul approved
-    # 9 Dec 2026, accepting +6 of 300 stock shared copies at Low Trust.
+    # 9 Dec 2026 at 0.60, accepting +6 of 300 stock shared copies at Low
+    # Trust. Raised to 0.67 with the 0.66 line on 11 Dec 2026; at those
+    # settings the floor adds +12 of 300 (28 off, 40 on).
     if (
         univfd_available
         and univfd_score is not None
