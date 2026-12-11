@@ -3525,9 +3525,19 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.create-release.outputs.tag }}
         with:
           github-token: ${{ secrets.RELEASE_PAT }}
           script: |
+            // A smoke rehearsal (vX.Y.Z-rc.NN-smoke-YYYYMMDD, the same pattern
+            // as isSmokeTest in the manifest step) must stay a draft. On 10
+            // December 2026 two smoke runs were published as public
+            // pre-releases and had to be deleted by hand. Everything before
+            // this step still runs for smoke tags; only the flip is skipped.
+            if (/-smoke-\d{8}$/.test(process.env.RELEASE_TAG)) {
+              core.notice(`Smoke tag ${process.env.RELEASE_TAG}: leaving release ${process.env.RELEASE_ID} as a DRAFT.`);
+              return;
+            }
             await github.rest.repos.updateRelease({
               owner: 'juralabs',
               repo: 'jura-trace',
