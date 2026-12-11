@@ -31,7 +31,7 @@ This guide covers installing Jura Trace on supported Linux distributions. Jura T
 |---|---|
 | Distribution | Ubuntu 22.04 LTS or later; Fedora 37 or later |
 | Processor | x86-64 (64-bit Intel or AMD) |
-| RAM | 4 GB minimum (8 GB recommended for forensic analysis) |
+| RAM | 8 GB (Jura Trace is designed for 8 GB) |
 | Disk space | 500 MB for the application; additional space for your asset database |
 | WebKit | WebKitGTK 4.1 — required; see [System dependencies](#system-dependencies) |
 

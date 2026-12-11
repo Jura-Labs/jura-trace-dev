@@ -35,7 +35,7 @@ Before you begin, check that your system meets these requirements:
 |---|---|
 | Operating system | Windows 10 (version 1803 or later) or Windows 11 |
 | Processor | x86-64 (Intel or AMD, 64-bit) |
-| RAM | 4 GB (8 GB recommended for forensic analysis) |
+| RAM | 8 GB (Jura Trace is designed for 8 GB) |
 | Disk space | 500 MB for the application; additional space for your asset database |
 | WebView2 Runtime | Included with Windows 11; may need installing separately on Windows 10 |
 

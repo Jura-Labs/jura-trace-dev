@@ -36,7 +36,7 @@ You need:
 
 - macOS 13 or later on an Apple silicon Mac, Windows 10 or later, or Linux
   (Ubuntu 22.04 or later)
-- 4 GB of memory (8 GB recommended). No graphics card is needed.
+- Designed for computers with 8 GB of memory. No graphics card is needed.
 
 Nothing else. There is no model to download and no service to start.
 

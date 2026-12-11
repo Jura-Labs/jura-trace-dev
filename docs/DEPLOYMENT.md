@@ -37,7 +37,7 @@ Jura Trace is a local-first desktop application for content verification and pro
 |------------------|------------------------------------------|--------------------------------------|
 | Operating system | macOS 13.0+, Windows 10+ (64-bit), Ubuntu 22.04+ / Fedora 38+ | macOS 14+, Windows 11, Ubuntu 24.04+ |
 | Architecture     | x86-64 or Apple Silicon (ARM64)          | Apple Silicon M1 or later            |
-| RAM              | 4 GB                                     | 8 GB                                 |
+| RAM              | 8 GB (designed for)                      | 8 GB                                 |
 | Disk (app)       | 500 MB                                   | 500 MB                               |
 | Disk (ML models) | — (optional)                             | 350 MB (CLIP)                        |
 
