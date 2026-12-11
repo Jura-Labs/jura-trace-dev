@@ -274,7 +274,7 @@
         </div>
         <div class="sm:col-span-2">
           <dt class="font-medium text-text-light dark:text-quartz">Next release</dt>
-          <dd class="muted-help">Jura Trace v1.3.1, due in January 2027, will train the AI image comparison on a larger training set, which will help its performance.</dd>
+          <dd class="muted-help">Jura Trace v1.3.1 will train the AI image comparison on a larger training set, which will help its performance.</dd>
         </div>
       </dl>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
@@ -632,7 +632,7 @@
       <li><strong>Targeted retraining:</strong> Both classifiers are retrained when meaningful new training data has accumulated: typically a combination of newly released AI generators, expanded Global Majority device coverage, and corrected false-positive cases reported by users. We do not retrain on a fixed quarterly clock; the decision is driven by data availability and signal drift.</li>
       <li><strong>New generator coverage:</strong> When major new generators are released or existing generators receive significant updates, training samples from those generators are incorporated in the next retraining cycle.</li>
       <li><strong>Model distribution:</strong> Updated model weights are distributed via the application's auto-update mechanism. Users are notified when newer models are available.</li>
-      <li><strong>Next release:</strong> Jura Trace v1.3.1, due in January 2027, will give the AI image comparison access to a larger training set, which will help its performance.</li>
+      <li><strong>Next release:</strong> Jura Trace v1.3.1 will give the AI image comparison access to a larger training set, which will help its performance.</li>
       <li><strong>Transparency:</strong> This page is updated with each retraining cycle to reflect the current training data composition, performance metrics, and known limitations.</li>
     </ul>
   </section>
