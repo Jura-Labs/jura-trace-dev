@@ -428,7 +428,7 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI score is between 0.25 and 0.58. Evidence is present but not
+        The AI score is between 0.25 and 0.66. Evidence is present but not
         sufficient to decide. This holds the combined signal score to 55 at most, so the band is
         Uncertain or lower. <strong class="text-text-light dark:text-text-dark">Uncertain is
         a common result for real photographs</strong>, especially edited, cropped or
@@ -443,7 +443,7 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI check scored the image as likely AI-generated (an AI score above 0.58,
+        The AI check scored the image as likely AI-generated (an AI score above 0.66,
         or an invisible AI watermark was found). Review it carefully and look for other
         evidence before acting on it.
       </p>

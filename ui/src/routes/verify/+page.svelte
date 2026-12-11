@@ -338,7 +338,7 @@
   // sidecar+Rust+UI bundle from the Tauri installer, so the field is
   // guaranteed present.  Remove the fallback in a follow-up release
   // once no developer is running pre-2026-04-28 sidecars.
-  const GBM_SYNTHETIC_THRESHOLD_FALLBACK = 0.55;
+  const GBM_SYNTHETIC_THRESHOLD_FALLBACK = 0.66;
 
   // Test hook store
   const _testResultStore = writable<VerificationResult | null>(null);

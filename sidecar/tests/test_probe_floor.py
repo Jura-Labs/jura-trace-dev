@@ -64,7 +64,8 @@ class TestSmallStrippedFile:
 class TestProbeFloor:
     def test_constants(self):
         assert D.PROBE_FLOOR_MIN_PROBE == 0.90
-        assert D.PROBE_FLOOR_SCORE == 0.60
+        assert D.PROBE_FLOOR_SCORE == 0.67
+        assert D.SYNTHETIC_THRESHOLD == 0.66
         assert D.PROBE_FLOOR_MAX_MEGAPIXELS == 2.5
         assert D.PROBE_FLOOR_SCORE > D.SYNTHETIC_THRESHOLD
 
