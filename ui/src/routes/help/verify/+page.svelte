@@ -346,7 +346,9 @@
       <strong class="text-text-light dark:text-text-dark">Forensic signal analysis (primary):</strong>
       worst case across the pixel checks (ELA, noise, copy-move, JPEG ghost,
       the AI checks, regional ELA, colour temperature). Worst-case prevents a
-      single strong negative signal from being averaged away.
+      single strong negative signal from being averaged away. On files that are
+      not JPEG, regional ELA does not run, and the colour temperature row is then
+      shown but does not change the score.
     </li>
     <li>
       <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20% of the weight):</strong>
