@@ -41,7 +41,7 @@ its training set.
 deepfake score, weighted 0.30 when the UnivFD probe is also available
 (`sidecar/app/services/deepfake.py:1115`). Its own verdict levels are
 synthetic above 0.66 (0.58 before v1.3.0) and authentic below 0.25, with the interval between
-inconclusive (`deepfake.py:649-650`). The thresholds, the blending and the
+inconclusive (`SYNTHETIC_THRESHOLD` and `AUTHENTIC_THRESHOLD` in `deepfake.py`). The thresholds, the blending and the
 trust-score bands, including what the Uncertain band means, are described
 in [v10onnx.md](v10onnx.md), section 2.
 

@@ -429,7 +429,9 @@ pub(crate) fn compute_trust_with_caps(
     //
     // Colour temperature counts toward trust only beside segmented ELA
     // (v1.3.0). Alone, which happens on every non-JPEG file because
-    // segmented ELA does not run there, it set the whole regional term and,
+    // segmented ELA does not run there (and on a JPEG whose segmented ELA
+    // failed, which the failed-detector rule already keeps off High
+    // Trust), it set the whole regional term and,
     // through the worst-case rule below, the whole forensic score. Its
     // result is still computed, shown and recorded.
     let colour_temperature_for_trust = segmented_ela_score.and(colour_temperature_score);

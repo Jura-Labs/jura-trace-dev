@@ -79,9 +79,10 @@ Fewer real photos flagged (W48-17):
 - A camera photo with an empty GPS position (written by cameras with no
   GPS fix) is no longer flagged as having coordinates out of range. Such
   photos can now reach High Trust.
-- On files that are not JPEG, colour temperature no longer decides the
-  score on its own. Regional ELA does not run on those files, and colour
-  temperature alone set the whole regional result. It is still shown.
+- Colour temperature no longer decides the score on its own. It now
+  counts only when regional ELA also ran, which it never does on files
+  that are not JPEG; there, colour temperature alone set the whole
+  regional result. It is still shown.
 
 What the AI image check cannot do:
 

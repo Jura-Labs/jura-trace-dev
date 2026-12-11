@@ -738,9 +738,10 @@ THRESHOLD_BASIS = (
     "Synthetic verdict at blended scores >0.66, authentic at <0.25; the "
     "open interval is inconclusive. Raised 0.58 to 0.66 for v1.3.0 "
     "(11 Dec 2026), with the W1 probe floor raised 0.60 to 0.67, after a "
-    "development dry run: on 3,529 development files real photos at Low "
-    "Trust fell from about 7% to about 3.5% (stock about 18% to 9%) and AI "
-    "images at Low Trust from 85% to 81%, with no AI image at High Trust. "
+    "development dry run: on 3,529 development files, against the v1.3.0 "
+    "build before the change, real photos at Low Trust fell from about 7% "
+    "to about 3.5% (stock about 18% to 9%; 32% in v1.2.0) and AI images at "
+    "Low Trust from 85% to 81%, with no AI image at High Trust. "
     "Earlier history: Option C set 0.25/0.55 on a 150-image matrix; raised "
     "to 0.58 on 2026-05-19."
 )
