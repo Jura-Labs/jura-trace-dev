@@ -640,6 +640,11 @@ fn extract_gps_coord(exif: &exif::Exif, coord_tag: Tag, ref_tag: Tag) -> Option<
     let minutes = rationals[1].to_f64();
     let seconds = rationals[2].to_f64();
     let decimal = degrees + minutes / 60.0 + seconds / 3600.0;
+    // Cameras with no GPS fix often write 0/0 rationals, which read as NaN.
+    // That is no position, not an out-of-range one (v1.3.0).
+    if !decimal.is_finite() {
+        return None;
+    }
 
     let ref_str = ref_field.display_value().to_string();
     let sign = if ref_str.contains('S') || ref_str.contains('W') {

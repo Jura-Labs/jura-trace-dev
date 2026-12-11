@@ -612,8 +612,10 @@ fn check_dimensions(
 }
 
 fn check_gps(meta: &ImageMetadata, findings: &mut Vec<AnomalyFinding>) {
-    let lat = meta.gps_latitude;
-    let lon = meta.gps_longitude;
+    // A non-finite coordinate (0/0 rationals read as NaN) is no position,
+    // so it is treated as absent rather than as out of range (v1.3.0).
+    let lat = meta.gps_latitude.filter(|v| v.is_finite());
+    let lon = meta.gps_longitude.filter(|v| v.is_finite());
 
     match (lat, lon) {
         (Some(la), Some(lo)) => {
@@ -1864,6 +1866,18 @@ mod tests {
             .find(|f| f.check_id == "gps_out_of_range");
         assert!(gps_finding.is_some());
         assert_eq!(gps_finding.unwrap().severity, Severity::High);
+    }
+
+    #[test]
+    fn nan_gps_is_not_out_of_range() {
+        let mut meta = camera_meta();
+        meta.gps_latitude = Some(f64::NAN);
+        meta.gps_longitude = Some(f64::NAN);
+        let result = analyse(Some(&meta), Some(8192), Some(5464));
+        assert!(!result
+            .findings
+            .iter()
+            .any(|f| f.check_id.starts_with("gps_")));
     }
 
     #[test]
