@@ -186,7 +186,10 @@ scans at Low Trust fell from 12 of 20 to 3 of 20.
 generator after compression) move several points with a few images. The
 2026 images come from one benchmark. Generators released after December
 2026 are not covered. Stock photographs remain the most likely real
-images to be flagged.
+images to be flagged. High Trust depends partly on camera details, which
+can be copied from a real photo into an AI image: on a development test of
+AI images given copied camera details, about 8% reached High Trust in
+v1.3.0, against about 15% in v1.2.0.
 
 ## 7. Maintenance and monitoring
 
