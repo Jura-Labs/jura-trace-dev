@@ -69,6 +69,21 @@ Better AI image detection (B2):
   of the probe, the content gate and each encoder file. Its evaluation figures
   come with the sealed test results.
 
+Fewer real photos flagged (W48-17):
+
+- The line for an AI result moves from 0.58 to 0.66, and the floor for
+  small files the AI image comparison is very sure about moves from 0.60
+  to 0.67. Both were chosen on development data on 11 December 2026. On
+  that data about 9% of stock photos read Low Trust, against 32% in
+  v1.2.0. Slightly fewer AI images are caught.
+- A camera photo with an empty GPS position (written by cameras with no
+  GPS fix) is no longer flagged as having coordinates out of range. Such
+  photos can now reach High Trust.
+- Colour temperature no longer decides the score on its own. It now
+  counts only when regional ELA also ran, which it never does on files
+  that are not JPEG; there, colour temperature alone set the whole
+  regional result. It is still shown.
+
 What the AI image check cannot do:
 
 - AI-edited photographs may not be detected.
@@ -78,6 +93,10 @@ What the AI image check cannot do:
 - A screenshot or scan of an AI image has its AI check set aside, so it
   ends Uncertain, not Low Trust.
 - Stock photographs are the real images most likely to be flagged as AI.
+- Small images (around 640 pixels on the long side) are checked less
+  thoroughly: fewer AI images are found.
+- Camera details can be copied from a real photo into an AI image, which
+  can then reach High Trust.
 - AI images made on a local computer with 4-bit models may differ from
   hosted output.
 - Some AI images are caught by their Content Credentials, not by the

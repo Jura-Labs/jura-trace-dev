@@ -40,8 +40,8 @@ its training set.
 **How it is deployed.** The score is one of three inputs to the app's
 deepfake score, weighted 0.30 when the UnivFD probe is also available
 (`sidecar/app/services/deepfake.py:1115`). Its own verdict levels are
-synthetic above 0.58 and authentic below 0.25, with the interval between
-inconclusive (`deepfake.py:649-650`). The thresholds, the blending and the
+synthetic above 0.66 (0.58 before v1.3.0) and authentic below 0.25, with the interval between
+inconclusive (`SYNTHETIC_THRESHOLD` and `AUTHENTIC_THRESHOLD` in `deepfake.py`). The thresholds, the blending and the
 trust-score bands, including what the Uncertain band means, are described
 in [v10onnx.md](v10onnx.md), section 2.
 
@@ -151,7 +151,7 @@ None.
 | AI-generated recall, threshold 0.5 | 92.52% | `overall_recall`, same file | Probably not |
 
 The calibration sweep's "recommended" threshold of 0.49 is not used by the
-app, which uses 0.25 and 0.58 (section 2), so its figures are not repeated
+app, which uses 0.25 and 0.66 (section 2), so its figures are not repeated
 here.
 
 **False positive rate by kind of authentic image** (threshold 0.5,
@@ -216,8 +216,9 @@ documentation team is most likely to submit.
 
 - **Maintainer.** Jura Labs CIC, feedback@juralabs.org.
 - **Change log.** v4 trained 7 April 2026 and shipped from v1.0.0. The
-  synthetic threshold was raised from 0.55 to 0.58 on 19 May 2026
-  (`deepfake.py`, `THRESHOLD_BASIS`). The v5 candidate of June 2026 was
+  synthetic threshold was raised from 0.55 to 0.58 on 19 May 2026, and
+  from 0.58 to 0.66 for v1.3.0 on 11 December 2026 (`deepfake.py`,
+  `THRESHOLD_BASIS`). The v5 candidate of June 2026 was
   archived.
 - **Next step.** Measure v4 on 2026 generators, recent phone photographs
   and the golden set before any retrain, and publish the results here

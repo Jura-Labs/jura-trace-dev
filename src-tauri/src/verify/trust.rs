@@ -426,9 +426,18 @@ pub(crate) fn compute_trust_with_caps(
     // after forensic audit found they add scoring noise without reliable
     // discrimination (shadow: noisy gradient analysis; splice: never sets
     // suspicious=true).
+    //
+    // Colour temperature counts toward trust only beside segmented ELA
+    // (v1.3.0). Alone, which happens on every non-JPEG file because
+    // segmented ELA does not run there (and on a JPEG whose segmented ELA
+    // failed, which the failed-detector rule already keeps off High
+    // Trust), it set the whole regional term and,
+    // through the worst-case rule below, the whole forensic score. Its
+    // result is still computed, shown and recorded.
+    let colour_temperature_for_trust = segmented_ela_score.and(colour_temperature_score);
     let regional_signals: Vec<(f64, f64)> = [
         (segmented_ela_score, REGIONAL_DETECTOR_WEIGHT),
-        (colour_temperature_score, REGIONAL_DETECTOR_WEIGHT),
+        (colour_temperature_for_trust, REGIONAL_DETECTOR_WEIGHT),
     ]
     .iter()
     .filter_map(|(score_opt, weight)| score_opt.map(|s| (1.0 - s, *weight)))
@@ -1422,6 +1431,47 @@ mod tests {
             trust_with < trust_without,
             "Regional segmented ELA should lower trust: {trust_with:.3} vs {trust_without:.3}"
         );
+    }
+
+    fn regional_trust(seg: Option<f64>, ct: Option<f64>) -> f64 {
+        compute_trust(
+            Some(0.05),
+            Some(0.05),
+            Some(0.0),
+            Some(0.15),
+            Some("high"),
+            Some("authentic"),
+            0.95,
+            None,
+            seg,
+            None,
+            ct,
+            None,
+            false,
+            None,
+            None,
+            None,
+            true,
+            false,
+            false,
+            None,
+            None,
+        )
+    }
+
+    #[test]
+    fn colour_temperature_alone_does_not_change_trust() {
+        // Non-JPEG files: no segmented ELA, so colour temperature is ignored.
+        let alone = regional_trust(None, Some(0.9));
+        let none = regional_trust(None, None);
+        assert!((alone - none).abs() < 1e-12, "{alone} vs {none}");
+    }
+
+    #[test]
+    fn colour_temperature_counts_beside_segmented_ela() {
+        let with_ct = regional_trust(Some(0.1), Some(0.9));
+        let without_ct = regional_trust(Some(0.1), None);
+        assert!(with_ct < without_ct, "{with_ct} vs {without_ct}");
     }
 
     #[test]

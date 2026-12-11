@@ -346,7 +346,9 @@
       <strong class="text-text-light dark:text-text-dark">Forensic signal analysis (primary):</strong>
       worst case across the pixel checks (ELA, noise, copy-move, JPEG ghost,
       the AI checks, regional ELA, colour temperature). Worst-case prevents a
-      single strong negative signal from being averaged away.
+      single strong negative signal from being averaged away. When regional ELA
+      did not run (it never runs on files that are not JPEG), the colour temperature
+      row is shown but does not change the score.
     </li>
     <li>
       <strong class="text-text-light dark:text-text-dark">Camera metadata (supporting, capped at 20% of the weight):</strong>
@@ -407,6 +409,12 @@
     or synthetic (found patterns often seen in AI images). That reading comes from the
     AI score (0 to 1), not from the combined signal score.
   </p>
+  <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+    The two can differ. A result can be Low Trust while the AI check reads inconclusive,
+    because the other checks also count. The AI image comparison row has its own line
+    (0.60), so it can read synthetic while the combined AI check, whose line is 0.66,
+    reads inconclusive. The combined AI score decides, not one row.
+  </p>
 
   <div class="space-y-4 mb-6">
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -428,7 +436,7 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI score is between 0.25 and 0.58. Evidence is present but not
+        The AI score is between 0.25 and 0.66. Evidence is present but not
         sufficient to decide. This holds the combined signal score to 55 at most, so the band is
         Uncertain or lower. <strong class="text-text-light dark:text-text-dark">Uncertain is
         a common result for real photographs</strong>, especially edited, cropped or
@@ -443,7 +451,7 @@
         </span>
       </div>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The AI check scored the image as likely AI-generated (an AI score above 0.58,
+        The AI check scored the image as likely AI-generated (an AI score above 0.66,
         or an invisible AI watermark was found). Review it carefully and look for other
         evidence before acting on it.
       </p>

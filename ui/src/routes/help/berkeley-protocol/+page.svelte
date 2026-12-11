@@ -398,8 +398,8 @@
       <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
       <span>
         <strong class="text-text-light dark:text-text-dark">Threshold transparency.</strong>
-        The AI classifier's thresholds are published: a score above 0.58 gives Synthetic;
-        0.25 to 0.58 gives Inconclusive; below 0.25 gives Looks like a camera photo. Analysts can quote
+        The AI classifier's thresholds are published: a score above 0.66 gives Synthetic;
+        0.25 to 0.66 gives Inconclusive; below 0.25 gives Looks like a camera photo. Analysts can quote
         these thresholds when explaining findings to a legal team.
       </span>
     </li>

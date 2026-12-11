@@ -693,13 +693,13 @@ def is_likely_screenshot(image_bytes: bytes) -> tuple[bool, float, dict[str, flo
 # read live values rather than hardcoding.  When the GBM model is
 # retrained, update these constants and bump MODEL_VERSION; the
 # response field is the authoritative artefact for forensic reports.
-SYNTHETIC_THRESHOLD = 0.58
+SYNTHETIC_THRESHOLD = 0.66
 AUTHENTIC_THRESHOLD = 0.25
 MODEL_VERSION = "gbm-v4"
 
 # v1.3.0 W1 probe floor (see _perform_deepfake_detection_impl).
 PROBE_FLOOR_MIN_PROBE = 0.90
-PROBE_FLOOR_SCORE = 0.60
+PROBE_FLOOR_SCORE = 0.67
 PROBE_FLOOR_MAX_MEGAPIXELS = 2.5
 
 
@@ -735,14 +735,15 @@ def _small_stripped_file(image_bytes: bytes) -> bool:
 
 
 THRESHOLD_BASIS = (
-    "Option C calibration validated on 150-image confusion matrix "
-    "(see CLAUDE.md and docs/calibration). Synthetic verdict at "
-    "scores >0.58, authentic at <0.25; the open interval is inconclusive. "
-    "Raised 0.55 → 0.58 on 2026-05-19 after two-agent FP-reduction "
-    "review (ml-data-scientist + content-authenticity-expert) concluded "
-    "the UnivFD v10onnx probe's 95.77% recall absorbs the small GBM "
-    "recall cost while dropping ~0.5-1.0 pp of combined ensemble FP. "
-    "Reversible — restore to 0.55 if pilot feedback shows recall regression."
+    "Synthetic verdict at blended scores >0.66, authentic at <0.25; the "
+    "open interval is inconclusive. Raised 0.58 to 0.66 for v1.3.0 "
+    "(11 Dec 2026), with the W1 probe floor raised 0.60 to 0.67, after a "
+    "development dry run: on 3,529 development files, against the v1.3.0 "
+    "build before the change, real photos at Low Trust fell from about 7% "
+    "to about 3.5% (stock about 18% to 9%; 32% in v1.2.0) and AI images at "
+    "Low Trust from 85% to 81%, with no AI image at High Trust. "
+    "Earlier history: Option C set 0.25/0.55 on a 150-image matrix; raised "
+    "to 0.58 on 2026-05-19."
 )
 
 
@@ -1228,7 +1229,9 @@ def _perform_deepfake_detection_impl(
     # shape of a generator's output (no camera EXIF, at most 2.5 MP, no
     # ICC profile), the blend is raised to at least PROBE_FLOOR_SCORE.
     # Raise only, before the camera caps, which still apply. Paul approved
-    # 9 Dec 2026, accepting +6 of 300 stock shared copies at Low Trust.
+    # 9 Dec 2026 at 0.60, accepting +6 of 300 stock shared copies at Low
+    # Trust. Raised to 0.67 with the 0.66 line on 11 Dec 2026; at those
+    # settings the floor adds +12 of 300 (28 off, 40 on).
     if (
         univfd_available
         and univfd_score is not None
@@ -1345,10 +1348,10 @@ def _perform_deepfake_detection_impl(
 
     # Three-way verdict: replaces binary suspicious/clean with honest uncertainty.
     # Thresholds are AUTHENTIC_THRESHOLD (0.25) and SYNTHETIC_THRESHOLD
-    # (0.58). Option C first set them at 0.25/0.55 on a 150-image confusion
-    # matrix (AI 100% synthetic; real 89.3% authentic, 10.7% inconclusive);
-    # the synthetic line was raised to 0.58 on 2026-05-19 (see
-    # SYNTHETIC_THRESHOLD). Those 150-image figures predate the raise.
+    # (0.66 from v1.3.0). Option C first set them at 0.25/0.55 on a
+    # 150-image confusion matrix; the synthetic line was raised to 0.58 on
+    # 2026-05-19 and to 0.66 on 2026-12-11 (see THRESHOLD_BASIS). The
+    # 150-image figures predate both raises.
     if score > SYNTHETIC_THRESHOLD or any(w.detected for w in watermarks):
         verdict_level = "synthetic"
     elif score < AUTHENTIC_THRESHOLD:

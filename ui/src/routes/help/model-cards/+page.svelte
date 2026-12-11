@@ -171,7 +171,7 @@
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
             <td class="py-2 pr-4">Thresholds for the AI check's reading (applied to the combined AI score)</td>
-            <td class="py-2 pr-4 font-mono">AI score (0 to 1) above 0.58: synthetic; below 0.25: looks like a camera photo</td>
+            <td class="py-2 pr-4 font-mono">AI score (0 to 1) above 0.66: synthetic; below 0.25: looks like a camera photo</td>
           </tr>
           <tr>
             <td class="py-2 pr-4">Cross-validation folds</td>
@@ -412,6 +412,9 @@
       <li><strong>Wildlife and macro photography:</strong> The <code>wikimedia_photos</code> subset (wildlife, insect macro) is the top FP source. iNaturalist photographs are being added to the camera photo corpus to address this.</li>
       <li><strong>High-end camera photos:</strong> Images from DJI drones and Sony DSC cameras with very clean noise profiles are occasionally flagged. MakerNote EXIF data provides a partial mitigation at inference time.</li>
       <li><strong>Generator coverage:</strong> Trained on 14 generator families up to April 2026. New generators may produce outputs that fall outside the learned decision boundary. See <a href="#update-schedule" class="text-lapis dark:text-lapis-light underline hover:no-underline">Update schedule</a>.</li>
+      <li><strong>Professional stock photos:</strong> Polished, edited stock photographs with no camera details are the real photos most often read as AI-like. In v1.3.0 the line for the AI check was raised from 0.58 to 0.66 to reduce this, but some stock photos still show as Low Trust. A Low Trust result on a professional photo is a reason to look closer, not proof that AI made it.</li>
+      <li><strong>Small images:</strong> On small copies (around 640 pixels on the long side), the AI check finds fewer AI images than on full-size files, because some measures have little to work with. On development copies made at that size, it found about 60% of AI images, against about 75% at full size. This was measured on copies made for testing, not on images shared by real apps. A small image that is not flagged has been checked less thoroughly.</li>
+      <li><strong>Copied camera details:</strong> High Trust depends partly on camera details, and those can be copied from a real photo into an AI image. An AI image carrying copied camera details can reach High Trust.</li>
       <li><strong>Demographic bias:</strong> A CLIP-proxy demographic audit was run in April 2026 on an earlier probe, v9, and has not been re-run on v10onnx or on the v1.3.0 AI image comparison, so these figures do not describe either. On v9: dark-skin proxy group FP rate 7.8% vs 4.1% overall (1.9&times; ratio, below the 2&times; failure threshold but notable). Light-skin FP 5.0%. No-people FP 3.1%. Full results in the fairness documentation. Audit uses CLIP text-image similarity as a computational proxy, not human-annotated ground truth.</li>
       <li><strong>Global Majority device coverage:</strong> Device-specific false-positive rates for individual Global Majority handset families have not been individually characterised at this release. See the <a href="#device-coverage" class="text-lapis dark:text-lapis-light underline hover:no-underline">Device coverage</a> section for details.</li>
     </ul>

@@ -99,7 +99,9 @@ its hash, the v10onnx probe is used, and the floor below stays off.
 **Floor for small stripped files (new in v1.3.0, W1).** When the B2 probe
 scores 0.90 or more, and the file has no camera EXIF, is at most 2.5
 megapixels and has no ICC profile, the blended score is raised to at least
-0.60. It only raises, and the camera caps still apply after it. It answers
+0.67, just above the synthetic line of the combined AI score, 0.66 (0.60
+above 0.58 before the
+v1.3.0 dry run of 11 December 2026). It only raises, and the camera caps still apply after it. It answers
 a measured weakness: on development data the GBM and the heuristic held 57
 to 62% of an unseen family's messaging-size copies under the synthetic line
 while the probe scored about 0.86. The cost accepted on 9 December 2026: 6
@@ -185,7 +187,10 @@ scans at Low Trust fell from 12 of 20 to 3 of 20.
 generator after compression) move several points with a few images. The
 2026 images come from one benchmark. Generators released after December
 2026 are not covered. Stock photographs remain the most likely real
-images to be flagged.
+images to be flagged. High Trust depends partly on camera details, which
+can be copied from a real photo into an AI image: on a development test of
+AI images given copied camera details, about 8% reached High Trust in
+v1.3.0, against about 15% in v1.2.0.
 
 ## 7. Maintenance and monitoring
 
