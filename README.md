@@ -116,7 +116,7 @@ Every release publishes `SHA256SUMS.txt`, and updates are signed. See
 To run Jura Trace:
 
 - macOS 13+ (Apple silicon), Windows 10+, or Linux (Ubuntu 22.04+)
-- 4 GB of memory (8 GB recommended). No graphics card needed.
+- Designed for computers with 8 GB of memory. No graphics card needed.
 
 Nothing else: no model to download and no service to start. Signing contacts
 a timestamp server, as described above.
