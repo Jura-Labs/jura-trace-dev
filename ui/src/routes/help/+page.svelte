@@ -100,6 +100,16 @@
       description: 'Practical workflows tailored for museum curators, investigative journalists, fact-checkers, and IT administrators.',
     },
     {
+      href: '/help/faq-journalists',
+      title: 'Questions from journalists and human-rights defenders',
+      description: 'Answers on relying on a result, what a Check can miss, reports and the Berkeley Protocol, working offline, and what leaves your computer.',
+    },
+    {
+      href: '/help/faq-creative',
+      title: 'Questions from the creative sector',
+      description: 'Answers on signing your pictures, AI training requests, the invisible watermark, finding copies and what Jura Trace does not do.',
+    },
+    {
       href: '/help/model-cards',
       title: 'Model cards',
       description: 'What the two AI-image models were trained on, how accurate they are, and where they go wrong.',

@@ -215,5 +215,7 @@ Every installer also includes the `jura` command-line client and
 
 - [Check guide](./verify-guide.md): more on reading results
 - [Protect guide](./protect-guide.md): signing in more depth
+- [Protecting your own pictures](./protect-your-own-pictures.md): seven steps
+  for photographers and other creators
 - [Troubleshooting](./troubleshooting.md): if something will not run
 - The in-app **Help** pages, which describe this exact version

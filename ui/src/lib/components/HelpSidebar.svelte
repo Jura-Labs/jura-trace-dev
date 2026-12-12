@@ -33,6 +33,8 @@
         { href: '/help/model-cards', label: 'Model cards',        title: 'What the two AI models were trained on' },
         { href: '/help/glossary',    label: 'Glossary',           title: 'Definitions of technical terms' },
         { href: '/help/personas',    label: 'Usage guides',       title: 'Workflows for different use cases' },
+        { href: '/help/faq-journalists', label: 'Questions: journalists', title: 'Questions from journalists and human-rights defenders' },
+        { href: '/help/faq-creative',    label: 'Questions: creative',    title: 'Questions from the creative sector' },
       ],
     },
     {
