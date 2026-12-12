@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: JuraLabs.JuraTrace
+PackageVersion: 1.2.0
+PackageLocale: en-US
+Publisher: Jura Labs CIC
+PublisherUrl: https://juralabs.org
+PrivacyUrl: https://juralabs.org/privacy
+Author: Jura Labs CIC
+PackageName: Jura Trace
+PackageUrl: https://juralabs.org/download
+License: AGPL-3.0-or-later
+LicenseUrl: https://github.com/Jura-Labs/jura-trace/blob/main/LICENSE
+ShortDescription: Check images for signs of AI generation and editing, on your own computer.
+Description: |-
+  Jura Trace checks images for signs of AI generation and editing, reads Content Credentials (the open standard), and protects your own images with a signed record and a hidden watermark before you share them.
+  It runs on your own computer: no account and no upload. Each check produces an Examination Record you can keep or share.
+Moniker: jura-trace
+Tags:
+- c2pa
+- content-credentials
+- image-forensics
+- provenance
+- fact-checking
+ReleaseNotesUrl: https://github.com/Jura-Labs/jura-trace/releases/tag/v1.2.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0
