@@ -73,8 +73,10 @@
   </h2>
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    The Protect page is your starting point for securing any digital asset. You import a
-    file, and Jura Trace applies one or both of the following layers of protection:
+    Protect adds Content Credentials to a copy of your picture, and an invisible watermark if
+    you choose. They record who signed it, when, how you say you made it and what you allow,
+    and show if the file changes after signing. They do not settle who made it. You import a
+    picture, and Jura Trace adds one or both of these:
   </p>
 
   <ul class="space-y-3 mb-6">
