@@ -46,8 +46,8 @@ The credential does **not** contain your name or contact details unless you expl
 | Format | File types | Notes |
 |---|---|---|
 | Images | JPEG, PNG, WebP, TIFF | Most common archive and web formats |
-| Video | MP4 (H.264/H.265), MOV (QuickTime) | Requires FFmpeg for video metadata |
-| Audio | WAV, MP3 | Requires FFmpeg for audio metadata |
+
+Jura Trace signs these four image formats only. It does not sign video, audio, HEIC or AVIF files.
 
 Jura Trace does not sign or watermark PDF files. It can read a PDF's Content Credentials on the Check page (see the [Check workflow guide](./verify-guide.md#pdf-documents)).
 
@@ -71,7 +71,7 @@ The signed file will have `-protected` added to its filename by default. When so
 - **Invalid credential** — the file has been modified since signing, or the credential has been tampered with. This does not necessarily mean deliberate manipulation — converting a JPEG to PNG, re-saving at a different quality, or stripping metadata can all invalidate a credential.
 - **No credential** — the file was never signed, or the credential was removed.
 
-A valid credential proves the file matches its signed version. It does not prove the signed version was authentic — someone could sign an AI-generated image and create a valid credential for it. See [Limitations](#limitations) below.
+A valid credential shows the file matches what was signed. It does not show the signer made the picture, or that the signed version was authentic: someone could sign an AI-generated image and create a valid credential for it. See [Limitations](#limitations) below.
 
 ---
 
@@ -159,9 +159,9 @@ The catalogue is available from the PROTECT section. You can search by filename,
 
 ### For journalists and documentary makers
 
-- Sign all original source material at the point of receipt. A C2PA credential on your copy of an image or video establishes when and how you received it.
+- Sign original source pictures when you receive them. A C2PA credential on your copy records when you signed it and what you declared about how you received it.
 - Leave the watermark off any picture that must not be traceable to you or to a source. For other pictures you publish, a watermark added before signing can help you recognise your copy later.
-- Remember that a C2PA credential proves the file was not altered after signing. It does not prove the content is true or that it was captured in the circumstances claimed.
+- Remember that a C2PA credential shows whether the file was altered after signing. It does not show the content is true or that it was captured in the circumstances claimed.
 
 ### For independent creators and photographers
 
@@ -174,8 +174,8 @@ The catalogue is available from the PROTECT section. You can search by filename,
 
 Understanding what Jura Trace cannot do is as important as understanding what it can.
 
-**C2PA credentials do not prove the content is authentic.**
-A credential proves the file has not been altered since signing. Anyone can sign a file — including an AI-generated image. A valid credential means you are looking at an unmodified copy of what was signed; it does not mean what was signed was real.
+**C2PA credentials do not show the content is authentic.**
+A credential shows whether the file has been altered since signing. Anyone can sign a file — including an AI-generated image. A valid credential means you are looking at an unmodified copy of what was signed; it does not mean what was signed was real.
 
 **C2PA credentials can be stripped.**
 The credential is embedded in the file's metadata. Most image editors, social media platforms, and messaging apps strip metadata when processing or compressing images. A stripped credential is not the same as an invalid one — it simply means the credential is no longer present. The watermark provides a secondary signal that does not depend on metadata.
