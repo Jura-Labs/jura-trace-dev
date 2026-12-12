@@ -91,5 +91,5 @@ pydantic==2.13.5
 
 # Testing
 pytest>=9.1.1
-pytest-asyncio>=1.4.0
+pytest-asyncio>=1.5.0
 httpx  # also used for async test client
