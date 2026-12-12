@@ -86,7 +86,7 @@ sha2 = "0.10"
 # Already in the build through img-parts.
 crc32fast = "1"
 csv = "1"
-thiserror = "1"
+thiserror = "2"
 log = "0.4"
 env_logger = "0.11"
 
