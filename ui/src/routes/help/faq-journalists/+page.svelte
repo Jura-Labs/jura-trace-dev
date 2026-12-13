@@ -61,7 +61,7 @@
     <ul class="list-disc pl-6 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
       <li>AI-edited photographs may not be detected.</li>
       <li>A picture altered on purpose to fool the check can defeat it.</li>
-      <li>Generators it has not seen are caught less often.</li>
+      <li>On MNW, a public benchmark, it put about two-thirds of AI images from tools it has never seen at Low Trust, and none at High Trust.</li>
       <li>A screenshot or scan of an AI image has its AI check set aside, so the result ends at Uncertain, not Low Trust. A screenshot, a print or a photo of a screen also removes Content Credentials and camera details.</li>
       <li>Small images (around 640 pixels on the long side) are checked less thoroughly, so fewer AI images are found.</li>
       <li>Camera details can be copied from a real photograph into an AI image, which can then reach High Trust.</li>
