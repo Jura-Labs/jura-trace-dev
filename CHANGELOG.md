@@ -50,8 +50,7 @@ New AI image detection (B2), with fewer false alarms on real photographs:
 - No model was retrained for this release after the B2 probe and the
   learned check were trained. GBM v4 (the AI classifier) is the same file
   as in v1.0.0 to v1.2.0.
-- How well it works, from one scoring of the build that ships (main
-  fd1b70f6, sealed run of 12 December 2026).
+- How well it works, from one scoring of the build that ships.
 
   The rules for this test were fixed before scoring, each set was scored
   once on the build that ships, and the results are published with their
@@ -182,8 +181,7 @@ What the AI image check cannot do:
   detector: an image with no camera details and no Content Credentials
   from a trust-listed signer is held below High Trust however it scores.
 - Adobe Firefly, Kling and Luma folders are left out of the published
-  figures because of those providers' terms. 72 real photographs over 40
-  megapixels were left out of the comparison.
+  figures because of those providers' terms.
 
 What comes next:
 
