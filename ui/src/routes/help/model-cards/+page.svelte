@@ -584,11 +584,9 @@
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         For v1.3.0, the whole app was scored once on a few hundred photographs
-        from low-end Android phones (Tecno, Infinix, itel, Samsung Galaxy A and
-        Redmi) that it had never seen. None was put at Low Trust, the same as
+        from low-end Android phones that it had never seen. None was put at Low Trust, the same as
         v1.2.0. This is one figure for the group, not a rate per phone model,
-        and the group is small, so it is indicative. [CONFIRM: C6 brands
-        actually in the slice. The result note does not list them.]
+        and the group is small, so it is indicative.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         In practice, this means: if you check a photograph taken on one of these devices and

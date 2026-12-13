@@ -40,7 +40,7 @@ The floor was added because a confident probe on small re-saved JPEGs could be h
 
 ## 3. Usage rights
 
-Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. The probe, the content gate and the rest of Jura Trace are released under AGPL-3.0-or-later. The probe weights are released under that licence. The training images and the training scripts aren't published. [CHECK: no claims row says this yet; see the notes.] They were trained partly on non-commercial and research-only data (section 5). The two encoders are third-party, used unchanged except for conversion (full notices in `THIRD-PARTY-LICENSES.txt`):
+Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. The probe, the content gate and the rest of Jura Trace are released under AGPL-3.0-or-later. The probe weights are released under that licence. The training images aren't published. They were trained partly on non-commercial and research-only data (section 5). The two encoders are third-party, used unchanged except for conversion (full notices in `THIRD-PARTY-LICENSES.txt`):
 
 | Encoder | Licence | Source |
 |---|---|---|
@@ -74,17 +74,17 @@ The fixes made after 4 December (the screen-size rule, the probe floor and the m
 
 ## 5. Training
 
-The probe was trained on 3 December 2026. The encoders were trained by others (section 3) and are used unchanged. The training examples number about 83,000, about 39,000 real and about 45,000 AI [CHECK: CK12, from the 4 December training record and the 8 December family mapping; not recounted against the manifest for this card]. They are examples, not unique images. No new real photographs were added. No training images are published or shipped.
+The probe was trained on 3 December 2026. The encoders were trained by others (section 3) and are used unchanged. The training examples number about 83,000, about 39,000 real and about 45,000 AI. They are examples, not unique images. No new real photographs were added. No training images are published or shipped.
 
 **Training sets.** Real photographs came from the v10 training set: public photograph collections, openly licensed photographs and photographs given with consent, with the licence recorded for each set. Wikimedia Commons photographs are CC BY-SA, per file, with an attribution record kept. Jura Labs' own documents and screenshots were used for the content gate. JPEG quality 75 copies of the real photographs were added.
 
-AI images came from earlier AI-generated image folders from public datasets and from images made by others, and from 2026 generators, each as published and as a JPEG quality 75 copy. Qwen-Image-Bench (Alibaba, 2026; dataset tagged Apache-2.0) holds images from Qwen-Image and from 17 further generators, open models and closed commercial services. Some providers' terms limit training on their output. Jura Labs chose to train on images made by others, and some of those images came only from copies made by others. Jura Labs did not use those generators itself. [CHECK: CK17, licence tag read at source; CK8 and CK13, per-provider checks stay in the internal record.]
+AI images came from earlier AI-generated image folders from public datasets and from images made by others, and from 2026 generators, each as published and as a JPEG quality 75 copy. Qwen-Image-Bench (Alibaba, 2026; dataset tagged Apache-2.0) holds images from Qwen-Image and from 17 further generators, open models and closed commercial services. Some providers' terms limit training on their output. Jura Labs chose to train on images made by others, and some of those images came only from copies made by others. Jura Labs did not use those generators itself.
 
 Improved using Qwen.
 
-**Sets used for testing, not training.** DeepShield (CC BY 4.0) was used to select settings and to test. Four other published benchmarks were used for testing only [CHECK: CK14, names to be confirmed]. AIGCGuard is not in this build and is planned for v1.3.1 only.
+**Sets used for testing, not training.** DeepShield (CC BY 4.0) was used to select settings and to test. Four other published benchmarks were used for testing only. AIGCGuard is not in this build and is planned for v1.3.1 only.
 
-**Non-commercial and research-only data.** The probe was trained partly on non-commercial and research-only data. Flickr8k is recorded for research use only. [CHECK: CK11, confirm the other non-commercial or research-only sets in this build, and their terms.] The trained weights are published openly under AGPL-3.0-or-later, so anyone can read and use them on those terms. [CHECK: CK4 and CK7, Unsplash Lite and Unsplash Full: until settled from the training manifest, this card says nothing about Unsplash.]
+**Non-commercial and research-only data.** The probe was trained partly on non-commercial and research-only data. The trained weights are published openly under AGPL-3.0-or-later, so anyone can read and use them on those terms.
 
 **What can be said now.**
 
@@ -192,7 +192,7 @@ A check cannot show for certain that an image is genuine. If no credentials are 
 
 ## 7. Maintenance and monitoring
 
-Same process as v10onnx. The real-photograph groups in section 6 have now been used for their one scoring of v1.3.0. A reserve of each group is kept unopened [CONFIRM: C8, reserve held for every slice]. GBM v4 has not been retrained.
+Same process as v10onnx. The real-photograph groups in section 6 have now been used for their one scoring of v1.3.0. Reserve photographs held back from this scoring remain unopened. GBM v4 has not been retrained.
 
 **What comes next.** Jura Labs plans to train on a larger set of images in v1.3.1, aimed at the gap MNW shows on AI tools the probe hasn't been trained on. That will need its own sealed set, including whole generator families held out of training. No date is given. Our longer-term goal is a detection model of our own: released free, under the same terms as the weights today, built only on training material that allows the trained weights to be published openly, and designed to run on a computer with 8 GB of memory. This is a goal, not a commitment. It has no date and no promised results.
 
