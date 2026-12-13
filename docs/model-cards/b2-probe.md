@@ -136,8 +136,6 @@ Not yet measured on new test images: screenshots, scans, and camera photos of pe
 
 **Two public benchmarks, read together.** A standard lab benchmark (including tools Trace was trained on) and MNW (real-world, never-seen tools reported separately). The standard benchmark was scored once, in one extra evaluation run.
 
-Lab results look like this; real-world results look like this (MNW, below); we publish both.
-
 On Synthbuster, a standard lab benchmark of clean AI images from 8 well-known generators (Firefly is left out because of provider terms), Jura Trace v1.3.0 flagged about 93% of the AI images (1,858 of 2,000) and marked none High Trust. It flagged 0.3% of 1,999 real camera photographs from RAISE (6 photographs). It includes generator families Trace was trained on (DALL-E 3, Midjourney and Stable Diffusion). Of the two generators it was never trained on, GLIDE scored 97% and DALL-E 2 57%. The 93% is a rate on this set, not a general accuracy figure. The RAISE photographs are camera originals with full camera details, an easier test than the sealed real-photograph groups, where 1.1% were put at Low Trust. The test sets are small, a few hundred images per generator, so the figures are indicative.
 
 Per generator, 250 images each, chosen at random. Ranges are Wilson 95%.
