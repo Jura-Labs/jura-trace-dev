@@ -182,9 +182,8 @@ What the AI image check cannot do:
   detector: an image with no camera details and no Content Credentials
   from a trust-listed signer is held below High Trust however it scores.
 - Adobe Firefly, Kling and Luma folders are left out of the published
-  figures because of those providers' terms. Two Baidu ERNIE folders were
-  not scored. 72 real photographs over 40 megapixels were left out of the
-  comparison.
+  figures because of those providers' terms. 72 real photographs over 40
+  megapixels were left out of the comparison.
 
 What comes next:
 
