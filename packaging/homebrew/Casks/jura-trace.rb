@@ -1,11 +1,11 @@
 cask "jura-trace" do
-  version "1.2.0"
-  sha256 "cf81fbf3cd62f8b5be48d238b414d19c4be2bb8e6223c024754597bdd53a6b0e"
+  version "1.3.0"
+  sha256 "986525c900a2fd1885f08af1c60f0fe21d76225d1c0cb4b1c6f0632536862433"
 
   url "https://github.com/Jura-Labs/jura-trace/releases/download/v#{version}/JuraTrace-#{version}-macOS-AppleSilicon.dmg",
       verified: "github.com/Jura-Labs/jura-trace/"
   name "Jura Trace"
-  desc "Check images for signs of AI generation and editing, on your own computer"
+  desc "Examine images and sign your own, with Content Credentials, on your computer"
   homepage "https://juralabs.org/download"
 
   livecheck do
@@ -16,7 +16,7 @@ cask "jura-trace" do
   # The app updates itself (Tauri updater).
   auto_updates true
   depends_on arch: :arm64
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Jura Trace.app"
 
