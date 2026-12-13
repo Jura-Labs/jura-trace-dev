@@ -16,7 +16,7 @@ Pictures on the Check page:
 - The noise check now shows its picture, with a line on how to read it. The picture was made before but never shown.
 - A file that is not a JPEG now says why it has no ELA picture, and a picture that can no longer be loaded is replaced by a sentence in place of an empty box.
 
-Better AI image detection (B2):
+New AI image detection (B2), with fewer false alarms on real photographs:
 
 - A deep Check runs the AI image probe once instead of twice, and reads each image with CLIP once instead of five times. Results are unchanged on the 300 development files and on 12, 32 and 48 MP photos checked through the whole app. On an Apple M4 a Check is about 1 to 2 seconds faster; slower computers should gain more.
 - The AI image check no longer quotes the older probe's AUC of 0.9929 in its result text. That figure came from a test split that overlaps the training data, and the check's description now says so. Results name the B2 model card as their evaluation reference.
@@ -37,20 +37,80 @@ Better AI image detection (B2):
   being set aside. The size now counts only alongside a sign seen in the
   pixels (few colours, straight-edged interface lines) or a
   screenshot-tool tag.
-- A very confident AI check now counts on small files with no camera
-  metadata and no colour profile. Before, the older checks it is combined
-  with could hold such an image under the line, mostly on re-saved JPEGs
-  at messaging sizes. When the AI check scores 0.90 or more and the file
-  is at most 2.5 megapixels with no camera metadata and no colour
-  profile, the AI score is now at least 0.60. Camera-metadata limits still
-  apply after it. **Cost, accepted for this release:** on development
-  data, 6 of 300 shared copies of real stock photographs moved to Low
-  Trust; phone, low-end Android, news and social-media photographs did not
-  change.
-- How well it works: accuracy figures, against v1.2.0, are published with
-  the sealed test results, from one sealed run on generator families held
-  out of training. Figures from the 4 December build are superseded and
-  are not quoted here.
+- From v1.3.0, when the AI image probe is very sure (0.90 or more) about
+  a small file (2.5 megapixels or less) with no camera metadata and no
+  colour profile, the AI score is at least 0.67, so the older checks can
+  no longer hold it under the line. The line for a synthetic reading is
+  now 0.66. The camera-metadata caps still apply after it. It only raises
+  scores, so it cannot put an AI image at High Trust. **This moves bands.**
+- The rule and the line were chosen on development data, so the sealed run
+  is their test on independent images. In that run no real group was worse
+  than v1.2.0 and stock photographs fell from 30% to 9% at Low Trust. The
+  run scored the whole app, so it does not isolate the effect of the floor.
+- No model was retrained for this release after the B2 probe and the
+  learned check were trained. GBM v4 (the AI classifier) is the same file
+  as in v1.0.0 to v1.2.0.
+- How well it works, from one scoring of the build that ships.
+
+  The rules for this test were fixed before scoring, each set was scored
+  once on the build that ships, and the results are published with their
+  limits. When you read an accuracy figure for any AI image detector, three
+  questions help: which images was it tested on, how many real photographs
+  did it wrongly flag, and were the AI tools new to it? Our answers follow.
+  Each result below comes from one test set and is never combined with
+  another.
+
+  The test sets are small (a few hundred photos per real group), so the
+  figures are indicative. Full counts and ranges are in the research note
+  and the exam log.
+  - AI images, on MNW, a public benchmark of AI images, used for evaluation
+    only (no MNW image was used in training; IEEE Intelligent Systems 2026,
+    doi 10.1109/MIS.2026.3668398). MNW's README says: "We must recognize that
+    too often, the performance of detectors, 'in the wild', does not match
+    their performance 'in the lab'." MNW sets a higher, real-world bar.
+    None of its AI images was marked High Trust. Jura Trace put about
+    two-thirds of AI images from tools it had never seen at Low Trust (about
+    66 to 68%; the range is because some folders cannot be sorted cleanly
+    into seen and unseen families). The rest were left Uncertain, a prompt
+    to look closer. Overall, about 64% of the images in the 89 AI tool
+    folders were put at Low Trust. Part of that safeguard is a rule that
+    keeps images without camera details or trusted Content Credentials below
+    High Trust.
+  - About 1 in 8 of those AI images got an AI check reading of "Looks like
+    a camera photo". They were kept below High Trust by that rule, not by the
+    detector.
+  - 173 AI images (under 1%) were held at Low Trust because the file
+    declares an AI source. That is a rule on the declaration, not detection.
+  - MNW led us to look again at the screen-size rule and at how the AI
+    scores are combined, so the MNW figures are not a blind test of those
+    two fixes. There is no v1.2.0 figure on MNW in this release. These
+    figures cannot be set beside accuracy figures published for other tools,
+    which use different images and different measures. We make no
+    comparison.
+  - Uncertain is a result: a prompt to look closer.
+  - Real camera photographs, on RAISE, a research collection of camera
+    originals: 0.3% were flagged (put at Low Trust). These photographs have
+    full camera details, so this is an easier test than photographs that
+    have been edited or shared, and an easier one than the sealed
+    real-photograph groups (1.1%). RAISE: Dang-Nguyen et al., ACM MMSys
+    2015, http://mmlab.science.unitn.it/RAISE/. The RAISE data is
+    non-commercial, must be cited and is not redistributed.
+  - AI images, on Synthbuster, a standard lab benchmark of clean AI images
+    from 8 well-known generators (Firefly left out because of provider
+    terms; Bammey, IEEE Open Journal of Signal Processing, 2023): about 93%
+    of the AI images were flagged and none was marked High Trust. It
+    includes generator families Trace was trained on (DALL-E 3, Midjourney,
+    Stable Diffusion). Of the two generators it was never trained on, GLIDE
+    scored 97% and DALL-E 2 57%.
+  - Real photographs, in our own sealed test: 1.1% were put at Low Trust,
+    against 4.1% in v1.2.0, about a quarter as many. No real group is worse
+    than v1.2.0 (none of 10). We report each of the 10 groups, not only the
+    average.
+    Stock photographs: 9%, against 30%. Phone, low-end Android, news and
+    social media source photographs: none, as in v1.2.0. Copies sent
+    through Signal, Telegram and WhatsApp: under 1%, against about 2%.
+  - Earlier figures, from the build of 4 December, are withdrawn. They do
+    not describe this release.
 - **Cost, accepted for this release:** the two new image models add about
   210 MB to every installer (v1.3.0 installers are about 270 to 280 MB
   larger than v1.2.0 in all, with the watermark models and practice
@@ -86,26 +146,51 @@ Fewer real photos flagged (W48-17):
 
 What the AI image check cannot do:
 
+- About a third of the AI images on the MNW benchmark were left Uncertain,
+  not flagged. About 1 in 8 got an AI check reading of "Looks like a camera
+  photo". The AI check misses some AI images, and the High Trust rule, not
+  the detector, kept them below High Trust.
+- AI-edited and inpainted images were the weakest group on MNW. In the
+  weakest folders only a few percent reached Low Trust.
+- There is no sealed test of AI images that have been through phone and
+  chat-app processing, so we cannot say how many are still flagged after
+  being sent through those apps.
+- Screenshots and scans have not yet been measured on new test images.
+- The false alarm rate on camera photos of people with darker skin is not
+  yet measured. Do not read a Low Trust result on such a photo as
+  evidence on its own.
+- Metadata copied in full from a real photograph can pass the camera
+  checks. In a development test, about 8% of AI images with copied camera
+  details were put at High Trust, against about 15% in v1.2.0. That is a
+  development figure, not a sealed result.
+- The AI check is less reliable on small images.
 - AI-edited photographs may not be detected.
 - Images altered on purpose to fool it can defeat it.
-- Generators it has not seen are caught less often. The measured figure
-  is published with the sealed test results.
+- Tools the check has not seen: about two-thirds of AI images from tools
+  it had never seen were flagged on MNW (about 66 to 68%). Tools in
+  families it was trained on were flagged about 59% of the time, so the
+  figures do not show that unseen tools are caught less often. Both are
+  indicative, and MNW is not a blind test of the two fixes it prompted.
+- Stock photographs are the real images most likely to be flagged as AI
+  (9% at Low Trust in the sealed test).
 - A screenshot or scan of an AI image has its AI check set aside, so it
   ends Uncertain, not Low Trust.
-- Stock photographs are the real images most likely to be flagged as AI.
-- Small images (around 640 pixels on the long side) are checked less
-  thoroughly: fewer AI images are found.
-- Camera details can be copied from a real photo into an AI image, which
-  can then reach High Trust.
-- AI images made on a local computer with 4-bit models may differ from
-  hosted output.
-- Some AI images are caught by their Content Credentials, not by the
-  detector; the sealed test results will say which.
-- No AI image reaching High Trust is partly the work of a rule, not the
+- Some AI images are held at Low Trust because the file declares an AI
+  source, not because of detection (173 on MNW, under 1%).
+- No AI image reached High Trust. That is partly the work of a rule, not the
   detector: an image with no camera details and no Content Credentials
-  from a trust-listed signer is held at Uncertain however it scores. The
-  count of AI images held that way is published with the sealed test
-  results.
+  from a trust-listed signer is held below High Trust however it scores.
+- Adobe Firefly, Kling and Luma folders are left out of the published
+  figures because of those providers' terms.
+
+What comes next:
+
+- v1.3.1 plans to train on a larger set of images, aimed at the gap MNW shows
+  on tools the check has not seen. No date is set.
+- Jura Labs aims to build its own detection probe: released free, under the
+  same terms as the weights today, built only on material that allows the
+  trained weights to be published openly, and designed for a computer with
+  8 GB of memory. This is an ambition, with no date and no promised results.
 
 Content Credentials and shared copies (provenance review):
 
@@ -718,7 +803,7 @@ AI-made receipts and documents:
   Content Credentials check knew OpenAI.
 - When AI detection is turned off because an image looks like a document,
   the banner and the result now say that a document made with an AI image
-  tool, such as a fake receipt, looks the same to this check. Before, the
+  tool, such as a made-up receipt, looks the same to this check. Before, the
   banner did not say what the missing AI result could not rule out.
 - New help section, Receipts, Invoices and Other Documents, on How
   Analysis Works: what Jura Trace can and cannot show about a receipt.

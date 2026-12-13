@@ -214,6 +214,11 @@
             <td class="py-2 pr-4">22 June 2026</td>
             <td class="py-2 pr-4">First public release. Corpus of over 10,000 images across 14 AI-generator families with the metrics shown above.</td>
           </tr>
+          <tr>
+            <td class="py-2 pr-4 font-mono">v1.3.0</td>
+            <td class="py-2 pr-4">v1.3.0</td>
+            <td class="py-2 pr-4">Same file, not retrained. Now blended with the B2 probe in place of v10onnx. From v1.3.0, when the AI image probe is very sure (0.90 or more) about a small file (2.5 megapixels or less) with no camera metadata and no colour profile, the AI score is at least 0.67, so the older checks can no longer hold it under the line.</td>
+          </tr>
         </tbody>
       </table>
       <p class="text-xs muted-help leading-relaxed mt-3 italic">
@@ -236,7 +241,8 @@
     </h2>
 
     <!-- Current probe: B2 (v1.3.0). Facts from sidecar/app/services/clip_detector.py
-         and docs/model-cards/b2-probe.md. No accuracy figures until the v1.3.0 results. -->
+         and docs/model-cards/b2-probe.md. Figures from the one v1.3.0 sealed scoring;
+         keep them identical to b2-probe.md section 6. -->
     <h3 class="font-medium text-lg text-text-light dark:text-quartz mb-3">Current: B2 probe (from v1.3.0)</h3>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-6 mb-6">
       <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
@@ -270,7 +276,7 @@
         </div>
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Performance</dt>
-          <dd class="muted-help">Results will be published with v1.3.0.</dd>
+          <dd class="muted-help">Tested once, under rules fixed before scoring, on the build that ships. No test image was used to train or tune Jura Trace. On MNW, a public benchmark of AI images from Microsoft, Northwestern University and WITNESS, no AI image was put at High Trust. About two-thirds of AI images from tools it had never seen were put at Low Trust (about 66 to 68%, a range because some folders cannot be sorted cleanly into seen and unseen), and the rest were left Uncertain, a prompt to look closer. About 1 in 8 got an AI check reading of "Looks like a camera photo" and was kept below High Trust by a rule, not by the detector. MNW is not a blind test of two fixes it prompted. On RAISE, a research collection of camera photographs, 0.3% of real photographs were put at Low Trust. These are camera originals with full camera details, an easier test than photos that have been edited or shared. On Synthbuster, a standard lab benchmark of clean AI images from 8 well-known generators (Firefly left out because of provider terms), about 93% were put at Low Trust and none at High Trust. It includes generator families Trace was trained on (DALL-E 3, Midjourney, Stable Diffusion); of the two it was never trained on, GLIDE scored about 97% and DALL-E 2 about 57%. Synthbuster: Bammey, IEEE Open Journal of Signal Processing, 2023. RAISE: Dang-Nguyen et al., ACM MMSys 2015, http://mmlab.science.unitn.it/RAISE/ (non-commercial, must be cited, not redistributed). On our own sealed test of about 2,900 real photographs in 10 groups, 1.1% were put at Low Trust (4.1% in v1.2.0), and no group is worse than v1.2.0. Stock photographs 9% (30% in v1.2.0); copies sent through Signal, Telegram and WhatsApp under 1%; phone, low-end Android, news event and chat-app original photographs none. These groups are kinds of photo, not groups of people. Each result comes from one test set and is never combined with another. The test sets are small, so the figures are indicative. They cannot be set beside accuracy figures published for other tools, which use different images and different measures. Whole app, deep mode, one scoring. Per-tool rates, counts, limits and the MNW citation (IEEE Intelligent Systems 2026, doi 10.1109/MIS.2026.3668398) are in <code>docs/model-cards/b2-probe.md</code>.</dd>
         </div>
         <div class="sm:col-span-2">
           <dt class="font-medium text-text-light dark:text-quartz">Next release</dt>
@@ -280,13 +286,24 @@
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
         Each image is encoded three times and the features joined into one vector,
         which the probe turns into a score from 0 to 1. The score is blended with
-        GBM v4 and the heuristic signals exactly as the previous probe&#8217;s was,
-        with the same thresholds. If the probe file is present but either extra
+        GBM v4 and the heuristic signals. The line for a synthetic reading is
+        0.66 (the previous probe&#8217;s was lower).
+        From v1.3.0, when the AI image probe is very sure (0.90 or more) about
+        a small file (2.5 megapixels or less) with no camera metadata and no
+        colour profile, the AI score is at least 0.67, so the older checks can
+        no longer hold it under the line. If the
+        probe file is present but either extra
         encoder is missing or fails its check, the probe reports itself unavailable
         rather than falling back to the previous probe. A second small model,
         <code>content_gate.joblib</code>, reads the CLIP features and can mark an
         image without camera metadata as a scan or a screenshot, so the AI checks
         are set aside for it. Full detail: <code>docs/model-cards/b2-probe.md</code>.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-3">
+        Not yet measured for v1.3.0: screenshots and scans on new test images,
+        AI images that have been through phone and chat-app processing, and
+        false alarms on camera photos of people with darker skin.
+        No model was retrained for the fixes made after 3 December 2026.
       </p>
     </div>
 
@@ -443,7 +460,7 @@
           <tr>
             <td class="py-2 pr-4 font-mono">B2 probe</td>
             <td class="py-2 pr-4">v1.3.0</td>
-            <td class="py-2 pr-4">Replaces v10onnx. Adds PE-Core and Community Forensics features to CLIP. Results will be published with v1.3.0.</td>
+            <td class="py-2 pr-4">Replaces v10onnx. Adds PE-Core and Community Forensics features to CLIP. Figures in the Performance field above.</td>
           </tr>
         </tbody>
       </table>
@@ -566,6 +583,12 @@
         not been measured and cannot be stated at this release.
       </p>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
+        For v1.3.0, the whole app was scored once on a few hundred photographs
+        from low-end Android phones that it had never seen. None was put at Low Trust, the same as
+        v1.2.0. This is one figure for the group, not a rate per phone model,
+        and the group is small, so it is indicative.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2">
         In practice, this means: if you check a photograph taken on one of these devices and
         the result is "Uncertain" or lower, you should not rely on that result alone as
         evidence of AI generation. Use the detector rows under the result to understand which signals drove the assessment, and
@@ -587,9 +610,14 @@
         <strong>Generator families.</strong> Both classifiers are trained
         on approximately 14 AI-generator families spanning commercial closed-source
         and open-weights diffusion and GAN models; the v1.3.0 AI image comparison
-        adds images from 2026 generators. Its results will be published with
-        v1.3.0. How well either model does on generators it was not trained on
-        has not been measured.
+        adds images from 2026 generators. On MNW, a public benchmark of AI
+        images that sets a higher, real-world bar, the whole app
+        put about two-thirds of AI images from tools it had never seen at Low
+        Trust (about 66 to 68%), and about 59% of those from families in its
+        training. None reached High Trust. These shares are indicative, and
+        MNW is not a blind test of two fixes it prompted. A test on whole
+        generator families held out of training is planned for a later
+        release.
       </li>
       <li>
         <strong>Platform-forwarded images.</strong> The v10 training set, which the AI image comparison also uses, includes

@@ -1,87 +1,64 @@
-# Model card: B2 AI image probe (CLIP, PE-Core and Community Forensics features)
 
-Documentation version 0.2 (draft), 9 December 2026. Describes the probe
-in Jura Trace v1.3.0. Results name this card as their evaluation
-reference (`threshold_basis`). It replaces the v10onnx probe described in
-[v10onnx.md](v10onnx.md); the other detection model,
-[GBM v4](gbm-v4.md), is unchanged.
+# Model card: B2 AI image probe
 
-Structured like the v10onnx card, following NIST's public-facing AI
-documentation zero draft (July 2026) and NIST AI 300-1 initial public
-draft, Table 2. It is not an attestation of conformity to that draft.
+In plain words: the B2 probe is the part of Jura Trace that compares a picture with what AI-generated pictures tend to look like, and gives one reading. That reading is one part of the evidence. It never decides alone, and you decide what to do with the findings. The rest of this page is for readers who want the technical detail and the test results.
+
+Documentation version 1.0, 12 December 2026. Describes the probe shipped in Jura Trace v1.3.0. It replaces the v10onnx probe described in [the v10onnx card](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/v10onnx.md). The other detection model, [GBM v4](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/gbm-v4.md), is the same file.
+
+Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. Jura Trace, this probe and the content gate are released under AGPL-3.0-or-later. The probe was trained partly on non-commercial and research-only data (section 5).
+
+The card follows NIST's public-facing AI documentation zero draft (July 2026) and NIST AI 300-1 initial public draft, Table 2. It is not an attestation of conformity to that draft. For how the checks fit together and why they are built this way, read [How Jura Trace approaches detection](/jura-trace/how-trace-approaches-detection).
 
 ## 1. Identifying descriptors
 
-| Field | Value | Source |
-|---|---|---|
-| Name | B2 AI image probe | |
-| Version identifier in results | `b2-probe-clip-pecore-commfor-2026-12` | `sidecar/app/services/clip_detector.py` (`_B2_MODEL_VERSION`) |
-| Shipped files | `univfd_probe_b2.joblib` (probe), `pe-core-b16-224-features-fp16.onnx`, `commfor-vits16-384-features-fp16.onnx` (encoders); the CLIP encoder is shared with v10onnx | `models/`; encoders from the `model-assets-b2-v1` release |
-| SHA-256 of the probe | `de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a` | pinned in `clip_detector.py` (`_B2_PROBE_SHA256`) |
-| SHA-256 of the encoders | see `scripts/b2-model-sha256.manifest` | also pinned in `clip_detector.py` (`_B2_ENCODERS`) |
-| Trained | 3 December 2026 | |
-| Developer | Jura Labs CIC | |
-| Point of contact | feedback@juralabs.org | |
-| Lineage | v10onnx (11 May 2026), then B2 (BL-DET-001) | |
+| Field | Value |
+|---|---|
+| Name | B2 AI image probe |
+| Version identifier in results | `b2-probe-clip-pecore-commfor-2026-12` |
+| Shipped files | `univfd_probe_b2.joblib` (probe), `pe-core-b16-224-features-fp16.onnx` and `commfor-vits16-384-features-fp16.onnx` (encoders). The CLIP encoder is shared with v10onnx |
+| SHA-256 of the probe | `de7c39875aa14ad5da58f89fc3719cdd6eca92469783c2408c0a84b2a643186a` |
+| SHA-256 of the encoders | in `scripts/b2-model-sha256.manifest` in the source repository |
+| Trained | 3 December 2026 |
+| Developer | Jura Labs CIC |
+| Publisher and licence | Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. AGPL-3.0-or-later |
+| Point of contact | feedback@juralabs.org |
+| Lineage | v10onnx (11 May 2026), then B2 |
 
 ## 2. Intended use
 
-Unchanged from v10onnx: one score from 0 to 1 for how closely a still image
-resembles AI-generated images. It is one input to the verification result,
-never a verdict on its own. People read it next to the provenance (C2PA)
-result and the other checks and make the decision themselves.
+One score from 0 to 1 for how closely a still image resembles AI-generated images. It is one input to the result, never a ruling on its own. People read it next to the Content Credentials result and the other checks, and make the decision themselves.
 
-It is blended exactly as v10onnx was: 0.50 probe, 0.30 GBM v4, 0.20
-heuristic, and the same thresholds (probe synthetic above 0.60, authentic
-below 0.35; trust bands 0.70 and 0.40).
+It is blended with GBM v4 and a heuristic score: 0.50 probe, 0.30 GBM v4, 0.20 heuristic, then the probe floor. From v1.3.0, when the AI image probe is very sure (0.90 or more) about a small file (2.5 megapixels or less) with no camera metadata and no colour profile, the blended AI score is raised to at least 0.67. The floor is applied before the camera-metadata caps, which still apply afterwards. It only raises scores, so it cannot put an AI image at High Trust. Larger files, files with a colour profile and probe scores under 0.90 are blended as before. The blended AI score reads as synthetic above 0.66 and as "Looks like a camera photo" below 0.25. The probe's own reading, shown on its row, uses its own lines. The bands of the combined signal score are unchanged (70 and 40).
 
-**Learned content gate (new in v1.3.0).** A second small model,
-`content_gate.joblib` (SHA-256
-`b9d26881a69fa6ef6dd8dc96fbabb669c5db2acfe7b1c952709a7345fe140989`), reads
-the same CLIP embedding. When the existing checks call an image a
-photograph and it has no camera EXIF, the gate can route it to "document"
-(scans) or "screenshot". The AI checks are then set aside for that image,
-as they already were for screenshots, and the app says so
-(`sidecar/app/services/content_type.py`).
+The floor was added because a confident probe on small re-saved JPEGs could be held under the line by the older checks. The sealed run scored the whole app, so it does not separate the floor's effect from the effect of the other changes. The rule and the line were chosen on development data, and the sealed run is their test on independent images (section 6).
 
-**Out of scope.** Video, audio, text. Deciding whether a document is
-genuine: a document made with an AI image tool looks the same to this
-check. Images edited by hand rather than generated.
+**Learned content gate (new in v1.3.0).** A second small model, `content_gate.joblib` (SHA-256 `b9d26881a69fa6ef6dd8dc96fbabb669c5db2acfe7b1c952709a7345fe140989`), reads the same CLIP embedding. When the existing checks call an image a photograph and it has no camera EXIF, the gate can route it to "document" (scans) or "screenshot". The AI checks are then set aside for that image, as they already were for screenshots, and the app says so.
+
+**Screen sizes (changed in v1.3.0).** Before v1.3.0, a photograph with no camera EXIF at a listed screen size (for example 1920x1080) was routed as a screenshot on its size alone, and its AI check was set aside. Shared and resized copies often land on these sizes. A listed size now counts only with a sign in the pixels (fewer than 5,000 colours, or strong straight-edged interface lines) or a screenshot-tool tag. Screenshots and scans have not yet been measured on new test images.
+
+**Out of scope.** Video, audio and text. Deciding whether a document is genuine: a document made with an AI image tool looks the same to this check. Images edited by hand rather than generated.
 
 ## 3. Usage rights
 
-The probe and gate are Jura Labs CIC's, released under the AGPL-3.0 with
-the app. The two encoders are third-party, used unchanged except for
-conversion (full notices in `THIRD-PARTY-LICENSES.txt`):
+Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. The probe, the content gate and the rest of Jura Trace are released under AGPL-3.0-or-later. The probe weights are released under that licence. The training images aren't published. They were trained partly on non-commercial and research-only data (section 5). The two encoders are third-party, used unchanged except for conversion (full notices in `THIRD-PARTY-LICENSES.txt`):
 
 | Encoder | Licence | Source |
 |---|---|---|
 | CLIP ViT-B/32 (OpenCLIP, LAION-2B) | MIT | as in v10onnx |
-| PE-Core-B16-224, image tower (Meta) | Apache-2.0 | timm/vit_pe_core_base_patch16_224.fb rev 0f9fb1ee |
-| Community Forensics ViT-S/16-384 (Park and Owens, University of Michigan) | MIT, fine-tuned from an Apache-2.0 timm model | OwensLab/commfor-model-384 rev 6076002bf0 |
+| PE-Core-B16-224, image tower (Meta) | Apache-2.0 | timm/vit_pe_core_base_patch16_224.fb, revision 0f9fb1ee |
+| Community Forensics ViT-S/16-384 (Park and Owens, University of Michigan) | MIT, fine-tuned from an Apache-2.0 timm model | OwensLab/commfor-model-384, revision 6076002bf0 |
 
-Residual risk, stated: the encoders were trained by their authors on
-large image sets that include web-scraped pairs (CLIP, PE-Core) and real
-photographs under non-commercial terms (Community Forensics: LAION,
-ImageNet, CelebA, FFHQ). None of those images ship with Jura Trace.
+Residual risk, stated: the encoders were trained by their authors on large image sets that include web-scraped pairs (CLIP, PE-Core) and real photographs under non-commercial terms (Community Forensics: LAION, ImageNet, CelebA, FFHQ). None of those images ship with Jura Trace.
 
 ## 4. Design
 
-Each image is encoded three times and the features joined into one vector
-of 1,664 numbers: CLIP (512, bicubic resize to 224), PE-Core (768, bicubic
-to 224) and Community Forensics (384, bilinear to 440 then a 384 centre
-crop). A StandardScaler and a logistic regression (C = 0.0005) turn the
-vector into the score. The encoders run as fp16 ONNX on onnxruntime, on
-the user's own computer; nothing is sent anywhere.
+Each image is encoded three times and the features joined into one vector of 1,664 numbers: CLIP (512, bicubic resize to 224), PE-Core (768, bicubic to 224) and Community Forensics (384, bilinear to 440 then a 384 centre crop). A StandardScaler and a logistic regression (C = 0.0005) turn the vector into the score. The encoders run as fp16 ONNX on onnxruntime, on your own computer. Jura Trace doesn't send the image anywhere for this check.
 
-Precision: fp16 was checked against the training features on 325 images
-(JPEG, PNG, WebP, HEIC, TIFF): cosine similarity at least 0.9998 for every
-encoder, largest probe difference 0.004, no image crossing 0.60. int8 was
-rejected (probe differences up to 0.27).
+Precision: fp16 was checked against the training features on 325 images (JPEG, PNG, WebP, HEIC, TIFF): cosine similarity at least 0.9998 for every encoder, largest probe difference 0.004, no image crossing 0.60. int8 was rejected (probe differences up to 0.27).
 
-Cost: about 219 MB more on disk (about 212 MB more in a compressed
-installer). Added time per image for the two encoders, median of 30 runs,
-4 threads, 4 December 2026:
+**Other checks the result draws on.** The AI score is blended with GBM v4, a classifier on 80 forensic features, and a set of image heuristics. The forensic checks include error level analysis (ELA), noise, copy-move and JPEG ghost checks, which look for areas of a picture that differ from the rest. Some of them work only on JPEG files. These are described on [What Jura Trace checks, and how well it works](/jura-trace/how-trace-approaches-detection) in plain words.
+
+Cost: about 219 MB more on disk (about 212 MB more in a compressed installer). Added time per image for the two encoders, median of 30 runs, 4 threads, 4 December 2026:
 
 | Machine | PE-Core | Community Forensics | Added per image |
 |---|---|---|---|
@@ -89,116 +66,136 @@ installer). Added time per image for the two encoders, median of 30 runs,
 | GitHub Linux runner, x86-64, 4 vCPU | 127 ms | 124 ms | about 0.25 s |
 | GitHub Windows runner, x86-64, 4 vCPU | 170 ms | 162 ms | about 0.33 s |
 
-Older laptops will be slower than the runners.
+Older laptops will be slower.
 
-Failure behaviour: if the probe file is present but either encoder is
-missing or fails its hash, the probe reports itself unavailable rather
-than falling back to v10onnx. If the probe file itself is missing or fails
-its hash, the v10onnx probe is used, and the floor below stays off.
+Failure behaviour: if the probe file is present but either encoder is missing or fails its hash, the probe reports itself unavailable rather than falling back to v10onnx. If the probe file itself is missing or fails its hash, the v10onnx probe is used, and the floor is off.
 
-**Floor for small stripped files (new in v1.3.0, W1).** When the B2 probe
-scores 0.90 or more, and the file has no camera EXIF, is at most 2.5
-megapixels and has no ICC profile, the blended score is raised to at least
-0.67, just above the synthetic line of the combined AI score, 0.66 (0.60
-above 0.58 before the
-v1.3.0 dry run of 11 December 2026). It only raises, and the camera caps still apply after it. It answers
-a measured weakness: on development data the GBM and the heuristic held 57
-to 62% of an unseen family's messaging-size copies under the synthetic line
-while the probe scored about 0.86. The cost accepted on 9 December 2026: 6
-more of 300 shared stock photos at Low Trust. The floor is off when the
-v10onnx probe is in use, because it was chosen on B2 scores
-(`_probe_is_b2` in `deepfake.py`).
+The fixes made after 4 December (the screen-size rule, the probe floor and the move of the line for a synthetic reading to 0.66) changed no model file. The probe (trained on 3 December) and the gate are the files with the hashes above. A threshold change does not change the probe file.
 
 ## 5. Training
 
-Training data: 83,110 images (38,575 real, 44,535 AI). They are the v10
-training split, JPEG quality 75 copies of its real images, and AI images
-from 2026 generators (each as published and as a JPEG quality 75 copy).
-No new real photographs were added. The detailed list of sources is held
-back while permissions from some image providers are confirmed; it will be
-added here. No training images are published.
+The probe was trained on 3 December 2026. The encoders were trained by others (section 3) and are used unchanged. The training examples number about 83,000, about 39,000 real and about 45,000 AI. They are examples, not unique images. No new real photographs were added. No training images are published or shipped.
 
-What can be said now:
+**Training sets.** Real photographs came from the v10 training set: public photograph collections, openly licensed photographs and photographs given with consent, with the licence recorded for each set. Wikimedia Commons photographs are CC BY-SA, per file, with an attribution record kept. Jura Labs' own documents and screenshots were used for the content gate. JPEG quality 75 copies of the real photographs were added.
 
-- The 150 prompts used for the sealed exam (section 6) were never used in
-  training, for any generator.
-- The sealed exam is therefore prompt-held-out. It is **not** a test of
-  generators the probe has never seen.
-- Candidate choice used only development data (a separate 250-prompt
-  holdout and DeepShield), never the sealed exam.
+AI images came from earlier AI-generated image folders from public datasets and from images made by others, and from 2026 generators, each as published and as a JPEG quality 75 copy. Qwen-Image-Bench (Alibaba, 2026; dataset tagged Apache-2.0) holds images from Qwen-Image and from 17 further generators, open models and closed commercial services. Some providers' terms limit training on their output. Jura Labs chose to train on images made by others, and some of those images came only from copies made by others. Jura Labs did not use those generators itself.
+
+Improved using Qwen.
+
+**Sets used for testing, not training.** DeepShield (CC BY 4.0) was used to select settings and to test. Four other published benchmarks were used for testing only. AIGCGuard is not in this build and is planned for v1.3.1 only.
+
+**Non-commercial and research-only data.** The probe was trained partly on non-commercial and research-only data. The trained weights are published openly under AGPL-3.0-or-later, so anyone can read and use them on those terms.
+
+**What can be said now.**
+
+- The probe was chosen on development data only (a separate 250-prompt holdout and DeepShield).
+- The 150 prompts per generator used for the earlier sealed exam were never used in training, for any generator.
+- No MNW image was used in training, tuning or choosing any rule. MNW is used for evaluation only. MNW did prompt two fixes, so its figures are not blind for those fixes (section 6).
+- A test on whole generator families held out of training is planned for v1.3.1. Until then, the only figures on generators the probe has not seen are the MNW figures in section 6.
+
+**Help improve the probe.** We'd like to work with partners on Jura Trace: newsrooms, human rights groups, archives, photographers, camera and phone owners, and researchers. The most useful help is training material we're allowed to use openly. That means real photographs, especially from budget phones and of people with a wide range of skin tones, and AI images from new tools, given with consent and on terms that let us publish the trained model openly. If you can help, email feedback@juralabs.org.
 
 ## 6. Evaluation
 
-"Caught" means the app put the AI image at Low Trust (band `untrusted`).
-All figures are for the whole app (probe, GBM, heuristic, content gate),
-deep mode, against v1.2.0 on the same images. App-level figures for
-v1.2.0 are from 2 December 2026.
+The rules for this test were fixed before scoring, each set was scored once on the build that ships, and the results are published with their limits. When you read an accuracy figure for any AI image detector, three questions help: which images was it tested on, how many real photographs did it wrongly flag, and were the AI tools new to it? Our answers follow.
 
-> **Superseded before release.** The figures in this section are from the
-> build frozen on 4 December 2026. v1.3.0 is held for fixes to the blend
-> and to the screen-size rule, followed by one new sealed run on generator
-> families held out of training. This section will be replaced by that
-> run's figures; do not quote these as v1.3.0 results.
+Each set was scored once, on the version released, beside v1.2.0 on the same real photographs. The whole app was scored, in deep mode. A "flagged" AI image is one put at Low Trust. A "false alarm" is a real photograph put at Low Trust.
 
-**Sealed exam, run once on the frozen build (4 December 2026).**
-150 prompts per generator. Figures cover 17 generators: one generator
-whose terms bar testing on its output is left out of published figures,
-though it is in the training data.
+**In short.**
 
-| | v1.2.0 | v1.3.0 (B2) |
+- Real photographs: 1.1% (32 of 2,872) were put at Low Trust, against 4.1% (117 of 2,872) in v1.2.0, about a quarter as many. Stock photographs fell from 30% to 9%. No real group is worse than v1.2.0 (none of 10). We report each of the 10 groups, not only the average.
+- AI images: on MNW, a public benchmark of AI images, Jura Trace flagged about two-thirds of AI images from tools it hasn't been trained on. None was marked High Trust: the remaining images received an Uncertain result, a prompt to look closer. Part of that safeguard is a rule that keeps images without camera details or trusted Content Credentials below High Trust.
+- Uncertain is a result: a prompt to look closer.
+- About 1 in 8 of the AI images on that benchmark got an AI check reading of "Looks like a camera photo". They were kept below High Trust by that rule, not by the detector.
+
+The test sets are small (a few hundred photos per real group, and about 60 in each of the two HD chat-app groups), so the figures are indicative. The MNW set is much larger, but it is one benchmark, so its figures are indicative too. Full counts and 95% ranges are in the sealed test log (docs/calibration/b2-sealed-exam-log.md).
+
+Compared with v1.2.0 on the same images, this release is no worse in any of the 10 real groups. A group that was worse would be published here as a limitation. None is.
+
+**Real photographs, sealed groups.** Collected for this test, never used in training or in choosing a setting, and scored once. The figure is the share put at Low Trust. "None" means no photo in the group.
+
+| Group | v1.2.0 | v1.3.0 | Against v1.2.0 |
+|---|---|---|---|
+| Stock photos (free stock sites; 299 photographs) | 30% | 9% | no worse |
+| Signal copies | 2% | none | no worse |
+| Telegram copies | 2% | under 1% | no worse |
+| Telegram copies, HD (about 60 photos) | none | none | no worse |
+| WhatsApp copies | 2% | under 1% | no worse |
+| WhatsApp copies, HD (about 60 photos) | none | none | no worse |
+| All real photographs (about 2,900) | 4.1% | 1.1% | no worse |
+
+Four groups had no photo put at Low Trust in either version: phone photos, low-end Android phone photos, news event photos, and the originals of the photos later sent through chat apps.
+
+These groups are kinds of photo, not groups of people.
+
+The two HD groups are very small, so a result of none there says little.
+
+Stock photographs are the real group most likely to be put at Low Trust, at 9%.
+
+Not yet measured on new test images: screenshots, scans, and camera photos of people with darker skin. Until a consented test set is scored, this card makes no claim about false alarms by skin tone.
+
+**Two public benchmarks, read together.** A standard lab benchmark (including tools Trace was trained on) and MNW (real-world, never-seen tools reported separately). The standard benchmark was scored once, in one extra evaluation run.
+
+On Synthbuster, a standard lab benchmark of clean AI images from 8 well-known generators (Firefly is left out because of provider terms), Jura Trace v1.3.0 flagged about 93% of the AI images (1,858 of 2,000) and marked none High Trust. It flagged 0.3% of 1,999 real camera photographs from RAISE (6 photographs). It includes generator families Trace was trained on (DALL-E 3, Midjourney and Stable Diffusion). Of the two generators it was never trained on, GLIDE scored 97% and DALL-E 2 57%. The 93% is a rate on this set, not a general accuracy figure. The RAISE photographs are camera originals with full camera details, an easier test than the sealed real-photograph groups, where 1.1% were put at Low Trust. The test sets are small, a few hundred images per generator, so the figures are indicative.
+
+Per generator, 250 images each, chosen at random. Ranges are Wilson 95%.
+
+| Generator | Put at Low Trust | Uncertain | High Trust | Trained on this generator? |
+|---|---|---|---|---|
+| DALL-E 2 | 142 of 250 (56.8%; 50.6 to 62.8%) | 108 | 0 | No |
+| DALL-E 3 | 250 of 250 (100%; 98.5 to 100%) | 0 | 0 | Yes (v10) |
+| GLIDE | 242 of 250 (96.8%; 93.8 to 98.4%) | 8 | 0 | No |
+| Midjourney v5 | 246 of 250 (98.4%; 96.0 to 99.4%) | 4 | 0 | Family yes (v6, not v5) |
+| Stable Diffusion 1.3 | 249 of 250 (99.6%; 97.8 to 99.9%) | 1 | 0 | Family yes |
+| Stable Diffusion 1.4 | 249 of 250 (99.6%; 97.8 to 99.9%) | 1 | 0 | Family yes |
+| Stable Diffusion 2 | 233 of 250 (93.2%; 89.4 to 95.7%) | 17 | 0 | Family yes |
+| Stable Diffusion XL | 247 of 250 (98.8%; 96.5 to 99.6%) | 3 | 0 | Family yes |
+| All 8 | 1,858 of 2,000 (92.9%; 91.7 to 93.9%) | | 0 | |
+
+Ranges are Wilson 95%. Real photographs (RAISE): 6 of 1,999 put at Low Trust (0.3%; 0.14 to 0.65%).
+
+The run is Synthbuster (Bammey, IEEE Open Journal of Signal Processing, 2023; CC BY-NC-SA 4.0) for the AI images, with RAISE-2k real photographs (Dang-Nguyen et al., ACM MMSys 2015, http://mmlab.science.unitn.it/RAISE/). The RAISE licence allows non-commercial research use only, requires citation, and does not allow the data to be redistributed. The RAISE photographs are not published or shipped with Jura Trace.
+
+**AI images from AI tools the probe hasn't been trained on: MNW.** MNW is a public benchmark of AI images. Its AI images came from 89 AI tool folders, about 22,000 images. We use it for evaluation only, and no MNW image was used in training. Citation: IEEE Intelligent Systems 2026, doi 10.1109/MIS.2026.3668398. MNW's README says: "We must recognize that too often, the performance of detectors, 'in the wild', does not match their performance 'in the lab'." MNW sets a higher, real-world bar than a lab benchmark. These figures cannot be set beside accuracy figures published for other tools, which use different images and different measures. We make no comparison. There is no v1.2.0 figure on MNW in this release, because v1.2.0 was not scored on it.
+
+MNW led us to look again at the screen-size rule and at how the AI scores are combined. Those changes were chosen on our own development data, never on MNW, but these MNW figures are not a blind test of those two fixes. They are a held-out test of everything else.
+
+| Group of AI images on MNW | Put at Low Trust | Images |
 |---|---|---|
-| AI images caught, originals (2,550), mean per generator | 84.7% | 94.7% |
-| Generators at 95% or more | 1 of 17 | 9 of 17 |
-| Lowest generator | 63% | 84.0% |
-| Photorealistic AI images after JPEG quality 75, 1080 px (578), mean | 62.2% | 93.3% |
-| Lowest generator after compression | 44% | 76.5% |
-| AI images rated Trusted | 0 | 0 |
+| All images scored | about 64% | 14,144 of 22,250 |
+| AI tools it hasn't been trained on | about 66 to 68% | 5,924 of 9,000 (65.8%), up to 7,499 of 11,000 (68.2%) with the unclear folders added |
+| Tools in families it was trained on | about 59% | 5,795 of 9,750 (59.4%) |
+| Put at High Trust, all groups | none | 0 of 22,250 |
 
-The last row is not the detector's work alone. An image with no camera
-details and no Content Credentials from a trust-listed signer is held at
-Uncertain however its AI checks score (the no-positive-sign rule), so an
-AI image cannot reach Trusted that way. The new sealed run will give the
-count of AI images that scored 70% or more and were held at Uncertain by
-that rule.
+These are shares of all images in each group, not an average per tool. A generator from a family that was in training is never counted as unseen.
 
-Real photographs at JPEG quality 75 (development images, not sealed):
-phone 0 of 20 and social media 0 of 22 at Low Trust (v1.2.0: 0 and 0);
-stock 4 of 23 (5); scans 3 of 20 (14).
+**Why the never-seen figure is a range.** Some MNW folders cannot be sorted cleanly into "family in training" and "family not in training". The lower figure (about 66%) counts only the folders that are clearly not in training. The upper figure (about 68%) adds the folders whose family is unclear. We publish both because we cannot say which is right.
 
-The probe on its own scored higher (about 97% on originals); the blend with
-the other checks costs about 2 to 3 points. The content gate routed 44 of
-the 3,312 sealed AI images from all 18 generators (1.3%) to
-"document" or "screenshot", and those ended Uncertain. Both are recorded
-as known costs; neither was tuned after the exam.
+**What the AI check said on its own.** On all MNW images, the AI check's own reading was "synthetic" for about 64% (close to the share the app put at Low Trust), "inconclusive" for about 24%, and "Looks like a camera photo" for about 12%, which is about 1 in 8. On the never-seen tools it was "synthetic" for about two in three, "inconclusive" for about 20% and "Looks like a camera photo" for about 13%. The images with a "Looks like a camera photo" reading ended Uncertain overall only because of the High Trust rule: an image with no camera details and no Content Credentials from a trust-listed signer is held below High Trust however its AI checks score. That is why no image reached High Trust. It is not the detector's work alone.
 
-**DeepShield (outside data, not used for training).** 60 images per
-platform per class, before and after sharing on Facebook, Telegram and X.
+**Detection and AI declarations, reported apart.** 173 of the 22,250 AI images (under 1% of the set) were held at Low Trust because the file itself declares an AI source, in its Content Credentials or metadata. Reading what a file says about itself is different from judging the picture. This is a rule on the declaration, not detection, and the output cannot show whether detection alone would have flagged them. None of the images carried a Content Credentials manifest naming an AI source, so the declarations were in the file's metadata.
 
-| | v1.2.0 | v1.3.0 |
-|---|---|---|
-| AI images caught (240) | 86% | 97.5% |
-| Real photos at Low Trust (240) | 2 | 0 |
+**What is left out of the published figures.**
 
-**Golden set (217 images).** 3 results changed, all towards the expected
-result; all 60 AI images still at Low Trust. With the content gate, real
-scans at Low Trust fell from 12 of 20 to 3 of 20.
+- Adobe Firefly, Kling and Luma folders are left out of the published figures because of those providers' terms.
 
-**Limits of these figures.** Small groups (34 photorealistic images per
-generator after compression) move several points with a few images. The
-2026 images come from one benchmark. Generators released after December
-2026 are not covered. Stock photographs remain the most likely real
-images to be flagged. High Trust depends partly on camera details, which
-can be copied from a real photo into an AI image: on a development test of
-AI images given copied camera details, about 8% reached High Trust in
-v1.3.0, against about 15% in v1.2.0.
+**What the figures do not cover.**
+
+- No sealed test of AI images that have been through phone and chat-app processing exists. The chat-app copies above test false alarms only, so we cannot say how many AI images are still flagged after being sent through those apps.
+- AI-edited and inpainted images were the weakest on MNW: in the weakest folders only a few percent of images reached Low Trust.
+- Small images. The AI check is less reliable on small images. Development tests on small copies found that it flags fewer AI images at small sizes. Those rates are not published.
+- Copied camera details. High Trust depends partly on camera details, and those can be copied from a real photograph onto an AI image. In a development test (not a sealed result), about 8% of AI images with copied camera details were put at High Trust, against about 15% in v1.2.0. Metadata copied in full can still pass the camera checks. The "none at High Trust" result above is for MNW images, which are not that test.
+- Stock photographs. 9% of the sealed stock photographs were put at Low Trust. That is lower than v1.2.0 but higher than any other real group.
+- Generators released after MNW was gathered are not covered. Images altered on purpose to fool the check are not measured here.
+
+A check cannot show for certain that an image is genuine. If no credentials are found, that does not show the image was manipulated. A detector result is one part of the evidence. Today it works with images.
 
 ## 7. Maintenance and monitoring
 
-Same process as v10onnx. The sealed exam set has now been used for its
-one app-level scoring; the next probe needs a new sealed set.
+Same process as v10onnx. The real-photograph groups in section 6 have now been used for their one scoring of v1.3.0. Reserve photographs held back from this scoring remain unopened. GBM v4 has not been retrained.
+
+**What comes next.** Jura Labs plans to train on a larger set of images in v1.3.1, aimed at the gap MNW shows on AI tools the probe hasn't been trained on. That will need its own sealed set, including whole generator families held out of training. No date is given. Our longer-term goal is a detection model of our own: released free, under the same terms as the weights today, built only on training material that allows the trained weights to be published openly, and designed to run on a computer with 8 GB of memory. This is a goal, not a commitment. It has no date and no promised results.
 
 ## 8. Governance
 
-Evaluation protocol: BL-DET-001 (development set, fixed checkpoints, one
-sealed scoring per final candidate, every scoring logged). Release
-decision: Paul Griffiths, director, Jura Labs CIC.
+Evaluation protocol: BL-DET-001 (development set, fixed checkpoints, one sealed scoring per final candidate, every scoring logged). Release decision: Paul Griffiths, director, Jura Labs CIC.

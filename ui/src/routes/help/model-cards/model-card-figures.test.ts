@@ -65,3 +65,24 @@ describe('model card, B2 probe (v1.3.0)', () => {
 		expect(page.indexOf('Previous: UnivFD v10onnx probe')).toBeLessThan(page.indexOf(cell('0.9929')));
 	});
 });
+
+// v1.3.0: the published results. The Help page and the model card must carry
+// the same figures, so a change to one that leaves the other behind fails here.
+// Each figure comes from one test set and is never combined with another:
+// MNW (66 to 68%), RAISE (0.3%), Synthbuster (93%, GLIDE 97%, DALL-E 2 57%)
+// and our own sealed real-photograph test (1.1% against 4.1%, stock 9% against 30%).
+describe('model card, v1.3.0 results', () => {
+	const card = read('docs/model-cards/b2-probe.md');
+	const figures = ['66 to 68%', '0.3%', '93%', '97%', '57%', '1.1%', '4.1%', '9%', '30%'];
+	// A figure counts only as a whole number: "9%" must not be satisfied by "69%" or "1.9%".
+	const has = (text: string, figure: string) =>
+		new RegExp(`(^|[^\\d.])${figure.replace('.', '\\.')}`).test(text);
+
+	it.each(figures)('the Help page publishes %s', (figure) => {
+		expect(has(page, figure)).toBe(true);
+	});
+
+	it.each(figures)('the model card publishes %s', (figure) => {
+		expect(has(card, figure)).toBe(true);
+	});
+});
