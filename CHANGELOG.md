@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## Unreleased: v1.3.0
+## 13 December 2026: v1.3.0, clearer evidence, fewer false alarms
 
 Pictures on the Check page:
 
