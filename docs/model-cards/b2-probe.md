@@ -180,7 +180,6 @@ These are shares of all images in each group, not an average per tool. A generat
 **What is left out of the published figures.**
 
 - Adobe Firefly, Kling and Luma folders are left out of the published figures because of those providers' terms. In the MNW copies, Firefly v2 and v4 also carry Content Credentials declaring AI generation, so their catches would come from that declaration, not from the detector. [CHECK: CK3, Paul to approve this wording.] This describes an exclusion from the figures. It is not a statement about training.
-- Eight MNW folders are left out in all (Firefly, Luma and Kling).
 
 **What the figures do not cover.**
 
