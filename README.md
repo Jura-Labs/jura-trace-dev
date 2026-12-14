@@ -6,9 +6,9 @@
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Jura-Labs/jura-trace-dev/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Jura-Labs/jura-trace-dev)
 
 **Reviewers, start here:**
-- **Download:** installers for macOS (Apple silicon), Windows and Linux at [juralabs.org/download](https://juralabs.org/download), or from the [v1.2.0 release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.2.0).
+- **Download:** installers for macOS (Apple silicon), Windows and Linux at [juralabs.org/download](https://juralabs.org/download), or from the [v1.3.0 release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.3.0).
 - **See it:** [a check result](docs/screenshots/verify-result.png), shown below.
-- **How it works:** the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
+- **How it works:** [the 15 forensic checks](docs/forensic-checks.md), [how a check is scored](docs/scoring.md), the [methodology overview](docs/methodology.md), the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
 
 Jura Trace is free, open-source software for checking an image and the
 evidence about where it came from. It runs on your own computer, so you do
@@ -65,7 +65,12 @@ lookup and reverse image search. In Standard mode, signing asks once whether to 
 and remembers the answer, which you can change in Settings.
 
 ## Status
-v1.2.0 (public release 20 October 2026) is the current release
+v1.3.0 (public release 13 December 2026) is the current release
+- A new AI image check (the B2 probe), with fewer false alarms on real photographs, and a learned check that sets the AI checks aside for scans and screenshots
+- Clearer wording and menus (Home, Check, Protect, History, Settings, Help) and the Examination Record
+- Pictures on the Check page (preview, ELA, noise and DCT) and the thumbnail check
+
+v1.2.0 (public release 20 October 2026)
 - Verification Record: a signed, tamper-evident record of the checks run on a file
 - `jura` command-line client and `jura-trace-api`, the analysis server without the window, in every installer
 - Linux server download for machines without a desktop
@@ -78,7 +83,7 @@ v1.0.0 (public release, June 2026)
 
 ## What It Does
 
-**Verify tab: check a file**
+**Check page: check a file**
 - Content Credentials: reads C2PA manifests and says whether they are valid,
   broken or from an untrusted signer
 - Image forensics: Error Level Analysis, noise patterns, metadata anomalies
@@ -87,7 +92,7 @@ v1.0.0 (public release, June 2026)
   image features)
 - Each result shows the evidence and its uncertainty; a person makes the call
 
-**Protect tab: sign a file**
+**Protect page: sign a file**
 - C2PA signing: adds Content Credentials recording who signed the file and when
 - Fingerprinting: perceptual hashes that survive crop, resize and recompression
 
@@ -97,16 +102,16 @@ AI in this codebase" below.
 
 ## Download
 
-The current release is v1.2.0. Download it from
+The current release is v1.3.0. Download it from
 [juralabs.org/download](https://juralabs.org/download) or the
-[GitHub release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.2.0):
+[GitHub release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.3.0):
 
 | Platform | Installer | Signed |
 | :-- | :-- | :-- |
-| macOS (Apple silicon) | `JuraTrace-1.2.0-macOS-AppleSilicon.dmg` | Apple Developer ID, notarised |
-| Windows 10+ (x64) | `JuraTrace-1.2.0-Windows-x64-setup.exe` or `.msi` | Microsoft (Azure Trusted Signing) |
-| Linux (x86_64) | `JuraTrace-1.2.0-Linux-x86_64.AppImage` or `.deb` | Checksum only |
-| Linux server, no desktop | `JuraTrace-1.2.0-Linux-x86_64-server.tar.gz` | Checksum only |
+| macOS (Apple silicon) | `JuraTrace-1.3.0-macOS-AppleSilicon.dmg` | Apple Developer ID, notarised |
+| Windows 10+ (x64) | `JuraTrace-1.3.0-Windows-x64-setup.exe` or `.msi` | Microsoft (Azure Trusted Signing) |
+| Linux (x86_64) | `JuraTrace-1.3.0-Linux-x86_64.AppImage` or `.deb` | Checksum only |
+| Linux server, no desktop | `JuraTrace-1.3.0-Linux-x86_64-server.tar.gz` | Checksum only |
 
 Every release publishes `SHA256SUMS.txt`, and updates are signed. See
 [verifying your download](docs/install-guides/verify-downloads.md).
@@ -169,7 +174,7 @@ and the command line" covers the same ground.
 - [Local REST API](docs/API_WRAPPER.md): endpoints, the verification result, errors, exit codes
 - [Architecture](docs/ARCHITECTURE.md): system design, data flow, four-layer stack
 - [Brand Guidelines](docs/BRAND_GUIDELINES.md): visual identity
-- [Model card: B2 AI image probe](docs/model-cards/b2-probe.md), the AI-image detector from v1.3.0 (draft; results will be published with v1.3.0)
+- [Model card: B2 AI image probe](docs/model-cards/b2-probe.md), the AI-image detector from v1.3.0, with its test results
 - [Model card: UnivFD probe v10onnx](docs/model-cards/v10onnx.md), the AI-image detector in v1.0.0 to v1.2.0: training data, evaluation, limitations
 - [Model card: GBM v4](docs/model-cards/gbm-v4.md), the forensic-feature classifier: training data, evaluation, limitations
 

@@ -4,7 +4,7 @@
 
 If you discover a security vulnerability in Jura Trace, **do not open a public issue.**
 
-Email **licensing@juralabs.org** with:
+Email **hello@juralabs.org** with `[SECURITY]` in the subject line and:
 
 - A description of the issue and the affected component (desktop app, Rust core, Python sidecar, REST API, build/release pipeline)
 - Steps to reproduce, or a proof of concept if you have one
