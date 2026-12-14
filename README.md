@@ -8,7 +8,7 @@
 **Reviewers, start here:**
 - **Download:** installers for macOS (Apple silicon), Windows and Linux at [juralabs.org/download](https://juralabs.org/download), or from the [v1.3.0 release](https://github.com/Jura-Labs/jura-trace/releases/tag/v1.3.0).
 - **See it:** [a check result](docs/screenshots/verify-result.png), shown below.
-- **How it works:** the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
+- **How it works:** [the 15 forensic checks](docs/forensic-checks.md), [how a check is scored](docs/scoring.md), the [methodology overview](docs/methodology.md), the [verify guide](docs/user-guide/verify-guide.md) (trust scores, checks, limits) and the model cards for the [AI-image check](docs/model-cards/b2-probe.md) (from v1.3.0; [v10onnx](docs/model-cards/v10onnx.md) before it) and the [forensic classifier](docs/model-cards/gbm-v4.md).
 
 Jura Trace is free, open-source software for checking an image and the
 evidence about where it came from. It runs on your own computer, so you do
