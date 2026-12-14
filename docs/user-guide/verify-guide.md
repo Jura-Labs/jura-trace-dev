@@ -1,24 +1,24 @@
 ---
 title: "Check guide: Jura Trace"
-description: "A guide to checking files with Jura Trace: investigation modes, the combined signal score, forensic signals, Content Credentials, video analysis and exporting results."
-last-updated: 25 March 2026
+description: "A guide to checking files with Jura Trace: Quick and Deep, the score and band, the forensic checks, Content Credentials, video files and exporting results."
+last-updated: 14 December 2026
 status: published
 ---
 
 # Check guide
 
-The Check page of Jura Trace looks at a file and gives you a structured picture of its technical history. It runs a set of forensic checks, each looking at a different aspect of the file, and combines the findings into a combined signal score out of 100 and a band. This guide explains what each part of the analysis means, how to interpret the results, and what the analysis cannot tell you.
+The Check page of Jura Trace looks at a file and gives you a structured picture of its technical history. It runs up to 15 forensic checks (14 for images, 1 for PDFs), each looking at a different aspect of the file, and combines the findings into a combined signal score out of 100 and a band. This guide explains what each part of the analysis means, how to interpret the results, and what the analysis cannot tell you.
 
 ---
 
 ## Table of Contents
 
-1. [Investigation modes](#investigation-modes)
+1. [Quick and Deep](#quick-and-deep)
 2. [The combined signal score and the band](#the-combined-signal-score-and-the-band)
 3. [Metadata analysis](#metadata-analysis)
 4. [Forensic signals](#forensic-signals)
 5. [Content Credentials](#content-credentials-in-a-check)
-6. [Video and audio](#video-and-audio)
+6. [Video files](#video-files)
 7. [PDF documents](#pdf-documents)
 8. [Exporting results](#exporting-results)
 9. [Investigate further](#investigate-further)
@@ -26,20 +26,18 @@ The Check page of Jura Trace looks at a file and gives you a structured picture 
 
 ---
 
-## Investigation modes
+## Quick and Deep
 
-Every check starts with choosing an investigation mode. The mode controls which detectors run and how much processing time the analysis takes.
+Every check runs in one of two modes.
 
-| Mode | Analysis depth | Approximate time | When to use |
+| Mode | What runs | Approximate time | When to use |
 |---|---|---|---|
-| Standard | Core pipeline only | 3–10 seconds | Quick triage — initial assessment of whether a file warrants closer attention |
-| Deep | All detectors, including region-based analysis | 30–60 seconds | When you plan to act on the result — write a story, publish, include in a report, or submit to a formal record |
+| Quick | 4 image checks: camera metadata, ELA (JPEG only), the AI classifier and the AI image comparison. Also reads Content Credentials and looks for a watermark. | about 15 seconds | A first look, to decide whether a file needs more attention |
+| Deep | Everything in Quick, plus noise, copy-move, JPEG ghost, regional ELA, colour temperature, DCT and Fourier: 11 image checks in all (8 for a file that is not a JPEG). From the result you can also start 3 on-demand checks: neighbouring pixels, shadow consistency and splice boundary. | about a minute | When you plan to act on the result: write a story, publish, include it in a report or a formal record |
 
-**Standard mode** runs the essential checks: EXIF metadata analysis, Error Level Analysis (a technique that reveals compression inconsistencies), noise analysis, copy-move detection, perceptual fingerprinting, and the Content Credentials check.
+DCT, Fourier and the 3 on-demand checks are shown but do not change the score. Every check, Quick or Deep, writes a hash-chained entry to the audit log on your computer. If the result will be cited in a formal record, run Deep and export the ZIP case file alongside it.
 
-**Deep mode** adds four region-based forensic detectors that identify composite images — cases where different parts of an image originate from different sources. It also runs the full deepfake classification pipeline, including the trained AI classifier. Every analysis (Standard or Deep) writes a hash-chained audit-log entry to your local database; if the result will be cited in a formal record or legal document, run Deep mode and export the ZIP case file alongside the audit-log entry.
-
-For video files, the mode also determines how many frames are sampled for deepfake analysis: 6 frames (Standard) or 20 frames (Deep).
+Each check is described, with its sources and what it cannot tell you, in [The forensic checks in Jura Trace 1.3](../forensic-checks.md).
 
 ---
 
@@ -56,13 +54,13 @@ Some findings hold the score down whatever the other checks say. For example, wh
 ### Bands
 
 - **High Trust**: 70 or more, with at least one positive sign (such as camera details or valid Content Credentials) and no strong concern.
-- **Uncertain**: 40 to 69, or mixed results. Look at the rows to see why.
+- **Uncertain**: 40 to 69, or a higher score held down by a rule (for example a check that did not finish). Look at the rows to see why.
 - **Low Trust**: below 40. Several checks found something.
 - **Inconclusive**: there was too little to go on, for example a screenshot or a file the checks could not read.
 
 An Inconclusive result does not mean anything is wrong with the file. It means the checks cannot say either way.
 
-If Content Credentials say AI was used, the Signs of AI row is flagged and the score is held low, whatever the detectors say.
+If Content Credentials say AI was used, the Signs of AI row is flagged and the score is held low, whatever the other checks say.
 
 The band is a starting point for your own judgement, not a replacement for it.
 
@@ -78,13 +76,13 @@ The metadata analysis section appears in all investigation modes. It examines th
 
 **Missing camera data**: the file has no record of a camera model or lens. Camera originals usually carry it. Shared copies usually do not, because messaging apps and social platforms remove it, so its absence is not by itself a sign of AI.
 
-**Timestamp inconsistency** — the date embedded in the EXIF data does not match the file's modification date, or internal timestamps are mutually inconsistent.
+**Timestamp inconsistency**: the date embedded in the EXIF data does not match the file's modification date, or internal timestamps are mutually inconsistent.
 
-**GPS data stripped** — location information is absent from an image where it would be expected (e.g. a press photograph where other metadata is present and intact).
+**GPS data stripped**: location information is absent from an image where it would be expected (e.g. a press photograph where other metadata is present and intact).
 
-**Software field present** — the EXIF data records that the image was processed by specific software (e.g. Adobe Photoshop, GIMP, Stable Diffusion). This is a flag, not a finding — many legitimate photographs pass through editing software.
+**Software field present**: the EXIF data records that the image was processed by specific software (e.g. Adobe Photoshop, GIMP, Stable Diffusion). This is a flag, not a finding. Many legitimate photographs pass through editing software.
 
-**Fields populated / fields total** — the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera, or that a messaging app or platform removed it.
+**Fields populated / fields total**: the proportion of EXIF fields that contain values. A very low proportion can suggest the metadata was created or reconstructed rather than captured by a camera, or that a messaging app or platform removed it.
 
 Metadata flags count towards the combined signal score, but none decides the result on its own. A photograph that has been professionally edited will often have several flags that are entirely legitimate.
 
@@ -92,41 +90,43 @@ Metadata flags count towards the combined signal score, but none decides the res
 
 ## Forensic signals
 
-The forensic signals section shows the output of each individual detector. In Standard mode you will see the core signals; Deep mode adds the regional detectors.
+The forensic signals section shows the result of each check. Quick shows the four Quick checks; Deep adds the rest.
 
-[Screenshot: Forensic signals panel showing a list of detectors with scores and status badges]
+[Screenshot: Forensic signals panel showing a list of checks with scores and status badges]
 
-### Core detectors
+### Checks that run in Quick and Deep
 
-**Error Level Analysis (ELA)** — re-compresses the image at a known quality level and examines the difference between the re-compressed version and the original. Areas that have been copied, pasted, or edited at a different time often show a different error level from the surrounding image. A high ELA score or clearly delineated regions in the ELA heatmap are a signal of potential manipulation.
+**Error Level Analysis (ELA)**: re-compresses the image at a known quality level and examines the difference between the re-compressed version and the original. Areas that have been copied, pasted, or edited at a different time often show a different error level from the surrounding image. A high ELA score or clearly delineated regions in the ELA heatmap are a signal of potential manipulation.
 
-**Noise Analysis** — examines the distribution of random pixel-level variation (noise) across the image. Unedited camera images have consistent noise patterns. Composited images, where sections have been pasted from different sources, often show abrupt noise changes at the boundaries. The noise heatmap visualises this variation across the image.
+**Noise Analysis** (Deep): examines the distribution of random pixel-level variation (noise) across the image. Unedited camera images have consistent noise patterns. Composited images, where sections have been pasted from different sources, often show abrupt noise changes at the boundaries. The noise heatmap visualises this variation across the image.
 
-**Copy-Move Detection** — looks for regions within the image that have been duplicated and moved to another position. This is a common technique in image manipulation, used to cover up or duplicate elements. Matched regions are highlighted in the visualisation.
+**Copy-Move Detection** (Deep): looks for regions within the image that have been duplicated and moved to another position. This is a common technique in image manipulation, used to cover up or duplicate elements. Matched regions are highlighted in the visualisation.
 
-**Deepfake and AI Detection** — an ensemble of two trained classifiers. GBM v4 (Gradient Boosting Machine) uses 80 features covering noise statistics, spectral patterns, texture descriptors and demosaic coherence, and was trained on 10,712 images (cross-validation AUC-ROC 0.9868; false positives on camera photos 4.54% and AI recall 92.52%, both measured on its training images). The AI image probe runs in parallel. From v1.3.0 it is the B2 probe, a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16), trained on the v10 training set plus images from 2026 generators; its results will be published with v1.3.0. It replaces the v10onnx probe (CLIP features only) used in v1.0.0 to v1.2.0. The model cards in `docs/model-cards/` give the detail. Their ensemble score drives the verdict.
+**AI classifier and AI image comparison**: two trained models that look for signs of AI generation. GBM v4 is a gradient boosting classifier on 80 forensic features (noise statistics, spectral patterns, texture and demosaic coherence). The B2 probe is a logistic regression on image features from three encoders (CLIP ViT-B/32, PE-Core-B16 and Community Forensics ViT-S/16). Their results, and the tests behind them, are in the model cards in `docs/model-cards/`.
 
 The AI check gives one of three readings. A high score is flagged as patterns often seen in AI images. A low score reads "Looks like a camera photo". A score in between reads Inconclusive. The reading feeds the Signs of AI row.
 
-**JPEG Ghost Analysis** — analyses the image at multiple compression quality levels and looks for regions that appear to originate from a different compression history. A region that was copied from a JPEG file and pasted into another JPEG file will typically show a characteristic "ghost" at certain quality levels. Counts towards the combined signal score at half the weight of ELA, noise, and copy-move pending empirical calibration.
+**JPEG Ghost Analysis** (Deep, JPEG only): analyses the image at multiple compression quality levels and looks for regions that appear to originate from a different compression history. A region that was copied from a JPEG file and pasted into another JPEG file will typically show a characteristic "ghost" at certain quality levels. It counts towards the score at half the weight of ELA, noise and copy-move.
 
-### Regional detectors (Deep mode only)
+### Regional checks (Deep only)
 
-**Segmented ELA** — divides the image into an 8×8 grid and runs Error Level Analysis on each region independently. This reveals inconsistencies between regions that might not be visible in a whole-image analysis — for example, a sky that was generated separately from the foreground.
+**Regional ELA**: divides the image into an 8×8 grid and runs Error Level Analysis on each region independently. This reveals inconsistencies between regions that might not be visible in a whole-image analysis (for example, a sky that was generated separately from the foreground).
 
-**Colour Temperature** — analyses the colour balance of different regions and checks for consistency. Composited images often have visible colour temperature shifts at region boundaries, even after attempts to colour-correct the composite.
+**Colour Temperature**: analyses the colour balance of different regions and checks for consistency. Composited images often have visible colour temperature shifts at region boundaries, even after attempts to colour-correct the composite.
 
-When Segmented ELA and Colour Temperature both flag the same image, the combined signal score is held at 55 or below, reflecting that multiple independent signals pointing to the same conclusion is a stronger finding than any one signal alone.
+Colour temperature counts towards the score only when regional ELA also flags the image. When both flag it, the score is held at 55 or below.
 
-### On-demand investigation tools (Expert View)
+**DCT and Fourier** (Deep): look at the frequency patterns of the image for signs left by resizing, re-saving or generation. They are shown but do not change the score.
 
-Three detectors were demoted from the automatic scoring pipeline in April 2026 after a forensic audit rated their discriminative power too low to contribute reliably, but they remain available as manual investigation tools in Expert View. They do **not** count towards the combined signal score.
+### On-demand checks (from a Deep result)
 
-**Neighbouring Pixel Relationships (NPR)** — examines the statistical relationships between adjacent pixels. Demoted because the Tan et al. AAAI 2024 paper on which the signal is based uses NPR features as input to a learned classifier rather than a standalone threshold, and the UnivFD probe already encodes upsampling artefacts at a higher level of abstraction.
+These three checks are started by you from a Deep result. They do not change the score.
 
-**Shadow Consistency** — estimates the direction of the dominant light source in each region. Demoted because the gradient-weighted estimate is noisy on textured scenes; the canonical Kee-O'Brien-Farid 2013 shadow-constraint technique requires user-placed shadow/object point pairs and is better suited as a manual ROI tool.
+**Neighbouring Pixel Relationships (NPR)**: looks at how each pixel relates to its neighbours, where upsampling in many image generators leaves traces (Tan et al., CVPR 2024).
 
-**Splice Boundary Detection** — runs three edge-detection signals (JPEG grid alignment, noise boundaries, feathering). Demoted because the three-signal fusion is heuristic stacking without published validation, and in production the detector never set a suspicious flag.
+**Shadow Consistency**: estimates the direction of the main light source in each region. It is noisy on textured scenes, so treat it as a pointer for a closer look.
+
+**Splice Boundary**: looks for edges where one picture may have been pasted into another, using JPEG grid alignment, noise boundaries and feathering. In 1.3 it does not raise a flag on its own; read its findings as notes.
 
 ---
 
@@ -174,47 +174,9 @@ The watermark check never changes the combined signal score or the band.
 
 ---
 
-## Video and audio
+## Video files
 
-Jura Trace supports MP4 and MOV video files, and MP3 and WAV audio files. Video and audio analysis requires FFmpeg to be installed on your system.
-
-### Video metadata
-
-For every video file, Jura Trace extracts and displays:
-- Codec (e.g. H.264, H.265/HEVC, AV1)
-- Resolution and aspect ratio
-- Frame rate
-- Duration
-- Audio track information (codec, sample rate, channels, bitrate)
-
-This information can reveal inconsistencies — for example, a video that claims to be original camera footage but has a codec or bitrate consistent with re-encoding.
-
-### Video deepfake analysis
-
-Jura Trace samples frames from the video at even intervals and runs the full deepfake pipeline on each frame. The number of frames depends on the investigation mode (6 for Standard, 20 for Deep).
-
-The frame timeline shows each sampled frame with a colour-coded deepfake score badge:
-- Green: score below 0.30 (no significant concern)
-- Amber: score 0.30–0.65 (inconclusive)
-- Red: score above 0.65 (strong synthetic signal)
-
-[Screenshot: Video frame timeline showing sampled frames with score badges]
-
-Click any frame to expand the accordion and see its individual forensic signals, classifier score, and heatmap.
-
-### Temporal consistency signals
-
-In addition to per-frame scores, Jura Trace calculates three temporal signals by comparing how metrics change across frames:
-
-- **Noise drift** — whether the noise pattern is consistent across frames. Edited or AI-generated videos often show noise that varies more than a real camera recording would.
-- **Spectral drift** — whether the frequency characteristics of the image change in ways inconsistent with natural camera variation.
-- **LBP drift** — whether the texture patterns across frames are consistent.
-
-The final video deepfake score combines the per-frame results with the temporal signals: 50% weight on the mean per-frame score, 30% on the highest individual frame score, and 20% on the temporal consistency signals.
-
-### Audio analysis
-
-For audio files and the audio tracks in video files, Jura Trace reports codec, sample rate, channel configuration, and bitrate. Audio deepfake detection (voice cloning, AI speech synthesis) is planned for a future release.
+In 1.3, Jura Trace reads the Content Credentials and camera metadata of MP4 and MOV files and shows a preview. It does not analyse the frames for signs of editing or AI generation, and it does not analyse audio.
 
 ---
 
@@ -271,7 +233,7 @@ Click **'Export PDF'** on the results page to make a formatted PDF report. The r
 - The file name, format, and analysis date
 - The combined signal score out of 100 and the band
 - The investigation mode used
-- A summary of each detector's findings
+- A summary of each check's findings
 - The full metadata flag list
 - The Content Credentials status
 
@@ -284,10 +246,9 @@ The PDF report is designed to be attached to editorial decisions, institutional 
 Click **'Export case'** to generate a ZIP archive containing:
 
 - The PDF report
-- A JSON file with the full structured results data (all scores, all detector outputs, all metadata)
-- A copy of the analysed file (optional — you can deselect this)
+- A JSON file with the full structured results data (all scores, all check outputs, all metadata)
+- A copy of the analysed file (optional; you can deselect this)
 - The ELA heatmap, noise heatmap, and copy-move visualisation as separate image files
-- For video: the frame thumbnails and timeline data
 
 The ZIP export is designed for analysts who need to share findings with colleagues, retain evidence, or import results into another system. The JSON file contains all the raw data that the PDF summarises.
 
@@ -295,15 +256,13 @@ The ZIP export is designed for analysts who need to share findings with colleagu
 
 ## Investigate further
 
-At the bottom of the results page, Jura Trace offers reverse image search links.
+Reverse image search looks for other pages on the web that show the image you are checking. It can help you find earlier copies, where the image first appeared, or other places it has been published. It uses Google Cloud Vision with your own API key, which you add in Settings, Reverse image search.
 
-Clicking a reverse image search link opens your default web browser and submits the image to a search engine. This allows you to check whether the image appears elsewhere online — which may reveal the original source, earlier uses, or context that contradicts the claims being made about it.
+It works only in Enhanced network mode, and only for an image file on your computer. Choose **Search with Google** under the results. Jura Trace asks you before every search and sends nothing until you choose **Send to Google and search**. The results list the pages Google found, as text. They show where else an image appears, not whether it is real, and they do not change the score.
 
-> **Important — privacy note**: Reverse image search sends the image (or a thumbnail of it) to an external search engine. This is the only action in Jura Trace that transmits data outside your device. It is opt-in: you must click the link to trigger it. If you are working with sensitive material — images from a conflict zone, identifying information, legal evidence — consider whether reverse image search is appropriate before clicking.
+> **Privacy note.** A search sends a copy of the image to Google, under your Google account, and Google's terms apply. Jura Trace removes the location, camera serial numbers and Content Credentials from the copy first; the picture, any caption, the time it was taken and the camera model still go. If they cannot be removed, nothing is sent. Jura Labs does not see the image. If you are working with sensitive material, such as images from a conflict zone or legal evidence, think about whether a search is appropriate. Every connection Jura Trace can make is listed in the [methodology overview](../methodology.md).
 
-Jura Trace does not control what the search engines do with your submission. Check the privacy policies of the search engines you use.
-
-The 'Investigate further' section also links to relevant in-app resources: the Methodology page (which explains each detector in plain language) and the in-app help for the Check page.
+The 'Investigate further' section also links to relevant in-app resources: the Methodology page (which explains each check in plain language) and the in-app help for the Check page.
 
 ---
 
@@ -318,10 +277,10 @@ A score of 90 in the High Trust band means the checks found no sign of editing o
 The deepfake classifier was trained on a corpus of images from tools available up to early 2026. New generative models may produce images that show fewer of the technical signatures the classifier looks for. Detection accuracy will be lower for images generated by tools that post-date the training corpus.
 
 **Compression erases evidence.**
-Heavy JPEG compression, social media processing, and screen-capture re-encoding all degrade the forensic signals that detectors rely on. A heavily compressed image may get an Inconclusive band, not because nothing is wrong with it, but because the evidence has worn away. When possible, work from the highest-quality copy available.
+Heavy JPEG compression, social media processing, and screen-capture re-encoding all degrade the signals the checks rely on. A heavily compressed image may get an Inconclusive band, not because nothing is wrong with it, but because the evidence has worn away. When possible, work from the highest-quality copy available.
 
-**The regional detectors do not run in Standard mode.**
-If you need to detect composite images — where different regions of an image come from different sources — you must use Deep mode. Standard mode is not sufficient for this use case.
+**The regional checks run only in Deep.**
+If you need to look for composite images, where parts of an image come from different sources, use Deep. Quick is not enough for this.
 
 **Metadata can be fabricated.**
 EXIF data can be written or rewritten by any image editing application. Realistic EXIF data does not show that a photograph is real. It only shows that EXIF data is present.
@@ -333,13 +292,13 @@ As described above, a valid C2PA credential shows that the file has not changed 
 Different file formats, codecs, and quality settings produce different baseline characteristics. A finding that is unusual for a camera JPEG might be normal for a WebP exported from a browser. Jura Trace accounts for this where possible, but results should always be interpreted in the context of the file's origin.
 
 **Results should inform judgement, not replace it.**
-These tools are designed to support — not supplant — the judgement of the person using them. A trained journalist, archivist, or fact-checker brings contextual knowledge that no automated system can replicate. Use the results as one layer of evidence alongside your own assessment.
+These tools are designed to support the judgement of the person using them, not to replace it. A trained journalist, archivist, or fact-checker brings contextual knowledge that no automated system can replicate. Use the results as one layer of evidence alongside your own assessment.
 
 ---
 
 ## Related guides
 
-- [Getting Started with Jura Trace](./getting-started.md) — installation and first steps
-- [Protect Workflow Guide](./protect-guide.md) — embedding C2PA credentials and watermarks
-- [Architecture overview](../ARCHITECTURE.md) — technical detail on how the pipeline works
-- In-app Methodology — available from the '?' menu inside Jura Trace; explains every detector in plain language with its accuracy, limitations, and the investigation modes in which it runs
+- [Getting Started with Jura Trace](./getting-started.md): installation and first steps
+- [Protect Workflow Guide](./protect-guide.md): embedding C2PA credentials and watermarks
+- [Architecture overview](../ARCHITECTURE.md): technical detail on how the pipeline works
+- In-app Methodology: available from the '?' menu inside Jura Trace; explains every check in plain language, with its limits and the mode in which it runs

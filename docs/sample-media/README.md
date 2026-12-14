@@ -15,12 +15,12 @@ This directory holds the **build script and the canonical `readme.txt`**. The di
 
 Bands below were measured through the full checking pipeline on the v1.0 launch models (GBM v4 + UnivFD v10onnx). The percentages are not repeated here because they move with the model versions; re-measure the bands on each release build.
 
-| File | What it is | Confirmed result | What it teaches |
+| File | What it is | Expected result | What it teaches |
 |---|---|---|---|
 | `camera-photo.jpg` | Photograph taken on a Google Pixel 8. GPS and serial numbers scrubbed; camera identification kept. | High Trust. Camera EXIF present, no manipulation or AI signal. | What a clean, camera-original file looks like. |
-| `ai-generated-openai.png` | AI image generated via the OpenAI Media Service API. Carries valid C2PA Content Credentials declaring `digitalSourceType: trainedAlgorithmicMedia`. | Low Trust. Deepfake detector reads synthetic; Content Credentials confirm AI origin. | A valid Content Credential proves origin, not authenticity. Here it is valid AND says the image is AI-generated. |
+| `ai-generated-openai.png` | AI image generated via the OpenAI Media Service API. Carries valid C2PA Content Credentials declaring `digitalSourceType: trainedAlgorithmicMedia`. | Low Trust. The AI check reads synthetic; Content Credentials say the image was made by AI. | A valid Content Credential shows who made the file and how, not whether the picture is true. Here it is valid AND says the image is AI-generated. |
 | `resaved-uncertain.jpg` | `camera-photo.jpg` downscaled to 800px and re-saved with metadata stripped (a messaging-app-style forward). | Uncertain. | "Uncertain" is not a finding against the picture. Re-saving weakens the signals the checks rely on. |
-| `jura-trace-signed.jpg` | `camera-photo.jpg` signed by Jura Trace in Local Signing mode via the Protect API. | High Trust, with Jura Trace Content Credentials. | A complete protect-then-verify round-trip. External tools showing "untrusted" is expected for Local Signing. |
+| `jura-trace-signed.jpg` | `camera-photo.jpg` signed by Jura Trace in Local Signing mode via the Protect API. | High Trust, with Jura Trace Content Credentials. | A complete protect-then-check round trip. External tools showing "untrusted" is expected for Local Signing. |
 | `readme.txt` | Plain-text version of this table. | n/a | Anchors expectations and reduces support load. |
 
 ## Sourcing rules
@@ -38,7 +38,7 @@ Note: a single Q70 re-save is not enough to reach "Uncertain" (the trust model i
 ## Maintenance
 
 - Re-sign `jura-trace-signed.jpg` if the signing certificate rotates (note it in `CHANGELOG.md`).
-- Re-check the confirmed verdicts whenever the detector lineup or the trust-score weighting changes.
+- Re-check the expected results whenever the check lineup or the trust-score weighting changes.
 - Version-pin the pack alongside each release tag.
 
 ## Status
