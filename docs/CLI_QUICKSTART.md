@@ -215,7 +215,8 @@ jura verify "*.jpg" "*.png"
   `jura` itself, so `*.jpg` works the same in PowerShell, cmd, bash and zsh,
   quoted or not. On Windows the match ignores case.
 - **Files found in a folder or by a pattern** are limited to the types Check
-  reads: JPEG, PNG, TIFF, WebP, HEIC, AVIF and PDF. Others are skipped and
+  reads: JPEG, PNG, TIFF, WebP, HEIC, AVIF and PDF, and MP4, MOV and M4A for
+  Content Credentials only. Others are skipped and
   counted, and hidden files (names starting with a dot) are left out. A file
   you name directly is always sent.
 - Files are taken in sorted name order. A folder link that loops back is
