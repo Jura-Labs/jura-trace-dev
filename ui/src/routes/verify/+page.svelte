@@ -21,13 +21,13 @@
   } from '$lib/api';
   import { getTrustLevel, verdictTrustLevel, trustLevelLabel, formatFileSize, formatDuration } from '$lib/types';
   import {
-    DOCUMENT_MODE_HEADLINE,
     PDF_CREDENTIALS_HELP_HREF,
     PDF_CREDENTIALS_HELP_LINE,
     MEDIA_NO_CREDENTIALS_NOTE,
     PDF_PANEL_SCOPE_NOTE,
     PDF_PRODUCER_NOTE,
     bandLabel,
+    batchNoScoreKind,
     isDocumentMode,
     noScoreConformanceNote,
     noScoreHeadline,
@@ -2614,7 +2614,7 @@
                           <span class="text-lapis dark:text-lapis-light">Running</span>
                         </span>
                       {:else if item.status === 'done' && item.documentMode}
-                        <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">{item.result ? noScoreHeadline(noScoreKind(item.result)) : DOCUMENT_MODE_HEADLINE}</span>
+                        <span class="font-medium px-1.5 py-0.5 rounded text-flint-dark dark:text-flint-light bg-flint/10" data-testid="batch-document-mode-tag">{noScoreHeadline(batchNoScoreKind(item.result, item.fileName))}</span>
                       {:else if item.status === 'done'}
                         <!-- VER-021, VER-022: the band the backend set, by name, with colour as a second cue. -->
                         {@const bb = batchBand(item)}

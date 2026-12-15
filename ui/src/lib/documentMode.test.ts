@@ -22,6 +22,7 @@ import {
   PDF_CREDENTIALS_REPORT_LINE,
   PDF_SIGNATURE_NOT_CHECKED,
   bandLabel,
+  batchNoScoreKind,
   conformanceMethodologyLines,
   documentReportSection,
   isDocumentMode,
@@ -321,6 +322,14 @@ describe('credentials-only video and audio (v1.3.x)', () => {
     expect(raw).toBe('raw');
     expect(isSupportedFile('shot.DNG')).toBe(false);
     expect(isSupportedFile('shot.dng')).toBe(false);
+  });
+
+  it('a restored batch row with no result takes its kind from the file name', () => {
+    expect(noScoreHeadline(batchNoScoreKind(null, 'clip.MP4'))).toBe('Content Credentials only');
+    expect(batchNoScoreKind(null, '/a/take.mov')).toBe('video');
+    expect(batchNoScoreKind(undefined, 'note.m4a')).toBe('audio');
+    expect(noScoreHeadline(batchNoScoreKind(null, 'report.pdf'))).toBe('Document mode');
+    expect(batchNoScoreKind(media('audio', 'credentialsOnly'), 'odd.mp4')).toBe('audio');
   });
 
   it('keeps the PDF wording for a PDF', () => {

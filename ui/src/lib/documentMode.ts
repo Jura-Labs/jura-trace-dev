@@ -145,6 +145,26 @@ export const MEDIA_BAND_RULE =
   'Credentials that declare AI generation, or credentials that are invalid, give Low Trust. ' +
   'Valid credentials from a signer on a C2PA trust list give Uncertain at most. Anything else gives Inconclusive.';
 
+const VIDEO_EXTENSIONS = ['mp4', 'mov'];
+const AUDIO_EXTENSIONS = ['m4a'];
+
+/**
+ * The no-score kind for a batch row. A row restored from a saved session
+ * keeps no result, only that it had no score, so the kind comes from the
+ * file name: MP4 and MOV are video, M4A is audio, anything else a PDF.
+ */
+export function batchNoScoreKind(
+  result: Pick<VerificationResult, 'verdict' | 'contentType'> | null | undefined,
+  fileName: string,
+): NoScoreKind {
+  const fromResult = noScoreKind(result);
+  if (fromResult) return fromResult;
+  const ext = extensionOf(fileName);
+  if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
+  if (AUDIO_EXTENSIONS.includes(ext)) return 'audio';
+  return 'pdf';
+}
+
 export function noScoreHeadline(kind: NoScoreKind | null): string {
   return kind === 'video' || kind === 'audio' ? CREDENTIALS_ONLY_HEADLINE : DOCUMENT_MODE_HEADLINE;
 }
