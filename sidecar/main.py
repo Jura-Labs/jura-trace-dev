@@ -18,13 +18,20 @@ Authentication:
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
+# OpenCV reads this once, when it is first imported, so it is set before any
+# import below can bring in cv2. It matches the pixel limit the app applies
+# before a file reaches the sidecar (src-tauri/src/image_limits.rs), which is
+# also twice Pillow's own default limit. An operator's own value wins.
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "178956970")
 
-from app.api import content_type, forensics, health
-from app.config import settings
+from fastapi import FastAPI, Request, Response  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from app.api import content_type, forensics, health  # noqa: E402
+from app.config import settings  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

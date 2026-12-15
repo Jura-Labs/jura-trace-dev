@@ -960,6 +960,14 @@ pub fn verify_content_inner_with(
         }
     }
 
+    // An image over the size limit is refused from its header, before any
+    // decode (see `image_limits`). Under the limit nothing changes.
+    if info.content_type == format_router::ContentType::Image {
+        if let Some(refusal) = crate::image_limits::refusal_for_path(&path) {
+            return Err(AppError::Validation(refusal));
+        }
+    }
+
     // Content-type booleans — used throughout the verify pipeline.
     let is_image = info.content_type == format_router::ContentType::Image;
     let is_video = info.content_type == format_router::ContentType::Video;
@@ -4701,5 +4709,70 @@ mod record_none_tests {
             rows[0].verdict_band.as_deref(),
             Some(r.verdict.as_ref().expect("verdict").band.as_str())
         );
+    }
+}
+
+/// The pixel limit in the Check pipeline (v1.3.1): the one header-only
+/// check, shared with the API and the command line.
+#[cfg(test)]
+mod pixel_limit_pipeline_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    fn header_only_png(dir: &std::path::Path, w: u32, h: u32) -> std::path::PathBuf {
+        let path = dir.join("claimed.png");
+        crate::image_limits::tests::write_header_only_png(&path, w, h);
+        path
+    }
+
+    #[test]
+    fn an_image_over_the_limit_is_refused_with_its_size_before_any_decode() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = header_only_png(dir.path(), 50_000, 50_000);
+        let r = verify_content_inner(
+            &png.to_string_lossy(),
+            "file",
+            Some("deep"),
+            &state(dir.path()),
+        );
+        match r {
+            Err(AppError::Validation(msg)) => assert_eq!(
+                msg,
+                "This image is too large to check (50000 \u{d7} 50000, 2500 megapixels). \
+                 Jura Trace checks images up to 179 megapixels."
+            ),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_long_thin_image_over_a_side_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = header_only_png(dir.path(), 20_001, 10);
+        let r = verify_content_inner(
+            &png.to_string_lossy(),
+            "file",
+            Some("quick"),
+            &state(dir.path()),
+        );
+        assert!(matches!(r, Err(AppError::Validation(m)) if m.contains("20,000 pixels on a side")));
+    }
+
+    #[test]
+    fn an_image_under_the_limit_is_not_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("small.png");
+        image::RgbImage::from_fn(64, 64, |x, y| image::Rgb([x as u8, y as u8, 7]))
+            .save(&png)
+            .unwrap();
+        let r = verify_content_inner(
+            &png.to_string_lossy(),
+            "file",
+            Some("quick"),
+            &state(dir.path()),
+        );
+        // No analysis engine here, so the result may be degraded, but the
+        // size limit never refuses it.
+        assert!(!matches!(r, Err(AppError::Validation(m)) if m.contains("too large to check")));
     }
 }
