@@ -155,6 +155,7 @@ pub async fn rate_limit_middleware(
             key_hash: String::new(),
             // Keyless requests reach the checking routes only.
             scope: crate::db::KeyScope::Check,
+            paired: false,
         },
         // No extension means auth was skipped or middleware order is wrong.
         // In either case, let the request through — auth already decided it.
@@ -221,6 +222,10 @@ pub struct AuthenticatedKey {
     /// What the key may do (v1.3.1). Already enforced by `require_api_key`;
     /// carried for handlers that treat a check key differently.
     pub scope: crate::db::KeyScope,
+    /// The key is bound to a browser extension origin (v1.3.1): its
+    /// uploads are capped at 50 MB and its checks are never saved to
+    /// History.
+    pub paired: bool,
 }
 
 // ── Unit tests ────────────────────────────────────────────────────────────────

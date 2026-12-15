@@ -3,7 +3,7 @@
 //! SQLite persistence layer for Jura Trace.
 //!
 //! Owns the [`Database`] wrapper (a `Mutex<Connection>` opened in WAL mode)
-//! and the versioned schema (currently v14, tracked via SQLite `user_version`
+//! and the versioned schema (currently v15, tracked via SQLite `user_version`
 //! with incremental migrations). Tables cover protected assets, perceptual
 //! fingerprints, verification results, monitor URLs and events, annotations,
 //! false-positive reports, API keys, and a hash-chained audit log whose
@@ -82,7 +82,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 14;
+    const SCHEMA_VERSION: i32 = 15;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -380,6 +380,30 @@ impl Database {
             log::info!("Database migrated to schema version 14 (API key scope)");
         }
 
+        // v15: paired clients (v1.3.1, W48-17). A check key may be bound to
+        // one browser extension origin (`moz-extension://...` or
+        // `chrome-extension://...`); the browser guard in `api::local`
+        // accepts that origin only with that key. `client_name` is the name
+        // shown to the user for the paired client. Both are NULL for every
+        // existing key, so nothing a person already uses changes. A new
+        // database has the columns from `create_initial_schema`.
+        //
+        // An older build opening this database ignores the two columns, and
+        // a bound key is a check key, stored under the `check:` hash that
+        // builds before v1.3.1 never match.
+        if current_version < 15 {
+            for column in ["bound_origin", "client_name"] {
+                if !column_exists(&conn, "api_keys", column)? {
+                    conn.execute(
+                        &format!("ALTER TABLE api_keys ADD COLUMN {column} TEXT"),
+                        [],
+                    )?;
+                }
+            }
+            conn.pragma_update(None, "user_version", 15)?;
+            log::info!("Database migrated to schema version 15 (paired clients)");
+        }
+
         // Prune the network activity log at every start (90 days, 5,000 rows).
         if let Err(e) = crate::net_log::prune(&conn, chrono::Utc::now()) {
             log::warn!("Network activity: prune at start failed: {e}");
@@ -544,7 +568,9 @@ impl Database {
                 rate_limit   INTEGER NOT NULL DEFAULT 100,
                 revoked      INTEGER NOT NULL DEFAULT 0,
                 created_at   TEXT NOT NULL,
-                scope        TEXT NOT NULL DEFAULT 'full'
+                scope        TEXT NOT NULL DEFAULT 'full',
+                bound_origin TEXT,
+                client_name  TEXT
             );
 
             CREATE INDEX IF NOT EXISTS idx_api_keys_hash
@@ -3077,6 +3103,13 @@ pub struct ApiKeyRecord {
     pub created_at: String,
     /// What the key may do (schema 14).
     pub scope: KeyScope,
+    /// The browser extension origin this key is bound to (schema 15), for
+    /// a paired client. `None` for every other key. A bound key is always a
+    /// check key; a row where that does not hold reads as
+    /// [`KeyScope::Unrecognised`].
+    pub bound_origin: Option<String>,
+    /// The name shown for a paired client (schema 15).
+    pub client_name: Option<String>,
 }
 
 // ── API key database operations ──────────────────────────────────────────
@@ -3125,6 +3158,44 @@ impl Database {
         Ok(())
     }
 
+    /// Create a check key bound to one browser extension origin, for a
+    /// paired client (v1.3.1). `bound_origin` must pass
+    /// [`normalise_extension_origin`] and is stored in that form; anything
+    /// else is refused and no key is made. The key is stored like any check
+    /// key, under the `check:` hash, so builds before v1.3.1 never find it.
+    pub fn create_paired_api_key(
+        &self,
+        key_id: &str,
+        client_name: &str,
+        key_hash: &str,
+        rate_limit: i64,
+        bound_origin: &str,
+    ) -> Result<(), String> {
+        let origin = normalise_extension_origin(bound_origin)?;
+        let conn = self
+            .conn
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at, scope,
+                                   bound_origin, client_name)
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8)",
+            params![
+                key_id,
+                client_name,
+                stored_key_hash(key_hash, KeyScope::Check),
+                rate_limit,
+                now,
+                KeyScope::Check.as_str(),
+                origin,
+                client_name
+            ],
+        )
+        .map_err(|e| format!("Could not store the paired key: {e}"))?;
+        Ok(())
+    }
+
     /// Look up a non-revoked API key by its SHA-256 hash: the plain hash
     /// first, then the `check:` form a check key is stored under.
     ///
@@ -3135,24 +3206,15 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut stmt = conn.prepare(
-            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope
+            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope,
+                    bound_origin, client_name
              FROM api_keys
              WHERE key_hash IN (?1, ?2) AND revoked = 0
              ORDER BY key_hash = ?1 DESC
              LIMIT 1",
         )?;
         let check_form = format!("{CHECK_HASH_PREFIX}{key_hash}");
-        let mut rows = stmt.query_map(params![key_hash, check_form], |row| {
-            Ok(ApiKeyRecord {
-                key_id: row.get(0)?,
-                name: row.get(1)?,
-                key_hash: row.get(2)?,
-                rate_limit: row.get(3)?,
-                revoked: row.get::<_, i64>(4)? != 0,
-                created_at: row.get(5)?,
-                scope: scope_of_row(&row.get::<_, String>(2)?, &row.get::<_, String>(6)?),
-            })
-        })?;
+        let mut rows = stmt.query_map(params![key_hash, check_form], api_key_from_row)?;
         rows.next().transpose()
     }
 
@@ -3163,21 +3225,12 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut stmt = conn.prepare(
-            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope
+            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope,
+                    bound_origin, client_name
              FROM api_keys
              ORDER BY created_at DESC",
         )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(ApiKeyRecord {
-                key_id: row.get(0)?,
-                name: row.get(1)?,
-                key_hash: row.get(2)?,
-                rate_limit: row.get(3)?,
-                revoked: row.get::<_, i64>(4)? != 0,
-                created_at: row.get(5)?,
-                scope: scope_of_row(&row.get::<_, String>(2)?, &row.get::<_, String>(6)?),
-            })
-        })?;
+        let rows = stmt.query_map([], api_key_from_row)?;
         rows.collect()
     }
 
@@ -3248,14 +3301,88 @@ fn stored_key_hash(key_hash: &str, scope: KeyScope) -> String {
 /// The scope of a stored row. `check` must be stored under the prefixed
 /// hash and nothing else may be: a row where the two disagree (written by
 /// hand, or by a build that does not follow this rule) fails closed as
-/// [`KeyScope::Unrecognised`].
-fn scope_of_row(stored_hash: &str, stored_scope: &str) -> KeyScope {
+/// [`KeyScope::Unrecognised`]. So does a bound origin (schema 15) on a key
+/// that is not a check key, or one that is not a well-formed extension
+/// origin.
+fn scope_of_row(stored_hash: &str, stored_scope: &str, bound_origin: Option<&str>) -> KeyScope {
     let scope = KeyScope::from_stored(stored_scope);
     let prefixed = stored_hash.starts_with(CHECK_HASH_PREFIX);
-    match (scope, prefixed) {
+    let scope = match (scope, prefixed) {
         (KeyScope::Check, true) | (KeyScope::Full, false) => scope,
         _ => KeyScope::Unrecognised,
+    };
+    match bound_origin {
+        None => scope,
+        Some(o)
+            if scope == KeyScope::Check && normalise_extension_origin(o).as_deref() == Ok(o) =>
+        {
+            scope
+        }
+        Some(_) => KeyScope::Unrecognised,
     }
+}
+
+/// Read an `api_keys` row selected as `key_id, name, key_hash, rate_limit,
+/// revoked, created_at, scope, bound_origin, client_name`.
+fn api_key_from_row(row: &rusqlite::Row<'_>) -> SqliteResult<ApiKeyRecord> {
+    let key_hash: String = row.get(2)?;
+    let bound_origin: Option<String> = row.get(7)?;
+    let scope = scope_of_row(
+        &key_hash,
+        &row.get::<_, String>(6)?,
+        bound_origin.as_deref(),
+    );
+    Ok(ApiKeyRecord {
+        key_id: row.get(0)?,
+        name: row.get(1)?,
+        key_hash,
+        rate_limit: row.get(3)?,
+        revoked: row.get::<_, i64>(4)? != 0,
+        created_at: row.get(5)?,
+        scope,
+        bound_origin,
+        client_name: row.get(8)?,
+    })
+}
+
+/// The two browser extension schemes a paired client may come from
+/// (v1.3.1): Firefox's `moz-extension://<uuid>` and Chromium's
+/// `chrome-extension://<id>` (Chrome, Edge, Brave, Opera).
+pub const EXTENSION_SCHEMES: [&str; 2] = ["moz-extension://", "chrome-extension://"];
+
+/// Whether an `Origin` value names a browser extension scheme, well formed
+/// or not. Case is ignored.
+pub fn is_extension_scheme(raw: &str) -> bool {
+    let lower = raw.trim().to_ascii_lowercase();
+    EXTENSION_SCHEMES.iter().any(|s| lower.starts_with(s))
+}
+
+/// A browser extension origin in lower case: one of [`EXTENSION_SCHEMES`]
+/// and a bare host of letters, digits and hyphens. No port, path, query,
+/// user part or trailing slash, so a value either equals the bound origin
+/// exactly or is refused. The host is not checked against an ID format:
+/// equality with the origin stored at pairing is the check.
+///
+/// Kept apart from `api::local::normalise_origin`, which feeds the
+/// environment allow list and CORS and still takes only `http` and `https`.
+pub fn normalise_extension_origin(raw: &str) -> Result<String, String> {
+    let o = raw.trim().to_ascii_lowercase();
+    let host = EXTENSION_SCHEMES
+        .iter()
+        .find_map(|s| o.strip_prefix(s))
+        .ok_or_else(|| {
+            format!("{raw:?} is not an extension origin: it must start with moz-extension:// or chrome-extension://")
+        })?;
+    if host.is_empty()
+        || !host
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err(format!(
+            "{raw:?} is not an extension origin: use scheme://id, with no port or path"
+        ));
+    }
+    Ok(o)
 }
 
 /// True when `table` exists in the main schema.
@@ -6410,10 +6537,13 @@ mod tests {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(
             "DROP INDEX idx_api_keys_hash; ALTER TABLE api_keys DROP COLUMN scope;
+             ALTER TABLE api_keys DROP COLUMN bound_origin;
+             ALTER TABLE api_keys DROP COLUMN client_name;
              CREATE INDEX idx_api_keys_hash ON api_keys(key_hash) WHERE revoked = 0;",
         )
         .unwrap();
         assert!(!column_exists(&conn, "api_keys", "scope").unwrap());
+        assert!(!column_exists(&conn, "api_keys", "bound_origin").unwrap());
         for (i, (id, name, revoked)) in keys.iter().enumerate() {
             old_key(
                 &conn,
@@ -6509,6 +6639,172 @@ mod tests {
                 "{raw:?}"
             );
         }
+    }
+
+    // ── Paired clients, schema 15 (v1.3.1 WS-10b) ──────────────────────────
+
+    const FX: &str = "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90";
+
+    /// A v14 database as a 10a build left it: `scope`, no bound columns.
+    fn v14_db_with_keys(dir: &std::path::Path) -> std::path::PathBuf {
+        let path = dir.join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_api_key("f", "laptop", "hash-f", 100).unwrap();
+        db.create_api_key_scoped("c", "script", "hash-c", 100, KeyScope::Check)
+            .unwrap();
+        drop(db);
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "DROP INDEX idx_api_keys_hash;
+             ALTER TABLE api_keys DROP COLUMN bound_origin;
+             ALTER TABLE api_keys DROP COLUMN client_name;
+             CREATE INDEX idx_api_keys_hash ON api_keys(key_hash) WHERE revoked = 0;",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 14).unwrap();
+        path
+    }
+
+    #[test]
+    fn v15_adds_unbound_columns_and_keeps_every_key_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = v14_db_with_keys(dir.path());
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 15);
+        let f = db.verify_api_key("hash-f").unwrap().unwrap();
+        let c = db.verify_api_key("hash-c").unwrap().unwrap();
+        assert_eq!((f.scope, c.scope), (KeyScope::Full, KeyScope::Check));
+        assert_eq!((f.bound_origin, c.bound_origin), (None, None));
+        assert_eq!((f.client_name, c.client_name), (None, None));
+        // A second start changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 15);
+        assert_eq!(db.list_api_keys().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_paired_key_is_a_check_key_bound_to_its_origin() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_paired_api_key("p", "Firefox on this laptop", "hash-p", 100, FX)
+            .unwrap();
+        let k = db.verify_api_key("hash-p").unwrap().unwrap();
+        assert_eq!(k.scope, KeyScope::Check);
+        assert_eq!(k.bound_origin.as_deref(), Some(FX));
+        assert_eq!(k.client_name.as_deref(), Some("Firefox on this laptop"));
+        // Stored like any check key: an older build cannot find it.
+        assert_eq!(k.key_hash, "check:hash-p");
+        drop(db);
+        assert!(!old_build_finds(&path, "hash-p"));
+        // Survives a restart; revoking it works.
+        let db = Database::open(&path).unwrap();
+        assert_eq!(
+            db.verify_api_key("hash-p")
+                .unwrap()
+                .unwrap()
+                .bound_origin
+                .as_deref(),
+            Some(FX)
+        );
+        db.revoke_api_key("p").unwrap();
+        assert!(db.verify_api_key("hash-p").unwrap().is_none());
+        assert_eq!(db.api_key_revoked("hash-p").unwrap(), Some(true));
+    }
+
+    #[test]
+    fn a_paired_key_is_stored_with_its_origin_normalised_or_not_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        db.create_paired_api_key("a", "Chrome", "hash-a", 100, " CHROME-EXTENSION://AbCdEf ")
+            .unwrap();
+        assert_eq!(
+            db.verify_api_key("hash-a")
+                .unwrap()
+                .unwrap()
+                .bound_origin
+                .as_deref(),
+            Some("chrome-extension://abcdef")
+        );
+        for bad in [
+            "",
+            "null",
+            "http://127.0.0.1:8300",
+            "https://example.org",
+            "moz-extension://",
+            "moz-extension://abc/",
+            "moz-extension://abc:80",
+            "moz-extension://abc/page.html",
+            "moz-extension://user@abc",
+            "moz-extension://abc.example",
+            "moz-extension://*",
+            "safari-web-extension://abc",
+            "chrome-extension:abc",
+        ] {
+            assert!(
+                db.create_paired_api_key("b", "x", "hash-b", 100, bad)
+                    .is_err(),
+                "{bad:?}"
+            );
+        }
+        assert!(
+            db.verify_api_key("hash-b").unwrap().is_none(),
+            "no key made"
+        );
+    }
+
+    #[test]
+    fn a_bound_row_that_breaks_the_rules_fails_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_api_key("f", "full", "hash-f", 100).unwrap();
+        db.create_paired_api_key("p", "Firefox", "hash-p", 100, FX)
+            .unwrap();
+        drop(db);
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        // A full key given a bound origin by hand.
+        conn.execute(
+            "UPDATE api_keys SET bound_origin = ?1 WHERE key_id = 'f'",
+            [FX],
+        )
+        .unwrap();
+        let db = Database::open(&path).unwrap();
+        assert_eq!(
+            db.verify_api_key("hash-f").unwrap().unwrap().scope,
+            KeyScope::Unrecognised
+        );
+        drop(db);
+        // A bound origin that is not a well-formed extension origin.
+        for raw in [
+            "https://attacker.example",
+            "MOZ-EXTENSION://ABC",
+            "moz-extension://a/",
+            "",
+        ] {
+            conn.execute(
+                "UPDATE api_keys SET bound_origin = ?1 WHERE key_id = 'p'",
+                [raw],
+            )
+            .unwrap();
+            let db = Database::open(&path).unwrap();
+            assert_eq!(
+                db.verify_api_key("hash-p").unwrap().unwrap().scope,
+                KeyScope::Unrecognised,
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn extension_schemes_are_recognised_whatever_their_case() {
+        assert!(is_extension_scheme("moz-extension://x"));
+        assert!(is_extension_scheme("Chrome-Extension://x"));
+        assert!(is_extension_scheme("chrome-extension://"));
+        assert!(!is_extension_scheme("http://moz-extension"));
+        assert!(!is_extension_scheme("safari-web-extension://x"));
+        assert!(!is_extension_scheme("null"));
     }
 
     /// What a build older than v1.3.1 does: plain hash, not revoked.

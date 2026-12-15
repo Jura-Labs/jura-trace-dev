@@ -176,6 +176,16 @@ impl ApiError {
         )
     }
 
+    /// HTTP 413 for a paired client (a key bound to a browser extension),
+    /// whose limit is 50 MB (v1.3.1).
+    pub fn paired_payload_too_large() -> Self {
+        Self::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "PayloadTooLarge",
+            "The request body is larger than the 50 MB limit for a paired browser extension.",
+        )
+    }
+
     /// Map a multipart read failure: over the size limit is its own code,
     /// anything else is a malformed request.
     pub fn from_multipart(context: &str, e: axum::extract::multipart::MultipartError) -> Self {

@@ -15,10 +15,14 @@
 //! `GET /openapi.json`.
 
 use axum::{
+    body::Body,
     extract::{Request, State},
-    http::{header::AUTHORIZATION, Method},
+    http::{
+        header::{AUTHORIZATION, CONTENT_LENGTH},
+        Method, StatusCode,
+    },
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
@@ -113,18 +117,66 @@ pub async fn require_api_key(
             if !scope_allows(record.scope, request.method(), &path) {
                 return Err(ApiError::out_of_scope(record.scope));
             }
+            let paired = record.bound_origin.is_some();
             // Inject the key identity into extensions for the rate limiter.
             request.extensions_mut().insert(AuthenticatedKey {
                 key_id: record.key_id,
                 key_hash,
                 scope: record.scope,
+                paired,
             });
+            if paired {
+                return Ok(with_paired_upload_cap(request, next).await);
+            }
             Ok(next.run(request).await)
         }
         (None, failure) => Err(ApiError::unauthorized(
             failure.unwrap_or(AuthFailure::UnknownKey),
         )),
     }
+}
+
+/// The most a paired client (a key bound to a browser extension) may
+/// upload in one request: 50 MB, against 200 MB for any other key
+/// (v1.3.1). Pages and phones send one image at a time.
+pub const PAIRED_UPLOAD_LIMIT: usize = 50 * 1024 * 1024;
+
+/// Run the request with the paired client's upload cap: refused before the
+/// body is read when Content-Length is over it, and cut off at the cap when
+/// the body is chunked. Either way the answer is 413 `PayloadTooLarge`
+/// naming the 50 MB limit.
+async fn with_paired_upload_cap(request: Request, next: Next) -> Response {
+    let declared = request
+        .headers()
+        .get(CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    if declared.is_some_and(|n| n > PAIRED_UPLOAD_LIMIT as u64) {
+        return ApiError::paired_payload_too_large().into_response();
+    }
+    // The handler sees the cut-off as a read error, which axum's multipart
+    // reader does not always report as 413 once the body has been wrapped
+    // more than once, so the overflow is recorded here and answered here.
+    let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let request = request.map(|b| {
+        let over = over.clone();
+        Body::new(http_body_util::BodyExt::map_err(
+            http_body_util::Limited::new(b, PAIRED_UPLOAD_LIMIT),
+            move |e| {
+                if e.is::<http_body_util::LengthLimitError>() {
+                    over.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                e
+            },
+        ))
+    });
+    let response = next.run(request).await;
+    if over.load(std::sync::atomic::Ordering::SeqCst)
+        || response.status() == StatusCode::PAYLOAD_TOO_LARGE
+    {
+        return ApiError::paired_payload_too_large().into_response();
+    }
+    response
 }
 
 /// Whether a key with `scope` may make this request.
@@ -154,7 +206,7 @@ pub fn scope_allows(scope: KeyScope, method: &Method, path: &str) -> bool {
 ///
 /// No header is [`AuthFailure::MissingKey`]; a header that is not text, not
 /// `Bearer `, or has nothing after `jt_` is [`AuthFailure::MalformedKey`].
-fn extract_bearer_key(headers: &axum::http::HeaderMap) -> Result<String, AuthFailure> {
+pub(crate) fn extract_bearer_key(headers: &axum::http::HeaderMap) -> Result<String, AuthFailure> {
     let value = headers
         .get(AUTHORIZATION)
         .ok_or(AuthFailure::MissingKey)?

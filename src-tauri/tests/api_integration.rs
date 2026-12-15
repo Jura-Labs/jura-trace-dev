@@ -3637,3 +3637,576 @@ async fn test_create_key_with_scope_and_list_it() {
     let body: Value = resp.json().await.unwrap();
     assert_eq!(body["reason"], "revoked_key", "{body}");
 }
+
+// ── Paired origins (v1.3.1 WS-10b, W48-17) ──────────────────────────────────
+//
+// A browser extension's origin (`moz-extension://`, `chrome-extension://`)
+// is accepted only with the check key bound to that origin, and only on
+// POST /verify, POST /verify/batch and GET /ready. Everything else from an
+// extension origin is 403 `OriginNotAllowed`, before any handler runs.
+//
+// The Origin and Sec-Fetch-Site an extension background really sends are
+// not yet captured from real browsers; these tests follow the discovery
+// note's assumption (an Origin of the extension's own scheme and ID).
+
+const FX_ORIGIN: &str = "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90";
+const CR_ORIGIN: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+
+/// Store a paired check key bound to `origin`; returns the header and id.
+async fn add_paired_key(state: Arc<Mutex<AppState>>, origin: &'static str) -> (String, String) {
+    tokio::task::spawn_blocking(move || {
+        let (key, hash) = api::auth::new_key();
+        let id = uuid_like();
+        state
+            .lock()
+            .unwrap()
+            .db
+            .create_paired_api_key(&id, "paired test", &hash, 100, origin)
+            .expect("store paired key");
+        (format!("Bearer {key}"), id)
+    })
+    .await
+    .unwrap()
+}
+
+/// Every route an extension origin must be refused on when the key is not
+/// its own: the documented routes plus the ones outside the key check.
+async fn every_route(base: &str, target_key_id: &str) -> Vec<(reqwest::Method, String)> {
+    let mut routes = documented_routes(base, target_key_id).await;
+    for (m, p) in [
+        ("GET", "/api/v1/health"),
+        ("GET", "/api/v1/ready"),
+        ("GET", "/openapi.json"),
+        ("GET", "/swagger-ui/"),
+        ("GET", "/api/v1/no-such-route"),
+        ("OPTIONS", "/api/v1/verify"),
+        ("OPTIONS", "/api/v1/verify/batch"),
+        ("GET", "/api/v1/verify"),
+    ] {
+        let m: reqwest::Method = m.parse().unwrap();
+        if !routes.iter().any(|(rm, rp)| *rm == m && rp == p) {
+            routes.push((m, p.to_string()));
+        }
+    }
+    routes
+}
+
+fn ext_request(
+    client: &reqwest::Client,
+    base: &str,
+    method: &reqwest::Method,
+    path: &str,
+    auth: Option<&str>,
+    origin: &str,
+) -> reqwest::RequestBuilder {
+    let req = match auth {
+        Some(a) => request_for(client, base, method, path, a),
+        None if *method == reqwest::Method::POST => client
+            .post(format!("{base}{path}"))
+            .header("X-Jura-Client", "test")
+            .multipart(verify_form()),
+        None => client.request(method.clone(), format!("{base}{path}")),
+    };
+    req.header("Origin", origin)
+}
+
+/// Refused by the web-origin rule (v1.3.0).
+async fn assert_origin_refused(resp: reqwest::Response, what: &str) {
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{what}");
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    assert_eq!(body["code"], "OriginNotAllowed", "{what}: {body}");
+    assert!(
+        !body["message"].as_str().unwrap_or("").contains("extension"),
+        "{what}: {body}"
+    );
+}
+
+/// Refused by the paired-origin rule (v1.3.1), not by the web-origin rule
+/// it would otherwise fall through to: the message names the extension.
+async fn assert_extension_refused(resp: reqwest::Response, what: &str) {
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{what}");
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    assert_eq!(body["code"], "OriginNotAllowed", "{what}: {body}");
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("This browser extension is not paired"),
+        "{what}: {body}"
+    );
+}
+
+/// The security boundary: an extension origin with no key, an unknown key,
+/// a full key, an unbound check key, a key bound to another extension or a
+/// revoked bound key is refused on every route, keyless access on or off,
+/// and the refused request changes nothing.
+#[tokio::test]
+async fn test_extension_origin_is_refused_without_its_own_bound_key() {
+    let state = build_test_state_async().await;
+    let (full, target) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (unbound, _) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    let (other, _) = add_paired_key(state.clone(), CR_ORIGIN).await;
+    let (revoked, revoked_id) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    state
+        .lock()
+        .unwrap()
+        .db
+        .revoke_api_key(&revoked_id)
+        .unwrap();
+    let unknown = format!("Bearer jt_{}", "ab".repeat(32));
+    let client = reqwest::Client::new();
+
+    for keyless in [false, true] {
+        let base = start_server_with(state.clone(), LocalAccess::new(keyless, vec![])).await;
+        let keys_before = key_count(&state);
+        let callers: [(&str, Option<&str>); 6] = [
+            ("no key", None),
+            ("unknown key", Some(&unknown)),
+            ("full key", Some(&full)),
+            ("unbound check key", Some(&unbound)),
+            ("key bound to another extension", Some(&other)),
+            ("revoked bound key", Some(&revoked)),
+        ];
+        let mut refused = 0;
+        for (who, auth) in callers {
+            for (method, path) in every_route(&base, &target).await {
+                let resp = ext_request(&client, &base, &method, &path, auth, FX_ORIGIN)
+                    .send()
+                    .await
+                    .unwrap();
+                assert_extension_refused(
+                    resp,
+                    &format!("{who}, {method} {path}, keyless {keyless}"),
+                )
+                .await;
+                refused += 1;
+            }
+        }
+        assert!(refused >= 6 * 17, "only {refused} requests tried");
+        assert_eq!(
+            key_count(&state),
+            keys_before,
+            "a refused request made a key"
+        );
+        assert!(
+            !key_revoked(&state, &target),
+            "a refused request revoked a key"
+        );
+        assert_eq!(history_rows(&state), 0, "a refused request was saved");
+    }
+}
+
+/// With its own bound key, an extension origin still reaches only
+/// POST /verify, POST /verify/batch and GET /ready.
+#[tokio::test]
+async fn test_bound_key_with_its_origin_reaches_only_the_checking_routes() {
+    let state = build_test_state_async().await;
+    let (_, target) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (paired, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    let allowed = [
+        ("POST", "/api/v1/verify"),
+        ("POST", "/api/v1/verify/batch"),
+        ("GET", "/api/v1/ready"),
+    ];
+    let mut refused = 0;
+    for (method, path) in every_route(&base, &target).await {
+        if allowed
+            .iter()
+            .any(|(m, p)| method.as_str() == *m && path == *p)
+        {
+            continue;
+        }
+        let resp = ext_request(&client, &base, &method, &path, Some(&paired), FX_ORIGIN)
+            .send()
+            .await
+            .unwrap();
+        assert_extension_refused(resp, &format!("{method} {path}")).await;
+        refused += 1;
+    }
+    assert!(refused >= 14, "only {refused} routes tried");
+    assert_eq!(history_rows(&state), 0);
+}
+
+/// Origins that are close to the bound one but not equal to it.
+#[tokio::test]
+async fn test_near_miss_extension_origins_are_refused() {
+    let state = build_test_state_async().await;
+    let (paired, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    let near = [
+        "chrome-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a9",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a900",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90:8300",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90/",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90/popup.html",
+        "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90.attacker.example",
+        "moz-extension://user@0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+        "moz-extension://",
+        "moz-extension:0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+        "safari-web-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+        "http://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+    ];
+    for origin in near {
+        let by_extension_rule =
+            origin.starts_with("moz-extension://") || origin.starts_with("chrome-extension://");
+        let resp = ext_request(
+            &client,
+            &base,
+            &reqwest::Method::POST,
+            "/api/v1/verify",
+            Some(&paired),
+            origin,
+        )
+        .send()
+        .await
+        .unwrap();
+        if by_extension_rule {
+            assert_extension_refused(resp, origin).await;
+        } else {
+            assert_origin_refused(resp, origin).await;
+        }
+    }
+    assert_eq!(history_rows(&state), 0);
+}
+
+/// A bound key does not open the door for a web page: web origins, `null`
+/// and cross-site requests are refused exactly as before.
+#[tokio::test]
+async fn test_bound_key_does_not_let_a_web_page_in() {
+    let state = build_test_state_async().await;
+    let (paired, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    for origin in ["https://attacker.example", "http://127.0.0.1:1420", "null"] {
+        let resp = ext_request(
+            &client,
+            &base,
+            &reqwest::Method::POST,
+            "/api/v1/verify",
+            Some(&paired),
+            origin,
+        )
+        .send()
+        .await
+        .unwrap();
+        assert_origin_refused(resp, origin).await;
+    }
+    let resp = request_for(
+        &client,
+        &base,
+        &reqwest::Method::POST,
+        "/api/v1/verify",
+        &paired,
+    )
+    .header("Sec-Fetch-Site", "cross-site")
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "CrossSiteRequest", "{body}");
+    assert_eq!(history_rows(&state), 0);
+}
+
+/// A full key given a bound origin by hand reads as unrecognised: refused
+/// with its origin and without.
+#[tokio::test]
+async fn test_hand_edited_bound_full_key_is_refused() {
+    let state = build_test_state_async().await;
+    let (full, full_id) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let path = state.lock().unwrap().db_path.clone();
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute(
+        "UPDATE api_keys SET bound_origin = ?1 WHERE key_id = ?2",
+        [FX_ORIGIN, full_id.as_str()],
+    )
+    .unwrap();
+    drop(conn);
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    let resp = ext_request(
+        &client,
+        &base,
+        &reqwest::Method::POST,
+        "/api/v1/verify",
+        Some(&full),
+        FX_ORIGIN,
+    )
+    .send()
+    .await
+    .unwrap();
+    assert_extension_refused(resp, "with origin").await;
+    let resp = request_for(
+        &client,
+        &base,
+        &reqwest::Method::POST,
+        "/api/v1/verify",
+        &full,
+    )
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "OutOfScope", "{body}");
+}
+
+/// The way in: the bound key with its own origin may check a file, check a
+/// batch and ask whether the engine is ready, whatever Sec-Fetch-Site says
+/// (the key already had to match). Checks are never saved to History, and
+/// asking for it is refused.
+#[tokio::test]
+async fn test_bound_key_with_its_origin_can_check_files() {
+    let state = build_test_state_async().await;
+    let (fx, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let (cr, _) = add_paired_key(state.clone(), CR_ORIGIN).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    for (auth, origin) in [(&fx, FX_ORIGIN), (&cr, CR_ORIGIN)] {
+        for site in [None, Some("none"), Some("cross-site"), Some("same-site")] {
+            for path in ["/api/v1/verify", "/api/v1/verify/batch"] {
+                let mut req = ext_request(
+                    &client,
+                    &base,
+                    &reqwest::Method::POST,
+                    path,
+                    Some(auth),
+                    origin,
+                );
+                if let Some(s) = site {
+                    req = req.header("Sec-Fetch-Site", s);
+                }
+                let resp = req.send().await.unwrap();
+                let status = resp.status();
+                let body: Value = resp.json().await.unwrap();
+                assert_eq!(status, StatusCode::OK, "{origin} {path} {site:?}: {body}");
+            }
+            let resp = client
+                .get(format!("{base}/api/v1/ready"))
+                .header("Authorization", auth)
+                .header("Origin", origin)
+                .send()
+                .await
+                .unwrap();
+            assert_ne!(
+                resp.status(),
+                StatusCode::FORBIDDEN,
+                "{origin} ready {site:?}"
+            );
+        }
+    }
+    assert_eq!(
+        history_rows(&state),
+        0,
+        "a paired check was saved by default"
+    );
+
+    let resp = client
+        .post(format!("{base}/api/v1/verify?record=history"))
+        .header("Authorization", &fx)
+        .header("Origin", FX_ORIGIN)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "HistoryNotAllowed", "{body}");
+    // As a form field, on a batch, and without the Origin: refused too.
+    let resp = client
+        .post(format!("{base}/api/v1/verify/batch"))
+        .header("Authorization", &fx)
+        .multipart(
+            reqwest::multipart::Form::new()
+                .text("mode", "quick")
+                .text("record", "history")
+                .part("files", png_part()),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "HistoryNotAllowed", "{body}");
+    assert_eq!(history_rows(&state), 0, "a paired check reached History");
+}
+
+/// Paired treatment belongs to the key, not the header: a bound key sent
+/// without an Origin is still not saved. Other keys keep the
+/// History default.
+#[tokio::test]
+async fn test_record_default_follows_the_bound_key() {
+    let state = build_test_state_async().await;
+    let (paired, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let (unbound, _) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    let post = |auth: String| {
+        client
+            .post(format!("{base}/api/v1/verify"))
+            .header("Authorization", auth)
+            .multipart(verify_form())
+            .send()
+    };
+    assert_eq!(post(paired.clone()).await.unwrap().status(), StatusCode::OK);
+    assert_eq!(
+        history_rows(&state),
+        0,
+        "bound key without Origin was saved"
+    );
+    assert_eq!(post(unbound).await.unwrap().status(), StatusCode::OK);
+    assert_eq!(
+        history_rows(&state),
+        1,
+        "unbound check key lost its default"
+    );
+    assert_eq!(post(full).await.unwrap().status(), StatusCode::OK);
+    assert_eq!(history_rows(&state), 2, "full key lost its default");
+}
+
+/// Send a multipart upload by hand, so the test controls Content-Length and
+/// chunking. `declared` sets Content-Length (and only the preamble is sent);
+/// `None` sends `send` bytes chunked. Returns the status and JSON body.
+fn raw_upload(
+    base: &str,
+    headers: &[(&str, &str)],
+    declared: Option<u64>,
+    send: usize,
+) -> (u16, Value) {
+    use std::io::{Read, Write as _};
+    let addr = base.trim_start_matches("http://");
+    let mut s = std::net::TcpStream::connect(addr).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    let mut head = format!(
+        "POST /api/v1/verify HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\
+         Content-Type: multipart/form-data; boundary=XB\r\n"
+    );
+    for (k, v) in headers {
+        head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    match declared {
+        Some(n) => head.push_str(&format!("Content-Length: {n}\r\n")),
+        None => head.push_str("Transfer-Encoding: chunked\r\n"),
+    }
+    head.push_str("\r\n");
+    let preamble = "--XB\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\
+                    Content-Type: image/png\r\n\r\n";
+    s.write_all(head.as_bytes()).unwrap();
+    if declared.is_some() {
+        let _ = s.write_all(preamble.as_bytes());
+    } else {
+        let chunk = |data: &[u8]| {
+            let mut c = format!("{:x}\r\n", data.len()).into_bytes();
+            c.extend_from_slice(data);
+            c.extend_from_slice(b"\r\n");
+            c
+        };
+        let _ = s.write_all(&chunk(preamble.as_bytes()));
+        let block = vec![0u8; 1024 * 1024];
+        let mut sent = 0;
+        while sent < send {
+            if s.write_all(&chunk(&block)).is_err() {
+                break;
+            }
+            sent += block.len();
+        }
+    }
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out);
+    let text = String::from_utf8_lossy(&out);
+    let status: u16 = text
+        .split(' ')
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or_else(|| panic!("no status line in {text:?}"));
+    let body = text
+        .split_once("\r\n\r\n")
+        .and_then(|(_, b)| serde_json::from_str(b.trim()).ok())
+        .unwrap_or(Value::Null);
+    (status, body)
+}
+
+/// A paired client may upload at most 50 MB, refused before reading when
+/// Content-Length says so and cut off at 50 MB when the body is chunked.
+/// With its origin or without.
+#[tokio::test]
+async fn test_paired_uploads_are_capped_at_50_mb() {
+    let state = build_test_state_async().await;
+    let (paired, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    for headers in [
+        vec![("Authorization", paired.as_str()), ("Origin", FX_ORIGIN)],
+        vec![("Authorization", paired.as_str())],
+    ] {
+        let b = base.clone();
+        let h: Vec<(String, String)> = headers
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let (status, body) = tokio::task::spawn_blocking(move || {
+            let h: Vec<(&str, &str)> = h.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            raw_upload(&b, &h, Some(60 * 1024 * 1024), 0)
+        })
+        .await
+        .unwrap();
+        assert_eq!(status, 413, "declared 60 MB {headers:?}: {body}");
+        assert_eq!(body["code"], "PayloadTooLarge", "{body}");
+        assert!(
+            body["message"].as_str().unwrap().contains("50 MB"),
+            "{body}"
+        );
+
+        let b = base.clone();
+        let h: Vec<(String, String)> = headers
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let (status, body) = tokio::task::spawn_blocking(move || {
+            let h: Vec<(&str, &str)> = h.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            raw_upload(&b, &h, None, 60 * 1024 * 1024)
+        })
+        .await
+        .unwrap();
+        assert_eq!(status, 413, "chunked 60 MB {headers:?}: {body}");
+        assert_eq!(body["code"], "PayloadTooLarge", "{body}");
+        assert!(
+            body["message"].as_str().unwrap().contains("50 MB"),
+            "{body}"
+        );
+    }
+    assert_eq!(history_rows(&state), 0);
+}
+
+/// Keys that are not bound keep the 200 MB limit: a 60 MB upload is read.
+#[tokio::test]
+async fn test_unbound_keys_keep_the_200_mb_limit() {
+    let state = build_test_state_async().await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (unbound, _) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    let base = start_server_with(state.clone(), LocalAccess::default()).await;
+    let client = reqwest::Client::new();
+    for auth in [full, unbound] {
+        let part = reqwest::multipart::Part::bytes(vec![0u8; 60 * 1024 * 1024])
+            .file_name("big.png")
+            .mime_str("image/png")
+            .unwrap();
+        let resp = client
+            .post(format!("{base}/api/v1/verify?record=none"))
+            .header("Authorization", &auth)
+            .multipart(
+                reqwest::multipart::Form::new()
+                    .text("mode", "quick")
+                    .part("file", part),
+            )
+            .send()
+            .await
+            .unwrap();
+        assert_ne!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_ne!(resp.status(), StatusCode::FORBIDDEN);
+    }
+}
