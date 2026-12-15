@@ -196,7 +196,9 @@ where
 }
 
 /// Read macOS open-event URLs into candidate paths. Only `file` URLs that
-/// convert to a local path are kept.
+/// convert to a local path are kept. Only macOS has open events; the
+/// function stays on every platform so its tests run everywhere.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn candidates_from_urls(urls: &[tauri::Url]) -> Candidates {
     let mut out = Candidates::default();
     for url in urls {
@@ -500,14 +502,16 @@ mod tests {
 
     #[test]
     fn open_event_urls_keep_only_local_files() {
+        // Built from a real absolute path so the test holds on Windows too,
+        // where a file URL needs a drive letter.
+        let local = std::env::temp_dir().join("My Photos").join("one.jpg");
         let urls = vec![
-            tauri::Url::parse("file:///Users/a/My%20Photos/one.jpg").unwrap(),
+            tauri::Url::from_file_path(&local).unwrap(),
             tauri::Url::parse("https://example.org/two.jpg").unwrap(),
             tauri::Url::parse("jura-trace://open").unwrap(),
         ];
         let c = candidates_from_urls(&urls);
-        #[cfg(unix)]
-        assert_eq!(paths(&c), vec![PathBuf::from("/Users/a/My Photos/one.jpg")]);
+        assert_eq!(paths(&c), vec![local]);
         assert_eq!(c.refused.len(), 2);
         assert!(c
             .refused

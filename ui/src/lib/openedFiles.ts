@@ -11,9 +11,10 @@
  * type gate as the picker and drag and drop (`isSupportedFile`).
  *
  * The only thing that can happen to a file that arrives this way is a Check
- * in the user's saved mode. One file on an idle page is checked straight
- * away, as a drop would be. Several files, or any file while a check is
- * running, go to the batch list.
+ * in the user's saved mode. The page holds the files while the Analysis
+ * Engine is starting or another check is running (`waitingMessage`). Then
+ * one file is checked straight away, as a drop would be, and several go to
+ * the batch list.
  */
 import { get, writable } from 'svelte/store';
 import { isSupportedFile, SUPPORTED_FORMATS_LABEL } from './supportedFormats';
@@ -30,6 +31,15 @@ export const MAX_OPENED_FILES = 100;
  * event before reading the queue, so they arrive as one batch.
  */
 export const OPEN_FILES_SETTLE_MS = 200;
+
+/**
+ * The longest the Check page holds opened files for the Analysis Engine,
+ * from when the page loads. The first start after an install can take one
+ * to two minutes; an engine that never starts stays "connecting" for ever,
+ * and the files must not wait for ever. After this they are checked as a
+ * drop would be, with whatever checks can run.
+ */
+export const OPENED_FILES_ENGINE_WAIT_MS = 180_000;
 
 export type RefusalReason = 'missing' | 'notAFile' | 'webAddress' | 'tooMany';
 
@@ -147,6 +157,23 @@ export function planOpenedFiles(opened: OpenedFiles, busy: boolean): OpenedFiles
     return { single: accepted[0], batch: [], message, messageType };
   }
   return { single: null, batch: accepted, message, messageType };
+}
+
+/**
+ * What the Check page says while opened files wait. They wait while the
+ * Analysis Engine is starting, so a file opened at a cold start is not
+ * checked without its AI and editing checks, and while another check or a
+ * batch is running, so one result never replaces another mid-check.
+ */
+export function waitingMessage(files: number, reason: 'engine' | 'busy'): string {
+  const what = files === 1 ? 'the file you opened' : `the ${files} files you opened`;
+  return reason === 'engine'
+    ? `Jura Trace will check ${what} when the Analysis Engine has started.`
+    : `Jura Trace will check ${what} when the current check has finished.`;
+}
+
+export function fileCount(list: OpenedFiles[]): number {
+  return list.reduce((n, o) => n + o.paths.length, 0);
 }
 
 // ── Inbox between the layout and the Check page ─────────────────────

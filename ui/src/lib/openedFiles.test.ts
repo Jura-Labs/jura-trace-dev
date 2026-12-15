@@ -17,6 +17,8 @@ import {
   planOpenedFiles,
   refusalMessage,
   takeOpenedFiles,
+  waitingMessage,
+  fileCount,
   type OpenedFiles,
 } from './openedFiles';
 import { SUPPORTED_FORMATS_LABEL } from './supportedFormats';
@@ -145,5 +147,20 @@ describe('inbox between the layout and the Check page', () => {
 
   it('outside the desktop app there is no queue', async () => {
     expect(await takeOpenedFiles()).toEqual(opened([]));
+  });
+});
+
+describe('waiting while the engine starts or another check runs', () => {
+  it('says what will happen, for one file and for several', () => {
+    expect(waitingMessage(1, 'engine')).toBe(
+      'Jura Trace will check the file you opened when the Analysis Engine has started.',
+    );
+    expect(waitingMessage(3, 'busy')).toBe(
+      'Jura Trace will check the 3 files you opened when the current check has finished.',
+    );
+  });
+
+  it('counts files, not hand-offs', () => {
+    expect(fileCount([opened(['/a.jpg', '/b.jpg']), opened([], [{ name: 'x', reason: 'missing' }]), opened(['/c.jpg'])])).toBe(3);
   });
 });
