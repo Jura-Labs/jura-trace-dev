@@ -749,7 +749,7 @@ and the IPTC 2025.1 AI fields. Image files only. **Absent** when none was
 found, which is most files. **A missing key never means the file has no
 label:** files over the 200 MB import limit are not read, and reading
 stops when a 64 MB per-file work limit (for scanning and decompressing) is
-used up, which only a very unusual file reaches.
+used up, which only a very unusual file reaches. The label is read from the same file that was checked: the bytes read for the label are hashed and compared with `inputSha256`, and if the file changed during the check, no label is shown.
 
 It reports only. Nothing in it feeds `overallTrust`, `verdict`,
 `scoreCaps`, `metadataFlags`, `aiGenerator` or `detectorsRun`. A label is

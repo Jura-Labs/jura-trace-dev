@@ -321,7 +321,16 @@ pub struct IptcAiFields {
 /// it cannot be read, or when it is larger than the import limit. `None`
 /// never means the file has no label: reading also stops when the file's
 /// work budget is used up.
-pub(crate) fn read_path(path: &std::path::Path) -> Option<DeclaredAiLabels> {
+///
+/// `checked_sha256` is the lowercase hex SHA-256 the pipeline took of the
+/// file it checked. The bytes read here are hashed and compared with it,
+/// so the label always comes from the same file that was checked: if the
+/// file changed in between, or the pipeline has no hash, the answer is
+/// `None`.
+pub(crate) fn read_path(
+    path: &std::path::Path,
+    checked_sha256: Option<&str>,
+) -> Option<DeclaredAiLabels> {
     #[cfg(test)]
     if FORCE_PANIC.with(std::cell::Cell::get) {
         panic!("forced panic in the AI label reader (test only)");
@@ -333,6 +342,10 @@ pub(crate) fn read_path(path: &std::path::Path) -> Option<DeclaredAiLabels> {
     }
     let mut bytes = Vec::with_capacity(len as usize);
     file.take(MAX_FILE_BYTES).read_to_end(&mut bytes).ok()?;
+    let read_sha256 = format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(&bytes));
+    if !checked_sha256.is_some_and(|h| h.eq_ignore_ascii_case(&read_sha256)) {
+        return None;
+    }
     read_bytes(&bytes)
 }
 
@@ -2420,8 +2433,32 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.png");
         std::fs::write(&p, png(&[text("AIGC", &wrapped("1"))])).unwrap();
-        assert!(read_path(&p).is_some());
-        assert_eq!(read_path(&dir.path().join("missing.png")), None);
+        let h = sha256_of(&p);
+        assert!(read_path(&p, Some(&h)).is_some());
+        assert!(read_path(&p, Some(&h.to_uppercase())).is_some());
+        assert_eq!(read_path(&dir.path().join("missing.png"), Some(&h)), None);
+    }
+
+    fn sha256_of(p: &std::path::Path) -> String {
+        format!(
+            "{:x}",
+            <sha2::Sha256 as sha2::Digest>::digest(std::fs::read(p).unwrap())
+        )
+    }
+
+    #[test]
+    fn a_file_changed_after_the_check_gives_no_label() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.png");
+        // The checked file has no label; it is then swapped for one that
+        // has, between the pipeline's hash and the label read.
+        std::fs::write(&p, png(&[text("Note", "plain")])).unwrap();
+        let checked = sha256_of(&p);
+        std::fs::write(&p, png(&[text("AIGC", &wrapped("1"))])).unwrap();
+        assert_eq!(read_path(&p, Some(&checked)), None);
+        // No hash from the pipeline: nothing to compare with, no label.
+        assert_eq!(read_path(&p, None), None);
+        assert!(read_path(&p, Some(&sha256_of(&p))).is_some());
     }
 
     #[test]

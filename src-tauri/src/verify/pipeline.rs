@@ -2125,10 +2125,12 @@ pub fn verify_content_inner_with(
     // AI labels the file declares about itself (v1.3.1, BL-LBL-001). Read
     // after the score and the verdict are fixed, by its own read path, and
     // reported only: nothing above sees it.
-    // A panic in the reader drops the field, never the check.
+    // A panic in the reader drops the field, never the check. The reader
+    // hashes what it reads and gives nothing if that is not the file whose
+    // SHA-256 was taken above (the file changed during the check).
     let declared_ai_labels = if is_image {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            super::ai_labels::read_path(&path)
+            super::ai_labels::read_path(&path, input_sha256.as_deref())
         }))
         .ok()
         .flatten()
