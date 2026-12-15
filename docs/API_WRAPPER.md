@@ -745,8 +745,11 @@ verdict or `degraded`.
 
 **(v1.3.1)** AI labels the file carries about itself: the Chinese AI
 content label (GB 45438-2025, written by Chinese generators and platforms)
-and the IPTC 2025.1 AI fields. Image files only. **Absent** when the file
-has none, which is most files.
+and the IPTC 2025.1 AI fields. Image files only. **Absent** when none was
+found, which is most files. **A missing key never means the file has no
+label:** files over the 200 MB import limit are not read, and reading
+stops when a 64 MB per-file work limit (for scanning and decompressing) is
+used up, which only a very unusual file reaches.
 
 It reports only. Nothing in it feeds `overallTrust`, `verdict`,
 `scoreCaps`, `metadataFlags`, `aiGenerator` or `detectorsRun`. A label is
@@ -769,7 +772,8 @@ Each entry of `labels`:
 | `foundIn` | string | `pngText`, `pngCompressedText`, `pngInternationalText` (PNG text chunks keyed `AIGC`), `pngAigcChunk` (a chunk of type `AIGC`), `pngOtherText` (a text chunk with another keyword), `exifUserComment`, `exifImageDescription`, `exifXpComment`, `xmp` (the TC260 namespace `http://www.tc260.org.cn/ns/AIGC/1.0/`, matched by URI, not prefix), `xmpOtherNamespace` (a property whose name contains `AIGC`), `jpegComment`, `jpegAppSegment` (any APPn segment that is not EXIF or XMP, APP11 included) |
 | `foundInText` | string | The same, in plain English |
 | `readable` | boolean | `false` when a label is there but could not be read. Its contents are then not reported |
-| `labelValue` | string, absent when unset | The `Label` value as written: `1`, `2` or `3` in the standard. A numeric `Label` is given as a string |
+| `labelValue` | string, absent when unset | The `Label` value: `1`, `2` or `3`. A numeric `Label` is given as a string. Any other value is not copied |
+| `otherLabelValue` | object, absent when unset | A `Label` value that is not 1, 2 or 3: `{ "length": n }` only |
 | `labelSays` | string, absent when unset | `made by AI` (1), `may have been made by AI` (2), `suspected of being made by AI` (3), or `not a standard label value` |
 | `contentProducer`, `contentPropagator` | object, absent when unset | The maker and the sharing platform, **masked**; see below |
 | `sharedByMaker` | boolean, absent when unset | `true` when the platform fields repeat the maker's (the label is as the generator wrote it); `false` when a sharing platform has written its own. Absent when the label has no platform fields |
@@ -781,16 +785,18 @@ Each entry of `labels`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `shown` | string | The value to show. For a standard code, the 18 identity characters are replaced by `*`; a value of any other form except a short name is all `*` |
+| `shown` | string | The value to show. For a standard code, the 18 identity characters are replaced by `*`. A name on the built-in list of AI tools and platforms is shown as written. Anything else is all `*` |
 | `masked` | boolean | Part or all of the value is hidden |
-| `form` | string | `standardCode` (27 characters in the TC260-PG-20252A layout), `name` (letters only, at most 32 characters, shown as written), `other` (anything else: fully hidden, one `*` per character up to 32) |
+| `form` | string | `standardCode` (27 characters in the TC260-PG-20252A layout), `name` (the name of an AI tool or platform on a fixed built-in list, `KNOWN_AI_NAMES` in `src-tauri/src/verify/ai_labels.rs`, matched case-insensitively; shown as written), `other` (anything else, including any name not on the list, which could be a person's: fully hidden, one `*` per character up to 32) |
 | `subject` | string, absent when unset | For a standard code: `organisation` or `individual` |
 | `service` | string, absent when unset | For a standard code: `generation` or `propagation` |
 | `length` | number | Characters in the value as written |
 
 A provider code can hold a company registration number or, for an
-individual, a national ID, phone or passport number. The full value is
-never sent: not in the API response, the app's History, the Examination
+individual, a national ID, phone or passport number, and a free-text name
+can be a person's. No personal data is sent: only codes in the standard
+layout (masked), names on the built-in list and plain version numbers are
+shown. The full value is never sent: not in the API response, the app's History, the Examination
 Record, the PDF or the log.
 
 `iptcAiFields`:
@@ -798,8 +804,8 @@ Record, the PDF or the log.
 | Field | Type | Meaning |
 |---|---|---|
 | `foundIn` | string | `xmp` |
-| `aiSystemUsed` | string, absent when unset | `Iptc4xmpExt:AISystemUsed`, cut at 200 characters |
-| `aiSystemVersionUsed` | string, absent when unset | `Iptc4xmpExt:AISystemVersionUsed`, cut at 200 characters |
+| `aiSystemUsed` | object, absent when unset | `Iptc4xmpExt:AISystemUsed`: `{ "shown": "...", "length": n }`. `shown` is there only when the value is a name on the same built-in list; otherwise length only |
+| `aiSystemVersionUsed` | object, absent when unset | `Iptc4xmpExt:AISystemVersionUsed`: `{ "shown": "...", "length": n }`. `shown` is there only for a plain version number (digits and dots, an optional letter at the end, at most 16 characters) |
 | `aiPromptInformation` | object, absent when unset | `{ "length": n }` only. The prompt is free text and is not copied |
 | `aiPromptWriterName` | object, absent when unset | `{ "length": n }` only. A person's name, so it is not copied |
 

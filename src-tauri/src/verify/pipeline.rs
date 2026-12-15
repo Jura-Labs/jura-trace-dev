@@ -2125,8 +2125,13 @@ pub fn verify_content_inner_with(
     // AI labels the file declares about itself (v1.3.1, BL-LBL-001). Read
     // after the score and the verdict are fixed, by its own read path, and
     // reported only: nothing above sees it.
+    // A panic in the reader drops the field, never the check.
     let declared_ai_labels = if is_image {
-        super::ai_labels::read_path(&path)
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            super::ai_labels::read_path(&path)
+        }))
+        .ok()
+        .flatten()
     } else {
         None
     };
@@ -4097,6 +4102,26 @@ mod ai_label_tests {
             .unwrap()
             .remove("analysedAt");
         v
+    }
+
+    #[test]
+    fn a_panic_in_the_label_reader_drops_the_field_not_the_check() {
+        let label = r#"{"AIGC":{"Label":"1","ContentProducer":"kling"}}"#;
+        let dir = tempfile::tempdir().unwrap();
+        let with = png_with_text(dir.path(), "with.png", "AIGC", label);
+        let normal = check(&with, "standard", dir.path());
+        assert!(normal.declared_ai_labels.is_some());
+        super::super::ai_labels::FORCE_PANIC.with(|f| f.set(true));
+        let r = verify_content_inner(
+            &with.to_string_lossy(),
+            "file",
+            Some("standard"),
+            &state(dir.path()),
+        );
+        super::super::ai_labels::FORCE_PANIC.with(|f| f.set(false));
+        let r = r.expect("the check still completes");
+        assert!(r.declared_ai_labels.is_none());
+        assert_eq!(comparable(&r), comparable(&normal));
     }
 
     #[test]

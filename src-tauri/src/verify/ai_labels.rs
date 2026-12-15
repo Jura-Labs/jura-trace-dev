@@ -13,6 +13,9 @@
 //! `metadataFlags`, `aiGenerator` or the detector lists. The pipeline calls
 //! [`read_path`] after the verdict is fixed and stores the answer in
 //! `declaredAiLabels`, a key left out of the result when nothing is found.
+//! A missing key never means the file has no label: files over the import
+//! limit are not read, and reading stops when the per-file work budget is
+//! used up.
 //! A label is unsigned and anyone can add or remove one, so it is never
 //! evidence about what the picture shows, and its absence tells you nothing.
 //!
@@ -93,9 +96,13 @@ pub struct AiLabel {
     pub found_in_text: String,
     /// `false` when the place holds an AI label that could not be read.
     pub readable: bool,
-    /// The `Label` value as written (`"1"`, `"2"` or `"3"` in the standard).
+    /// The `Label` value: `"1"`, `"2"` or `"3"`. Any other value is not
+    /// copied; see `otherLabelValue`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_value: Option<String>,
+    /// A `Label` value that is not 1, 2 or 3: its length only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_label_value: Option<HiddenValue>,
     /// What the label value says, in plain words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_says: Option<String>,
@@ -233,9 +240,10 @@ pub enum ProviderCodeForm {
     /// A 27-character code in the TC260-PG-20252A layout. The 18 identity
     /// characters are hidden.
     StandardCode,
-    /// A short name made of letters only (for example a brand). Shown.
+    /// The name of an AI tool or platform on the built-in list. Shown.
     Name,
-    /// Anything else. Fully hidden (one `*` per character, at most 32).
+    /// Anything else, a name not on the list included. Fully hidden (one
+    /// `*` per character, at most 32).
     Other,
 }
 
@@ -255,6 +263,26 @@ pub enum ProviderService {
     Propagation,
 }
 
+/// A value shown only when it passes a fixed rule, otherwise by length.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownValue {
+    /// The value, when the rule allows it to be shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+    /// Characters in the value as written.
+    pub length: usize,
+}
+
+impl ShownValue {
+    fn new(raw: &str, rule: fn(&str) -> Option<String>) -> Self {
+        Self {
+            shown: rule(raw),
+            length: raw.trim().chars().count(),
+        }
+    }
+}
+
 /// A value reported by presence and length only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -269,12 +297,14 @@ pub struct HiddenValue {
 pub struct IptcAiFields {
     /// Always `xmp`.
     pub found_in: LabelCarrier,
-    /// `Iptc4xmpExt:AISystemUsed`, as written (cut at 200 characters).
+    /// `Iptc4xmpExt:AISystemUsed`. Shown only when it is a name on the
+    /// built-in list of AI tools; otherwise its length only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ai_system_used: Option<String>,
-    /// `Iptc4xmpExt:AISystemVersionUsed`, as written (cut at 200 characters).
+    pub ai_system_used: Option<ShownValue>,
+    /// `Iptc4xmpExt:AISystemVersionUsed`. Shown only when it is a plain
+    /// version number; otherwise its length only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ai_system_version_used: Option<String>,
+    pub ai_system_version_used: Option<ShownValue>,
     /// `Iptc4xmpExt:AIPromptInformation`: present, and its length. The
     /// prompt is free text, so it is not copied into the result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -287,9 +317,15 @@ pub struct IptcAiFields {
 
 // ── Entry points ─────────────────────────────────────────────────────────
 
-/// Read the file at `path` for AI labels. `None` when it has none, when it
-/// cannot be read, or when it is larger than the import limit.
+/// Read the file at `path` for AI labels. `None` when none was found, when
+/// it cannot be read, or when it is larger than the import limit. `None`
+/// never means the file has no label: reading also stops when the file's
+/// work budget is used up.
 pub(crate) fn read_path(path: &std::path::Path) -> Option<DeclaredAiLabels> {
+    #[cfg(test)]
+    if FORCE_PANIC.with(std::cell::Cell::get) {
+        panic!("forced panic in the AI label reader (test only)");
+    }
     let file = std::fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
     if len > MAX_FILE_BYTES {
@@ -320,6 +356,13 @@ pub(crate) fn read_bytes(bytes: &[u8]) -> Option<DeclaredAiLabels> {
         scan_xmp_packets(bytes, &mut found);
     }
     found.finish()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Makes [`read_path`] panic on this thread, to test that a parser
+    /// panic drops the field and never the check.
+    pub(crate) static FORCE_PANIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // ── Collection ───────────────────────────────────────────────────────────
@@ -401,8 +444,8 @@ impl Found {
             || iptc.writer.is_some())
         .then(|| IptcAiFields {
             found_in: LabelCarrier::Xmp,
-            ai_system_used: iptc.system,
-            ai_system_version_used: iptc.version,
+            ai_system_used: iptc.system.map(|v| ShownValue::new(&v, known_ai_name)),
+            ai_system_version_used: iptc.version.map(|v| ShownValue::new(&v, plain_version)),
             ai_prompt_information: iptc.prompt.map(|length| HiddenValue { length }),
             ai_prompt_writer_name: iptc.writer.map(|length| HiddenValue { length }),
         });
@@ -439,13 +482,13 @@ fn present(raw: RawLabel) -> AiLabel {
     }
     let (label_value, label_says) = match raw.label.as_deref().map(str::trim) {
         Some(v @ ("1" | "2" | "3")) => (Some(v.to_string()), Some(label_meaning(v).to_string())),
-        Some(other) => {
+        Some(_) => {
             notes.push(LabelNote::NotAStandardLabelValue);
-            let shown = short_printable(other, 8);
-            (shown, Some("not a standard label value".to_string()))
+            (None, Some("not a standard label value".to_string()))
         }
         None => (None, None),
     };
+    let other_label_value = label_value.is_none().then(|| hidden(&raw.label)).flatten();
     let all = [
         &raw.label,
         &raw.producer,
@@ -473,6 +516,7 @@ fn present(raw: RawLabel) -> AiLabel {
         found_in_text: raw.carrier.plain_words().to_string(),
         readable: raw.readable,
         label_value,
+        other_label_value,
         label_says,
         content_producer: raw.producer.as_deref().and_then(mask_provider),
         content_propagator: raw.propagator.as_deref().and_then(mask_provider),
@@ -515,14 +559,103 @@ fn in_standard_set(s: &str) -> bool {
         .all(|b| b == 0x21 || (0x23..=0x5B).contains(&b) || (0x5D..=0x7E).contains(&b))
 }
 
-/// `s` if it is printable ASCII of at most `max` characters, else `None`.
-fn short_printable(s: &str, max: usize) -> Option<String> {
-    (s.len() <= max && !s.is_empty() && s.bytes().all(|b| (0x20..=0x7E).contains(&b)))
-        .then(|| s.to_string())
+/// Names of AI tools, AI companies and platforms that may be shown as
+/// written in a label's maker or platform field, or in IPTC
+/// `AISystemUsed`. Matched case-insensitively and exactly, after trimming.
+/// Anything not on this list is hidden and reported by its length only,
+/// because a free-text field can hold a person's name or an email address
+/// (Paul's rule: no personal data in the result). Add a name only for a
+/// tool, platform or company, never a person. The Chinese names are the
+/// services and companies in the BL-LBL-001 research (section 1.6, which
+/// generators write the label) plus their makers; the others are widely
+/// used image generators and their makers.
+const KNOWN_AI_NAMES: &[&str] = &[
+    // Chinese generators and platforms (BL-LBL-001 research, 1.6)
+    "kling",
+    "kling ai",
+    "kuaishou",
+    "jimeng",
+    "doubao",
+    "dreamina",
+    "seedream",
+    "bytedance",
+    "douyin",
+    "capcut",
+    "qwen",
+    "qwen-image",
+    "tongyi",
+    "tongyi wanxiang",
+    "wanxiang",
+    "wan",
+    "alibaba",
+    "alibaba cloud",
+    "hunyuan",
+    "hunyuanimage",
+    "yuanbao",
+    "tencent",
+    "tencent hunyuan",
+    "baidu",
+    "ernie",
+    "ernie bot",
+    "wenxin",
+    "zhipu",
+    "cogview",
+    "sensetime",
+    "xiaohongshu",
+    "wechat",
+    "weibo",
+    // Other generators
+    "openai",
+    "chatgpt",
+    "dall-e",
+    "dall-e 3",
+    "gpt-image-1",
+    "midjourney",
+    "adobe firefly",
+    "firefly",
+    "stable diffusion",
+    "stability ai",
+    "flux",
+    "black forest labs",
+    "imagen",
+    "gemini",
+    "google",
+    "ideogram",
+    "leonardo",
+    "runway",
+    "meta ai",
+    "grok",
+];
+
+/// `v` if it is on [`KNOWN_AI_NAMES`].
+fn known_ai_name(v: &str) -> Option<String> {
+    let t = v.trim();
+    KNOWN_AI_NAMES
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case(t))
+        .then(|| t.to_string())
+}
+
+/// `v` if it is a plain version number: digits and dots with an optional
+/// letter at the end, at most 16 characters (`2`, `2.1`, `3.0.1b`).
+fn plain_version(v: &str) -> Option<String> {
+    let t = v.trim();
+    let b = t.as_bytes();
+    let body = match b.last() {
+        Some(c) if c.is_ascii_alphabetic() => &b[..b.len() - 1],
+        _ => b,
+    };
+    let ok = !t.is_empty()
+        && t.len() <= 16
+        && body.first().is_some_and(u8::is_ascii_digit)
+        && body.last().is_some_and(u8::is_ascii_digit)
+        && body.iter().all(|c| c.is_ascii_digit() || *c == b'.')
+        && !t.contains("..");
+    ok.then(|| t.to_string())
 }
 
 /// Mask a provider value. Raw values never leave this function unmasked
-/// except a short letters-only name.
+/// except a name on [`KNOWN_AI_NAMES`].
 fn mask_provider(raw: &str) -> Option<ProviderCode> {
     let v = raw.trim();
     if v.is_empty() {
@@ -558,13 +691,9 @@ fn mask_provider(raw: &str) -> Option<ProviderCode> {
             length,
         });
     }
-    let is_name = length <= 32
-        && v.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-        && v.chars()
-            .all(|c| c.is_ascii_alphabetic() || matches!(c, ' ' | '-' | '_' | '.'));
-    if is_name {
+    if let Some(name) = known_ai_name(v) {
         return Some(ProviderCode {
-            shown: v.to_string(),
+            shown: name,
             masked: false,
             form: ProviderCodeForm::Name,
             subject: None,
@@ -1397,7 +1526,8 @@ fn xmp_property(
     }
 }
 
-/// Printable text, cut at [`MAX_IPTC_TEXT`] characters.
+/// Printable text, cut at [`MAX_IPTC_TEXT`] characters (kept inside the
+/// module only; see `ShownValue`).
 fn cut(v: &str) -> String {
     v.chars()
         .filter(|c| !c.is_control())
@@ -1931,7 +2061,9 @@ mod tests {
         let v = r#"{"Label":"AIGC","ContentProducer":"Kling AI"}"#;
         let found = read_bytes(&png(&[text("AIGC", v)]));
         let l = only(&found);
-        assert_eq!(l.label_value.as_deref(), Some("AIGC"));
+        assert_eq!(l.label_value, None, "a non-standard value is not copied");
+        assert_eq!(l.other_label_value, Some(HiddenValue { length: 4 }));
+        assert_eq!(l.content_producer.as_ref().unwrap().shown, "Kling AI");
         assert_eq!(l.label_says.as_deref(), Some("not a standard label value"));
         assert!(l.notes.contains(&LabelNote::NotAStandardLabelValue));
         assert!(
@@ -1962,8 +2094,21 @@ mod tests {
         assert!(found.labels.is_empty());
         assert!(!found.more_than_one_label);
         let i = found.iptc_ai_fields.as_ref().unwrap();
-        assert_eq!(i.ai_system_used.as_deref(), Some("Example Model"));
-        assert_eq!(i.ai_system_version_used.as_deref(), Some("2.1"));
+        // Not on the list of AI tool names: length only.
+        assert_eq!(
+            i.ai_system_used,
+            Some(ShownValue {
+                shown: None,
+                length: 13
+            })
+        );
+        assert_eq!(
+            i.ai_system_version_used,
+            Some(ShownValue {
+                shown: Some("2.1".into()),
+                length: 3
+            })
+        );
         assert_eq!(i.ai_prompt_information, Some(HiddenValue { length: 19 }));
         assert_eq!(i.ai_prompt_writer_name, Some(HiddenValue { length: 15 }));
         assert_masked(&Some(found));
@@ -1974,8 +2119,11 @@ mod tests {
         let ns = format!(r#"xmlns:ie="{IPTC_EXT_NS}" ie:AISystemUsed="Gen &amp; Co""#);
         let found = read_bytes(&jpeg(&[app1_xmp(&xmp("", &ns))])).unwrap();
         assert_eq!(
-            found.iptc_ai_fields.unwrap().ai_system_used.as_deref(),
-            Some("Gen & Co")
+            found.iptc_ai_fields.unwrap().ai_system_used,
+            Some(ShownValue {
+                shown: None,
+                length: 8
+            })
         );
     }
 
@@ -2204,6 +2352,67 @@ mod tests {
         // The attribute values "x" are unreadable labels, capped.
         let n = found.map_or(0, |f| f.labels.len());
         assert!(n <= MAX_LABELS);
+    }
+
+    #[test]
+    fn only_listed_ai_names_are_shown() {
+        for (value, shown) in [
+            ("kling", true),
+            ("KLING", true),
+            (" Midjourney ", true),
+            ("Zhang Wei", false),
+            ("zhang.wei@example.com", false),
+            ("klingx", false),
+            ("Jane", false),
+        ] {
+            let v = format!(r#"{{"Label":"1","ContentProducer":"{value}"}}"#);
+            let found = read_bytes(&png(&[text("AIGC", &v)]));
+            let p = only(&found).content_producer.clone().unwrap();
+            assert_eq!(!p.masked, shown, "{value}");
+            if !shown {
+                assert_eq!(p.form, ProviderCodeForm::Other);
+                assert!(p.shown.chars().all(|c| c == '*'), "{value}");
+                let json = serde_json::to_string(&found).unwrap();
+                assert!(!json.contains(value.trim()), "{json}");
+            }
+        }
+    }
+
+    #[test]
+    fn iptc_names_and_versions_follow_their_rules() {
+        let ns = format!(r#"xmlns:I="{IPTC_EXT_NS}""#);
+        for (system, version, sys_shown, ver_shown) in [
+            ("Midjourney", "6.1", Some("Midjourney"), Some("6.1")),
+            ("Zhang Wei", "v6", None, None),
+            ("a@b.example", "2.0b", None, Some("2.0b")),
+            ("firefly", "1..2", Some("firefly"), None),
+            ("flux", "12345678901234567", Some("flux"), None),
+        ] {
+            let body = format!(
+                "<I:AISystemUsed>{system}</I:AISystemUsed><I:AISystemVersionUsed>{version}</I:AISystemVersionUsed>"
+            );
+            let f = read_bytes(&jpeg(&[app1_xmp(&xmp(&body, &ns))])).unwrap();
+            let i = f.iptc_ai_fields.unwrap();
+            let s = i.ai_system_used.unwrap();
+            let v = i.ai_system_version_used.unwrap();
+            assert_eq!(s.shown.as_deref(), sys_shown, "{system}");
+            assert_eq!(s.length, system.chars().count());
+            assert_eq!(v.shown.as_deref(), ver_shown, "{version}");
+        }
+    }
+
+    #[test]
+    fn a_non_standard_label_value_is_not_copied() {
+        let found = read_bytes(&png(&[text(
+            "AIGC",
+            r#"{"Label":"13800138","ContentProducer":"kling"}"#,
+        )]));
+        let json = serde_json::to_string(&found).unwrap();
+        assert!(!json.contains("13800138"), "{json}");
+        assert_eq!(
+            only(&found).other_label_value,
+            Some(HiddenValue { length: 8 })
+        );
     }
 
     #[test]

@@ -337,7 +337,8 @@ pub struct VerificationResult {
     /// AI labels the file declares about itself (v1.3.1, BL-LBL-001): the
     /// Chinese GB 45438 label and the IPTC 2025.1 AI fields, provider codes
     /// masked. Reports only: filled after the verdict, and nothing reads it
-    /// back into the score. Left out of the JSON when the file has none.
+    /// back into the score. Left out of the JSON when none was found; a
+    /// missing key never means the file has no label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared_ai_labels: Option<crate::verify::ai_labels::DeclaredAiLabels>,
 }
