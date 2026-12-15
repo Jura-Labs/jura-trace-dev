@@ -102,7 +102,7 @@ The eye-mark is a four-ring concentric mark on a square canvas.
 | Flint light | `#B9B7B0` | Secondary text dark mode (≥7.0 : 1 on `#272B34`) |
 | Lapis | `#5A85B5` | Primary accent (links, brand mark) |
 | Lapis light | `#7AA0CC` | Dark-mode lapis variant |
-| Malachite | `#7DA771` | Success / verified state |
+| Malachite | `#7DA771` | Success state, High Trust |
 | Cinnabar | `#DD8C84` | Warning / failed state |
 | Amber dark | `#8C5F22` | Caution / mixed state |
 
@@ -113,8 +113,8 @@ All accent pairings have been validated against WCAG 2.2 AA contrast on both Bon
 ## 6. Voice and tone in headlines
 
 - **Confident, never breathless.** "Know what's real." stops at the full stop. No exclamation marks.
-- **One verb per headline.** Verbs are: *Know, See, Verify, Examine, Protect, Trust* (in that priority order).
-- **Plain-English subject lines.** "Forensic media verification" not "AI-powered detection platform".
+- **One verb per headline.** Verbs are: *Know, See, Check, Examine, Protect, Trust* (in that priority order). Jura Trace checks a file; the person examines the evidence. Never "verify".
+- **Plain-English subject lines.** "Check images and PDFs on your own computer" not "AI-powered detection platform".
 - **Honest qualifiers** when needed. "Open source" is accurate — Jura Trace is published under AGPL-3.0-or-later. "Free" is accurate for any use case that complies with the AGPL's terms.
 
 ---
@@ -224,7 +224,7 @@ CAI membership and C2PA Validator Conformant are **two separate claims** with **
 |---|---|---|
 | Footer (every page) | `member-lockup-{black,white}.svg` | Pair with caption: *"Member of the Content Authenticity Initiative"* linking to `https://contentauthenticity.org/members`. |
 | Homepage hero / trust strip | `member-lockup-*.svg` | Above the fold for non-scrollers. |
-| Jura Trace product page | CAI Lockup or Member Lockup near the verdict/protect explanation. | Reinforces provenance claim at decision time. |
+| Jura Trace product page | CAI Lockup or Member Lockup near the result and Protect explanation. | Reinforces provenance claim at decision time. |
 | Download / press kit page | `member-lockup-*.svg` + short statement | Conversion-moment reassurance. |
 | About / press release | Member Lockup + body-copy mention | Formal record. |
 
