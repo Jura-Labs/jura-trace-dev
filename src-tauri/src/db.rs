@@ -3,7 +3,7 @@
 //! SQLite persistence layer for Jura Trace.
 //!
 //! Owns the [`Database`] wrapper (a `Mutex<Connection>` opened in WAL mode)
-//! and the versioned schema (currently v13, tracked via SQLite `user_version`
+//! and the versioned schema (currently v14, tracked via SQLite `user_version`
 //! with incremental migrations). Tables cover protected assets, perceptual
 //! fingerprints, verification results, monitor URLs and events, annotations,
 //! false-positive reports, API keys, and a hash-chained audit log whose
@@ -82,7 +82,7 @@ impl Database {
     }
 
     /// Schema version — increment when adding migrations.
-    const SCHEMA_VERSION: i32 = 13;
+    const SCHEMA_VERSION: i32 = 14;
 
     /// Create tables if they do not already exist, and run any pending migrations.
     ///
@@ -356,6 +356,29 @@ impl Database {
             );
         }
 
+        // v14: key scope (v1.3.1, W48-17). `full` may use every route, as
+        // every key could before; `check` may only check files (see
+        // `api::auth::scope_allows`). Every existing key becomes `full`, so
+        // nothing a person already uses changes. A new database has the
+        // column from `create_initial_schema`, hence the guard.
+        //
+        // Opening this database with v1.3.0 (schema 13) does no harm to the
+        // data: its ladder only runs steps below its own version, its key
+        // queries name their columns, and a key it makes gets the default
+        // `full`. But v1.3.0 does not know about scope, so under it a
+        // `check` key can use every route. Do not rely on scope across a
+        // downgrade.
+        if current_version < 14 {
+            if !column_exists(&conn, "api_keys", "scope")? {
+                conn.execute(
+                    "ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT 'full'",
+                    [],
+                )?;
+            }
+            conn.pragma_update(None, "user_version", 14)?;
+            log::info!("Database migrated to schema version 14 (API key scope)");
+        }
+
         // Prune the network activity log at every start (90 days, 5,000 rows).
         if let Err(e) = crate::net_log::prune(&conn, chrono::Utc::now()) {
             log::warn!("Network activity: prune at start failed: {e}");
@@ -519,7 +542,8 @@ impl Database {
                 key_hash     TEXT NOT NULL UNIQUE,
                 rate_limit   INTEGER NOT NULL DEFAULT 100,
                 revoked      INTEGER NOT NULL DEFAULT 0,
-                created_at   TEXT NOT NULL
+                created_at   TEXT NOT NULL,
+                scope        TEXT NOT NULL DEFAULT 'full'
             );
 
             CREATE INDEX IF NOT EXISTS idx_api_keys_hash
@@ -2992,6 +3016,52 @@ pub struct AssetRow {
 // API key types
 // ───────────────────────────────────────────────────────────────────────────
 
+/// What an API key may do (schema 14, v1.3.1).
+///
+/// Stored as text in `api_keys.scope`. Which routes each scope reaches is
+/// decided in one place, `api::auth::scope_allows`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyScope {
+    /// Every route. All keys made before v1.3.1, and the default.
+    Full,
+    /// Checking files only: `POST /api/v1/verify` and `/api/v1/verify/batch`.
+    Check,
+    /// A stored value this build does not know, for example one written by
+    /// a newer version. Refused on every route, never read as `Full`.
+    Unrecognised,
+}
+
+impl KeyScope {
+    /// The text stored in the database and shown by the API.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            KeyScope::Full => "full",
+            KeyScope::Check => "check",
+            KeyScope::Unrecognised => "unrecognised",
+        }
+    }
+
+    /// Read a stored value. Exact match only; anything else is
+    /// [`KeyScope::Unrecognised`].
+    pub fn from_stored(raw: &str) -> Self {
+        match raw {
+            "full" => KeyScope::Full,
+            "check" => KeyScope::Check,
+            _ => KeyScope::Unrecognised,
+        }
+    }
+
+    /// A scope a caller may ask for when making a key: `full` or `check`,
+    /// exactly. `None` for anything else.
+    pub fn from_request(raw: &str) -> Option<Self> {
+        match Self::from_stored(raw) {
+            KeyScope::Unrecognised => None,
+            s => Some(s),
+        }
+    }
+}
+
 /// A row from the `api_keys` table.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -3004,15 +3074,17 @@ pub struct ApiKeyRecord {
     pub rate_limit: i64,
     pub revoked: bool,
     pub created_at: String,
+    /// What the key may do (schema 14).
+    pub scope: KeyScope,
 }
 
 // ── API key database operations ──────────────────────────────────────────
 
 impl Database {
-    /// Create a new API key entry.
+    /// Create a new API key entry with full scope.
     ///
     /// The caller must supply the SHA-256 hash of the raw key; the raw key is
-    /// never stored. Returns the newly inserted `key_id`.
+    /// never stored.
     pub fn create_api_key(
         &self,
         key_id: &str,
@@ -3020,15 +3092,27 @@ impl Database {
         key_hash: &str,
         rate_limit: i64,
     ) -> SqliteResult<()> {
+        self.create_api_key_scoped(key_id, name, key_hash, rate_limit, KeyScope::Full)
+    }
+
+    /// Create a new API key entry with the given scope (v1.3.1).
+    pub fn create_api_key_scoped(
+        &self,
+        key_id: &str,
+        name: &str,
+        key_hash: &str,
+        rate_limit: i64,
+        scope: KeyScope,
+    ) -> SqliteResult<()> {
         let conn = self
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let now = chrono::Utc::now().to_rfc3339();
         conn.execute(
-            "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at)
-             VALUES (?1, ?2, ?3, ?4, 0, ?5)",
-            params![key_id, name, key_hash, rate_limit, now],
+            "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at, scope)
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
+            params![key_id, name, key_hash, rate_limit, now, scope.as_str()],
         )?;
         Ok(())
     }
@@ -3042,7 +3126,7 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut stmt = conn.prepare(
-            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at
+            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope
              FROM api_keys
              WHERE key_hash = ?1 AND revoked = 0
              LIMIT 1",
@@ -3055,6 +3139,7 @@ impl Database {
                 rate_limit: row.get(3)?,
                 revoked: row.get::<_, i64>(4)? != 0,
                 created_at: row.get(5)?,
+                scope: KeyScope::from_stored(&row.get::<_, String>(6)?),
             })
         })?;
         rows.next().transpose()
@@ -3067,7 +3152,7 @@ impl Database {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut stmt = conn.prepare(
-            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at
+            "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope
              FROM api_keys
              ORDER BY created_at DESC",
         )?;
@@ -3079,6 +3164,7 @@ impl Database {
                 rate_limit: row.get(3)?,
                 revoked: row.get::<_, i64>(4)? != 0,
                 created_at: row.get(5)?,
+                scope: KeyScope::from_stored(&row.get::<_, String>(6)?),
             })
         })?;
         rows.collect()
@@ -6227,7 +6313,7 @@ mod tests {
             ],
         );
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 13);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert_eq!(revoked_ids(&db), vec!["boot", "old"]);
         // The person's key is still accepted; the row is kept.
         assert!(db.verify_api_key("hash-mine").unwrap().is_some());
@@ -6270,6 +6356,129 @@ mod tests {
         let db = Database::open(&path).unwrap();
         assert_eq!(revoked_ids(&db), vec!["gone"]);
         assert!(db.verify_api_key("hash-named").unwrap().is_some());
+    }
+
+    /// A v13 database as v1.3.0 left it: `api_keys` without `scope`, and
+    /// these keys (id, name, revoked).
+    fn v13_db_with(dir: &std::path::Path, keys: &[(&str, &str, i64)]) -> std::path::PathBuf {
+        let path = dir.join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "DROP INDEX idx_api_keys_hash; ALTER TABLE api_keys DROP COLUMN scope;
+             CREATE INDEX idx_api_keys_hash ON api_keys(key_hash) WHERE revoked = 0;",
+        )
+        .unwrap();
+        assert!(!column_exists(&conn, "api_keys", "scope").unwrap());
+        for (i, (id, name, revoked)) in keys.iter().enumerate() {
+            old_key(
+                &conn,
+                id,
+                name,
+                &format!("2026-12-0{}T08:00:00+00:00", i + 1),
+                *revoked,
+            );
+        }
+        conn.pragma_update(None, "user_version", 13).unwrap();
+        drop(conn);
+        path
+    }
+
+    fn scopes(db: &Database) -> Vec<(String, KeyScope)> {
+        let mut v: Vec<(String, KeyScope)> = db
+            .list_api_keys()
+            .unwrap()
+            .into_iter()
+            .map(|k| (k.key_id, k.scope))
+            .collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v
+    }
+
+    #[test]
+    fn v14_gives_every_existing_key_full_scope_and_keeps_it_working() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = v13_db_with(dir.path(), &[("a", "laptop", 0), ("b", "ci", 1)]);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 14);
+        assert_eq!(
+            scopes(&db),
+            vec![("a".into(), KeyScope::Full), ("b".into(), KeyScope::Full)]
+        );
+        let a = db
+            .verify_api_key("hash-a")
+            .unwrap()
+            .expect("key a still accepted");
+        assert_eq!(a.scope, KeyScope::Full);
+        assert!(
+            db.verify_api_key("hash-b").unwrap().is_none(),
+            "revoked stays revoked"
+        );
+        // A second start changes nothing.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 14);
+        assert_eq!(scopes(&db).len(), 2);
+    }
+
+    #[test]
+    fn a_new_database_stores_and_reads_key_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_api_key("f", "full one", "hash-f", 100).unwrap();
+        db.create_api_key_scoped("c", "check one", "hash-c", 100, KeyScope::Check)
+            .unwrap();
+        assert_eq!(
+            db.verify_api_key("hash-c").unwrap().unwrap().scope,
+            KeyScope::Check
+        );
+        assert_eq!(
+            scopes(&db),
+            vec![("c".into(), KeyScope::Check), ("f".into(), KeyScope::Full)]
+        );
+        // The scope survives a restart.
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        assert_eq!(
+            db.verify_api_key("hash-c").unwrap().unwrap().scope,
+            KeyScope::Check
+        );
+    }
+
+    #[test]
+    fn a_scope_this_build_does_not_know_is_read_as_unrecognised() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_api_key_scoped("x", "later", "hash-x", 100, KeyScope::Check)
+            .unwrap();
+        drop(db);
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        for raw in ["admin", "", "FULL", "Check", "full "] {
+            conn.execute("UPDATE api_keys SET scope = ?1 WHERE key_id = 'x'", [raw])
+                .unwrap();
+            let db = Database::open(&path).unwrap();
+            assert_eq!(
+                db.verify_api_key("hash-x").unwrap().unwrap().scope,
+                KeyScope::Unrecognised,
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn key_scope_text_round_trips() {
+        for s in [KeyScope::Full, KeyScope::Check] {
+            assert_eq!(KeyScope::from_stored(s.as_str()), s);
+            assert_eq!(KeyScope::from_request(s.as_str()), Some(s));
+        }
+        assert_eq!(KeyScope::from_request("unrecognised"), None);
+        assert_eq!(KeyScope::from_request("admin"), None);
+        assert_eq!(
+            KeyScope::from_stored("unrecognised"),
+            KeyScope::Unrecognised
+        );
     }
 
     #[test]

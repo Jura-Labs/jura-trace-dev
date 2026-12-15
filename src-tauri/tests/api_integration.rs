@@ -3172,3 +3172,389 @@ async fn resp_has_no_rate_limit_gap(base: &str) -> bool {
         .unwrap();
     resp.status() == StatusCode::OK && resp.headers().contains_key("x-ratelimit-limit")
 }
+
+// ── Key scope (v1.3.1, W48-17 WS-10a) ────────────────────────────────────────
+//
+// A key with the `check` scope may check files and nothing else: POST
+// /api/v1/verify and /api/v1/verify/batch (and /api/v1/ready and
+// /api/v1/health, which need no key at all). Every other route answers 403
+// `OutOfScope` before its handler runs. Existing keys keep `full` scope.
+
+use jura_trace_lib::db::KeyScope;
+
+/// Store a key with `scope` and return the header value and its key id.
+async fn add_scoped_key(state: Arc<Mutex<AppState>>, scope: KeyScope) -> (String, String) {
+    tokio::task::spawn_blocking(move || {
+        let (key, hash) = api::auth::new_key();
+        let id = uuid_like();
+        state
+            .lock()
+            .unwrap()
+            .db
+            .create_api_key_scoped(&id, "scoped", &hash, 100, scope)
+            .expect("store scoped key");
+        (format!("Bearer {key}"), id)
+    })
+    .await
+    .unwrap()
+}
+
+fn key_count(state: &Arc<Mutex<AppState>>) -> usize {
+    state.lock().unwrap().db.list_api_keys().unwrap().len()
+}
+
+fn key_revoked(state: &Arc<Mutex<AppState>>, id: &str) -> bool {
+    state
+        .lock()
+        .unwrap()
+        .db
+        .list_api_keys()
+        .unwrap()
+        .into_iter()
+        .find(|k| k.key_id == id)
+        .expect("key row")
+        .revoked
+}
+
+/// The routes a `check` key may use. Anything not here is refused.
+const CHECK_ROUTES: [(&str, &str); 2] =
+    [("POST", "/api/v1/verify"), ("POST", "/api/v1/verify/batch")];
+
+/// Routes that need no key at all, so scope never applies.
+const OPEN_ROUTES: [(&str, &str); 2] = [("GET", "/api/v1/health"), ("GET", "/api/v1/ready")];
+
+/// Every documented method and path this build serves, from its own
+/// OpenAPI document, with path parameters filled in.
+async fn documented_routes(base: &str, target_key_id: &str) -> Vec<(reqwest::Method, String)> {
+    let spec: Value = reqwest::get(format!("{base}/openapi.json"))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for (path, item) in spec["paths"].as_object().expect("paths") {
+        for method in item.as_object().unwrap().keys() {
+            let m: reqwest::Method = method.to_uppercase().parse().unwrap();
+            out.push((m, path.replace("{key_id}", target_key_id)));
+        }
+    }
+    // Eleven without the `watermark` feature, twelve with it.
+    assert!(out.len() >= 11, "only {} routes documented", out.len());
+    out
+}
+
+/// A body the route's handler would act on, so a refusal is not just a
+/// parse error: a real image for file routes, a key name for key creation,
+/// a local address (refused without a fetch) for the URL route.
+fn request_for(
+    client: &reqwest::Client,
+    base: &str,
+    method: &reqwest::Method,
+    path: &str,
+    auth: &str,
+) -> reqwest::RequestBuilder {
+    let req = client
+        .request(method.clone(), format!("{base}{path}"))
+        .header("Authorization", auth);
+    if *method != reqwest::Method::POST {
+        return req;
+    }
+    match path {
+        "/api/v1/auth/keys" => req.json(&serde_json::json!({ "name": "made by a check key" })),
+        "/api/v1/verify/url" => req.json(&serde_json::json!({ "url": "http://127.0.0.1/a.png" })),
+        "/api/v1/verify/batch" => req.multipart(
+            reqwest::multipart::Form::new()
+                .text("mode", "quick")
+                .part("files", png_part()),
+        ),
+        "/api/v1/protect/sign" => req.multipart(
+            reqwest::multipart::Form::new()
+                .part("file", png_part())
+                .text("creator_name", "x")
+                .text("made_with", "capture")
+                .text("timestamp", "no"),
+        ),
+        _ => req.multipart(
+            reqwest::multipart::Form::new()
+                .text("mode", "quick")
+                .part("file", png_part()),
+        ),
+    }
+}
+
+/// The security boundary: a `check` key is refused 403 `OutOfScope` on every
+/// documented route outside its two, and the refused request changes
+/// nothing (no key made, no key revoked, nothing saved).
+#[tokio::test]
+async fn test_check_key_is_refused_on_every_other_route() {
+    let state = build_test_state_async().await;
+    let (check, _) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    let (_, target) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (listener, _) = bind_random_port();
+    let base = start_test_server(state.clone(), listener).await;
+    let client = reqwest::Client::new();
+
+    let keys_before = key_count(&state);
+    let mut refused = 0;
+    for (method, path) in documented_routes(&base, &target).await {
+        let allowed = CHECK_ROUTES
+            .iter()
+            .chain(OPEN_ROUTES.iter())
+            .any(|(m, p)| *m == method.as_str() && *p == path);
+        if allowed {
+            continue;
+        }
+        let resp = request_for(&client, &base, &method, &path, &check)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "OutOfScope", "{method} {path}: {body}");
+        refused += 1;
+    }
+    // Signing, fingerprint, URL, stats and the three key routes at least.
+    assert!(refused >= 7, "only {refused} routes were tried");
+    assert_eq!(key_count(&state), keys_before, "a check key made a key");
+    assert!(!key_revoked(&state, &target), "a check key revoked a key");
+    assert_eq!(history_rows(&state), 0, "a refused request was saved");
+
+    // The scope is an allow list, not a block list: another method on an
+    // allowed path is refused too.
+    let resp = client
+        .get(format!("{base}/api/v1/verify"))
+        .header("Authorization", &check)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN, "GET /api/v1/verify");
+    // A path with no route never reaches a handler: 404 as for any key
+    // (axum answers it outside the key check), or 403 where a route exists
+    // only with a feature (`watermark`).
+    for path in [
+        "/api/v1/verify/",
+        "/api/v1/verify/batch/x",
+        "/api/v1/protect/watermark/embed",
+        "/api/v1/no-such-route",
+    ] {
+        let resp = client
+            .post(format!("{base}{path}"))
+            .header("Authorization", &check)
+            .multipart(verify_form())
+            .send()
+            .await
+            .unwrap();
+        let status = resp.status();
+        assert!(
+            status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND,
+            "POST {path}: {status}"
+        );
+    }
+    assert_eq!(history_rows(&state), 0, "a refused request was saved");
+}
+
+/// A `check` key reaches its own routes: the handler runs (an empty form
+/// gets the handler's own `MissingField`) and a real image is checked.
+#[tokio::test]
+async fn test_check_key_can_check_files() {
+    let state = build_test_state_async().await;
+    let (check, _) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    let (listener, _) = bind_random_port();
+    let base = start_test_server(state.clone(), listener).await;
+    let client = reqwest::Client::new();
+
+    for path in ["/api/v1/verify", "/api/v1/verify/batch"] {
+        let resp = client
+            .post(format!("{base}{path}"))
+            .header("Authorization", &check)
+            .multipart(reqwest::multipart::Form::new().text("mode", "quick"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{path}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "MissingField", "{path}: {body}");
+    }
+
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &check)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert!(body["data"]["overallTrust"].is_number(), "{body}");
+    // Rate limiting still applies to a check key.
+    assert!(resp_is_rate_limited_ok(&client, &base, &check).await);
+
+    let resp = client
+        .post(format!("{base}/api/v1/verify/batch?mode=quick"))
+        .header("Authorization", &check)
+        .multipart(reqwest::multipart::Form::new().part("files", png_part()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    for path in ["/api/v1/ready", "/api/v1/health"] {
+        let resp = client
+            .get(format!("{base}{path}"))
+            .header("Authorization", &check)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{path}");
+    }
+}
+
+async fn resp_is_rate_limited_ok(client: &reqwest::Client, base: &str, auth: &str) -> bool {
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", auth)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    resp.status() == StatusCode::OK && resp.headers().contains_key("x-ratelimit-limit")
+}
+
+/// A full key is never refused for scope, on any documented route.
+#[tokio::test]
+async fn test_full_key_is_never_out_of_scope() {
+    let state = build_test_state_async().await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (_, target) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (listener, _) = bind_random_port();
+    let base = start_test_server(state.clone(), listener).await;
+    let client = reqwest::Client::new();
+
+    for (method, path) in documented_routes(&base, &target).await {
+        let resp = request_for(&client, &base, &method, &path, &full)
+            .send()
+            .await
+            .unwrap();
+        let status = resp.status();
+        let body: Value = resp.json().await.unwrap_or(Value::Null);
+        assert_ne!(body["code"], "OutOfScope", "{method} {path}: {body}");
+        assert!(
+            status != StatusCode::FORBIDDEN && status != StatusCode::UNAUTHORIZED,
+            "{method} {path}: {status} {body}"
+        );
+    }
+}
+
+/// A key whose stored scope this build does not know (a newer version may
+/// add one) is refused everywhere, never treated as full.
+#[tokio::test]
+async fn test_unrecognised_scope_is_refused_everywhere() {
+    let state = build_test_state_async().await;
+    let (key, id) = add_scoped_key(state.clone(), KeyScope::Check).await;
+    {
+        let s = state.clone();
+        let id = id.clone();
+        tokio::task::spawn_blocking(move || {
+            // As a newer version might write it: straight into the table.
+            let path = s.lock().unwrap().db_path.clone();
+            let conn = rusqlite::Connection::open(path).unwrap();
+            let n = conn
+                .execute(
+                    "UPDATE api_keys SET scope = 'admin' WHERE key_id = ?1",
+                    [&id],
+                )
+                .unwrap();
+            assert_eq!(n, 1);
+        })
+        .await
+        .unwrap();
+    }
+    let (listener, _) = bind_random_port();
+    let base = start_test_server(state.clone(), listener).await;
+    let client = reqwest::Client::new();
+
+    for (method, path) in [
+        (reqwest::Method::POST, "/api/v1/verify"),
+        (reqwest::Method::POST, "/api/v1/verify/batch"),
+        (reqwest::Method::GET, "/api/v1/stats"),
+        (reqwest::Method::GET, "/api/v1/auth/keys"),
+    ] {
+        let resp = request_for(&client, &base, &method, path, &key)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "OutOfScope", "{method} {path}: {body}");
+    }
+}
+
+/// `POST /api/v1/auth/keys` takes an optional `scope`: left out it is
+/// `full`, `check` makes a check key, anything else is refused. The list
+/// shows each key's scope.
+#[tokio::test]
+async fn test_create_key_with_scope_and_list_it() {
+    let (base, auth, state) = server_with_key().await;
+    let client = reqwest::Client::new();
+    let create = |body: Value| {
+        client
+            .post(format!("{base}/api/v1/auth/keys"))
+            .header("Authorization", &auth)
+            .json(&body)
+            .send()
+    };
+
+    let resp = create(serde_json::json!({ "name": "no scope" }))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["data"]["scope"], "full", "{body}");
+
+    let resp = create(serde_json::json!({ "name": "browser", "scope": "check" }))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["data"]["scope"], "check", "{body}");
+    let check = format!("Bearer {}", body["data"]["key"].as_str().unwrap());
+    let check_id = body["data"]["keyId"].as_str().unwrap().to_string();
+
+    // The new key really is a check key.
+    let resp = client
+        .get(format!("{base}/api/v1/stats"))
+        .header("Authorization", &check)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let before = key_count(&state);
+    for bad in ["admin", "Check", "", " check", "full,check"] {
+        let resp = create(serde_json::json!({ "name": "bad", "scope": bad }))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{bad:?}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "InvalidParameter", "{bad:?}: {body}");
+    }
+    assert_eq!(key_count(&state), before, "a refused scope made a key");
+
+    let resp = client
+        .get(format!("{base}/api/v1/auth/keys"))
+        .header("Authorization", &auth)
+        .send()
+        .await
+        .unwrap();
+    let body: Value = resp.json().await.unwrap();
+    let keys = body["data"].as_array().unwrap();
+    for k in keys {
+        let want = if k["keyId"] == check_id.as_str() {
+            "check"
+        } else {
+            "full"
+        };
+        assert_eq!(k["scope"], want, "{k}");
+    }
+}
