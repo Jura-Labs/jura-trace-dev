@@ -23,6 +23,23 @@
 //! request comes from a page this server served itself, which is the
 //! Swagger UI at `/swagger-ui/`.
 //!
+//! # Paired browser extensions (v1.3.1)
+//!
+//! An `Origin` with a browser extension scheme (`moz-extension://`,
+//! `chrome-extension://`) is never taken from the environment allow list.
+//! It is accepted only when the request carries the check key bound to that
+//! exact origin at pairing (`api_keys.bound_origin`), and only on
+//! `POST /verify`, `POST /verify/batch` and `GET /ready`. Anything else
+//! from an extension origin is refused here, before the key check, the
+//! keyless gate, CORS or any handler, so no route outside the key check
+//! (health, the OpenAPI document, preflights) is reachable from one either.
+//! A matched request skips the `Sec-Fetch-Site` rule, as an allowed origin
+//! always has: the key already had to match.
+//!
+//! Which `Origin` and `Sec-Fetch-Site` a real extension background sends
+//! has not been captured from real browsers yet. This follows the
+//! discovery note's assumption (the extension's own scheme and ID).
+//!
 //! # Keyless local access (off by default)
 //!
 //! When the user turns it on (desktop Settings, or `jura-trace-api
@@ -47,7 +64,13 @@ use axum::{
 };
 
 use super::error::ApiError;
+use crate::db::{ApiKeyRecord, KeyScope};
 use crate::verify::pipeline::Record;
+use crate::AppState;
+
+/// State for [`guard_browser_requests`]: the access settings, and the app
+/// state for looking up the key a paired extension presents.
+pub type GuardState = (LocalAccess, Arc<std::sync::Mutex<AppState>>);
 
 /// The header a keyless caller must send. Any non-empty value; the `jura`
 /// CLI sends `jura/<version>`. Logged, so a person reading the log can tell
@@ -177,9 +200,59 @@ fn refuse(code: &'static str, message: &'static str) -> Response {
     ApiError::new(StatusCode::FORBIDDEN, code, message).into_response()
 }
 
-/// Middleware, on every route: refuse requests a web page sent.
+/// The requests a paired extension may make: checking a file or a batch
+/// (as for any check key), and asking whether the engine is ready. Exact
+/// method and path; the `/api` prefix as the outer router sees it is
+/// accepted, as in [`super::auth::scope_allows`].
+pub fn is_paired_route(method: &Method, path: &str) -> bool {
+    super::auth::scope_allows(KeyScope::Check, method, path)
+        || (method == Method::GET && path.strip_prefix("/api").unwrap_or(path) == "/v1/ready")
+}
+
+/// Whether `key` is the key bound to the extension origin `origin` (already
+/// normalised): a check key whose bound origin is exactly `origin`. A full
+/// key, an unbound check key, a key bound elsewhere, a scope this build
+/// does not know, or no key at all: false.
+pub fn key_is_bound_to(key: Option<&ApiKeyRecord>, origin: &str) -> bool {
+    key.is_some_and(|k| k.scope == KeyScope::Check && k.bound_origin.as_deref() == Some(origin))
+}
+
+/// What the paired-origin rule needs from a request whose `Origin` has an
+/// extension scheme: the normalised origin and the hash of the key sent.
+/// `None` (refuse) when the route is not a paired route, the origin is not
+/// well formed or no key is sent. Synchronous, so nothing borrowed from the
+/// request is held while the key is looked up.
+fn paired_lookup(origin: &str, request: &Request) -> Option<(String, String)> {
+    if !is_paired_route(request.method(), request.uri().path()) {
+        return None;
+    }
+    let origin = crate::db::normalise_extension_origin(origin).ok()?;
+    let raw = super::auth::extract_bearer_key(request.headers()).ok()?;
+    Some((origin, super::auth::hash_key(&raw)))
+}
+
+/// True only when the non-revoked key with this hash is the check key bound
+/// to `origin`.
+async fn key_hash_is_bound_to(
+    app: Arc<std::sync::Mutex<AppState>>,
+    origin: String,
+    hash: String,
+) -> bool {
+    let key = tokio::task::spawn_blocking(move || {
+        let guard = app.lock().ok()?;
+        guard.db.verify_api_key(&hash).ok().flatten()
+    })
+    .await
+    .ok()
+    .flatten();
+    key_is_bound_to(key.as_ref(), &origin)
+}
+
+/// Middleware, on every route: refuse requests a web page sent, and
+/// requests from a browser extension that is not paired with the key it
+/// presents.
 pub async fn guard_browser_requests(
-    State(access): State<LocalAccess>,
+    State((access, app)): State<GuardState>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -195,6 +268,29 @@ pub async fn guard_browser_requests(
             );
         }
     };
+
+    // A browser extension: its own paired key, a paired route, or nothing.
+    if let Some(o) = origin.filter(|o| crate::db::is_extension_scheme(o)) {
+        let o = o.to_owned();
+        let allowed = match paired_lookup(&o, &request) {
+            Some((origin, hash)) => key_hash_is_bound_to(app.clone(), origin, hash).await,
+            None => false,
+        };
+        if allowed {
+            return next.run(request).await;
+        }
+        log::warn!(
+            "API: refused {} {} from the extension origin {o:?}: not paired with the key sent, \
+             or not a route a paired extension may use",
+            request.method(),
+            request.uri().path()
+        );
+        return refuse(
+            "OriginNotAllowed",
+            "This browser extension is not paired with this copy of Jura Trace, or it asked for \
+             something a paired extension may not do.",
+        );
+    }
     let allowed = origin.is_some_and(|o| access.origin_allowed(o));
 
     if let (Some(o), false) = (origin, allowed) {
@@ -278,19 +374,47 @@ pub async fn keyless_gate(
     next.run(request).await
 }
 
+/// Who is asking, for [`resolve_record_for`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Caller {
+    /// A key that is not bound to an extension: History by default.
+    Key,
+    /// A key bound to a browser extension (v1.3.1): not saved unless the
+    /// client sends `record=history`.
+    PairedKey,
+    /// No key (keyless local access): never saved.
+    Keyless,
+}
+
+impl Caller {
+    /// From the request extensions the key check and keyless gate leave.
+    pub fn of(keyless: bool, key: Option<&super::rate_limit::AuthenticatedKey>) -> Self {
+        match (keyless, key) {
+            (true, _) => Caller::Keyless,
+            (false, Some(k)) if k.paired => Caller::PairedKey,
+            _ => Caller::Key,
+        }
+    }
+}
+
 /// Settle `record` for a request: as [`super::types::resolve_record`] for a
-/// request with a key. Without a key the check is never saved to History:
-/// the default becomes `none`, and asking for `history` is refused.
+/// request with a key. A paired key's check is not saved unless it asks
+/// for `history`. Without a key the check is never saved to History: the
+/// default becomes `none`, and asking for `history` is refused.
 pub fn resolve_record_for(
-    keyless: bool,
+    caller: Caller,
     query: &std::collections::HashMap<String, String>,
     body: Option<String>,
 ) -> Result<Record, ApiError> {
     let asked_for_history = query.get("record").map(String::as_str) == Some("history")
         || body.as_deref() == Some("history");
+    let asked = query.contains_key("record") || body.is_some();
     let record = super::types::resolve_record(query, body)?;
-    if !keyless {
-        return Ok(record);
+    match caller {
+        Caller::Key => return Ok(record),
+        Caller::PairedKey if asked => return Ok(record),
+        Caller::PairedKey => return Ok(Record::None),
+        Caller::Keyless => {}
     }
     if asked_for_history {
         return Err(ApiError::new(
@@ -353,8 +477,77 @@ mod tests {
             "http://*.example.org",
             "file://x",
             "http://user@example.org",
+            // v1.3.1: extension origins never come from the allow list.
+            "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+            "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
         ] {
             assert!(normalise_origin(bad).is_err(), "{bad}");
+        }
+    }
+
+    fn key(scope: KeyScope, bound: Option<&str>) -> ApiKeyRecord {
+        ApiKeyRecord {
+            key_id: "k".into(),
+            name: "n".into(),
+            key_hash: "h".into(),
+            rate_limit: 100,
+            revoked: false,
+            created_at: String::new(),
+            scope,
+            bound_origin: bound.map(str::to_owned),
+            client_name: None,
+        }
+    }
+
+    #[test]
+    fn only_the_check_key_bound_to_the_origin_matches() {
+        let fx = "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90";
+        let other = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+        assert!(key_is_bound_to(Some(&key(KeyScope::Check, Some(fx))), fx));
+        assert!(!key_is_bound_to(None, fx));
+        assert!(!key_is_bound_to(Some(&key(KeyScope::Check, None)), fx));
+        assert!(!key_is_bound_to(
+            Some(&key(KeyScope::Check, Some(other))),
+            fx
+        ));
+        assert!(!key_is_bound_to(Some(&key(KeyScope::Full, Some(fx))), fx));
+        assert!(!key_is_bound_to(Some(&key(KeyScope::Full, None)), fx));
+        assert!(!key_is_bound_to(
+            Some(&key(KeyScope::Unrecognised, Some(fx))),
+            fx
+        ));
+        // Exact: a prefix or a longer value is not the bound origin.
+        assert!(!key_is_bound_to(
+            Some(&key(KeyScope::Check, Some(fx))),
+            &fx[..fx.len() - 1]
+        ));
+        assert!(!key_is_bound_to(
+            Some(&key(KeyScope::Check, Some(fx))),
+            &format!("{fx}0")
+        ));
+    }
+
+    #[test]
+    fn paired_routes_are_checking_and_ready_only() {
+        for p in ["/api/v1/verify", "/api/v1/verify/batch", "/v1/verify"] {
+            assert!(is_paired_route(&Method::POST, p), "{p}");
+        }
+        assert!(is_paired_route(&Method::GET, "/api/v1/ready"));
+        assert!(is_paired_route(&Method::GET, "/v1/ready"));
+        for (m, p) in [
+            (Method::GET, "/api/v1/health"),
+            (Method::POST, "/api/v1/ready"),
+            (Method::GET, "/api/v1/ready/"),
+            (Method::GET, "/api/v1/verify"),
+            (Method::OPTIONS, "/api/v1/verify"),
+            (Method::POST, "/api/v1/verify/url"),
+            (Method::POST, "/api/v1/protect/sign"),
+            (Method::GET, "/api/v1/stats"),
+            (Method::POST, "/api/v1/auth/keys"),
+            (Method::GET, "/openapi.json"),
+            (Method::GET, "/swagger-ui/"),
+        ] {
+            assert!(!is_paired_route(&m, p), "{m} {p}");
         }
     }
 
@@ -373,29 +566,54 @@ mod tests {
     }
 
     #[test]
+    fn a_paired_key_is_not_saved_unless_it_asks() {
+        use std::collections::HashMap;
+        let none = HashMap::new();
+        assert!(matches!(
+            resolve_record_for(Caller::PairedKey, &none, None),
+            Ok(Record::None)
+        ));
+        assert!(matches!(
+            resolve_record_for(Caller::PairedKey, &none, Some("history".into())),
+            Ok(Record::History)
+        ));
+        let q: HashMap<String, String> = [("record".into(), "history".into())].into();
+        assert!(matches!(
+            resolve_record_for(Caller::PairedKey, &q, None),
+            Ok(Record::History)
+        ));
+        assert_eq!(
+            resolve_record_for(Caller::PairedKey, &none, Some("all".into()))
+                .unwrap_err()
+                .code,
+            "InvalidParameter"
+        );
+    }
+
+    #[test]
     fn keyless_checks_are_never_saved_to_history() {
         use std::collections::HashMap;
         let none = HashMap::new();
         assert!(matches!(
-            resolve_record_for(true, &none, None),
+            resolve_record_for(Caller::Keyless, &none, None),
             Ok(Record::None)
         ));
         assert!(matches!(
-            resolve_record_for(true, &none, Some("none".into())),
+            resolve_record_for(Caller::Keyless, &none, Some("none".into())),
             Ok(Record::None)
         ));
-        let err = resolve_record_for(true, &none, Some("history".into())).unwrap_err();
+        let err = resolve_record_for(Caller::Keyless, &none, Some("history".into())).unwrap_err();
         assert_eq!(err.code, "KeyRequired");
         let q: HashMap<String, String> = [("record".into(), "history".into())].into();
-        assert!(resolve_record_for(true, &q, None).is_err());
+        assert!(resolve_record_for(Caller::Keyless, &q, None).is_err());
         // With a key, unchanged.
         assert!(matches!(
-            resolve_record_for(false, &none, None),
+            resolve_record_for(Caller::Key, &none, None),
             Ok(Record::History)
         ));
         // A bad value is still a 400, keyless or not.
         assert_eq!(
-            resolve_record_for(true, &none, Some("all".into()))
+            resolve_record_for(Caller::Keyless, &none, Some("all".into()))
                 .unwrap_err()
                 .code,
             "InvalidParameter"

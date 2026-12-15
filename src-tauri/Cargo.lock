@@ -3384,6 +3384,7 @@ dependencies = [
  "dashmap",
  "env_logger",
  "flate2",
+ "http-body-util",
  "hyper-util",
  "image",
  "image_hasher",

@@ -24,7 +24,7 @@ use crate::{fingerprint, AppState};
 
 use super::{
     error::ApiError,
-    local::{resolve_record_for, Keyless, LocalAccess},
+    local::{resolve_record_for, Caller, Keyless, LocalAccess},
     types::{
         ApiResponse, CreateKeyRequest, CreateKeyResponse, FingerprintEntry, FingerprintResponse,
         HealthResponse, ReadyResponse, StatsResponse, VerifyUrlRequest,
@@ -275,6 +275,7 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
             file details. May be sent as a form field instead; if both are sent they must agree. \
+            A key paired with a browser extension (v1.3.1) defaults to none. \
             A request without a key (keyless local access, v1.3.0) defaults to none and is \
             refused 403 KeyRequired if it asks for history.")
     ),
@@ -290,13 +291,14 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
 pub async fn verify_file(
     State(state): State<SharedState>,
     keyless: Option<Extension<Keyless>>,
+    key: Option<Extension<super::rate_limit::AuthenticatedKey>>,
     Query(query): Query<HashMap<String, String>>,
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<crate::VerificationResult>>, ApiError> {
-    let keyless = keyless.is_some();
+    let caller = Caller::of(keyless.is_some(), key.as_ref().map(|k| &k.0));
     reject_unimplemented(&query)?;
     // A bad `record` in the query is refused before the upload is read.
-    resolve_record_for(keyless, &query, None)?;
+    resolve_record_for(caller, &query, None)?;
 
     // Stream the upload directly to a tempfile — avoids holding the full file
     // in memory and eliminates the previous `bytes.clone()` that caused a 2×
@@ -383,7 +385,7 @@ pub async fn verify_file(
 
     let tmp = tmp_file.ok_or_else(|| ApiError::missing_field("Missing 'file' field"))?;
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
-    let record = resolve_record_for(keyless, &query, form_record)?;
+    let record = resolve_record_for(caller, &query, form_record)?;
     ensure_supported(tmp.path())?;
 
     let mode_clone = mode.clone();
@@ -1218,6 +1220,7 @@ pub async fn revoke_api_key(
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
             file details. May be sent as a form field instead; if both are sent they must agree. \
+            A key paired with a browser extension (v1.3.1) defaults to none. \
             A request without a key (keyless local access, v1.3.0) defaults to none and is \
             refused 403 KeyRequired if it asks for history.")
     ),
@@ -1230,15 +1233,16 @@ pub async fn revoke_api_key(
 pub async fn verify_batch(
     State(state): State<SharedState>,
     keyless: Option<Extension<Keyless>>,
+    key: Option<Extension<super::rate_limit::AuthenticatedKey>>,
     Query(query): Query<HashMap<String, String>>,
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<super::types::BatchVerifyResponse>>, ApiError> {
     use super::types::{BatchVerifyItem, BatchVerifyResponse};
 
-    let keyless = keyless.is_some();
+    let caller = Caller::of(keyless.is_some(), key.as_ref().map(|k| &k.0));
     reject_unimplemented(&query)?;
     // A bad `record` in the query is refused before the files are read.
-    resolve_record_for(keyless, &query, None)?;
+    resolve_record_for(caller, &query, None)?;
 
     let mut files: Vec<(String, Bytes)> = Vec::new();
     // Default mode is "deep" so batch verification exercises the full
@@ -1280,7 +1284,7 @@ pub async fn verify_batch(
         }
     }
     let mode = resolve_mode(&query, form_mode, Some("deep"))?;
-    let record = resolve_record_for(keyless, &query, form_record)?;
+    let record = resolve_record_for(caller, &query, form_record)?;
 
     if files.is_empty() {
         return Err(ApiError::missing_field("No files provided"));

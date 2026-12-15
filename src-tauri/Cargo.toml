@@ -157,6 +157,9 @@ lopdf = "0.45"
 axum = { version = "0.8", features = ["multipart"], optional = true }
 tower = { version = "0.5", optional = true }
 tower-http = { version = "0.7", features = ["cors", "trace", "limit"], optional = true }
+# The 50 MB upload cap for paired clients (v1.3.1, api/auth.rs). Already in
+# the tree through axum; no new crate.
+http-body-util = { version = "0.1", optional = true }
 utoipa = { version = "6", features = ["axum_extras"], optional = true }
 utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"], optional = true }
 dashmap = { version = "6", optional = true }
@@ -176,7 +179,7 @@ reqwest = { version = "0.12", features = ["json", "multipart"] }
 [features]
 default = ["custom-protocol", "api"]
 custom-protocol = ["tauri/custom-protocol"]
-api = ["axum", "tower", "tower-http", "utoipa", "utoipa-swagger-ui", "dashmap", "tokio"]
+api = ["axum", "tower", "tower-http", "http-body-util", "utoipa", "utoipa-swagger-ui", "dashmap", "tokio"]
 # The `gen-detectors` build tool. See its [[bin]] entry.
 codegen = []
 # The `jura` binary. See its [[bin]] entry.

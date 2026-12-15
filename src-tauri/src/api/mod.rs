@@ -314,7 +314,7 @@ pub fn build_router_with(state: Arc<Mutex<AppState>>, access: local::LocalAccess
         .layer(multipart_limit)
         .layer(axum::Extension(access.clone()))
         .layer(middleware::from_fn_with_state(
-            access,
+            (access, state.clone()),
             local::guard_browser_requests,
         ))
         .layer(middleware::from_fn(host::require_loopback_host))

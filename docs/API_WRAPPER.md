@@ -223,7 +223,8 @@ Make a `check` key for a program that only needs to check files, with
 [Key management](#key-management)). The app's Settings and
 `jura-trace-api keys add` still make `full` keys.
 
-Scope is stored in the database (schema version 14). Older builds do not
+Scope is stored in the database (schema version 14; 15 adds the bound
+origin of a paired extension). Older builds do not
 recognise check keys: an older Jura Trace opening the same database keeps
 every key, and `full` keys work as before, but a `check` key is refused
 `401` there. It never gets more access than it has here.
@@ -318,6 +319,28 @@ https://tool.example` (repeatable) or `JURA_API_ALLOW_ORIGINS` (comma
 separated; read by the desktop app too). An allowed origin still needs a
 key: keyless access never applies to a request from a browser.
 
+### Paired browser extensions (v1.3.1)
+
+A browser extension's origin (`moz-extension://<id>` in Firefox,
+`chrome-extension://<id>` in Chrome, Edge, Brave and Opera) can never be
+allowed with `--allow-origin` or `JURA_API_ALLOW_ORIGINS`. It is accepted
+only with the `check` key bound to that exact origin when the extension
+was paired, and only on `POST /api/v1/verify`, `POST /api/v1/verify/batch`
+and `GET /api/v1/ready`. Any other request from an extension origin gets
+`403` `OriginNotAllowed`: no key, an unknown or revoked key, a full key, a
+check key that is not bound, a key bound to another extension, or a route
+outside those three. A request that passes is not held to the
+`Sec-Fetch-Site` rule, as for an origin you allowed.
+
+A paired key is treated as a paired client whether or not the request
+carries its origin: uploads are limited to 50 MB (`413` `PayloadTooLarge`),
+and a check is not saved to History unless the request sends
+`record=history`.
+
+Pairing itself is not in this version: nothing in the API makes a bound
+key yet. The rule above is written to the Origin an extension is expected
+to send; it has not yet been checked against real browsers.
+
 ---
 
 ## Investigation modes
@@ -358,7 +381,7 @@ are sent they must be the same value.
 
 | Value | What is kept |
 |---|---|
-| `history` | The default. The check is written to Verify history, and the audit log records the file's path and the detector scores, as before |
+| `history` | The default, except for a key paired with a browser extension (v1.3.1), whose default is `none`. The check is written to Verify history, and the audit log records the file's path and the detector scores, as before |
 | `none` | No Verify history row. The audit log keeps one line saying a check was made through the API, with the mode and nothing else: no file name, path, hash, score or finding. Nothing of the file is kept: no thumbnail and no copy. The uploaded or downloaded file is deleted when the check ends, as with `history` |
 
 Use `none` for checks a person has not chosen to keep, such as those sent by
@@ -1040,7 +1063,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `PayloadTooLarge` | 413 | **(v1.2.0)** The request body is over 200 MB |
 | `Unauthorized` | 401 | No usable key. **(v1.3.0)** `reason` says which: `missing_key`, `malformed_key`, `unknown_key` or `revoked_key` |
 | `HostNotAllowed` | 403 | **(v1.3.0)** The request was addressed to a name that is not a loopback name. See [Requests from web pages](#requests-from-web-pages-v130) |
-| `OriginNotAllowed` | 403 | **(v1.3.0)** The request came from a web page |
+| `OriginNotAllowed` | 403 | **(v1.3.0)** The request came from a web page. **(v1.3.1)** Or from a browser extension that is not paired with the key sent, or that asked for a route a paired extension may not use. See [Paired browser extensions](#paired-browser-extensions-v131) |
 | `CrossSiteRequest` | 403 | **(v1.3.0)** The browser marked the request as sent from another site |
 | `ClientHeaderRequired` | 403 | **(v1.3.0)** A keyless request without `X-Jura-Client`. See [Using the API without a key](#using-the-api-without-a-key-v130) |
 | `KeyRequired` | 403 | **(v1.3.0)** A keyless request asked for `record=history` |
@@ -1066,7 +1089,7 @@ codes added.
 
 | Limit | Value |
 |---|---|
-| Request body | 200 MB, for single and batch uploads alike |
+| Request body | 200 MB, for single and batch uploads alike. 50 MB for a key paired with a browser extension (v1.3.1) |
 | Files per batch | 20 |
 | URL download timeout | 30 s |
 | Rate limit | Per key, a token bucket of `rateLimit` requests (default 100) refilled every 60 s |
