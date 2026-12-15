@@ -3,7 +3,7 @@
 
 In plain words: the B2 probe is the part of Jura Trace that compares a picture with what AI-generated pictures tend to look like, and gives one reading. That reading is one part of the evidence. It never decides alone, and you decide what to do with the findings. The rest of this page is for readers who want the technical detail and the test results.
 
-Documentation version 1.0, 12 December 2026. Describes the probe shipped in Jura Trace v1.3.0. It replaces the v10onnx probe described in [the v10onnx card](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/v10onnx.md). The other detection model, [GBM v4](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/gbm-v4.md), is the same file.
+Documentation version 1.1, 15 December 2026. Describes the probe shipped in Jura Trace v1.3.0. It replaces the v10onnx probe described in [the v10onnx card](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/v10onnx.md). The other detection model, [GBM v4](https://github.com/Jura-Labs/jura-trace-dev/blob/main/docs/model-cards/gbm-v4.md), is the same file.
 
 Copyright © 2025-2026 Paul Griffiths. Published by Jura Labs CIC with the copyright holder's permission. Jura Trace, this probe and the content gate are released under AGPL-3.0-or-later. The probe was trained partly on non-commercial and research-only data (section 5).
 
@@ -82,7 +82,7 @@ AI images came from earlier AI-generated image folders from public datasets and 
 
 Improved using Qwen.
 
-**Sets used for testing, not training.** DeepShield (CC BY 4.0) was used to select settings and to test. Four other published benchmarks were used for testing only. AIGCGuard is not in this build and is planned for v1.3.1 only.
+**Sets used for testing, not training.** DeepShield (CC BY 4.0) was used to select settings and to test. Four other published benchmarks were used for testing only. AIGCGuard is not in this build.
 
 **Non-commercial and research-only data.** The probe was trained partly on non-commercial and research-only data. The trained weights are published openly under AGPL-3.0-or-later, so anyone can read and use them on those terms.
 
@@ -91,7 +91,7 @@ Improved using Qwen.
 - The probe was chosen on development data only (a separate 250-prompt holdout and DeepShield).
 - The 150 prompts per generator used for the earlier sealed exam were never used in training, for any generator.
 - No MNW image was used in training, tuning or choosing any rule. MNW is used for evaluation only. MNW did prompt two fixes, so its figures are not blind for those fixes (section 6).
-- A test on whole generator families held out of training is planned for v1.3.1. Until then, the only figures on generators the probe has not seen are the MNW figures in section 6.
+- No test on whole generator families held out of training has been run yet. The only figures on generators the probe has not seen are the MNW figures in section 6.
 
 **Help improve the probe.** We'd like to work with partners on Jura Trace: newsrooms, human rights groups, archives, photographers, camera and phone owners, and researchers. The most useful help is training material we're allowed to use openly. That means real photographs, especially from budget phones and of people with a wide range of skin tones, and AI images from new tools, given with consent and on terms that let us publish the trained model openly. If you can help, email feedback@juralabs.org.
 
@@ -194,7 +194,7 @@ A check cannot show for certain that an image is genuine. If no credentials are 
 
 Same process as v10onnx. The real-photograph groups in section 6 have now been used for their one scoring of v1.3.0. Reserve photographs held back from this scoring remain unopened. GBM v4 has not been retrained.
 
-**What comes next.** Jura Labs plans to train on a larger set of images in v1.3.1, aimed at the gap MNW shows on AI tools the probe hasn't been trained on. That will need its own sealed set, including whole generator families held out of training. No date is given. Our longer-term goal is a detection model of our own: released free, under the same terms as the weights today, built only on training material that allows the trained weights to be published openly, and designed to run on a computer with 8 GB of memory. This is a goal, not a commitment. It has no date and no promised results.
+**What comes next.** The MNW figures show a gap on AI tools the probe hasn't been trained on. Our longer-term goal is a detection model of our own: released free, under the same terms as the weights today, built only on training material that allows the trained weights to be published openly, and designed to run on a computer with 8 GB of memory. This is a goal, not a commitment. It has no date and no promised results.
 
 ## 8. Governance
 

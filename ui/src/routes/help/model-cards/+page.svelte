@@ -181,9 +181,11 @@
       </table>
     </div>
     <p class="text-xs muted-help leading-relaxed -mt-3 mb-6 italic">
-      Only the AUC-ROC is measured out of sample. The false positive rate and
-      recall come from a check run over the same images the model was trained
-      on, so they are likely optimistic. The AI classifier has no separate held-out test set.
+      The AUC-ROC comes from a test split that overlaps training: most test
+      images were re-saved copies of training images, so the figure is likely
+      optimistic. The false positive rate and recall come from a check run over
+      the same images the model was trained on, so they are likely optimistic
+      too. The AI classifier has no separate held-out test set.
     </p>
 
     <!-- Known limitations -->
@@ -277,10 +279,6 @@
         <div>
           <dt class="font-medium text-text-light dark:text-quartz">Performance</dt>
           <dd class="muted-help">Tested once, under rules fixed before scoring, on the build that ships. No test image was used to train or tune Jura Trace. On MNW, a public benchmark of AI images from Microsoft, Northwestern University and WITNESS, no AI image was put at High Trust. About two-thirds of AI images from tools it had never seen were put at Low Trust (about 66 to 68%, a range because some folders cannot be sorted cleanly into seen and unseen), and the rest were left Uncertain, a prompt to look closer. About 1 in 8 got an AI check reading of "Looks like a camera photo" and was kept below High Trust by a rule, not by the detector. MNW is not a blind test of two fixes it prompted. On RAISE, a research collection of camera photographs, 0.3% of real photographs were put at Low Trust. These are camera originals with full camera details, an easier test than photos that have been edited or shared. On Synthbuster, a standard lab benchmark of clean AI images from 8 well-known generators (Firefly left out because of provider terms), about 93% were put at Low Trust and none at High Trust. It includes generator families Trace was trained on (DALL-E 3, Midjourney, Stable Diffusion); of the two it was never trained on, GLIDE scored about 97% and DALL-E 2 about 57%. Synthbuster: Bammey, IEEE Open Journal of Signal Processing, 2023. RAISE: Dang-Nguyen et al., ACM MMSys 2015, http://mmlab.science.unitn.it/RAISE/ (non-commercial, must be cited, not redistributed). On our own sealed test of about 2,900 real photographs in 10 groups, 1.1% were put at Low Trust (4.1% in v1.2.0), and no group is worse than v1.2.0. Stock photographs 9% (30% in v1.2.0); copies sent through Signal, Telegram and WhatsApp under 1%; phone, low-end Android, news event and chat-app original photographs none. These groups are kinds of photo, not groups of people. Each result comes from one test set and is never combined with another. The test sets are small, so the figures are indicative. They cannot be set beside accuracy figures published for other tools, which use different images and different measures. Whole app, deep mode, one scoring. Per-tool rates, counts, limits and the MNW citation (IEEE Intelligent Systems 2026, doi 10.1109/MIS.2026.3668398) are in <code>docs/model-cards/b2-probe.md</code>.</dd>
-        </div>
-        <div class="sm:col-span-2">
-          <dt class="font-medium text-text-light dark:text-quartz">Next release</dt>
-          <dd class="muted-help">Jura Trace v1.3.1 will train the AI image comparison on a larger training set, which will help its performance.</dd>
         </div>
       </dl>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4">
@@ -400,7 +398,7 @@
         </thead>
         <tbody class="muted-help">
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-            <td class="py-2 pr-4">AUC-ROC (held-out test set)</td>
+            <td class="py-2 pr-4">AUC-ROC (test split that overlaps training)</td>
             <td class="py-2 pr-4 font-mono">0.9929</td>
           </tr>
           <tr class="border-b border-border-light/50 dark:border-border-dark/50">
@@ -663,7 +661,6 @@
       <li><strong>Targeted retraining:</strong> Both classifiers are retrained when meaningful new training data has accumulated: typically a combination of newly released AI generators, expanded Global Majority device coverage, and corrected false-positive cases reported by users. We do not retrain on a fixed quarterly clock; the decision is driven by data availability and signal drift.</li>
       <li><strong>New generator coverage:</strong> When major new generators are released or existing generators receive significant updates, training samples from those generators are incorporated in the next retraining cycle.</li>
       <li><strong>Model distribution:</strong> Updated model weights are distributed via the application's auto-update mechanism. Users are notified when newer models are available.</li>
-      <li><strong>Next release:</strong> Jura Trace v1.3.1 will give the AI image comparison access to a larger training set, which will help its performance.</li>
       <li><strong>Transparency:</strong> This page is updated with each retraining cycle to reflect the current training data composition, performance metrics, and known limitations.</li>
     </ul>
   </section>

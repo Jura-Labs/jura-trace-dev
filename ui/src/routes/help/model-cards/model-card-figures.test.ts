@@ -59,6 +59,19 @@ describe('model card, B2 probe (v1.3.0)', () => {
 		expect(page).toContain('univfd_probe_b2.joblib');
 	});
 
+	it('labels the 0.9929 AUC as coming from a split that overlaps training', () => {
+		expect(page).toContain(
+			'AUC-ROC (test split that overlaps training)</td>\n            <td class="py-2 pr-4 font-mono">0.9929</td>'
+		);
+		expect(page).not.toContain('AUC-ROC (held-out test set)');
+	});
+
+	it('promises no future version or training run', () => {
+		expect(page).not.toMatch(/Next release/);
+		expect(page).not.toMatch(/v1\.3\.1/);
+		expect(read('docs/model-cards/b2-probe.md')).not.toMatch(/v1\.3\.1|plans to train/);
+	});
+
 	it('labels the v10onnx figures as the previous probe', () => {
 		expect(page).toContain('Previous: UnivFD v10onnx probe (v1.0.0 to v1.2.0)');
 		expect(page.indexOf('Current: B2 probe')).toBeLessThan(page.indexOf(cell('0.9929')));
