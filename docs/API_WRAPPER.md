@@ -781,9 +781,9 @@ Each entry of `labels`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `shown` | string | The value to show. For a standard code, the 18 identity characters are replaced by `*` |
+| `shown` | string | The value to show. For a standard code, the 18 identity characters are replaced by `*`; a value of any other form except a short name is all `*` |
 | `masked` | boolean | Part or all of the value is hidden |
-| `form` | string | `standardCode` (27 characters in the TC260-PG-20252A layout), `name` (letters only, at most 32 characters, shown as written), `other` (anything else: only the first and last two characters are shown) |
+| `form` | string | `standardCode` (27 characters in the TC260-PG-20252A layout), `name` (letters only, at most 32 characters, shown as written), `other` (anything else: fully hidden, one `*` per character up to 32) |
 | `subject` | string, absent when unset | For a standard code: `organisation` or `individual` |
 | `service` | string, absent when unset | For a standard code: `generation` or `propagation` |
 | `length` | number | Characters in the value as written |
@@ -807,7 +807,11 @@ Where Jura Trace looks: the whole PNG chunk list (text chunks after the
 image data included, compressed ones inflated up to a cap), EXIF
 `UserComment` after its 8-byte character code (also `ImageDescription` and
 `XPComment`), XMP in JPEG APP1 (extended XMP included), PNG `iTXt` and the
-XMP packet of other formats, and JPEG comment and APPn segments. No
+XMP packet of other formats, and JPEG comment and APPn segments. In places that can hold any text
+(comments, APPn segments, other PNG text chunks, `ImageDescription`,
+`XPComment`, and a `UserComment` that does not name the label), only an
+object with the `AIGC` wrapper, or with `Label` and a maker field, counts,
+and nothing there is reported as unreadable. No
 published sample shows how one Chinese service writes its JPEG label in
 APP11, so that case is covered only by the APPn scan.
 

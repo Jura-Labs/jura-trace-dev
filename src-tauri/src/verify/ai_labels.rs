@@ -56,6 +56,8 @@ const MAX_LABELS: usize = 16;
 const MAX_CHUNKS: usize = 100_000;
 /// At most this many XMP packets are read from a file of another type.
 const MAX_XMP_PACKETS: usize = 8;
+/// At most this many wanted XMP elements are read from one packet.
+const MAX_XMP_PROPERTIES: usize = 64;
 /// IPTC text values longer than this are cut (in characters).
 const MAX_IPTC_TEXT: usize = 200;
 
@@ -231,7 +233,7 @@ pub enum ProviderCodeForm {
     StandardCode,
     /// A short name made of letters only (for example a brand). Shown.
     Name,
-    /// Anything else. Hidden apart from its first and last two characters.
+    /// Anything else. Fully hidden (one `*` per character, at most 32).
     Other,
 }
 
@@ -364,13 +366,19 @@ struct RawIptc {
 struct Found {
     labels: Vec<RawLabel>,
     iptc: RawIptc,
+    xmp_packets: usize,
 }
 
 impl Found {
     fn push(&mut self, label: RawLabel) {
-        if self.labels.len() < MAX_LABELS {
+        if !self.full() {
             self.labels.push(label);
         }
+    }
+
+    /// The label cap is reached: later labels are not parsed at all.
+    fn full(&self) -> bool {
+        self.labels.len() >= MAX_LABELS
     }
 
     fn finish(self) -> Option<DeclaredAiLabels> {
@@ -552,14 +560,9 @@ fn mask_provider(raw: &str) -> Option<ProviderCode> {
             length,
         });
     }
-    let chars: Vec<char> = v.chars().filter(|c| !c.is_control()).collect();
-    let shown = if chars.len() <= 4 {
-        "*".repeat(chars.len().max(1))
-    } else {
-        let head: String = chars[..2].iter().collect();
-        let tail: String = chars[chars.len() - 2..].iter().collect();
-        format!("{head}{}{tail}", "*".repeat((chars.len() - 4).min(24)))
-    };
+    // Fully hidden: even a few characters of a phone or ID number are too
+    // many without a known layout to say which characters are safe.
+    let shown = "*".repeat(length.min(32));
     Some(ProviderCode {
         shown,
         masked: true,
@@ -577,21 +580,21 @@ fn mask_provider(raw: &str) -> Option<ProviderCode> {
 /// cannot be read is reported as unreadable, without its contents.
 fn parse_keyed(text: &str, carrier: LabelCarrier, found: &mut Found) {
     let t = trim_value(text);
-    if t.is_empty() {
+    if t.is_empty() || found.full() {
         return;
     }
     if t.len() > MAX_LABEL_BYTES {
         found.push(RawLabel::unreadable(carrier, LabelNote::TooLarge));
         return;
     }
-    match parse_json_label(t) {
+    match parse_json_label(t, false) {
         Some(label) => found.push(with_carrier(label, carrier)),
         None => {
             // The whole value is not one object: look for one inside it.
             let mut any = false;
             for obj in json_objects(t) {
                 if let Obj::Text(obj) = obj {
-                    if let Some(label) = parse_json_label(obj) {
+                    if let Some(label) = parse_json_label(obj, false) {
                         found.push(with_carrier(label, carrier));
                         any = true;
                     }
@@ -605,39 +608,38 @@ fn parse_keyed(text: &str, carrier: LabelCarrier, found: &mut Found) {
 }
 
 /// Look for a label inside text that may hold anything (a comment, an
-/// unknown segment, a description). Reports only when the text names the
-/// label: `AIGC` together with one of the label's field names.
+/// unknown segment, a description, a generator's workflow). Only an object
+/// that is plainly a label counts (see `parse_json_label`, `strict`), and
+/// nothing is reported as unreadable here: ordinary JSON that happens to
+/// say "AIGC" and "label" is not a label.
 fn scan_text(text: &str, carrier: LabelCarrier, found: &mut Found) {
-    if !mentions_label(text) {
+    if found.full() || !mentions_label(text) {
         return;
     }
-    let mut any = false;
     for obj in json_objects(text) {
-        match obj {
-            Obj::TooLarge => {
-                found.push(RawLabel::unreadable(carrier, LabelNote::TooLarge));
-                any = true;
-            }
-            Obj::Text(obj) => {
-                if let Some(label) = parse_json_label(obj) {
-                    found.push(with_carrier(label, carrier));
-                    any = true;
-                }
+        if let Obj::Text(obj) = obj {
+            if let Some(label) = parse_json_label(obj, true) {
+                found.push(with_carrier(label, carrier));
             }
         }
     }
-    if !any {
-        found.push(RawLabel::unreadable(carrier, LabelNote::NotReadable));
-    }
 }
 
+fn has_ci(text: &str, needle: &str) -> bool {
+    text.as_bytes()
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle.as_bytes()))
+}
+
+/// Text that may hold a label: worth looking for one.
 fn mentions_label(text: &str) -> bool {
-    let has = |needle: &str| {
-        text.as_bytes()
-            .windows(needle.len())
-            .any(|w| w.eq_ignore_ascii_case(needle.as_bytes()))
-    };
-    has("ContentProducer") || (has("AIGC") && has("\"Label\""))
+    has_ci(text, "ContentProducer") || (has_ci(text, "AIGC") && has_ci(text, "\"Label\""))
+}
+
+/// Text that names the label's own wrapper and fields: if no label can be
+/// read from it, it is reported as unreadable.
+fn names_label(text: &str) -> bool {
+    has_ci(text, "\"AIGC\"") && (has_ci(text, "ContentProducer") || has_ci(text, "ProduceID"))
 }
 
 fn with_carrier(mut label: RawLabel, carrier: LabelCarrier) -> RawLabel {
@@ -651,7 +653,11 @@ fn trim_value(text: &str) -> &str {
 
 /// Parse one JSON object as a label, with or without the `{"AIGC":{...}}`
 /// wrapper. `None` when it is not JSON or has no label field.
-fn parse_json_label(text: &str) -> Option<RawLabel> {
+///
+/// `strict` is for places that may hold any JSON: there the object must
+/// carry the `AIGC` wrapper, or a `Label` together with a maker field
+/// (`ContentProducer` or `ProduceID`).
+fn parse_json_label(text: &str, strict: bool) -> Option<RawLabel> {
     let value: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
     let obj = value.as_object()?;
     let inner = obj
@@ -698,6 +704,12 @@ fn parse_json_label(text: &str) -> Option<RawLabel> {
         }
     }
     if !any {
+        return None;
+    }
+    if strict
+        && inner.is_none()
+        && !(label.label.is_some() && (label.producer.is_some() || label.produce_id.is_some()))
+    {
         return None;
     }
     label.readable = true;
@@ -760,7 +772,9 @@ fn json_objects(text: &str) -> Vec<Obj<'_>> {
                 out.push(Obj::TooLarge);
                 break;
             }
-            None => i = start + 1,
+            // Unterminated: it runs to the end of the text, and so would
+            // every object after it. Stop (no rescanning, so linear time).
+            None => break,
         }
     }
     out
@@ -789,7 +803,11 @@ fn walk_png(bytes: &[u8], found: &mut Found) {
         match kind {
             b"tEXt" => {
                 if let Some((key, text)) = split_keyword(data) {
-                    png_text(key, &latin1(text), LabelCarrier::PngText, found);
+                    if text.len() > MAX_XMP_BYTES {
+                        too_large_text(key, LabelCarrier::PngText, found);
+                    } else {
+                        png_text(key, &latin1(text), LabelCarrier::PngText, found);
+                    }
                 }
             }
             b"zTXt" => {
@@ -835,6 +853,14 @@ fn split_keyword(data: &[u8]) -> Option<(&[u8], &[u8])> {
 
 fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|&b| b as char).collect()
+}
+
+/// A text chunk too large to read: reported only when its keyword says it
+/// is a label.
+fn too_large_text(key: &[u8], carrier: LabelCarrier, found: &mut Found) {
+    if is_aigc_keyword(key) || keyword_mentions_aigc(key) {
+        found.push(RawLabel::unreadable(carrier, LabelNote::TooLarge));
+    }
 }
 
 fn is_aigc_keyword(key: &[u8]) -> bool {
@@ -904,6 +930,8 @@ fn png_itxt(data: &[u8], found: &mut Found) {
         if *method == 0 {
             png_compressed(key, text, carrier, found);
         }
+    } else if text.len() > MAX_XMP_BYTES {
+        too_large_text(key, carrier, found);
     } else {
         png_text(key, &String::from_utf8_lossy(text), carrier, found);
     }
@@ -1049,9 +1077,13 @@ fn read_exif(exif: &exif::Exif, found: &mut Found) {
             if let exif::Value::Undefined(bytes, _) = &f.value {
                 let text = decode_user_comment(bytes, exif.little_endian());
                 // UserComment holds many things (camera notes, generator
-                // settings). It is a label only when it names one.
-                if mentions_label(&text) {
+                // settings). It is read as a label place only when it names
+                // the label's wrapper and fields; otherwise it is scanned
+                // like any other text.
+                if names_label(&text) {
                     parse_keyed(&text, LabelCarrier::ExifUserComment, found);
+                } else {
+                    scan_text(&text, LabelCarrier::ExifUserComment, found);
                 }
             }
         } else if f.tag == exif::Tag::ImageDescription {
@@ -1137,9 +1169,15 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
 /// Read one XMP packet. Properties are matched by namespace URI, not by
 /// prefix, in element form (with or without `rdf:Alt`) and attribute form.
 fn read_xmp(packet: &str, found: &mut Found) {
-    if packet.len() > MAX_XMP_BYTES {
+    if packet.len() > MAX_XMP_BYTES || found.xmp_packets >= MAX_XMP_PACKETS {
         return;
     }
+    found.xmp_packets += 1;
+    // An element name whose closing tag is not in the rest of the packet:
+    // it will not be there for any later copy either, so it is never
+    // searched for again (linear time on a packet of unclosed tags).
+    let mut unclosed: Vec<String> = Vec::new();
+    let mut wanted_seen = 0usize;
     let ns = namespaces(packet);
     let tc260: Vec<&str> = prefixes_for(&ns, TC260_NS);
     let iptc: Vec<&str> = prefixes_for(&ns, IPTC_EXT_NS);
@@ -1168,16 +1206,23 @@ fn read_xmp(packet: &str, found: &mut Found) {
             xmp_property(aname, &unescape(avalue), &tc260, &iptc, &ns, found);
         }
         // Element form.
-        if !self_closing && !qname.is_empty() {
+        if !self_closing
+            && !qname.is_empty()
+            && wanted_seen < MAX_XMP_PROPERTIES
+            && !unclosed.iter().any(|u| u == qname)
+            && is_wanted(qname, &tc260, &iptc, &ns)
+        {
+            wanted_seen += 1;
             let close = format!("</{qname}");
-            if is_wanted(qname, &tc260, &iptc, &ns) {
-                if let Some(ci) = packet[gt + 1..].find(&close) {
+            match packet[gt + 1..].find(&close) {
+                Some(ci) => {
                     let inner = &packet[gt + 1..gt + 1 + ci];
                     let text = first_text(inner);
                     xmp_property(qname, &unescape(text), &tc260, &iptc, &ns, found);
                     pos = gt + 1 + ci;
                     continue;
                 }
+                None => unclosed.push(qname.to_string()),
             }
         }
         pos = gt + 1;
@@ -1817,7 +1862,7 @@ mod tests {
         let p = l.content_producer.as_ref().unwrap();
         assert_eq!(p.form, ProviderCodeForm::Other);
         assert!(p.masked);
-        assert!(p.shown.starts_with("00") && p.shown.ends_with("56"));
+        assert_eq!(p.shown, "*".repeat(29), "fully hidden");
         assert_eq!(
             l.content_propagator.as_ref().unwrap().form,
             ProviderCodeForm::Other
@@ -1983,6 +2028,76 @@ mod tests {
                 assert_masked(&read_bytes(&g));
             }
         }
+    }
+
+    #[test]
+    fn ordinary_json_that_mentions_aigc_and_label_is_not_a_label() {
+        // A generator workflow or app data in a catch-all place.
+        let workflow =
+            r#"{"nodes":[{"type":"AIGC Loader","label":"AIGC","widgets":["x"]}],"links":[]}"#;
+        assert_eq!(read_bytes(&png(&[text("workflow", workflow)])), None);
+        let small = r#"{"label":"AIGC","id":3}"#;
+        assert_eq!(read_bytes(&png(&[text("prompt", small)])), None);
+        let mut app11 = b"JP\0\0\0\0\0\x01".to_vec();
+        app11.extend_from_slice(small.as_bytes());
+        assert_eq!(
+            read_bytes(&jpeg(&[
+                segment(0xEB, &app11),
+                segment(0xFE, workflow.as_bytes())
+            ])),
+            None
+        );
+        let c = ascii_comment(workflow);
+        assert_eq!(
+            read_bytes(&jpeg(&[app1_exif(&tiff_user_comment(&c))])),
+            None
+        );
+        // Cut short and with a big object: still nothing in a catch-all place.
+        let cut = format!(r#"{{"Label":"1","ContentProducer":"{CODE}""#);
+        assert_eq!(read_bytes(&png(&[text("Comment", &cut)])), None);
+    }
+
+    #[test]
+    fn a_huge_text_chunk_is_not_converted() {
+        let big = "a".repeat(MAX_XMP_BYTES + 10);
+        assert_eq!(read_bytes(&png(&[text("Comment", &big)])), None);
+        let found = read_bytes(&png(&[text("AIGC", &big)]));
+        assert_eq!(only(&found).notes, vec![LabelNote::TooLarge]);
+    }
+
+    /// Hostile files must not stall a Check. Debug builds are slow, so the
+    /// limit is generous; the quadratic versions took minutes.
+    #[test]
+    fn hostile_inputs_finish_quickly() {
+        let limit = std::time::Duration::from_secs(5);
+        let braces = "{".repeat(MAX_LABEL_BYTES);
+        let one = png(&[text("AIGC", &braces)]);
+        let t = std::time::Instant::now();
+        assert!(!only(&read_bytes(&one)).readable);
+        assert!(t.elapsed() < limit, "64 KB of braces: {:?}", t.elapsed());
+
+        let many: Vec<_> = (0..300).map(|_| text("AIGC", &braces)).collect();
+        let many_other: Vec<_> = (0..300)
+            .map(|_| text("Comment", &format!("ContentProducer{braces}")))
+            .collect();
+        let t = std::time::Instant::now();
+        assert_eq!(read_bytes(&png(&many)).unwrap().labels.len(), MAX_LABELS);
+        assert_eq!(read_bytes(&png(&many_other)), None);
+        assert!(t.elapsed() < limit, "300 chunks: {:?}", t.elapsed());
+
+        let ns = format!(r#"xmlns:t="{TC260_NS}""#);
+        let unclosed = "<t:AIGC>".repeat((MAX_XMP_BYTES - 1024) / 8);
+        let packet = xmp(&unclosed, &ns);
+        let t = std::time::Instant::now();
+        assert_eq!(
+            read_bytes(&png(&[itxt("XML:com.adobe.xmp", &packet, false)])),
+            None
+        );
+        let packets: Vec<_> = (0..20)
+            .map(|_| itxt("XML:com.adobe.xmp", &packet, true))
+            .collect();
+        assert_eq!(read_bytes(&png(&packets)), None);
+        assert!(t.elapsed() < limit * 4, "unclosed XMP: {:?}", t.elapsed());
     }
 
     #[test]
