@@ -56,6 +56,8 @@ const MAX_LABELS: usize = 16;
 const MAX_CHUNKS: usize = 100_000;
 /// At most this many XMP packets are read from a file of another type.
 const MAX_XMP_PACKETS: usize = 8;
+/// Bytes of brace scanning and inflating allowed for one file.
+const WORK_BUDGET: usize = 64 * 1024 * 1024;
 /// At most this many wanted XMP elements are read from one packet.
 const MAX_XMP_PROPERTIES: usize = 64;
 /// IPTC text values longer than this are cut (in characters).
@@ -300,7 +302,7 @@ pub(crate) fn read_path(path: &std::path::Path) -> Option<DeclaredAiLabels> {
 
 /// Read file bytes for AI labels. `None` when there are none.
 pub(crate) fn read_bytes(bytes: &[u8]) -> Option<DeclaredAiLabels> {
-    let mut found = Found::default();
+    let mut found = Found::new();
     if bytes.starts_with(PNG_SIGNATURE) {
         walk_png(bytes, &mut found);
     } else if bytes.starts_with(&[0xFF, 0xD8]) {
@@ -362,14 +364,24 @@ struct RawIptc {
     writer: Option<usize>,
 }
 
-#[derive(Default)]
 struct Found {
     labels: Vec<RawLabel>,
     iptc: RawIptc,
     xmp_packets: usize,
+    /// Bytes still allowed for brace scanning and inflating in this file.
+    budget: usize,
 }
 
 impl Found {
+    fn new() -> Self {
+        Self {
+            labels: Vec::new(),
+            iptc: RawIptc::default(),
+            xmp_packets: 0,
+            budget: WORK_BUDGET,
+        }
+    }
+
     fn push(&mut self, label: RawLabel) {
         if !self.full() {
             self.labels.push(label);
@@ -592,12 +604,10 @@ fn parse_keyed(text: &str, carrier: LabelCarrier, found: &mut Found) {
         None => {
             // The whole value is not one object: look for one inside it.
             let mut any = false;
-            for obj in json_objects(t) {
-                if let Obj::Text(obj) = obj {
-                    if let Some(label) = parse_json_label(obj, false) {
-                        found.push(with_carrier(label, carrier));
-                        any = true;
-                    }
+            for obj in json_objects(t, &mut found.budget) {
+                if let Some(label) = parse_json_label(obj, false) {
+                    found.push(with_carrier(label, carrier));
+                    any = true;
                 }
             }
             if !any {
@@ -616,11 +626,9 @@ fn scan_text(text: &str, carrier: LabelCarrier, found: &mut Found) {
     if found.full() || !mentions_label(text) {
         return;
     }
-    for obj in json_objects(text) {
-        if let Obj::Text(obj) = obj {
-            if let Some(label) = parse_json_label(obj, true) {
-                found.push(with_carrier(label, carrier));
-            }
+    for obj in json_objects(text, &mut found.budget) {
+        if let Some(label) = parse_json_label(obj, true) {
+            found.push(with_carrier(label, carrier));
         }
     }
 }
@@ -716,31 +724,28 @@ fn parse_json_label(text: &str, strict: bool) -> Option<RawLabel> {
     Some(label)
 }
 
-/// A `{...}` object found in text, or one too large to read.
-enum Obj<'a> {
-    Text(&'a str),
-    TooLarge,
-}
-
 /// The top-level `{...}` objects in `text`, found by brace matching that
 /// skips braces inside JSON strings. At most 16, each at most
-/// [`MAX_LABEL_BYTES`]; a larger one ends the search as `TooLarge`.
-fn json_objects(text: &str) -> Vec<Obj<'_>> {
+/// [`MAX_LABEL_BYTES`]. An unterminated or oversized object does not end
+/// the search: the next `{` is tried, so a stray brace in binary data does
+/// not hide a label after it. Every byte looked at is charged to the
+/// file's work budget, which bounds the time a file of braces can take.
+fn json_objects<'a>(text: &'a str, budget: &mut usize) -> Vec<&'a str> {
     let b = text.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
-    while i < b.len() && out.len() < 16 {
-        if b[i] != b'{' {
-            i += 1;
-            continue;
-        }
-        let start = i;
+    while out.len() < 16 && *budget > 0 {
+        let Some(off) = b[i.min(b.len())..].iter().position(|&c| c == b'{') else {
+            break;
+        };
+        let start = i + off;
         let mut depth = 0usize;
         let mut in_str = false;
         let mut esc = false;
         let mut end = None;
-        let mut j = i;
-        while j < b.len() && j - start <= MAX_LABEL_BYTES {
+        let mut j = start;
+        while j < b.len() && j - start <= MAX_LABEL_BYTES && *budget > 0 {
+            *budget -= 1;
             let c = b[j];
             if in_str {
                 if esc {
@@ -765,16 +770,10 @@ fn json_objects(text: &str) -> Vec<Obj<'_>> {
         }
         match end {
             Some(e) => {
-                out.push(Obj::Text(&text[start..=e]));
+                out.push(&text[start..=e]);
                 i = e + 1;
             }
-            None if j - start > MAX_LABEL_BYTES => {
-                out.push(Obj::TooLarge);
-                break;
-            }
-            // Unterminated: it runs to the end of the text, and so would
-            // every object after it. Stop (no rescanning, so linear time).
-            None => break,
+            None => i = start + 1,
         }
     }
     out
@@ -891,12 +890,29 @@ fn png_text(key: &[u8], text: &str, carrier: LabelCarrier, found: &mut Found) {
 }
 
 fn png_compressed(key: &[u8], zdata: &[u8], carrier: LabelCarrier, found: &mut Found) {
-    let cap = if key == XMP_KEYWORD {
+    // Check the caps before inflating, not after.
+    let is_xmp = key == XMP_KEYWORD;
+    if (is_xmp && found.xmp_packets >= MAX_XMP_PACKETS) || (!is_xmp && found.full()) {
+        return;
+    }
+    let natural = if is_xmp {
         MAX_XMP_BYTES
     } else {
         MAX_LABEL_BYTES
     };
-    match inflate_capped(zdata, cap) {
+    let cap = natural.min(found.budget);
+    if cap == 0 {
+        return;
+    }
+    let inflated = inflate_capped(zdata, cap);
+    found.budget -= match &inflated {
+        Inflated::Ok(text) => text.len().min(cap),
+        _ => cap,
+    };
+    if cap < natural && matches!(inflated, Inflated::TooLarge) {
+        return; // the file's work budget ran out: that says nothing of the value
+    }
+    match inflated {
         Inflated::Ok(text) => png_text(key, &text, carrier, found),
         Inflated::TooLarge if is_aigc_keyword(key) || keyword_mentions_aigc(key) => {
             found.push(RawLabel::unreadable(carrier, LabelNote::TooLarge));
@@ -1203,7 +1219,10 @@ fn read_xmp(packet: &str, found: &mut Found) {
         let qname = &tag[..name_end];
         // Attribute form.
         for (aname, avalue) in attributes(&tag[name_end..]) {
-            xmp_property(aname, &unescape(avalue), &tc260, &iptc, &ns, found);
+            if wanted_seen < MAX_XMP_PROPERTIES && is_wanted(aname, &tc260, &iptc, &ns) {
+                wanted_seen += 1;
+                xmp_property(aname, &unescape(avalue), &tc260, &iptc, &ns, found);
+            }
         }
         // Element form.
         if !self_closing
@@ -1320,21 +1339,23 @@ fn is_wanted(qname: &str, tc260: &[&str], iptc: &[&str], ns: &[(String, String)]
     if prefix == "xmlns" || qname == "xmlns" {
         return false;
     }
-    (tc260.contains(&prefix) && local == "AIGC")
-        || (iptc.contains(&prefix) && IPTC_AI_FIELDS.contains(&local))
+    // The local name is tested first: it is cheap, and a packet can bind
+    // many prefixes.
+    (local == "AIGC" && tc260.contains(&prefix))
+        || (IPTC_AI_FIELDS.contains(&local) && iptc.contains(&prefix))
         || other_ns_aigc(prefix, local, tc260, ns)
 }
 
 /// A property in another namespace whose local name contains `AIGC`
 /// (Annex E a only asks that the name contain it).
 fn other_ns_aigc(prefix: &str, local: &str, tc260: &[&str], ns: &[(String, String)]) -> bool {
-    !prefix.is_empty()
+    local
+        .as_bytes()
+        .windows(4)
+        .any(|w| w.eq_ignore_ascii_case(b"AIGC"))
+        && !prefix.is_empty()
         && !tc260.contains(&prefix)
         && ns.iter().any(|(p, _)| p == prefix)
-        && local
-            .as_bytes()
-            .windows(4)
-            .any(|w| w.eq_ignore_ascii_case(b"AIGC"))
 }
 
 const IPTC_AI_FIELDS: [&str; 4] = [
@@ -1356,7 +1377,7 @@ fn xmp_property(
     if prefix == "xmlns" || qname == "xmlns" {
         return;
     }
-    if tc260.contains(&prefix) && local == "AIGC" {
+    if local == "AIGC" && tc260.contains(&prefix) {
         parse_keyed(value, LabelCarrier::Xmp, found);
     } else if iptc.contains(&prefix) {
         let v = trim_value(value);
@@ -1615,6 +1636,22 @@ mod tests {
         let mut p = JPEG_XMP.to_vec();
         p.extend_from_slice(packet.as_bytes());
         segment(0xE1, &p)
+    }
+
+    /// An XMP packet as JPEG extended XMP, split over as many segments as
+    /// it needs.
+    fn app1_xmp_ext(packet: &str) -> Vec<u8> {
+        let data = packet.as_bytes();
+        let mut out = Vec::new();
+        for (n, part) in data.chunks(60_000).enumerate() {
+            let mut p = JPEG_XMP_EXT.to_vec();
+            p.extend_from_slice(&[b'A'; 32]);
+            p.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            p.extend_from_slice(&((n * 60_000) as u32).to_be_bytes());
+            p.extend_from_slice(part);
+            out.extend(segment(0xE1, &p));
+        }
+        out
     }
 
     fn xmp(body: &str, ns: &str) -> String {
@@ -2098,6 +2135,75 @@ mod tests {
             .collect();
         assert_eq!(read_bytes(&png(&packets)), None);
         assert!(t.elapsed() < limit * 4, "unclosed XMP: {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn a_stray_brace_does_not_hide_a_label() {
+        let mut app11 = b"JP\0\0\0\0\0\x01{\x01\x02 binary {junk ".to_vec();
+        app11.extend_from_slice(wrapped("1").as_bytes());
+        let app = read_bytes(&jpeg(&[segment(0xEB, &app11)]));
+        assert_eq!(only(&app).found_in, LabelCarrier::JpegAppSegment);
+        let com = format!("{{ note {{ {}", wrapped("1"));
+        let c = read_bytes(&jpeg(&[segment(0xFE, com.as_bytes())]));
+        assert_eq!(only(&c).found_in, LabelCarrier::JpegComment);
+        // A stray brace with more than 64 KB after it, in a PNG text chunk.
+        let long = format!("{{{}{}", "x".repeat(MAX_LABEL_BYTES + 100), wrapped("1"));
+        let p = read_bytes(&png(&[text("Comment", &long)]));
+        assert_eq!(only(&p).found_in, LabelCarrier::PngOtherText);
+    }
+
+    /// Floods of compressed chunks: the caps are checked before inflating,
+    /// and inflating is charged to the file's work budget.
+    #[test]
+    fn compressed_floods_finish_quickly() {
+        let limit = std::time::Duration::from_secs(10);
+        let ns = r#"xmlns:dc="http://purl.org/dc/elements/1.1/""#;
+        let packet = xmp(
+            &format!("<dc:x>{}</dc:x>", " ".repeat(MAX_XMP_BYTES - 1024)),
+            ns,
+        );
+        let one_xmp = itxt("XML:com.adobe.xmp", &packet, true);
+        let aigc = ztxt("AIGC", &" ".repeat(MAX_LABEL_BYTES - 10));
+        let comment = ztxt(
+            "Comment",
+            &format!("ContentProducer{}", " ".repeat(MAX_LABEL_BYTES - 100)),
+        );
+        let mut chunks = Vec::new();
+        for _ in 0..2000 {
+            chunks.push(one_xmp.clone());
+            chunks.push(aigc.clone());
+            chunks.push(comment.clone());
+        }
+        let f = png(&chunks);
+        let t = std::time::Instant::now();
+        let found = read_bytes(&f);
+        assert!(t.elapsed() < limit, "compressed flood: {:?}", t.elapsed());
+        // The empty AIGC chunks are not labels; nothing else is either.
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn xmp_with_many_prefixes_and_tags_finishes_quickly() {
+        let limit = std::time::Duration::from_secs(10);
+        let mut ns = String::new();
+        for i in 0..1000 {
+            ns.push_str(&format!(r#" xmlns:p{i}="{TC260_NS}""#));
+        }
+        ns.push_str(r#" xmlns:zz="http://example.org/z/""#);
+        let tags = "<zz:a>".repeat(300_000);
+        let attrs = format!("<zz:b {}/>", "p1:AIGC=\"x\" ".repeat(20_000));
+        let packet = xmp(&format!("{attrs}{tags}"), &ns);
+        assert!(packet.len() < MAX_XMP_BYTES);
+        let t = std::time::Instant::now();
+        let found = read_bytes(&jpeg(&[app1_xmp_ext(&packet)]));
+        assert!(
+            t.elapsed() < limit,
+            "many prefixes and tags: {:?}",
+            t.elapsed()
+        );
+        // The attribute values "x" are unreadable labels, capped.
+        let n = found.map_or(0, |f| f.labels.len());
+        assert!(n <= MAX_LABELS);
     }
 
     #[test]
