@@ -8,6 +8,7 @@
     SUPPORTED_FORMATS_LABEL,
     isSupportedFile,
   } from '$lib/supportedFormats';
+  import { drainInbox, isEmptyOpened, openedFilesInbox, planOpenedFiles } from '$lib/openedFiles';
   import { onMount, onDestroy } from 'svelte';
   import { ENGINE_NOT_ASKED, ENGINE_STATUS_LABEL, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
   import { writable } from 'svelte/store';
@@ -1645,6 +1646,14 @@
       sidecarHealth = view.health;
     });
 
+    // Files opened with Jura Trace from the desktop (W48-17 WS-09a). The
+    // layout fills the inbox; read it now (after the session restore above,
+    // so a file the user just opened wins over the last result) and again
+    // whenever more arrive while this page is open.
+    const stopOpenedFiles = openedFilesInbox.subscribe((list) => {
+      if (list.length) queueMicrotask(() => void takeInOpenedFiles());
+    });
+
     (async () => {
       appVersion = await getVersion();
       licenceTier = await getLicenceTier();
@@ -1662,6 +1671,7 @@
     return () => {
       window.removeEventListener('keydown', handleEsc);
       stopEngineWatch();
+      stopOpenedFiles();
     };
   });
 
@@ -1720,6 +1730,43 @@
         }
       });
     } catch {}
+  }
+
+  // ── Files opened from the desktop (W48-17 WS-09a) ──────────────────
+  // Same gate as the picker and both drops (isSupportedFile, inside
+  // planOpenedFiles). One file on an idle page is checked straight away, like
+  // a drop; several, or any while a check runs, go to the batch list. Never
+  // start a single check while one is running: its result would replace the
+  // other's.
+  async function takeInOpenedFiles() {
+    const opened = drainInbox();
+    if (isEmptyOpened(opened)) return;
+    const plan = planOpenedFiles(opened, loading || batchRunning);
+    let run: Promise<void> | null = null;
+    if (plan.single) {
+      batchDrilldownActive = false;
+      activeTab = 'file';
+      run = runFileVerification(plan.single.filePath, plan.single.fileName);
+    } else if (plan.batch.length) {
+      addBatchFiles(plan.batch);
+      if (!loading) {
+        // Leave any result on screen for the batch list, as a batch drop
+        // would show it.
+        batchDrilldownActive = false;
+        result = null;
+        checked = false;
+        error = null;
+        errorType = null;
+        activeTab = 'batch';
+        if (!batchRunning) void runBatch();
+      }
+    }
+    // After the single check has started, which clears the error banner.
+    if (plan.message) {
+      error = plan.message;
+      errorType = plan.messageType;
+    }
+    if (run) await run;
   }
 
   async function handleFileClick() {
