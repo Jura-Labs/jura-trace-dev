@@ -641,6 +641,7 @@ jobs:
       - name: Check requirements-ci.txt is in sync with requirements.txt
         run: |
           python3 -m unittest scripts/test_check_requirements_sync.py
+          python3 -m unittest scripts/test_training_gates.py
           python3 scripts/check_requirements_sync.py
 
       # ── identity check tools (W48-17) ───────────────────────────────────────
