@@ -196,9 +196,14 @@ def row_problem(row, kind):
 
 
 def load_run(path, kind, label, problems):
-    """Return {key: (input, exit, response)} and note problems."""
+    """Return ({key: (input, exit, response)}, {key: row count}, rows read)
+    and note problems."""
     run = {}
-    for row in read_rows(path):
+    counts = Counter()
+    rows = read_rows(path)
+    if not rows:
+        problems.append(f"{label}: {path} holds no rows (an empty run proves nothing)")
+    for row in rows:
         name = row.get("input") or "<no input>"
         bad = row_problem(row, kind)
         if bad:
@@ -208,6 +213,7 @@ def load_run(path, kind, label, problems):
         if key is None:
             problems.append(f"{label}: {name}: {why}")
             continue
+        counts[key] += 1
         entry = (name, row.get("exit"), row.get("response"))
         if key in run:
             if run[key][1:] != entry[1:]:
@@ -217,7 +223,7 @@ def load_run(path, kind, label, problems):
                 )
             continue
         run[key] = entry
-    return run
+    return run, counts, len(rows)
 
 
 # --- diffing -----------------------------------------------------------------
@@ -332,8 +338,9 @@ def check(kind, control_path, candidate_path, expect, ignore_texts, allow_texts,
 
     problems = []
     runs = {}
+    counts = {}
     for label, path in (("control", control_path), ("candidate", candidate_path)):
-        runs[label] = load_run(path, kind, label, problems)
+        runs[label], counts[label], _ = load_run(path, kind, label, problems)
         if expect is not None and len(runs[label]) != expect:
             problems.append(f"{label}: {len(runs[label])} distinct images, expected {expect}")
     ctl, cand = runs["control"], runs["candidate"]
@@ -344,6 +351,19 @@ def check(kind, control_path, candidate_path, expect, ignore_texts, allow_texts,
         problems.append(f"only in candidate: {cand[k][0]}")
     if len(only_ctl) > 20 or len(only_cand) > 20:
         problems.append(f"... {len(only_ctl)} only in control, {len(only_cand)} only in candidate in all")
+
+    # The same bytes listed a different number of times is a different run,
+    # even though both answers match (the key is the hash, so a repeat is
+    # otherwise invisible).
+    for k in sorted(ctl.keys() & cand.keys()):
+        if counts["control"][k] != counts["candidate"][k]:
+            problems.append(
+                f"{ctl[k][0]}: listed {counts['control'][k]}x in control, "
+                f"{counts['candidate'][k]}x in candidate (same bytes)")
+    for label in ("control", "candidate"):
+        dups = sum(1 for n in counts[label].values() if n > 1)
+        if dups:
+            print(f"note: {label} lists {dups} file(s) more than once (same bytes)", file=out)
 
     differ = Differ(ignore, allow, hash_strings)
     per_path = defaultdict(list)  # shape -> [(file, path, a, b)]

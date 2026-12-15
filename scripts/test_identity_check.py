@@ -188,6 +188,38 @@ class Compare(Base):
         self.assertEqual(_check_cli("compare", p, good, [], out), 2)
 
 
+class EmptyAndRepeats(Base):
+    def test_two_empty_runs_fail(self):
+        rc, out = self.run_check([], [], "--expect", "0")
+        self.assertEqual(rc, 1)
+        self.assertIn("holds no rows", out)
+
+    def test_blank_lines_only_fails(self):
+        p = os.path.join(self.tmp.name, "blank.ndjson")
+        with open(p, "w") as f:
+            f.write("\n\n  \n")
+        rc = _check_cli("compare", p, p, [], io.StringIO())
+        self.assertEqual(rc, 1)
+
+    def test_one_empty_run_fails(self):
+        rc, out = self.run_check([row("a" * 64)], [], "--expect", "1")
+        self.assertEqual(rc, 1)
+        self.assertIn("holds no rows", out)
+
+    def test_file_listed_twice_in_one_run_only_fails(self):
+        a = [row("a" * 64), row("a" * 64)]
+        b = [row("a" * 64)]
+        rc, out = self.run_check(a, b, "--expect", "1")
+        self.assertEqual(rc, 1)
+        self.assertIn("listed 2x in control, 1x in candidate", out)
+
+    def test_same_repeats_in_both_runs_pass_and_are_reported(self):
+        a = [row("a" * 64), row("a" * 64)]
+        rc, out = self.run_check(a, copy.deepcopy(a), "--expect", "1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lists 1 file(s) more than once", out)
+
+
 class IgnoreList(Base):
     def test_default_timestamps_pass(self):
         a = [row("a" * 64)]
@@ -456,6 +488,54 @@ class RunScript(Base):
         self.assertEqual(r.returncode, 0)
         self.assertEqual(slurp(calls).split(), [])
         self.assertIn("3 already done", r.stdout)
+
+    def test_failure_rows_are_retried_on_rerun(self):
+        binp, py, models, lst, calls = self.make_stubs()
+        out = os.path.join(self.tmp.name, "out")
+        env = {"SIDECAR_PY": py, "MODELS_DIR": models}
+        args = ["--list", lst, "--label", "T", "--api-bin", binp, "--out", out, "--port", "8399"]
+        self.assertEqual(self.run_script(env, *args).returncode, 0)
+        path = os.path.join(out, "results.ndjson")
+        lines = slurp(path).splitlines()
+        lines[1] = json.dumps({"input": "/f/two.jpg", "exit": None, "error": {"message": "failed"}})
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        open(calls, "w").close()
+        r = self.run_script(env, *args)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(slurp(calls).split(), ["/f/two.jpg"])
+        rows = [json.loads(x) for x in slurp(path).splitlines()]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(isinstance(x.get("response"), dict) for x in rows))
+
+    def test_interrupt_stops_the_run(self):
+        import signal
+        import time
+        binp, py, models, lst, calls = self.make_stubs()
+        cli = os.path.join(binp, "jura")
+        with open(cli, "w") as f:
+            f.write("#!/bin/sh\nexec sleep 600\n")
+        out = os.path.join(self.tmp.name, "out")
+        env = dict(os.environ, SIDECAR_PY=py, MODELS_DIR=models, IDENTITY_STOP_WAIT="1")
+        proc = subprocess.Popen(
+            ["bash", os.path.join(HERE, "identity_run.sh"), "--list", lst, "--label", "T",
+             "--api-bin", binp, "--out", out, "--port", "8399"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        server_log = os.path.join(out, "server.log")
+        for _ in range(100):
+            if os.path.exists(server_log) and "ready" in slurp(server_log):
+                break
+            time.sleep(0.1)
+        time.sleep(1)
+        os.killpg(proc.pid, signal.SIGINT)
+        try:
+            rc = proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            self.fail("Ctrl-C did not stop the run")
+        self.assertEqual(rc, 130)
+        proc.stdout.close()
+        proc.stderr.close()
 
     def test_resume_refuses_a_different_build(self):
         binp, py, models, lst, _ = self.make_stubs()

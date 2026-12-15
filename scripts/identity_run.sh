@@ -121,9 +121,23 @@ import sys
 p = sys.argv[1]
 data = open(p, "rb").read()
 if data and not data.endswith(b"\n"):
-    keep = data[: data.rfind(b"\n") + 1]
-    open(p, "wb").write(keep)
+    data = data[: data.rfind(b"\n") + 1]
     print("identity_run: dropped a partial last line from results.ndjson")
+# Failure rows (no response) are not done: drop them so the file is retried.
+import json
+keep, dropped = [], 0
+for line in data.splitlines(keepends=True):
+    try:
+        ok = isinstance(json.loads(line).get("response"), dict)
+    except ValueError:
+        ok = False
+    if ok:
+        keep.append(line)
+    else:
+        dropped += 1
+if dropped:
+    print(f"identity_run: dropped {dropped} failure row(s) from results.ndjson; they will be retried")
+open(p, "wb").write(b"".join(keep))
 PY
 
 # ---- Sidecar wrapper and server.
@@ -150,7 +164,9 @@ stop_server() {
   wait "$SP" 2>/dev/null
   SP=""
 }
-trap 'stop_server' EXIT INT TERM
+trap 'stop_server' EXIT
+trap 'stop_server; exit 130' INT
+trap 'stop_server; exit 143' TERM
 
 start_server() {
   touch "$OUT/server.log"
@@ -191,7 +207,8 @@ path, want = sys.argv[1], sys.argv[2]
 with open(path) as f:
     for line in f:
         try:
-            if json.loads(line).get("input") == want:
+            r = json.loads(line)
+            if r.get("input") == want and isinstance(r.get("response"), dict):
                 sys.exit(0)
         except ValueError:
             pass
