@@ -937,7 +937,22 @@ mod tests {
         )
         .unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let sup = SidecarSupervisor::spawn(&script, None, 1, "k").unwrap();
+        // Linux can refuse to run a file just written ("Text file busy",
+        // ETXTBSY) while another test thread forks and briefly holds the
+        // write handle. Retry that one error for a short while.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let sup = loop {
+            match SidecarSupervisor::spawn(&script, None, 1, "k") {
+                Ok(sup) => break sup,
+                Err(SupervisorError::Spawn(e))
+                    if e.kind() == std::io::ErrorKind::ExecutableFileBusy
+                        && Instant::now() < deadline =>
+                {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(e) => panic!("spawn failed: {e:?}"),
+            }
+        };
         let deadline = Instant::now() + Duration::from_secs(5);
         while !out.exists() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(50));
