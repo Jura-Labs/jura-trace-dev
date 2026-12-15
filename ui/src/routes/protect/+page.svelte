@@ -173,7 +173,7 @@
                 importNoticeTimer = setTimeout(() => { showImportNotice = false; }, 12000);
               }
             }).catch((e) => {
-              error = e instanceof Error ? e.message : String(e);
+              error = parseAppError(e).message;
             }).finally(() => {
               importingCount = 0;
               importProgressDone  = 0;
@@ -769,7 +769,7 @@
         importNoticeTimer = setTimeout(() => { showImportNotice = false; }, 12000);
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Import failed';
+      error = parseAppError(e).message || 'Import failed';
     } finally {
       importingCount = 0;
       importProgressDone  = 0;
@@ -829,7 +829,7 @@
         importNoticeTimer = setTimeout(() => { showImportNotice = false; }, 12000);
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Import failed';
+      error = parseAppError(e).message || 'Import failed';
     } finally {
       importingCount = 0;
       importProgressDone  = 0;

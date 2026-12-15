@@ -779,6 +779,66 @@ async fn test_verify_empty_file_rejected() {
     assert_eq!(body["code"], "EmptyFile");
 }
 
+/// A PNG that is only its header, claiming `w` by `h` pixels. Decoding it
+/// would fail, so a refusal can only come from reading the header.
+fn header_only_png(w: u32, h: u32) -> Vec<u8> {
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in data {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+    let mut ihdr = b"IHDR".to_vec();
+    ihdr.extend_from_slice(&w.to_be_bytes());
+    ihdr.extend_from_slice(&h.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    bytes.extend_from_slice(&13u32.to_be_bytes());
+    bytes.extend_from_slice(&ihdr);
+    bytes.extend_from_slice(&crc32(&ihdr).to_be_bytes());
+    // An empty IDAT chunk: a header read stops at the start of the pixels.
+    bytes.extend_from_slice(&0u32.to_be_bytes());
+    bytes.extend_from_slice(b"IDAT");
+    bytes.extend_from_slice(&crc32(b"IDAT").to_be_bytes());
+    bytes
+}
+
+/// An image over the pixel limit is refused with 400 and the message that
+/// names its size and the limit (v1.3.1). It is refused from the header.
+#[tokio::test]
+async fn test_verify_image_over_the_pixel_limit_is_refused_with_a_message() {
+    let (base_url, auth, _) = server_with_key().await;
+    let form = reqwest::multipart::Form::new().part(
+        "file",
+        reqwest::multipart::Part::bytes(header_only_png(50_000, 50_000))
+            .file_name("huge.png")
+            .mime_str("image/png")
+            .unwrap(),
+    );
+    let resp = reqwest::Client::new()
+        .post(format!("{base_url}/api/v1/verify"))
+        .header("Authorization", auth)
+        .multipart(form)
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body: Value = resp.json().await.expect("json");
+    assert_eq!(
+        body["message"],
+        "This image is too large to check (50000 \u{d7} 50000, 2500 megapixels). \
+         Jura Trace checks images up to 179 megapixels."
+    );
+}
+
 /// Test 12: Fingerprint endpoint returns hashes for a valid image.
 #[tokio::test]
 async fn test_fingerprint_endpoint() {

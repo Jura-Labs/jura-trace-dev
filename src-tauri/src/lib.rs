@@ -54,6 +54,7 @@ mod filename_analysis;
 mod fingerprint;
 mod format_router;
 mod heatmap;
+mod image_limits;
 mod menu;
 mod metadata;
 mod monitor_scheduler;
@@ -311,12 +312,6 @@ fn get_stats(state: State<'_, Arc<Mutex<AppState>>>) -> Result<AppStats, AppErro
 /// or memory-exhaustion attacks via crafted images or documents.
 const MAX_IMPORT_FILE_SIZE_BYTES: u64 = 200 * 1024 * 1024;
 
-/// Maximum image dimension (width or height) accepted before full decode.
-///
-/// Prevents decompression-bomb PNGs (e.g. 1×1 px that expands to 50 000×50 000)
-/// from exhausting process memory during EXIF extraction and fingerprinting.
-const MAX_IMAGE_DIMENSION_PX: u32 = 20_000;
-
 /// Idle duration (in seconds) after which the CLIP ViT-B/32 model is evicted
 /// from the Python sidecar to reclaim ~600–700 MB of RAM. The idle-watcher
 /// background task (spawned once at startup) checks every 60 s and calls
@@ -456,18 +451,12 @@ async fn import_files(
         // 3. Extract metadata + dimensions (images)
         let (meta_json, width, height) = if info.content_type == format_router::ContentType::Image {
             // Decompression bomb guard: read only the image header to obtain
-            // dimensions before doing any full decode.  Reject images whose
-            // width or height exceeds MAX_IMAGE_DIMENSION_PX to prevent a
-            // crafted 1×1 PNG that expands to 50 000×50 000 px from
-            // exhausting process memory.
-            if let Some((pw, ph)) = metadata::get_image_dimensions(&path) {
-                if pw > MAX_IMAGE_DIMENSION_PX || ph > MAX_IMAGE_DIMENSION_PX {
-                    log::warn!(
-                        "Skipping image with excessive dimensions: \
-                         {pw}x{ph} exceeds {MAX_IMAGE_DIMENSION_PX}px limit"
-                    );
-                    continue;
-                }
+            // the size before any full decode (see `image_limits`). An image
+            // over the limit stops the import with a message, as an empty
+            // file does, so it is never skipped without a word.
+            if let Some(refusal) = image_limits::refusal_for_path(&path) {
+                log::warn!("Refusing an image over the size limit: {refusal}");
+                return Err(AppError::Validation(refusal));
             }
 
             let exif_data = metadata::extract_exif(&path);
@@ -2562,6 +2551,9 @@ pub(crate) fn on_demand_image_path(file_path: &str) -> Result<std::path::PathBuf
         return Err(AppError::Validation(
             "This check runs on images only.".into(),
         ));
+    }
+    if let Some(refusal) = image_limits::refusal_for_path(&path) {
+        return Err(AppError::Validation(refusal));
     }
     Ok(path)
 }
@@ -6524,5 +6516,18 @@ mod on_demand_pdf_tests {
             .save(&jpg)
             .unwrap();
         assert!(on_demand_image_path(&jpg.to_string_lossy()).is_ok());
+    }
+
+    /// The on-demand checks share the pixel limit (v1.3.1): an image over
+    /// it never reaches the sidecar.
+    #[test]
+    fn on_demand_checks_refuse_an_image_over_the_pixel_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("huge.png");
+        image_limits::tests::write_header_only_png(&png, 50_000, 50_000);
+        match on_demand_image_path(&png.to_string_lossy()) {
+            Err(AppError::Validation(msg)) => assert!(msg.contains("too large to check"), "{msg}"),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 }
