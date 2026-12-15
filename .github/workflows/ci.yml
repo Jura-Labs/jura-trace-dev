@@ -642,3 +642,10 @@ jobs:
         run: |
           python3 -m unittest scripts/test_check_requirements_sync.py
           python3 scripts/check_requirements_sync.py
+
+      # ── identity check tools (W48-17) ───────────────────────────────────────
+      # scripts/identity_check.py and identity_run.sh prove that a release did
+      # not change any output field. Synthetic data and stub binaries only;
+      # stdlib only, nothing is installed.
+      - name: Test the identity check tools
+        run: python3 -m unittest scripts/test_identity_check.py
