@@ -8,6 +8,7 @@
  * UI can be developed without the Rust backend running.
  */
 
+import { SUPPORTED_EXTENSIONS } from './supportedFormats';
 import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, HistoryPage, HistoryQuery, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, RisPreflight, RisSearchResult, RisStatus, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
 import type { VerificationRecordExport } from './verificationRecord';
 import type { HowMade } from './howMade';
@@ -117,11 +118,11 @@ export const VERIFY_FILE_FILTERS: { name: string; extensions: string[] }[] = [
     // included) because forensic analysis runs without signing. PDF
     // returned in B5 as read only document mode (no signing, no image
     // checks); Protect still refuses it.
+    // MP4, MOV and M4A returned for a Content Credentials read only. The
+    // list is SUPPORTED_EXTENSIONS, so the batch picker, the single picker
+    // and both drop paths take the same files.
     name: 'Supported Files',
-    extensions: [
-      'jpg', 'jpeg', 'png', 'tiff', 'tif', 'webp', 'avif',
-      'heic', 'heif', 'pdf',
-    ],
+    extensions: [...SUPPORTED_EXTENSIONS],
   },
 ];
 

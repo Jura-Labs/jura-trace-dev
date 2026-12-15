@@ -276,8 +276,18 @@ const KIND_LABEL: Record<string, string> = {
   audio: 'Audio',
 };
 
+/**
+ * A check with no score: a PDF, or a video or audio file, whose band comes
+ * from Content Credentials alone. History stores the kind (`video`,
+ * `audio`); older test data used MIME types, so both are read.
+ */
 function isDocument(check: VerificationSummary): boolean {
-  return check.contentType === 'document' || check.contentType === 'application/pdf';
+  const ct = check.contentType.toLowerCase();
+  return (
+    ct === 'document' || ct === 'application/pdf' ||
+    ct === 'video' || ct.startsWith('video/') ||
+    ct === 'audio' || ct.startsWith('audio/')
+  );
 }
 
 /** A library file's name, or how to refer to it when it is not there. */

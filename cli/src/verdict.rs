@@ -98,6 +98,10 @@ fn ceiling_note(ceiling: &str) -> String {
             "PDF: the band comes from Content Credentials and any AI tool the file names; the image checks did not run"
                 .to_string()
         }
+        "credentialsOnly" => {
+            "video or audio: the band comes from Content Credentials alone; the pictures and sound were not examined"
+                .to_string()
+        }
         other => format!("capped: {other}"),
     }
 }
@@ -111,8 +115,12 @@ pub fn text(label: &str, body: &Value) -> String {
     let mut line = |k: &str, v: String| out.push_str(&format!("  {k:<12} {v}\n"));
 
     let score = data.get("overallTrust").and_then(Value::as_f64);
-    // A PDF's band comes from its Content Credentials, so no score is shown.
-    let document_mode = s("/verdict/ceilingApplied") == Some("documentMode");
+    // A PDF's band, or a video or audio file's, comes from its Content
+    // Credentials, so no score is shown. `--format json` is unchanged.
+    let document_mode = matches!(
+        s("/verdict/ceilingApplied"),
+        Some("documentMode") | Some("credentialsOnly")
+    );
     match (s("/verdict/band"), score) {
         (Some(band), _) if document_mode => line("verdict", band.into()),
         (Some(band), Some(score)) => line("verdict", format!("{band} ({score:.2})")),
@@ -337,5 +345,22 @@ mod tests {
         assert!(!t.contains("0.50"), "{t}");
         assert!(t.contains("Content Credentials and any AI tool"), "{t}");
         assert!(t.contains("could not be read from this PDF"), "{t}");
+    }
+    #[test]
+    fn text_for_a_video_shows_no_score() {
+        let b = json!({
+            "data": {
+                "overallTrust": 0.5,
+                "verdict": { "band": "inconclusive", "score": 0.5, "ceilingApplied": "credentialsOnly" }
+            },
+            "apiVersion": "1.0", "degraded": false
+        });
+        let t = text("clip.mp4", &b);
+        assert!(
+            t.starts_with("clip.mp4\n  verdict      inconclusive\n"),
+            "{t}"
+        );
+        assert!(!t.contains("0.50"), "{t}");
+        assert!(t.contains("Content Credentials alone"), "{t}");
     }
 }

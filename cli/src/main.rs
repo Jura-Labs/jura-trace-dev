@@ -94,7 +94,7 @@ enum Command {
     /// Folders and wildcard patterns (such as *.jpg, quoted or not, in any
     /// shell, PowerShell included) are expanded by jura. Files found that way
     /// are limited to the types Check reads (JPEG, PNG, TIFF, WebP, HEIC,
-    /// AVIF and PDF); others are skipped and counted, and hidden files are
+    /// AVIF and PDF, and MP4, MOV and M4A for Content Credentials only); others are skipped and counted, and hidden files are
     /// left out. A file named directly is always sent. Files are checked one
     /// at a time, in sorted order, and a summary goes to stderr.
     ///

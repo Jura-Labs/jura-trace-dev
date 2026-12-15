@@ -8,19 +8,30 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  MEDIA_NO_CREDENTIALS_NOTE,
+  noScoreBandRule,
+  noScoreConformanceNote,
+  noScoreHeadline,
+  noScoreKind,
+  noScoreNoCameraDetails,
+  noScoreNotLooked,
+  noScoreSentence,
   DOCUMENT_MODE_SENTENCE,
   PDF_CREDENTIALS_HELP_HREF,
   PDF_CREDENTIALS_HELP_LINE,
   PDF_CREDENTIALS_REPORT_LINE,
   PDF_SIGNATURE_NOT_CHECKED,
   bandLabel,
+  batchNoScoreKind,
   conformanceMethodologyLines,
   documentReportSection,
   isDocumentMode,
   isPdfFile,
   pdfProvenanceRows,
   splitOutPdfs,
+  type NoScoreKind,
 } from './documentMode';
+import { isSupportedFile } from './supportedFormats';
 import { methodologyText } from './zip';
 import type { PdfProvenance, Verdict, VerificationResult } from './types';
 
@@ -247,5 +258,82 @@ describe('copy rules', () => {
       'This is a PDF, so Jura Trace checked its structure, its recorded history and any Content Credentials. ' +
         'The image checks did not run, and images inside the PDF were not examined.',
     );
+  });
+});
+
+describe('credentials-only video and audio (v1.3.x)', () => {
+  const media = (contentType: 'video' | 'audio', ceiling: Verdict['ceilingApplied']) =>
+    ({ contentType, verdict: { ...docVerdict, ceilingApplied: ceiling } }) as Pick<
+      VerificationResult,
+      'verdict' | 'contentType'
+    >;
+
+  it('is a no-score result only when the backend says credentialsOnly', () => {
+    expect(noScoreKind(media('video', 'credentialsOnly'))).toBe('video');
+    expect(noScoreKind(media('audio', 'credentialsOnly'))).toBe('audio');
+    expect(isDocumentMode(media('video', 'credentialsOnly'))).toBe(true);
+    // An older video result with a score keeps showing its score.
+    expect(noScoreKind(media('video', null))).toBe(null);
+    expect(noScoreKind(pdfResult)).toBe('pdf');
+    expect(noScoreKind(imageResult)).toBe(null);
+  });
+
+  it('leads with what was not examined and never names PDF', () => {
+    for (const kind of ['video', 'audio'] as const) {
+      const lines = [
+        noScoreHeadline(kind),
+        noScoreSentence(kind),
+        noScoreConformanceNote(kind) ?? '',
+        noScoreBandRule(kind),
+        noScoreNotLooked(kind),
+        noScoreNoCameraDetails(kind),
+        MEDIA_NO_CREDENTIALS_NOTE,
+      ];
+      expect(noScoreSentence(kind).startsWith('Not examined for AI or editing.')).toBe(true);
+      for (const line of lines) {
+        expect(line).not.toMatch(/\bPDF\b/);
+        expect(line).not.toMatch(/\b(verif|prove|guarantee|authentic|fake)/i);
+        expectCopyRules(line);
+      }
+    }
+  });
+
+  it('a video or audio result never gets the PDF pointer, and a PDF never gets the listing sentence', () => {
+    for (const kind of ['video', 'audio'] as const) {
+      const lines = conformanceMethodologyLines('clip.mp4', media(kind, 'credentialsOnly'));
+      expect(lines.join(' ')).toContain('does not cover video or audio');
+      for (const line of lines) expect(line).not.toMatch(/\bPDF\b/);
+    }
+    expect(conformanceMethodologyLines('report.pdf', pdfResult)).toEqual([PDF_CREDENTIALS_REPORT_LINE]);
+    expect(noScoreConformanceNote('pdf')).toBeNull();
+    expect(noScoreConformanceNote(null)).toBeNull();
+  });
+
+  it('has no raw or DNG kind (DNG is not part of this release)', () => {
+    const kinds: (NoScoreKind | null)[] = [
+      noScoreKind(media('video', 'credentialsOnly')),
+      noScoreKind(media('audio', 'credentialsOnly')),
+      noScoreKind(pdfResult),
+      noScoreKind(imageResult),
+    ];
+    expect(kinds).toEqual(['video', 'audio', 'pdf', null]);
+    // @ts-expect-error: 'raw' is not a NoScoreKind; svelte-check fails if it becomes one.
+    const raw: NoScoreKind = 'raw';
+    expect(raw).toBe('raw');
+    expect(isSupportedFile('shot.DNG')).toBe(false);
+    expect(isSupportedFile('shot.dng')).toBe(false);
+  });
+
+  it('a restored batch row with no result takes its kind from the file name', () => {
+    expect(noScoreHeadline(batchNoScoreKind(null, 'clip.MP4'))).toBe('Content Credentials only');
+    expect(batchNoScoreKind(null, '/a/take.mov')).toBe('video');
+    expect(batchNoScoreKind(undefined, 'note.m4a')).toBe('audio');
+    expect(noScoreHeadline(batchNoScoreKind(null, 'report.pdf'))).toBe('Document mode');
+    expect(batchNoScoreKind(media('audio', 'credentialsOnly'), 'odd.mp4')).toBe('audio');
+  });
+
+  it('keeps the PDF wording for a PDF', () => {
+    expect(noScoreHeadline('pdf')).toBe('Document mode');
+    expect(noScoreNotLooked('pdf')).toContain('PDF');
   });
 });

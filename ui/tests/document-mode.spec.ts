@@ -355,7 +355,8 @@ test.describe('Bulk verify, document mode', () => {
     await expect(page.getByText('setup.exe', { exact: true })).toHaveCount(0);
     const banner = page.getByTestId('error-banner');
     await expect(banner).toContainText('"setup.exe" is not a format Jura Trace can check.');
-    await expect(banner).toContainText('Video and audio are not supported yet.');
+    await expect(banner).toContainText('MP4, MOV and M4A for Content Credentials only');
+    await expect(banner).not.toContainText('Video and audio are not supported yet.');
     await expect(banner).not.toContainText('PDF are not supported');
   });
 });

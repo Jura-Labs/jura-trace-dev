@@ -1082,7 +1082,8 @@ same way.
 the way down with `--recursive`. Wildcard patterns (`*`, `?`, and `[abc]`
 except on Windows) are expanded by `jura`, so they work in PowerShell and
 cmd, which do not expand them. Files found this way are limited to JPEG,
-PNG, TIFF, WebP, HEIC, AVIF and PDF (the app's list); the rest are skipped
+PNG, TIFF, WebP, HEIC, AVIF and PDF, and MP4, MOV and M4A for Content
+Credentials only (the app's list); the rest are skipped
 and counted, and hidden files are left out. A file named directly is always
 sent. Files go in sorted name order, one at a time, and each result is
 written as it arrives. A folder with no file Check reads, or a pattern with

@@ -35,11 +35,12 @@ use crate::exit::{Exit, Failure};
 /// The file types Check reads. Keep in step with `SUPPORTED_EXTENSIONS` in
 /// `ui/src/lib/supportedFormats.ts` (a unit test compares the two).
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "png", "tiff", "tif", "webp", "avif", "heic", "heif", "pdf",
+    "jpg", "jpeg", "png", "tiff", "tif", "webp", "avif", "heic", "heif", "pdf", "mp4", "mov", "m4a",
 ];
 
 /// For messages, as in `SUPPORTED_FORMATS_LABEL`.
-pub const SUPPORTED_LABEL: &str = "JPEG, PNG, TIFF, WebP, HEIC, AVIF and PDF";
+pub const SUPPORTED_LABEL: &str =
+    "JPEG, PNG, TIFF, WebP, HEIC, AVIF and PDF, and MP4, MOV and M4A for Content Credentials only";
 
 /// True when the file name has an extension Check reads.
 pub fn is_supported(path: &Path) -> bool {
@@ -547,10 +548,21 @@ mod tests {
 
     #[test]
     fn supported_is_by_extension_and_any_case() {
-        for yes in ["a.jpg", "A.JPEG", "x/y.Png", "s.tif", "d.pdf", "p.heif"] {
+        for yes in [
+            "a.jpg", "A.JPEG", "x/y.Png", "s.tif", "d.pdf", "p.heif", "c.MP4", "c.mov", "n.m4a",
+        ] {
             assert!(is_supported(Path::new(yes)), "{yes}");
         }
-        for no in ["a.txt", "jpg", ".jpg", "a.jpg.bak", "a.", "a.mp4"] {
+        for no in [
+            "a.txt",
+            "jpg",
+            ".jpg",
+            "a.jpg.bak",
+            "a.",
+            "a.mkv",
+            "a.wav",
+            "a.dng",
+        ] {
             assert!(!is_supported(Path::new(no)), "{no}");
         }
     }

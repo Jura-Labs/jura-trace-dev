@@ -37,11 +37,17 @@ describe('protectRefusal', () => {
     expect(protectRefusal(refused)).toBeNull();
   });
 
-  it('offers no Check for a video, which the Check page does not read', () => {
-    expect(protectRefusal(splitProtectable(['/a/clip.mp4']).refused)).toEqual({
+  it('offers no Check for a video the Check page does not read', () => {
+    expect(protectRefusal(splitProtectable(['/a/clip.mkv']).refused)).toEqual({
       message: 'Jura Trace protects images only.',
       files: [],
     });
+  });
+
+  it('offers a Check for an MP4, which the Check page reads for Content Credentials', () => {
+    const r = protectRefusal(splitProtectable(['/a/clip.mp4']).refused);
+    expect(r?.message).toBe('Jura Trace protects images only. You can still check this file on the Check page.');
+    expect(r?.files.map((f) => f.fileName)).toEqual(['clip.mp4']);
   });
 
   it('offers a Check for each refused file the Check page reads', () => {
@@ -49,7 +55,7 @@ describe('protectRefusal', () => {
     expect(r?.message).toBe('Jura Trace protects images only. You can still check these files on the Check page.');
     expect(r?.files.map((f) => f.fileName)).toEqual(['one.pdf', 'two.PDF']);
 
-    const mixed = protectRefusal(splitProtectable(['/a/one.pdf', '/a/clip.mp4']).refused);
+    const mixed = protectRefusal(splitProtectable(['/a/one.pdf', '/a/clip.mkv']).refused);
     expect(mixed?.message).toBe('Jura Trace protects images only. You can still check some of these files on the Check page.');
     expect(mixed?.files.map((f) => f.fileName)).toEqual(['one.pdf']);
   });
