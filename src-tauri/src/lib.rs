@@ -61,6 +61,7 @@ mod monitor_scheduler;
 mod net_guard;
 mod net_log;
 mod network_mode;
+mod open_files;
 mod pdf_provenance;
 mod ris;
 mod ris_copy;
@@ -4923,7 +4924,20 @@ pub fn run() {
         std::env::consts::OS
     );
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // One running copy (v1.3.1, W48-17 WS-09a). Registered before every other
+    // plugin, as its documentation requires: plugins set up in the order they
+    // are added, and a second copy must stop before the rest of setup runs
+    // (database, sidecar, API listener). The second copy's command line goes
+    // to `open_files::hand_off` in the running one, then the second copy exits.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+        open_files::hand_off(app, args, cwd);
+    }));
+    builder
+        // Files waiting for the page. Managed here, not in setup, because a
+        // macOS open event can arrive before setup has finished.
+        .manage(open_files::PendingOpens::default())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -4932,6 +4946,12 @@ pub fn run() {
         .menu(menu::build_menu)
         .on_menu_event(menu::handle_menu_event)
         .setup(|app| {
+            // Paths on this copy's own command line (a cold start from a file
+            // manager or a terminal). The page reads them when it loads.
+            if let Some(pending) = app.try_state::<open_files::PendingOpens>() {
+                pending.push(open_files::from_own_command_line());
+            }
+
             let db_path = resolve_db_path(app);
             log::info!("Database: {}", db_path.display());
 
@@ -5581,11 +5601,28 @@ pub fn run() {
             ris_delete_key,
             ris_preflight,
             ris_search,
+            open_files::take_opened_files,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Jura Trace")
         .run(|app, event| {
+            // macOS delivers files from Finder, the Dock and `open -a` as an
+            // open event, cold or warm, rather than on the command line.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                open_files::deliver(
+                    app,
+                    open_files::check_candidates(open_files::candidates_from_urls(urls)),
+                );
+            }
             if let tauri::RunEvent::Exit = event {
+                // Give up the one-copy lock first. Tauri would drop it after
+                // this handler, but shutting the sidecar down takes a moment,
+                // and a copy started in that moment would hand its files to
+                // this one and exit, leaving nothing running.
+                #[cfg(desktop)]
+                tauri_plugin_single_instance::destroy(app);
+
                 // Kill the sidecar process when the app exits so it does not
                 // linger in the background consuming system resources.
                 //

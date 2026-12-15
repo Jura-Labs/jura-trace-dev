@@ -8,6 +8,7 @@
     SUPPORTED_FORMATS_LABEL,
     isSupportedFile,
   } from '$lib/supportedFormats';
+  import { OPENED_FILES_ENGINE_WAIT_MS, drainInbox, fileCount, isEmptyOpened, openedFilesInbox, planOpenedFiles, waitingMessage } from '$lib/openedFiles';
   import { onMount, onDestroy } from 'svelte';
   import { ENGINE_NOT_ASKED, ENGINE_STATUS_LABEL, ENGINE_STATUS_TEXT, engineState, watchEngine, type EngineView } from '$lib/engineStatus';
   import { writable } from 'svelte/store';
@@ -199,6 +200,7 @@
   // Starting, running or not running. Red waits for a failed health reply.
   let engineView = $state<EngineView>(ENGINE_NOT_ASKED);
   const engineStatus = $derived(engineState(engineView));
+
   let verifyMode = $state<VerifyMode>('standard');
   let analysisElapsed = $state(0);
   let analysisStartTime = $state<number | null>(null);
@@ -253,6 +255,18 @@
   // (the "investigate further" drill-in). Hides the batch list and reveals a
   // "back to results" control on the result view.
   let batchDrilldownActive = $state(false);
+
+  // Files opened from the desktop (W48-17 WS-09a) wait in the inbox while
+  // the engine is starting (a cold start would otherwise check them without
+  // the AI and editing checks) or another check or batch is running.
+  let openedInInbox = $state(0);
+  let openedFilesWaiting = $state(0);
+  let engineWaitOver = $state(false);
+  const waitingForEngine = $derived(engineStatus === 'starting' && !engineWaitOver);
+  const openedFilesBlocked = $derived(waitingForEngine || loading || batchRunning);
+  $effect(() => {
+    if (openedInInbox > 0 && !openedFilesBlocked) queueMicrotask(() => void takeInOpenedFiles());
+  });
 
   // Video analysis — index of the frame whose detail accordion is expanded.
   let expandedFrameIndex = $state<number | null>(null);
@@ -1645,6 +1659,16 @@
       sidecarHealth = view.health;
     });
 
+    // Files opened with Jura Trace from the desktop (W48-17 WS-09a). The
+    // layout fills the inbox; the effect beside engineStatus takes the files
+    // in once nothing blocks them (after the session restore above, so a
+    // file the user just opened wins over the last result).
+    const stopOpenedFiles = openedFilesInbox.subscribe((list) => {
+      openedInInbox = list.length;
+      openedFilesWaiting = fileCount(list);
+    });
+    const engineWaitTimer = setTimeout(() => { engineWaitOver = true; }, OPENED_FILES_ENGINE_WAIT_MS);
+
     (async () => {
       appVersion = await getVersion();
       licenceTier = await getLicenceTier();
@@ -1662,6 +1686,8 @@
     return () => {
       window.removeEventListener('keydown', handleEsc);
       stopEngineWatch();
+      stopOpenedFiles();
+      clearTimeout(engineWaitTimer);
     };
   });
 
@@ -1720,6 +1746,40 @@
         }
       });
     } catch {}
+  }
+
+  // ── Files opened from the desktop (W48-17 WS-09a) ──────────────────
+  // Same gate as the picker and both drops (isSupportedFile, inside
+  // planOpenedFiles). Runs only when nothing blocks (see openedFilesBlocked):
+  // one file is checked straight away, like a drop; several go to the batch
+  // list.
+  async function takeInOpenedFiles() {
+    if (openedFilesBlocked) return;
+    const opened = drainInbox();
+    if (isEmptyOpened(opened)) return;
+    const plan = planOpenedFiles(opened, false);
+    let run: Promise<void> | null = null;
+    if (plan.single) {
+      batchDrilldownActive = false;
+      activeTab = 'file';
+      run = runFileVerification(plan.single.filePath, plan.single.fileName);
+    } else if (plan.batch.length) {
+      // Show the batch list in place of any result on screen, then run it.
+      addBatchFiles(plan.batch);
+      batchDrilldownActive = false;
+      result = null;
+      checked = false;
+      error = null;
+      errorType = null;
+      activeTab = 'batch';
+      void runBatch();
+    }
+    // After the single check has started, which clears the error banner.
+    if (plan.message) {
+      error = plan.message;
+      errorType = plan.messageType;
+    }
+    if (run) await run;
   }
 
   async function handleFileClick() {
@@ -2318,6 +2378,12 @@
   <!-- Error banner (DES-023): one error component with a cinnabar rule for
        errors, amber only for a service that is down. The label is no
        longer repeated in front of a message that already says it. -->
+  {#if openedFilesWaiting > 0 && openedFilesBlocked}
+    <p class="mb-5 text-sm text-flint-dark dark:text-flint-light" role="status" data-testid="opened-files-waiting">
+      {waitingMessage(openedFilesWaiting, waitingForEngine ? 'engine' : 'busy')}
+    </p>
+  {/if}
+
   {#if error}
     <div class="mb-5" aria-live="assertive">
       {#if errorType === 'sidecar'}

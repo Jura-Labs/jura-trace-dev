@@ -16,6 +16,7 @@
   import { DONATE_URL, DONATE_FOOTER_LABEL } from '$lib/donate';
   import { NAV_ITEMS, isNavActive } from '$lib/nav';
   import { shouldShowWhatsNew, markWhatsNewSeen, openUserGroupPage } from '$lib/userGroup';
+  import { OPEN_FILES_EVENT, OPEN_FILES_SETTLE_MS, addToInbox, isEmptyOpened, takeOpenedFiles } from '$lib/openedFiles';
 
   let { children } = $props();
 
@@ -117,6 +118,46 @@
   // once even if the app is closed without pressing a button. Local only.
   $effect(() => {
     if (showWhatsNew) markWhatsNewSeen(localStorage);
+  });
+
+  // ── Files from the operating system (v1.3.1, W48-17 WS-09a) ──────────
+  // A file opened with Jura Trace from the desktop, a second launch, or a
+  // macOS open event is queued in Rust. Read the queue once at start (cold
+  // start) and again after each queue event, and go to Check, which takes
+  // the files from the inbox. Its own onMount, ahead of the awaits below, so
+  // a cold start does not wait for them. The listener is added before the
+  // first read, so nothing queued in between is missed.
+  let openFilesTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopOpenFilesListener: (() => void) | null = null;
+
+  async function collectOpenedFiles() {
+    try {
+      const opened = await takeOpenedFiles();
+      if (isEmptyOpened(opened)) return;
+      addToInbox(opened);
+      if (window.location.pathname !== '/verify') await goto('/verify');
+    } catch (err) {
+      console.warn('[open-files] could not read the queue:', err);
+    }
+  }
+
+  onMount(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return;
+    void (async () => {
+      const { listen } = await import('@tauri-apps/api/event');
+      stopOpenFilesListener = await listen(OPEN_FILES_EVENT, () => {
+        if (openFilesTimer) clearTimeout(openFilesTimer);
+        openFilesTimer = setTimeout(() => {
+          openFilesTimer = null;
+          void collectOpenedFiles();
+        }, OPEN_FILES_SETTLE_MS);
+      });
+      await collectOpenedFiles();
+    })();
+    return () => {
+      stopOpenFilesListener?.();
+      if (openFilesTimer) clearTimeout(openFilesTimer);
+    };
   });
 
   onMount(async () => {
