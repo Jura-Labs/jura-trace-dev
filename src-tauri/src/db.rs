@@ -6400,7 +6400,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = v13_db_with(dir.path(), &[("a", "laptop", 0), ("b", "ci", 1)]);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 14);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert_eq!(
             scopes(&db),
             vec![("a".into(), KeyScope::Full), ("b".into(), KeyScope::Full)]
@@ -6417,7 +6417,7 @@ mod tests {
         // A second start changes nothing.
         drop(db);
         let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 14);
+        assert_eq!(db.schema_version().unwrap(), Database::SCHEMA_VERSION);
         assert_eq!(scopes(&db).len(), 2);
     }
 
