@@ -741,6 +741,76 @@ verification record) carry only `state` and `inManifest`.
 `notMatched` or `noMark`). The check never changes `overallTrust`, the
 verdict or `degraded`.
 
+### `declaredAiLabels`
+
+**(v1.3.1)** AI labels the file carries about itself: the Chinese AI
+content label (GB 45438-2025, written by Chinese generators and platforms)
+and the IPTC 2025.1 AI fields. Image files only. **Absent** when the file
+has none, which is most files.
+
+It reports only. Nothing in it feeds `overallTrust`, `verdict`,
+`scoreCaps`, `metadataFlags`, `aiGenerator` or `detectorsRun`. A label is
+plain text in the file's metadata: anyone can add, change or remove one,
+so it says what the file claims, not how the image was made. A missing
+label tells you nothing.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `labels` | object[] | One entry per place a Chinese AI label was found (at most 16); see below. Empty when only IPTC fields were found |
+| `moreThanOneLabel` | boolean | More than one label was found. The standard allows one per file |
+| `labelsDisagree` | boolean | Two readable labels give a different label value, maker or content number |
+| `iptcAiFields` | object, absent when none | The IPTC 2025.1 AI fields from XMP; see below |
+
+Each entry of `labels`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `scheme` | string | `cnGb45438` |
+| `foundIn` | string | `pngText`, `pngCompressedText`, `pngInternationalText` (PNG text chunks keyed `AIGC`), `pngAigcChunk` (a chunk of type `AIGC`), `pngOtherText` (a text chunk with another keyword), `exifUserComment`, `exifImageDescription`, `exifXpComment`, `xmp` (the TC260 namespace `http://www.tc260.org.cn/ns/AIGC/1.0/`, matched by URI, not prefix), `xmpOtherNamespace` (a property whose name contains `AIGC`), `jpegComment`, `jpegAppSegment` (any APPn segment that is not EXIF or XMP, APP11 included) |
+| `foundInText` | string | The same, in plain English |
+| `readable` | boolean | `false` when a label is there but could not be read. Its contents are then not reported |
+| `labelValue` | string, absent when unset | The `Label` value as written: `1`, `2` or `3` in the standard. A numeric `Label` is given as a string |
+| `labelSays` | string, absent when unset | `made by AI` (1), `may have been made by AI` (2), `suspected of being made by AI` (3), or `not a standard label value` |
+| `contentProducer`, `contentPropagator` | object, absent when unset | The maker and the sharing platform, **masked**; see below |
+| `sharedByMaker` | boolean, absent when unset | `true` when the platform fields repeat the maker's (the label is as the generator wrote it); `false` when a sharing platform has written its own. Absent when the label has no platform fields |
+| `produceId`, `propagateId` | object, absent when unset | The content numbers: `{ "length": n }` only |
+| `reservedCode1`, `reservedCode2` | object, absent when unset | The integrity codes: `{ "length": n }` only. Their algorithm is not published, so Jura Trace cannot read or check them |
+| `notes` | string[], absent when empty | `unusualLocation` (not a place the standard names), `notAStandardLabelValue`, `charactersOutsideStandardSet` (outside the printable ASCII set GB 45438 allows), `tooLarge`, `notReadable` |
+
+`contentProducer` and `contentPropagator`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `shown` | string | The value to show. For a standard code, the 18 identity characters are replaced by `*` |
+| `masked` | boolean | Part or all of the value is hidden |
+| `form` | string | `standardCode` (27 characters in the TC260-PG-20252A layout), `name` (letters only, at most 32 characters, shown as written), `other` (anything else: only the first and last two characters are shown) |
+| `subject` | string, absent when unset | For a standard code: `organisation` or `individual` |
+| `service` | string, absent when unset | For a standard code: `generation` or `propagation` |
+| `length` | number | Characters in the value as written |
+
+A provider code can hold a company registration number or, for an
+individual, a national ID, phone or passport number. The full value is
+never sent: not in the API response, the app's History, the Examination
+Record, the PDF or the log.
+
+`iptcAiFields`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `foundIn` | string | `xmp` |
+| `aiSystemUsed` | string, absent when unset | `Iptc4xmpExt:AISystemUsed`, cut at 200 characters |
+| `aiSystemVersionUsed` | string, absent when unset | `Iptc4xmpExt:AISystemVersionUsed`, cut at 200 characters |
+| `aiPromptInformation` | object, absent when unset | `{ "length": n }` only. The prompt is free text and is not copied |
+| `aiPromptWriterName` | object, absent when unset | `{ "length": n }` only. A person's name, so it is not copied |
+
+Where Jura Trace looks: the whole PNG chunk list (text chunks after the
+image data included, compressed ones inflated up to a cap), EXIF
+`UserComment` after its 8-byte character code (also `ImageDescription` and
+`XPComment`), XMP in JPEG APP1 (extended XMP included), PNG `iTXt` and the
+XMP packet of other formats, and JPEG comment and APPn segments. No
+published sample shows how one Chinese service writes its JPEG label in
+APP11, so that case is covered only by the APPn scan.
+
 ### `verdict`
 
 In v1.1.0 the band the app shows beside the score is computed in the

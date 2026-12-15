@@ -13,7 +13,10 @@
 //! - [`credentials`] — the `credentials` block of a result (v1.3.0 C1): one
 //!   summary of the Content Credentials with a sentence ready to show.
 //! - [`types`] — shared result types (`VerificationResult`, `ThumbnailCheck`, `Provenance`, etc.).
+//! - [`ai_labels`] — AI labels a file declares about itself (Chinese GB 45438
+//!   label, IPTC 2025.1 AI fields), v1.3.1. Report only; never scored.
 
+pub(crate) mod ai_labels;
 pub(crate) mod credentials;
 pub(crate) mod input_quality;
 pub(crate) mod pipeline;

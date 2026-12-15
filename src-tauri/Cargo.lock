@@ -3383,6 +3383,7 @@ dependencies = [
  "csv",
  "dashmap",
  "env_logger",
+ "flate2",
  "hyper-util",
  "image",
  "image_hasher",

@@ -334,6 +334,12 @@ pub struct VerificationResult {
     /// no cap changed the score. `default` so older results still load.
     #[serde(default)]
     pub score_caps: Vec<ScoreCap>,
+    /// AI labels the file declares about itself (v1.3.1, BL-LBL-001): the
+    /// Chinese GB 45438 label and the IPTC 2025.1 AI fields, provider codes
+    /// masked. Reports only: filled after the verdict, and nothing reads it
+    /// back into the score. Left out of the JSON when the file has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared_ai_labels: Option<crate::verify::ai_labels::DeclaredAiLabels>,
 }
 
 /// Why a trust score was held down (v1.3.0 A5, BL-UX-007).
@@ -577,8 +583,12 @@ mod tests {
             analysis_engine_note: None,
             credentials: None,
             score_caps: Vec::new(),
+            declared_ai_labels: None,
         };
         let json = serde_json::to_string(&result).unwrap();
+        // v1.3.1: the label key is left out when the file has none, so
+        // results without a label are unchanged.
+        assert!(!json.contains("declaredAiLabels"), "{json}");
         assert!(
             json.contains("\"mode\":\"standard\""),
             "mode field missing or wrong value in serialised JSON: {json}"

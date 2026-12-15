@@ -85,6 +85,10 @@ sha2 = "0.10"
 # PNG chunk checksums when signing removes location (sign_privacy.rs).
 # Already in the build through img-parts.
 crc32fast = "1"
+# Inflating compressed PNG text chunks for the AI label reader
+# (verify/ai_labels.rs, v1.3.1), with an output cap. Already in the build
+# through c2pa, lopdf, png and zip at this version; no new crate.
+flate2 = "1"
 csv = "1"
 thiserror = "1"
 log = "0.4"

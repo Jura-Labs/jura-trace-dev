@@ -2122,6 +2122,15 @@ pub fn verify_content_inner_with(
         },
     ));
 
+    // AI labels the file declares about itself (v1.3.1, BL-LBL-001). Read
+    // after the score and the verdict are fixed, by its own read path, and
+    // reported only: nothing above sees it.
+    let declared_ai_labels = if is_image {
+        super::ai_labels::read_path(&path)
+    } else {
+        None
+    };
+
     Ok(VerificationResult {
         source_type: source_type.to_string(),
         content_type: info.content_type.as_str().to_string(),
@@ -2175,6 +2184,7 @@ pub fn verify_content_inner_with(
         analysis_engine_note,
         credentials,
         score_caps,
+        declared_ai_labels,
     })
 }
 
@@ -4027,6 +4037,103 @@ mod url_check_tests {
                 ),
                 "{url}"
             );
+        }
+    }
+}
+
+/// The AI label reader (v1.3.1, BL-LBL-001) reports only: the same image
+/// with and without a label gives the same result in every other field.
+#[cfg(test)]
+mod ai_label_tests {
+    use super::pdf_pipeline_tests::state;
+    use super::*;
+
+    /// A PNG with one extra `tEXt` chunk just before `IEND`.
+    fn png_with_text(
+        dir: &std::path::Path,
+        name: &str,
+        key: &str,
+        text: &str,
+    ) -> std::path::PathBuf {
+        let path = dir.join(name);
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([x as u8, y as u8, 50]))
+            .save(&path)
+            .unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        let mut data = key.as_bytes().to_vec();
+        data.push(0);
+        data.extend_from_slice(text.as_bytes());
+        let mut chunk = (data.len() as u32).to_be_bytes().to_vec();
+        chunk.extend_from_slice(b"tEXt");
+        chunk.extend_from_slice(&data);
+        let mut crc = crc32fast::Hasher::new();
+        crc.update(b"tEXt");
+        crc.update(&data);
+        chunk.extend_from_slice(&crc.finalize().to_be_bytes());
+        let iend = bytes.len() - 12;
+        bytes.splice(iend..iend, chunk);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    fn check(path: &std::path::Path, mode: &str, dir: &std::path::Path) -> VerificationResult {
+        verify_content_inner(&path.to_string_lossy(), "file", Some(mode), &state(dir))
+            .expect("verify")
+    }
+
+    /// The result as JSON without the fields that differ by design: the
+    /// label itself, the file hash and the two clock stamps.
+    fn comparable(r: &VerificationResult) -> serde_json::Value {
+        let mut v = serde_json::to_value(r).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("declaredAiLabels");
+        o.remove("inputSha256");
+        o["provenance"]
+            .as_object_mut()
+            .unwrap()
+            .remove("timestampUtc");
+        o["methodology"]
+            .as_object_mut()
+            .unwrap()
+            .remove("analysedAt");
+        v
+    }
+
+    #[test]
+    fn a_label_changes_no_other_field() {
+        // Synthetic label; the provider code is made up.
+        let label = r#"{"AIGC":{"Label":"1","ContentProducer":"0021SENTINEL012345678910100","ProduceID":"P1","ContentPropagator":"0021SENTINEL012345678910100","PropagateID":"P1"}}"#;
+        let plain_text = "x".repeat(label.len());
+        for mode in ["quick", "standard", "deep"] {
+            let dir = tempfile::tempdir().unwrap();
+            let with = png_with_text(dir.path(), "with.png", "AIGC", label);
+            let without = png_with_text(dir.path(), "without.png", "Note", &plain_text);
+            assert_eq!(
+                std::fs::metadata(&with).unwrap().len(),
+                std::fs::metadata(&without).unwrap().len()
+            );
+            let a = check(&with, mode, dir.path());
+            let b = check(&without, mode, dir.path());
+
+            let labels = a.declared_ai_labels.as_ref().expect("label read");
+            assert_eq!(labels.labels[0].label_value.as_deref(), Some("1"));
+            assert!(b.declared_ai_labels.is_none());
+
+            assert_eq!(
+                a.overall_trust.to_bits(),
+                b.overall_trust.to_bits(),
+                "{mode}"
+            );
+            assert_eq!(a.verdict, b.verdict, "{mode}");
+            assert_eq!(a.metadata_flags, b.metadata_flags, "{mode}");
+            assert_eq!(a.ai_generator, b.ai_generator, "{mode}");
+            assert_eq!(comparable(&a), comparable(&b), "{mode}");
+
+            // The raw code reaches no serialised form of the result.
+            let json = serde_json::to_string(&a).unwrap();
+            assert!(json.contains("declaredAiLabels"));
+            assert!(!json.contains("SENTINEL"), "{json}");
+            assert!(!format!("{a:?}").contains("SENTINEL"));
         }
     }
 }

@@ -514,6 +514,7 @@ mod net_log_guard {
         "c2pa.rs", // TSA_URL (recorded in sign_file_how); IPTC_DST is a vocabulary name, not fetched
         "ris.rs",  // GOOGLE_VISION_URL, TINEYE_SEARCH_URL
         "verify/pipeline.rs", // a test address only
+        "verify/ai_labels.rs", // XMP namespace names (TC260, IPTC), not fetched
     ];
 
     /// HTTP client crates that would bypass the reviewed call sites.
