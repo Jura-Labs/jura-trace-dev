@@ -590,6 +590,45 @@ jobs:
           fi
           echo "OK — every action is pinned to a commit SHA."
 
+      # ── Workflow input interpolation guard (W48-17) ─────────────────────────
+      # A workflow input or tag name written straight into a `run:` or
+      # `script:` block is pasted into the script text before the shell or
+      # JavaScript sees it, so a crafted value runs as code. The safe form puts
+      # the value in the step's `env:` and reads it as a variable. This fails
+      # on any `inputs.` expression inside a `run:` or `script:` block of any
+      # workflow. Uses in `name`, `group`, `if`, `ref` and `env` are fine.
+      - name: No workflow inputs interpolated into run or script blocks
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, re, sys
+          # Built in pieces so this step does not match its own pattern.
+          pat = re.compile(r"\$" + r"\{\{[^}]*\binputs\.")
+          bad = []
+          for path in sorted(glob.glob(".github/workflows/*.yml")):
+              block_indent = None
+              for n, line in enumerate(open(path, encoding="utf-8"), 1):
+                  stripped = line.strip()
+                  indent = len(line) - len(line.lstrip())
+                  if block_indent is not None:
+                      if stripped and indent <= block_indent:
+                          block_indent = None
+                      elif pat.search(line) and not stripped.startswith("#"):
+                          bad.append(f"{path}:{n}: {stripped}")
+                          continue
+                  if block_indent is None:
+                      m = re.match(r"^(\s*)(-\s+)?(run|script):\s*[|>][-+]?\s*$", line)
+                      if m:
+                          block_indent = len(m.group(1)) + (len(m.group(2)) if m.group(2) else 0)
+                      elif re.match(r"^\s*(-\s+)?(run|script):\s*\S", line) and pat.search(line):
+                          bad.append(f"{path}:{n}: {stripped}")
+          if bad:
+              print("::error::Workflow input interpolated into a run or script block. Pass it through the step env instead.")
+              print("\n".join(bad))
+              sys.exit(1)
+          print("OK: no workflow inputs are interpolated into run or script blocks.")
+          PY
+
       # ── requirements-ci.txt sync guard ──────────────────────────────────────
       # Fails if any package present in sidecar/requirements.txt is absent from
       # sidecar/requirements-ci.txt. Catches the class of drift that caused

@@ -45,7 +45,13 @@ jobs:
       # the explicit inputs.tag; fall back to ref_name for tag-push runs.
       - name: Resolve tag
         id: resolve-tag
-        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag is not in the form vX.Y.Z or vX.Y.Z-suffix"
+            exit 1
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
       # The tag and the code must agree about what version this is.
       #
@@ -123,7 +129,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           body_file="${RUNNER_TEMP}/release-body.md"
 
           # Extract the most recent CHANGELOG section.  awk approach
@@ -240,7 +246,7 @@ jobs:
           github-token: ${{ secrets.RELEASE_PAT }}
           script: |
             const fs = require('fs');
-            const tag = ('${{ github.event.inputs.tag }}' || context.ref.replace('refs/tags/', ''));
+            const tag = (process.env.RELEASE_TAG || context.ref.replace('refs/tags/', ''));
             const body = fs.readFileSync(process.env.RELEASE_BODY_FILE, 'utf8');
             const prerelease = /-(rc|beta|alpha)/.test(tag);
 
@@ -322,8 +328,10 @@ jobs:
     steps:
       - id: set
         shell: bash
+        env:
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
         run: |
-          PLATFORMS="${{ github.event.inputs.platforms }}"
+          PLATFORMS="$INPUT_PLATFORMS"
           [ -z "$PLATFORMS" ] && PLATFORMS="all"
 
           # macOS reverted from self-hosted Mac mini to GitHub-hosted
@@ -1796,9 +1804,11 @@ jobs:
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         id: server_tarball
         shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           name="JuraTrace-${tag#v}-Linux-x86_64-server"
           rel="src-tauri/target/${{ matrix.target }}/release"
           stage="$RUNNER_TEMP/$name"
@@ -1899,9 +1909,10 @@ jobs:
         shell: bash
         env:
           SERVER_TARBALL: ${{ steps.server_tarball.outputs.name }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           ver="${tag#v}"
           bundle_dir="src-tauri/target/${{ matrix.target }}/release/bundle"
           out="$RUNNER_TEMP/attest-subjects.txt"
@@ -1967,9 +1978,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
           NAME: ${{ steps.server_tarball.outputs.name }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           gh release upload "$tag" "$RUNNER_TEMP/$NAME.tar.gz" --repo juralabs/jura-trace --clobber
           echo "Uploaded $NAME.tar.gz"
 
@@ -1978,12 +1990,13 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           # github.ref_name resolves to the BRANCH (e.g. "main") on
           # workflow_dispatch runs, NOT to the tag input.  Prefer the
           # workflow_dispatch input when present, fall back to ref_name
           # for tag-push runs (where ref_name is the tag).
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$RELEASE_TAG"
           bundle_dir="src-tauri/target/${{ matrix.target }}/release/bundle"
 
           echo "Scanning bundle directory: $bundle_dir"
@@ -2363,9 +2376,11 @@ jobs:
         if: runner.os == 'Windows'
         id: attest_subjects_win
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           $ErrorActionPreference = "Stop"
-          $tag = if ("${{ github.event.inputs.tag }}") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $tag = $env:RELEASE_TAG
           $ver = $tag -replace '^v', ''
           $bundle = "src-tauri\target\${{ matrix.target }}\release\bundle"
           $want = [ordered]@{
@@ -2429,8 +2444,9 @@ jobs:
         env:
           # RELEASE_PAT has repo scope on juralabs/jura-trace — gh uses this env var.
           GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          $tag = if ("${{ github.event.inputs.tag }}") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $tag = $env:RELEASE_TAG
           # Strip leading "v" to build friendly installer names.
           $ver = $tag -replace '^v', ''
           $bundle = "src-tauri\target\${{ matrix.target }}\release\bundle"
