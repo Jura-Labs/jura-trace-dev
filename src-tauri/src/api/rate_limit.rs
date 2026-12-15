@@ -223,8 +223,8 @@ pub struct AuthenticatedKey {
     /// carried for handlers that treat a check key differently.
     pub scope: crate::db::KeyScope,
     /// The key is bound to a browser extension origin (v1.3.1): its
-    /// uploads are capped at 50 MB and its checks are not saved to History
-    /// unless it asks.
+    /// uploads are capped at 50 MB and its checks are never saved to
+    /// History.
     pub paired: bool,
 }
 

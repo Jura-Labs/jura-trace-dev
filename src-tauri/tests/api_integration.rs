@@ -3650,10 +3650,30 @@ fn ext_request(
     req.header("Origin", origin)
 }
 
+/// Refused by the web-origin rule (v1.3.0).
 async fn assert_origin_refused(resp: reqwest::Response, what: &str) {
     assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{what}");
     let body: Value = resp.json().await.unwrap_or(Value::Null);
     assert_eq!(body["code"], "OriginNotAllowed", "{what}: {body}");
+    assert!(
+        !body["message"].as_str().unwrap_or("").contains("extension"),
+        "{what}: {body}"
+    );
+}
+
+/// Refused by the paired-origin rule (v1.3.1), not by the web-origin rule
+/// it would otherwise fall through to: the message names the extension.
+async fn assert_extension_refused(resp: reqwest::Response, what: &str) {
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{what}");
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    assert_eq!(body["code"], "OriginNotAllowed", "{what}: {body}");
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("This browser extension is not paired"),
+        "{what}: {body}"
+    );
 }
 
 /// The security boundary: an extension origin with no key, an unknown key,
@@ -3694,8 +3714,11 @@ async fn test_extension_origin_is_refused_without_its_own_bound_key() {
                     .send()
                     .await
                     .unwrap();
-                assert_origin_refused(resp, &format!("{who}, {method} {path}, keyless {keyless}"))
-                    .await;
+                assert_extension_refused(
+                    resp,
+                    &format!("{who}, {method} {path}, keyless {keyless}"),
+                )
+                .await;
                 refused += 1;
             }
         }
@@ -3739,7 +3762,7 @@ async fn test_bound_key_with_its_origin_reaches_only_the_checking_routes() {
             .send()
             .await
             .unwrap();
-        assert_origin_refused(resp, &format!("{method} {path}")).await;
+        assert_extension_refused(resp, &format!("{method} {path}")).await;
         refused += 1;
     }
     assert!(refused >= 14, "only {refused} routes tried");
@@ -3768,6 +3791,8 @@ async fn test_near_miss_extension_origins_are_refused() {
         "http://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
     ];
     for origin in near {
+        let by_extension_rule =
+            origin.starts_with("moz-extension://") || origin.starts_with("chrome-extension://");
         let resp = ext_request(
             &client,
             &base,
@@ -3779,7 +3804,11 @@ async fn test_near_miss_extension_origins_are_refused() {
         .send()
         .await
         .unwrap();
-        assert_origin_refused(resp, origin).await;
+        if by_extension_rule {
+            assert_extension_refused(resp, origin).await;
+        } else {
+            assert_origin_refused(resp, origin).await;
+        }
     }
     assert_eq!(history_rows(&state), 0);
 }
@@ -3850,7 +3879,7 @@ async fn test_hand_edited_bound_full_key_is_refused() {
     .send()
     .await
     .unwrap();
-    assert_origin_refused(resp, "with origin").await;
+    assert_extension_refused(resp, "with origin").await;
     let resp = request_for(
         &client,
         &base,
@@ -3868,8 +3897,8 @@ async fn test_hand_edited_bound_full_key_is_refused() {
 
 /// The way in: the bound key with its own origin may check a file, check a
 /// batch and ask whether the engine is ready, whatever Sec-Fetch-Site says
-/// (the key already had to match). Checks are not saved to History unless
-/// the client asks for it.
+/// (the key already had to match). Checks are never saved to History, and
+/// asking for it is refused.
 #[tokio::test]
 async fn test_bound_key_with_its_origin_can_check_files() {
     let state = build_test_state_async().await;
@@ -3924,12 +3953,30 @@ async fn test_bound_key_with_its_origin_can_check_files() {
         .send()
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(history_rows(&state), 1, "record=history was not honoured");
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "HistoryNotAllowed", "{body}");
+    // As a form field, on a batch, and without the Origin: refused too.
+    let resp = client
+        .post(format!("{base}/api/v1/verify/batch"))
+        .header("Authorization", &fx)
+        .multipart(
+            reqwest::multipart::Form::new()
+                .text("mode", "quick")
+                .text("record", "history")
+                .part("files", png_part()),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "HistoryNotAllowed", "{body}");
+    assert_eq!(history_rows(&state), 0, "a paired check reached History");
 }
 
 /// Paired treatment belongs to the key, not the header: a bound key sent
-/// without an Origin is still not saved by default. Other keys keep the
+/// without an Origin is still not saved. Other keys keep the
 /// History default.
 #[tokio::test]
 async fn test_record_default_follows_the_bound_key() {

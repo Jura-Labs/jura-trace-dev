@@ -275,7 +275,8 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
             file details. May be sent as a form field instead; if both are sent they must agree. \
-            A key paired with a browser extension (v1.3.1) defaults to none. \
+            A key paired with a browser extension (v1.3.1) defaults to none and is \
+            refused 403 HistoryNotAllowed if it asks for history. \
             A request without a key (keyless local access, v1.3.0) defaults to none and is \
             refused 403 KeyRequired if it asks for history.")
     ),
@@ -1220,7 +1221,8 @@ pub async fn revoke_api_key(
         ("record" = Option<String>, Query, description = "history (default) or none. With none \
             the check is not written to Verify history; the audit log keeps one line with no \
             file details. May be sent as a form field instead; if both are sent they must agree. \
-            A key paired with a browser extension (v1.3.1) defaults to none. \
+            A key paired with a browser extension (v1.3.1) defaults to none and is \
+            refused 403 HistoryNotAllowed if it asks for history. \
             A request without a key (keyless local access, v1.3.0) defaults to none and is \
             refused 403 KeyRequired if it asks for history.")
     ),

@@ -334,8 +334,18 @@ outside those three. A request that passes is not held to the
 
 A paired key is treated as a paired client whether or not the request
 carries its origin: uploads are limited to 50 MB (`413` `PayloadTooLarge`),
-and a check is not saved to History unless the request sends
-`record=history`.
+and a check is never saved to History. The default is `none`, and
+`record=history` is refused with `403` `HistoryNotAllowed`. Whether a
+paired extension's checks are kept is for the person at the computer to
+decide: it is planned as a setting made in the app for each pairing and
+stored with the key, never something the extension asks for.
+
+**The binding guards the origin, not the key.** It stops another extension
+or a web page from using the API. It does not stop a program on this
+computer: a bound key sent with no `Origin` header works from any local
+program (curl, a script), with the same limits (check routes only, 50 MB,
+nothing saved). Treat a paired key like any other key, and revoke it if it
+may have been copied.
 
 Pairing itself is not in this version: nothing in the API makes a bound
 key yet. The rule above is written to the Origin an extension is expected
@@ -381,7 +391,7 @@ are sent they must be the same value.
 
 | Value | What is kept |
 |---|---|
-| `history` | The default, except for a key paired with a browser extension (v1.3.1), whose default is `none`. The check is written to Verify history, and the audit log records the file's path and the detector scores, as before |
+| `history` | The default, except for a key paired with a browser extension (v1.3.1), which cannot use it (`403` `HistoryNotAllowed`). The check is written to Verify history, and the audit log records the file's path and the detector scores, as before |
 | `none` | No Verify history row. The audit log keeps one line saying a check was made through the API, with the mode and nothing else: no file name, path, hash, score or finding. Nothing of the file is kept: no thumbnail and no copy. The uploaded or downloaded file is deleted when the check ends, as with `history` |
 
 Use `none` for checks a person has not chosen to keep, such as those sent by
@@ -1067,6 +1077,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `CrossSiteRequest` | 403 | **(v1.3.0)** The browser marked the request as sent from another site |
 | `ClientHeaderRequired` | 403 | **(v1.3.0)** A keyless request without `X-Jura-Client`. See [Using the API without a key](#using-the-api-without-a-key-v130) |
 | `KeyRequired` | 403 | **(v1.3.0)** A keyless request asked for `record=history` |
+| `HistoryNotAllowed` | 403 | **(v1.3.1)** A key paired with a browser extension asked for `record=history`. See [Paired browser extensions](#paired-browser-extensions-v131) |
 | `OutOfScope` | 403 | **(v1.3.1)** The key is valid but its scope does not cover this route. See [Key scope](#key-scope-v131) |
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |

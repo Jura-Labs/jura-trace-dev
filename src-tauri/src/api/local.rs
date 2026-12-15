@@ -379,8 +379,8 @@ pub async fn keyless_gate(
 pub enum Caller {
     /// A key that is not bound to an extension: History by default.
     Key,
-    /// A key bound to a browser extension (v1.3.1): not saved unless the
-    /// client sends `record=history`.
+    /// A key bound to a browser extension (v1.3.1): never saved; asking
+    /// for `history` is refused.
     PairedKey,
     /// No key (keyless local access): never saved.
     Keyless,
@@ -398,9 +398,14 @@ impl Caller {
 }
 
 /// Settle `record` for a request: as [`super::types::resolve_record`] for a
-/// request with a key. A paired key's check is not saved unless it asks
-/// for `history`. Without a key the check is never saved to History: the
-/// default becomes `none`, and asking for `history` is refused.
+/// request with a key. A paired key's check is never saved to History in
+/// this version: the default is `none`, and asking for `history` is refused
+/// 403 `HistoryNotAllowed`. Whether a paired client's checks are kept is
+/// for the person at the desktop to decide, so it will be a setting made
+/// in the app for that pairing and stored on the key row, never something
+/// the client asks for. Without a key the check is never saved either: the
+/// default becomes `none`, and asking for `history` is refused 403
+/// `KeyRequired`.
 pub fn resolve_record_for(
     caller: Caller,
     query: &std::collections::HashMap<String, String>,
@@ -408,11 +413,17 @@ pub fn resolve_record_for(
 ) -> Result<Record, ApiError> {
     let asked_for_history = query.get("record").map(String::as_str) == Some("history")
         || body.as_deref() == Some("history");
-    let asked = query.contains_key("record") || body.is_some();
     let record = super::types::resolve_record(query, body)?;
     match caller {
         Caller::Key => return Ok(record),
-        Caller::PairedKey if asked => return Ok(record),
+        Caller::PairedKey if asked_for_history => {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "HistoryNotAllowed",
+                "A paired browser extension cannot save a check to History. Send record=none \
+                 or leave record out.",
+            ))
+        }
         Caller::PairedKey => return Ok(Record::None),
         Caller::Keyless => {}
     }
@@ -566,7 +577,7 @@ mod tests {
     }
 
     #[test]
-    fn a_paired_key_is_not_saved_unless_it_asks() {
+    fn a_paired_key_is_never_saved_to_history() {
         use std::collections::HashMap;
         let none = HashMap::new();
         assert!(matches!(
@@ -574,14 +585,19 @@ mod tests {
             Ok(Record::None)
         ));
         assert!(matches!(
-            resolve_record_for(Caller::PairedKey, &none, Some("history".into())),
-            Ok(Record::History)
+            resolve_record_for(Caller::PairedKey, &none, Some("none".into())),
+            Ok(Record::None)
         ));
+        let err = resolve_record_for(Caller::PairedKey, &none, Some("history".into())).unwrap_err();
+        assert_eq!(err.code, "HistoryNotAllowed");
+        assert_eq!(err.status, StatusCode::FORBIDDEN);
         let q: HashMap<String, String> = [("record".into(), "history".into())].into();
-        assert!(matches!(
-            resolve_record_for(Caller::PairedKey, &q, None),
-            Ok(Record::History)
-        ));
+        assert_eq!(
+            resolve_record_for(Caller::PairedKey, &q, None)
+                .unwrap_err()
+                .code,
+            "HistoryNotAllowed"
+        );
         assert_eq!(
             resolve_record_for(Caller::PairedKey, &none, Some("all".into()))
                 .unwrap_err()
