@@ -562,3 +562,174 @@ describe("isAutomation", () => {
     expect(isAutomation(makeRequest("/dl/1.2.0/macos"))).toBe(false);
   });
 });
+
+// ── Cached release lookup and bounded count keys (W48-17, v1.3.1) ──────────
+//
+// One GitHub API call serves every per-platform check inside the cache
+// window; a failed lookup falls back to the last good copy; and a version
+// string that is not shaped like a release cannot create its own KV key.
+// Response bodies are the same as before: the checks below compare them.
+
+describe("cached latest-release lookup", () => {
+  const release = {
+    tag_name: "v1.2.0",
+    name: "v1.2.0",
+    body: "notes",
+    published_at: "2026-10-20T12:00:00Z",
+    prerelease: false,
+    draft: false,
+    assets: ["JuraTrace-1.2.0-Linux-x86_64.deb", "Jura.Trace_1.2.0_amd64.deb.sig"].map((name) => ({
+      name,
+      browser_download_url: `https://github.com/Jura-Labs/jura-trace/releases/download/v1.2.0/${name}`,
+      size: 1,
+    })),
+  };
+  const signature = "A".repeat(80) + "==";
+
+  let apiCalls: number;
+  let apiStatus: number;
+  let store: Map<string, Response>;
+
+  beforeEach(() => {
+    apiCalls = 0;
+    apiStatus = 200;
+    store = new Map();
+    // An in-memory edge cache. Expiry is simulated by deleting the fresh
+    // entry, which is what the real cache does when max-age passes.
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (req: Request) => store.get(req.url)?.clone(),
+        put: async (req: Request, res: Response) => {
+          store.set(req.url, res);
+        },
+      },
+    });
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith("https://api.github.com/")) {
+        apiCalls += 1;
+        return apiStatus === 200
+          ? new Response(JSON.stringify(release), { headers: { "Content-Type": "application/json" } })
+          : new Response("rate limited", { status: apiStatus });
+      }
+      if (url.endsWith(".sig")) return new Response(signature);
+      return new Response("unexpected fetch " + url, { status: 500 });
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  function expireFresh() {
+    for (const key of [...store.keys()]) {
+      if (!key.endsWith("last-good")) store.delete(key);
+    }
+  }
+
+  it("makes one GitHub call for two per-platform requests", async () => {
+    const a = await run("/api/updates/linux-x86_64-deb/1.2.0");
+    const b = await run("/api/updates/linux-x86_64-deb/1.2.0");
+    expect(a.status).toBe(204);
+    expect(b.status).toBe(204);
+    expect(apiCalls).toBe(1);
+  });
+
+  it("shares the lookup between the per-platform and aggregated routes", async () => {
+    await run("/api/updates/linux-x86_64-deb/1.2.0");
+    await run("/api/updates/latest.json");
+    expect(apiCalls).toBe(1);
+  });
+
+  it("answers from the last good copy when GitHub then fails", async () => {
+    const good = await run("/api/updates/linux-x86_64-deb/1.1.0");
+    expect(good.status).toBe(200);
+    const goodBody = await good.text();
+
+    expireFresh();
+    apiStatus = 403;
+    const again = await run("/api/updates/linux-x86_64-deb/1.1.0");
+    expect(again.status).toBe(200);
+    expect(await again.text()).toBe(goodBody);
+    expect(apiCalls).toBe(2);
+  });
+
+  it("still answers 502 when GitHub fails and nothing was ever cached", async () => {
+    apiStatus = 403;
+    const res = await run("/api/updates/linux-x86_64-deb/1.1.0");
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      error: "Upstream unavailable",
+      detail: "Could not fetch the latest release from GitHub.",
+    });
+  });
+
+  it("does not cache a failed lookup", async () => {
+    apiStatus = 500;
+    await run("/api/updates/linux-x86_64-deb/1.2.0");
+    apiStatus = 200;
+    const res = await run("/api/updates/linux-x86_64-deb/1.2.0");
+    expect(res.status).toBe(204);
+    expect(apiCalls).toBe(2);
+  });
+
+  it("ignores a cached entry that is not a release", async () => {
+    store.set("https://juralabs.org/_internal/github-latest-release", new Response("{}"));
+    const res = await run("/api/updates/linux-x86_64-deb/1.2.0");
+    expect(res.status).toBe(204);
+    expect(apiCalls).toBe(1);
+  });
+
+  it("keeps the response bodies unchanged", async () => {
+    const none = await run("/api/updates/linux-x86_64-deb/1.2.0");
+    expect(none.status).toBe(204);
+    expect(await none.text()).toBe("");
+    expect(none.headers.get("Cache-Control")).toBe("public, max-age=300");
+
+    const update = await run("/api/updates/linux-x86_64-deb/1.1.0");
+    expect(await update.text()).toBe(
+      JSON.stringify({
+        version: "1.2.0",
+        notes: "notes",
+        pub_date: "2026-10-20T12:00:00Z",
+        platforms: {
+          "linux-x86_64-deb": {
+            url: "https://github.com/Jura-Labs/jura-trace/releases/download/v1.2.0/JuraTrace-1.2.0-Linux-x86_64.deb",
+            signature,
+          },
+        },
+      }),
+    );
+  });
+});
+
+describe("update-check count keys are bounded", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", async () => new Response("unavailable", { status: 500 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("counts a release-shaped version under its own key, as before", async () => {
+    const kv = new FakeKV();
+    for (const v of ["1.1.0", "1.3.0-rc.2"]) await run(`/api/updates/linux-x86_64-deb/${v}`, {}, kv);
+    expect([...kv.store.keys()].sort()).toEqual([
+      `checks:${TODAY}:linux-x86_64-deb`,
+      `checks:${TODAY}:linux-x86_64-deb:1.1.0`,
+      `checks:${TODAY}:linux-x86_64-deb:1.3.0-rc.2`,
+    ]);
+  });
+
+  it("writes junk versions under one other key and cannot mint new ones", async () => {
+    const kv = new FakeKV();
+    for (const v of ["v1.1.0", "1.1", "latest", "1.1.0-beta.1", "x".repeat(300), "%00a", "1.1.0%0a", "1.1.0.1"]) {
+      await run(`/api/updates/linux-x86_64-deb/${v}`, {}, kv);
+    }
+    expect(Object.fromEntries(kv.store)).toEqual({
+      [`checks:${TODAY}:linux-x86_64-deb`]: "8",
+      [`checks:${TODAY}:linux-x86_64-deb:other`]: "8",
+    });
+  });
+
+  it("does not change the response for a junk version", async () => {
+    const res = await run("/api/updates/linux-x86_64-deb/latest", {}, new FakeKV());
+    expect(res.status).toBe(502);
+  });
+});

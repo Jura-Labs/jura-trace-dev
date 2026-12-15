@@ -168,7 +168,7 @@ never blocks and never fails a request. Keys expire after 100 days.
 |---|---|
 | `checks:<YYYY-MM-DD>:latest` | Update checks against `/api/updates/latest.json` (GET and HEAD) |
 | `checks:<YYYY-MM-DD>:<platform>` | Update checks against the per-platform route |
-| `checks:<YYYY-MM-DD>:<platform>:<version>` | The same, split by the version the install reports |
+| `checks:<YYYY-MM-DD>:<platform>:<version>` | The same, split by the version the install reports. `<version>` is `MAJOR.MINOR.PATCH` with an optional `-rc.N`; anything else is counted as `other` |
 | `downloads:<YYYY-MM-DD>:<slug>:<version>` | GETs of `/dl/<version>/<slug>` that redirected (HEAD is not counted) |
 | `checks-ci:...`, `downloads-ci:...` | The same keys, for requests the worker takes to be automation |
 
@@ -188,6 +188,25 @@ consistent and the increment is a read-modify-write, so two requests in
 the same instant can lose a count. The figures are directional. If they
 ever need to be exact, that is Durable Objects or Analytics Engine, not
 a lock here.
+
+### Bounded keys, and the release lookup cache
+
+The version in an update-check path comes from the caller. Only a value shaped
+like a release (the same pattern `/dl` accepts) becomes part of a key; every
+other string is counted as `checks:<day>:<platform>:other`, so the number of
+keys a day is bounded by the platforms and real versions, not by what a
+caller sends. Keys already written with odd versions are not renamed: they
+expire after 100 days. The platform-level keys and every `downloads:` key are
+unchanged, so totals read from them do not move. A reader that treats the last
+part of a `checks:<day>:<platform>:<version>` key as a version number will now
+meet `other` and must skip it.
+
+The worker caches GitHub's "latest release" answer at the edge for 5 minutes
+(`CACHE_TTL_SECONDS`), shared by both update routes, and keeps a second copy
+for a week that is used only when GitHub fails or rate-limits. A release
+published on GitHub is therefore seen by per-platform checks up to 5 minutes
+later than before (the responses already carried `max-age=300`). Nothing is
+cached when GitHub fails. No new binding or secret is needed.
 
 ### The automation heuristic
 
