@@ -100,6 +100,11 @@
       description: 'Practical workflows tailored for museum curators, investigative journalists, fact-checkers, and IT administrators.',
     },
     {
+      href: '/help/use-cases',
+      title: 'Checking pictures in your work',
+      description: 'Steps for newsrooms and fact-checkers, human-rights documenters, charities whose pictures are copied, creators and tipline teams.',
+    },
+    {
       href: '/help/faq-journalists',
       title: 'Questions from journalists and human-rights defenders',
       description: 'Answers on relying on a result, what a Check can miss, reports and the Berkeley Protocol, working offline, and what leaves your computer.',
