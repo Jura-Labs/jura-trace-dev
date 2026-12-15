@@ -153,6 +153,8 @@ pub async fn rate_limit_middleware(
         None if keyless => AuthenticatedKey {
             key_id: KEYLESS_BUCKET.to_string(),
             key_hash: String::new(),
+            // Keyless requests reach the checking routes only.
+            scope: crate::db::KeyScope::Check,
         },
         // No extension means auth was skipped or middleware order is wrong.
         // In either case, let the request through — auth already decided it.
@@ -216,6 +218,9 @@ pub struct AuthenticatedKey {
     pub key_id: String,
     /// SHA-256 hash of the raw key (used to re-query the DB for rate limit).
     pub key_hash: String,
+    /// What the key may do (v1.3.1). Already enforced by `require_api_key`;
+    /// carried for handlers that treat a check key differently.
+    pub scope: crate::db::KeyScope,
 }
 
 // ── Unit tests ────────────────────────────────────────────────────────────────

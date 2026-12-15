@@ -1,7 +1,7 @@
 ---
 title: "Jura Trace local REST API"
 description: "What the local REST API on 127.0.0.1:8300 does today, checked against the source: how it starts, authentication, endpoints, request and response shapes, errors, limits, and the planned CLI exit-code contract."
-last-updated: 10 December 2026
+last-updated: 15 December 2026
 status: implemented in the desktop application (v1.0 onwards), in the headless jura-trace-api binary and in the jura CLI (v1.2.0 onwards).
 ---
 
@@ -199,7 +199,34 @@ marked revoked.
 
 With a key, keys can be created, listed and revoked through the
 [`/api/v1/auth/keys` endpoints](#key-management). There is no endpoint to
-change a key's rate limit after creation.
+change a key's rate limit or scope after creation.
+
+### Key scope (v1.3.1)
+
+Every key has a scope, `full` or `check`.
+
+| Scope | May use |
+|---|---|
+| `full` | Every route. All keys made before v1.3.1 are `full`, and it is the default for a new key |
+| `check` | `POST /api/v1/verify` and `POST /api/v1/verify/batch` only (`/api/v1/health` and `/api/v1/ready` need no key) |
+
+A `check` key gets `403` `OutOfScope` on every other route, including
+`/api/v1/verify/url`, signing, fingerprints, `/api/v1/stats` and the
+`/api/v1/auth/keys` routes, so it cannot make, list or revoke keys. The
+refusal comes before the upload is read. The list of routes a `check` key
+may use is an allow list: a route added later is refused to it until it is
+added on purpose. A key whose stored scope this version does not know is
+refused on every route.
+
+Make a `check` key for a program that only needs to check files, with
+`POST /api/v1/auth/keys` and `"scope": "check"` (see
+[Key management](#key-management)). The app's Settings and
+`jura-trace-api keys add` still make `full` keys.
+
+Scope is stored in the database (schema version 14). Older builds do not
+recognise check keys: an older Jura Trace opening the same database keeps
+every key, and `full` keys work as before, but a `check` key is refused
+`401` there. It never gets more access than it has here.
 
 ### Using the API without a key (v1.3.0)
 
@@ -587,11 +614,14 @@ is kept behind the `watermark` Cargo feature, which is off, and answers
 
 ### Key management
 
-**`POST /api/v1/auth/keys`**, JSON body `{ "name": "CI pipeline", "rate_limit": 100 }`.
+**`POST /api/v1/auth/keys`**, JSON body `{ "name": "CI pipeline", "rate_limit": 100, "scope": "check" }`.
 `name` must not be empty; `rate_limit` is requests per minute, default 100,
 minimum 1. The request fields are **snake case**, unlike every response: the
 request type is not renamed, so a body sending `rateLimit` gets the default
-of 100. Response:
+of 100. **(v1.3.1)** `scope` is `full` (the default) or `check`; see
+[Key scope](#key-scope-v131). Any other value gets `400`
+`InvalidParameter` and no key is made. A server older than v1.3.1 ignores
+`scope` and makes a `full` key, so read `scope` in the response. Response:
 
 ```json
 {
@@ -600,7 +630,8 @@ of 100. Response:
     "key": "jt_...",
     "name": "CI pipeline",
     "rateLimit": 100,
-    "createdAt": "2026-10-01T12:00:00+00:00"
+    "createdAt": "2026-10-01T12:00:00+00:00",
+    "scope": "check"
   },
   "apiVersion": "1.0",
   "degraded": false
@@ -610,8 +641,8 @@ of 100. Response:
 `key` is shown this once.
 
 **`GET /api/v1/auth/keys`** returns `data` as a list of
-`{ keyId, name, rateLimit, revoked, createdAt }`. Raw keys and hashes are
-never returned.
+`{ keyId, name, rateLimit, revoked, createdAt, scope }` (`scope` from
+v1.3.1). Raw keys and hashes are never returned.
 
 **`DELETE /api/v1/auth/keys/{keyId}`** revokes a key and returns
 `{ "revoked": true }` in `data`. Requests with that key get `401` from then
@@ -1013,6 +1044,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `CrossSiteRequest` | 403 | **(v1.3.0)** The browser marked the request as sent from another site |
 | `ClientHeaderRequired` | 403 | **(v1.3.0)** A keyless request without `X-Jura-Client`. See [Using the API without a key](#using-the-api-without-a-key-v130) |
 | `KeyRequired` | 403 | **(v1.3.0)** A keyless request asked for `record=history` |
+| `OutOfScope` | 403 | **(v1.3.1)** The key is valid but its scope does not cover this route. See [Key scope](#key-scope-v131) |
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |
 | `C2pa` | 422 | A Content Credentials operation failed |

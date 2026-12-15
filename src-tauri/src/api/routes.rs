@@ -433,6 +433,7 @@ pub async fn verify_file(
         (status = 200, description = "Verification result"),
         (status = 400, description = "Invalid or unsafe URL"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]
@@ -522,6 +523,7 @@ pub async fn verify_url(
         (status = 409, description = "TimestampChoiceRequired: Standard network mode, nobody has \
             chosen, and no 'timestamp' field was sent"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 422, description = "UnsupportedFormat: a PDF, or a format other than JPEG, PNG, \
             TIFF and WebP. C2pa: signing failed, for example the certificate"),
         (status = 429, description = "Rate limit exceeded"),
@@ -863,6 +865,7 @@ pub async fn protect_sign(
         (status = 200, description = "Hash values", body = FingerprintResponse),
         (status = 400, description = "Missing file field"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 422, description = "Unsupported format or hashing failed"),
         (status = 429, description = "Rate limit exceeded"),
     )
@@ -968,6 +971,7 @@ pub async fn protect_fingerprint(
                    POST /api/v1/verify reports a mark it finds as watermarkCheck.",
     responses(
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 429, description = "Rate limit exceeded"),
         (status = 503, description = "Not available in this release"),
     )
@@ -995,6 +999,7 @@ pub async fn protect_watermark_embed(
     responses(
         (status = 200, description = "Stats summary", body = StatsResponse),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]
@@ -1033,12 +1038,14 @@ pub async fn get_stats(
     tag = "Auth",
     operation_id = "createApiKey",
     summary = "Create API key",
-    description = "Create a new API key. The raw key is returned once only — store it securely.",
+    description = "Create a new API key. The raw key is returned once only — store it securely. \
+                   Send scope check for a key that may only check files (v1.3.1).",
     request_body(content = CreateKeyRequest, content_type = "application/json"),
     responses(
         (status = 200, description = "New key (shown once only)", body = CreateKeyResponse),
-        (status = 400, description = "Invalid request"),
+        (status = 400, description = "Invalid request, or InvalidParameter for an unknown scope"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: a check key cannot manage keys"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]
@@ -1052,6 +1059,14 @@ pub async fn create_api_key(
 
     let name = body.name.trim().to_string();
     let rate_limit = body.rate_limit.unwrap_or(100).max(1);
+    let scope = match body.scope.as_deref() {
+        None => crate::db::KeyScope::Full,
+        Some(raw) => crate::db::KeyScope::from_request(raw).ok_or_else(|| {
+            ApiError::invalid_parameter(format!(
+                "Unknown scope '{raw}'. Use 'full' or 'check', or leave scope out for full."
+            ))
+        })?,
+    };
 
     let response = tokio::task::spawn_blocking(move || -> Result<CreateKeyResponse, ApiError> {
         // Generate a 256-bit raw key (two UUID v4 values concatenated) so the
@@ -1067,7 +1082,7 @@ pub async fn create_api_key(
             .map_err(|_| ApiError::internal("State lock poisoned"))?;
         guard
             .db
-            .create_api_key(&key_id, &name, &key_hash, rate_limit)
+            .create_api_key_scoped(&key_id, &name, &key_hash, rate_limit, scope)
             .map_err(|e| ApiError::internal(format!("Database error: {e}")))?;
         drop(guard);
 
@@ -1077,6 +1092,7 @@ pub async fn create_api_key(
             name,
             rate_limit,
             created_at: now,
+            scope: scope.as_str().to_string(),
         })
     })
     .await
@@ -1099,6 +1115,7 @@ pub async fn create_api_key(
     responses(
         (status = 200, description = "Key list (no raw values)"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]
@@ -1129,6 +1146,7 @@ pub async fn list_api_keys_handler(
                 "rateLimit": k.rate_limit,
                 "revoked": k.revoked,
                 "createdAt": k.created_at,
+                "scope": k.scope.as_str(),
             })
         })
         .collect();
@@ -1151,6 +1169,7 @@ pub async fn list_api_keys_handler(
     responses(
         (status = 200, description = "Key revoked"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "OutOfScope: not open to a check key"),
         (status = 429, description = "Rate limit exceeded"),
     )
 )]

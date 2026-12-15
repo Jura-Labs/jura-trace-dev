@@ -194,6 +194,22 @@ impl ApiError {
         e
     }
 
+    /// HTTP 403 with code `OutOfScope`: the key is valid but its scope does
+    /// not cover this route (v1.3.1).
+    pub fn out_of_scope(scope: crate::db::KeyScope) -> Self {
+        let message = match scope {
+            crate::db::KeyScope::Unrecognised => {
+                "This API key has a scope this version of Jura Trace does not know, so it \
+                 cannot be used here. Make a new key in this version."
+            }
+            _ => {
+                "This API key can only check files (POST /api/v1/verify and \
+                 /api/v1/verify/batch). Use a key with full scope for this request."
+            }
+        };
+        Self::new(StatusCode::FORBIDDEN, "OutOfScope", message)
+    }
+
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "Internal", message)
     }

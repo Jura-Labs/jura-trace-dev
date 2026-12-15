@@ -147,6 +147,13 @@ pub struct CreateKeyRequest {
     /// Requests per minute limit. Defaults to 100.
     #[schema(example = 100)]
     pub rate_limit: Option<i64>,
+    /// What the key may do (v1.3.1): `full` (the default) for every route,
+    /// or `check` for `POST /api/v1/verify` and `/api/v1/verify/batch`
+    /// only. Any other value is refused 400 `InvalidParameter`. A server
+    /// older than v1.3.1 ignores this field and makes a full key, so read
+    /// `scope` in the response.
+    #[schema(example = "check")]
+    pub scope: Option<String>,
 }
 
 /// Response for a newly created API key.
@@ -167,6 +174,9 @@ pub struct CreateKeyResponse {
     pub rate_limit: i64,
     #[schema(example = "2026-03-29T12:00:00Z")]
     pub created_at: String,
+    /// `full` or `check` (v1.3.1).
+    #[schema(example = "check")]
+    pub scope: String,
 }
 
 /// Database statistics summary.
