@@ -67,8 +67,13 @@ test.describe('Settings, API without a key', () => {
     await fakeBackend(page, false, true);
     await page.goto('/settings');
     const toggle = page.getByLabel('Let programs on this computer use the API without a key');
-    await toggle.check({ force: true });
+    // click(), not check(): check() clicks and then reads the box once, and it
+    // fails with "Clicking the checkbox did not change its state" when the
+    // component has already put the box back after the failed save. Here the
+    // expected end state is unchecked, so assert it with auto-retry instead.
+    await toggle.click({ force: true });
     await expect(page.getByTestId('api-keyless-feedback')).toContainText('Could not change this setting');
     await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
   });
 });
