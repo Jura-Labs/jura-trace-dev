@@ -223,10 +223,10 @@ Make a `check` key for a program that only needs to check files, with
 [Key management](#key-management)). The app's Settings and
 `jura-trace-api keys add` still make `full` keys.
 
-Scope is stored in the database (schema version 14). An older Jura Trace
-opening the same database keeps every key, but it does not know about scope,
-so under it a `check` key can use every route. Revoke `check` keys before
-going back to an older version.
+Scope is stored in the database (schema version 14). Older builds do not
+recognise check keys: an older Jura Trace opening the same database keeps
+every key, and `full` keys work as before, but a `check` key is refused
+`401` there. It never gets more access than it has here.
 
 ### Using the API without a key (v1.3.0)
 

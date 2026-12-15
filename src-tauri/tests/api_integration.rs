@@ -3557,4 +3557,23 @@ async fn test_create_key_with_scope_and_list_it() {
         };
         assert_eq!(k["scope"], want, "{k}");
     }
+
+    // Revoking a check key works as for any key, and the refusal says so.
+    let resp = client
+        .delete(format!("{base}/api/v1/auth/keys/{check_id}"))
+        .header("Authorization", &auth)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &check)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["reason"], "revoked_key", "{body}");
 }

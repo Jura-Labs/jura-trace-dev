@@ -365,9 +365,10 @@ impl Database {
         // Opening this database with v1.3.0 (schema 13) does no harm to the
         // data: its ladder only runs steps below its own version, its key
         // queries name their columns, and a key it makes gets the default
-        // `full`. But v1.3.0 does not know about scope, so under it a
-        // `check` key can use every route. Do not rely on scope across a
-        // downgrade.
+        // `full`. v1.3.0 does not know about scope, so a check key is
+        // stored under a prefixed hash (`CHECK_HASH_PREFIX`) that v1.3.0
+        // never matches: under an older build a check key is refused 401,
+        // not treated as full.
         if current_version < 14 {
             if !column_exists(&conn, "api_keys", "scope")? {
                 conn.execute(
@@ -3112,12 +3113,20 @@ impl Database {
         conn.execute(
             "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at, scope)
              VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
-            params![key_id, name, key_hash, rate_limit, now, scope.as_str()],
+            params![
+                key_id,
+                name,
+                stored_key_hash(key_hash, scope),
+                rate_limit,
+                now,
+                scope.as_str()
+            ],
         )?;
         Ok(())
     }
 
-    /// Look up a non-revoked API key by its SHA-256 hash.
+    /// Look up a non-revoked API key by its SHA-256 hash: the plain hash
+    /// first, then the `check:` form a check key is stored under.
     ///
     /// Returns `None` when the hash is not found or the key has been revoked.
     pub fn verify_api_key(&self, key_hash: &str) -> SqliteResult<Option<ApiKeyRecord>> {
@@ -3128,10 +3137,12 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT key_id, name, key_hash, rate_limit, revoked, created_at, scope
              FROM api_keys
-             WHERE key_hash = ?1 AND revoked = 0
+             WHERE key_hash IN (?1, ?2) AND revoked = 0
+             ORDER BY key_hash = ?1 DESC
              LIMIT 1",
         )?;
-        let mut rows = stmt.query_map(params![key_hash], |row| {
+        let check_form = format!("{CHECK_HASH_PREFIX}{key_hash}");
+        let mut rows = stmt.query_map(params![key_hash, check_form], |row| {
             Ok(ApiKeyRecord {
                 key_id: row.get(0)?,
                 name: row.get(1)?,
@@ -3139,7 +3150,7 @@ impl Database {
                 rate_limit: row.get(3)?,
                 revoked: row.get::<_, i64>(4)? != 0,
                 created_at: row.get(5)?,
-                scope: KeyScope::from_stored(&row.get::<_, String>(6)?),
+                scope: scope_of_row(&row.get::<_, String>(2)?, &row.get::<_, String>(6)?),
             })
         })?;
         rows.next().transpose()
@@ -3164,7 +3175,7 @@ impl Database {
                 rate_limit: row.get(3)?,
                 revoked: row.get::<_, i64>(4)? != 0,
                 created_at: row.get(5)?,
-                scope: KeyScope::from_stored(&row.get::<_, String>(6)?),
+                scope: scope_of_row(&row.get::<_, String>(2)?, &row.get::<_, String>(6)?),
             })
         })?;
         rows.collect()
@@ -3208,9 +3219,42 @@ impl Database {
             .conn
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut stmt = conn.prepare("SELECT revoked FROM api_keys WHERE key_hash = ?1 LIMIT 1")?;
-        let mut rows = stmt.query_map(params![key_hash], |row| Ok(row.get::<_, i64>(0)? != 0))?;
+        let mut stmt = conn.prepare(
+            "SELECT revoked FROM api_keys WHERE key_hash IN (?1, ?2)
+             ORDER BY key_hash = ?1 DESC LIMIT 1",
+        )?;
+        let check_form = format!("{CHECK_HASH_PREFIX}{key_hash}");
+        let mut rows = stmt.query_map(params![key_hash, check_form], |row| {
+            Ok(row.get::<_, i64>(0)? != 0)
+        })?;
         rows.next().transpose()
+    }
+}
+
+/// Prefix on the stored hash of a check key (v1.3.1). A build older than
+/// v1.3.1 looks keys up by the plain hash only, so it never finds a check
+/// key and answers 401: a check key cannot become a full key by going back
+/// to an older version. The key the user holds is unchanged.
+const CHECK_HASH_PREFIX: &str = "check:";
+
+/// The `key_hash` value to store for a key with `scope`.
+fn stored_key_hash(key_hash: &str, scope: KeyScope) -> String {
+    match scope {
+        KeyScope::Check => format!("{CHECK_HASH_PREFIX}{key_hash}"),
+        _ => key_hash.to_string(),
+    }
+}
+
+/// The scope of a stored row. `check` must be stored under the prefixed
+/// hash and nothing else may be: a row where the two disagree (written by
+/// hand, or by a build that does not follow this rule) fails closed as
+/// [`KeyScope::Unrecognised`].
+fn scope_of_row(stored_hash: &str, stored_scope: &str) -> KeyScope {
+    let scope = KeyScope::from_stored(stored_scope);
+    let prefixed = stored_hash.starts_with(CHECK_HASH_PREFIX);
+    match (scope, prefixed) {
+        (KeyScope::Check, true) | (KeyScope::Full, false) => scope,
+        _ => KeyScope::Unrecognised,
     }
 }
 
@@ -6465,6 +6509,85 @@ mod tests {
                 "{raw:?}"
             );
         }
+    }
+
+    /// What a build older than v1.3.1 does: plain hash, not revoked.
+    fn old_build_finds(path: &std::path::Path, hash: &str) -> bool {
+        let conn = rusqlite::Connection::open(path).unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM api_keys WHERE key_hash = ?1 AND revoked = 0",
+            [hash],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+            > 0
+    }
+
+    #[test]
+    fn a_check_key_is_stored_where_an_older_build_cannot_find_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let db = Database::open(&path).unwrap();
+        db.create_api_key("f", "full", "hash-f", 100).unwrap();
+        db.create_api_key_scoped("c", "check", "hash-c", 100, KeyScope::Check)
+            .unwrap();
+        // This build finds both, with the right scope.
+        let c = db
+            .verify_api_key("hash-c")
+            .unwrap()
+            .expect("check key found");
+        assert_eq!((c.key_id.as_str(), c.scope), ("c", KeyScope::Check));
+        assert_eq!(c.key_hash, "check:hash-c");
+        let f = db
+            .verify_api_key("hash-f")
+            .unwrap()
+            .expect("full key found");
+        assert_eq!((f.key_hash.as_str(), f.scope), ("hash-f", KeyScope::Full));
+        // An older build's lookup finds the full key and not the check key.
+        assert!(old_build_finds(&path, "hash-f"));
+        assert!(!old_build_finds(&path, "hash-c"));
+        // Revoking works for both, by id, and is reported for both.
+        assert_eq!(db.api_key_revoked("hash-c").unwrap(), Some(false));
+        db.revoke_api_key("c").unwrap();
+        db.revoke_api_key("f").unwrap();
+        assert!(db.verify_api_key("hash-c").unwrap().is_none());
+        assert!(db.verify_api_key("hash-f").unwrap().is_none());
+        assert_eq!(db.api_key_revoked("hash-c").unwrap(), Some(true));
+        assert_eq!(db.api_key_revoked("hash-f").unwrap(), Some(true));
+    }
+
+    #[test]
+    fn a_row_whose_hash_and_scope_disagree_fails_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        drop(Database::open(&path).unwrap());
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        for (id, hash, scope) in [
+            ("p", "check:hash-p", "full"),
+            ("q", "hash-q", "check"),
+            ("r", "check:hash-r", "admin"),
+        ] {
+            conn.execute(
+                "INSERT INTO api_keys (key_id, name, key_hash, rate_limit, revoked, created_at, scope)
+                 VALUES (?1, 'x', ?2, 100, 0, '2026-12-15T00:00:00+00:00', ?3)",
+                params![id, hash, scope],
+            )
+            .unwrap();
+        }
+        drop(conn);
+        let db = Database::open(&path).unwrap();
+        for h in ["hash-p", "hash-q", "hash-r"] {
+            assert_eq!(
+                db.verify_api_key(h).unwrap().unwrap().scope,
+                KeyScope::Unrecognised,
+                "{h}"
+            );
+        }
+        assert!(db
+            .list_api_keys()
+            .unwrap()
+            .iter()
+            .all(|k| k.scope == KeyScope::Unrecognised));
     }
 
     #[test]
