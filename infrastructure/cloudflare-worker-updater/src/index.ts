@@ -64,10 +64,13 @@
  *
  * Caching:
  *
- *   Latest-release lookup is cached at the edge for 5 minutes. The cache
- *   key includes the platform when serving the per-platform route. Cache
- *   is bypassed when the GitHub fetch fails so transient failures do not
- *   poison the cache.
+ *   The aggregated manifest is cached at the edge for 5 minutes. The GitHub
+ *   "latest release" lookup itself is cached too (getLatestRelease), for the
+ *   same 5 minutes, and shared by both routes, so a burst of per-platform
+ *   checks makes one call to the GitHub API rather than one each. A second
+ *   copy is kept for a week and served only when GitHub fails or rate-limits,
+ *   so a GitHub outage does not turn into a 502 for every install. A failed
+ *   fetch is never written to either copy.
  *
  * Public key for signature verification:
  *
@@ -262,6 +265,18 @@ export const DOWNLOAD_SLUGS: Readonly<Record<string, string>> = {
   "linux-server": "JuraTrace-<v>-Linux-x86_64-server.tar.gz",
   sha256sums: "SHA256SUMS.txt",
 };
+
+/**
+ * The version part of an update-check count key. A version in the shape of a
+ * release (the same pattern the download links accept) is its own bucket;
+ * anything else shares "other". Without this the client-supplied path segment
+ * went straight into a KV key, so any caller could create keys without limit.
+ * The response to the request is not affected: only the key changes.
+ */
+const OTHER_VERSION_BUCKET = "other";
+function countVersionBucket(version: string): string {
+  return DOWNLOAD_VERSION.test(version) ? version : OTHER_VERSION_BUCKET;
+}
 
 /**
  * Resolve a /dl/{version}/{slug} pair to the GitHub Releases URL it stands
@@ -516,8 +531,14 @@ export default {
       // client asked for, not inferred from anything about the client. The
       // version is what the install says it is running, which is what makes
       // adoption measurable: installs still reporting 1.2.0 have not moved.
+      //
+      // The version comes from the URL and the platform is already
+      // validated, so the version is the only part a caller can vary freely.
+      // It is counted as given only when it has the shape of a real release
+      // (countVersionBucket); anything else goes under one "other" key per
+      // platform, so a caller cannot mint unlimited KV keys.
       count(env, ctx, "checks", automation, requested);
-      count(env, ctx, "checks", automation, `${requested}:${currentVersion}`);
+      count(env, ctx, "checks", automation, `${requested}:${countVersionBucket(currentVersion)}`);
       return handlePerPlatform(env, ctx, platform, currentVersion);
     }
 
@@ -538,7 +559,7 @@ async function handleLatestManifest(env: Env, ctx: ExecutionContext): Promise<Re
     return cached;
   }
 
-  const release = await fetchLatestRelease(env);
+  const release = await getLatestRelease(env, ctx);
   if (!release) {
     return jsonError(502, "Upstream unavailable", "Could not fetch the latest release from GitHub.");
   }
@@ -583,7 +604,7 @@ async function handlePerPlatform(
     );
   }
 
-  const release = await fetchLatestRelease(env);
+  const release = await getLatestRelease(env, ctx);
   if (!release) {
     return jsonError(502, "Upstream unavailable", "Could not fetch the latest release from GitHub.");
   }
@@ -621,6 +642,84 @@ async function handlePerPlatform(
   };
 
   return jsonResponse(200, manifest, { "Cache-Control": `public, max-age=${CACHE_TTL_SECONDS}` });
+}
+
+// ── Cached "latest release" lookup ─────────────────────────────────────────
+//
+// Two edge-cache entries under internal keys that no route serves:
+//   fresh  lives CACHE_TTL_SECONDS and is what normal requests read;
+//   last   lives LAST_GOOD_TTL_SECONDS and is read only when GitHub fails.
+// Both are written together after a successful fetch. Cache trouble of any
+// kind is swallowed: the lookup then behaves as it did before the cache
+// existed, one GitHub call per request.
+
+const RELEASE_CACHE_KEY = "https://juralabs.org/_internal/github-latest-release";
+const RELEASE_LAST_GOOD_KEY = "https://juralabs.org/_internal/github-latest-release-last-good";
+const LAST_GOOD_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/** Enough of the shape that the handlers cannot throw on it. */
+function isRelease(value: unknown): value is GitHubRelease {
+  const r = value as Partial<GitHubRelease> | null;
+  return !!r && typeof r.tag_name === "string" && Array.isArray(r.assets);
+}
+
+async function readReleaseCache(key: string): Promise<GitHubRelease | null> {
+  try {
+    if (typeof caches === "undefined") return null;
+    const hit = await caches.default.match(new Request(key, { method: "GET" }));
+    if (!hit) return null;
+    const value: unknown = await hit.json();
+    return isRelease(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeReleaseCache(ctx: ExecutionContext, release: GitHubRelease): void {
+  try {
+    if (typeof caches === "undefined") return;
+    const body = JSON.stringify(release);
+    for (const [key, ttl] of [
+      [RELEASE_CACHE_KEY, CACHE_TTL_SECONDS],
+      [RELEASE_LAST_GOOD_KEY, LAST_GOOD_TTL_SECONDS],
+    ] as const) {
+      const entry = new Response(body, {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
+      });
+      ctx.waitUntil(caches.default.put(new Request(key, { method: "GET" }), entry).catch(() => {}));
+    }
+  } catch {
+    // Not fatal: the next request simply asks GitHub again.
+  }
+}
+
+/**
+ * The latest release, from the edge cache when it is under
+ * CACHE_TTL_SECONDS old, otherwise from GitHub. When GitHub fails or
+ * rate-limits, the last good copy is served instead, and only when there is
+ * none does this return null (the caller answers 502 as before).
+ */
+async function getLatestRelease(env: Env, ctx: ExecutionContext): Promise<GitHubRelease | null> {
+  const fresh = await readReleaseCache(RELEASE_CACHE_KEY);
+  if (fresh) return fresh;
+
+  let release: GitHubRelease | null = null;
+  try {
+    release = await fetchLatestRelease(env);
+  } catch (err) {
+    console.error(`GitHub releases fetch threw: ${err}`);
+  }
+  if (release && isRelease(release)) {
+    writeReleaseCache(ctx, release);
+    return release;
+  }
+
+  const lastGood = await readReleaseCache(RELEASE_LAST_GOOD_KEY);
+  if (lastGood) {
+    console.warn(`Serving last good release ${lastGood.tag_name}: GitHub lookup failed.`);
+    return lastGood;
+  }
+  return null;
 }
 
 /**
