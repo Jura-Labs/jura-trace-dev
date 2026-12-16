@@ -282,7 +282,7 @@ fn ensure_supported(path: &std::path::Path) -> Result<(), ApiError> {
     ),
     responses(
         (status = 200, description = "Verification result"),
-        (status = 400, description = "MissingField, EmptyFile, InvalidParameter, UnsupportedParameter or BadRequest"),
+        (status = 400, description = "MissingField, EmptyFile, InvalidParameter, UnsupportedParameter, FileTooLarge or BadRequest"),
         (status = 401, description = "Unauthorized"),
         (status = 413, description = "PayloadTooLarge"),
         (status = 422, description = "UnsupportedFormat"),

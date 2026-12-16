@@ -1139,6 +1139,7 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `code` | Status | Meaning |
 |---|---|---|
 | `BadRequest` | 400 | Malformed request, too many batch files, unsafe URL, or a validation failure. In v1.1.0 also a missing field and an empty file |
+| `FileTooLarge` | 400 | **(v1.3.1)** An image over the pixel limit (179 megapixels, 20,000 pixels on one side) or a PDF over 200 MB. The status is still `400`; a client from before v1.3.1 sees `BadRequest` or an unknown code with that status. The CLI before v1.3.1 exits 1 for it |
 | `MissingField` | 400 | **(v1.2.0)** A required multipart field was not sent, or a batch had no files |
 | `EmptyFile` | 400 | **(v1.2.0)** The uploaded file had no bytes |
 | `InvalidParameter` | 400 | **(v1.2.0)** `mode` is not a known value, or the query and the body give different ones. **(v1.3.0)** The same for `record` |
@@ -1339,7 +1340,7 @@ added, never reassigned.
 | 1 | usage | Bad arguments, an unknown subcommand, or conflicting flags; or the server refused the request as malformed (`MissingField`, `InvalidParameter`, `UnsupportedParameter`, `BadRequest`) |
 | 2 | unreachable | Could not connect to the API; or `--wait-ready` ran out with nothing answering |
 | 3 | auth | No key, a malformed key, or a rejected key (`Unauthorized`) |
-| 4 | file | A local input problem: missing, unreadable, empty, or over 200 MB (also `EmptyFile`, `PayloadTooLarge`) |
+| 4 | file | A local input problem: missing, unreadable, empty, or over 200 MB (also `EmptyFile`, `PayloadTooLarge`). **(v1.3.1)** Also an image over the pixel limit or a PDF over the size limit (`FileTooLarge`) |
 | 5 | format | The server refused the content (`UnsupportedFormat`, `FileSystem`, `C2pa`) |
 | 6 | server | The server failed (HTTP 5xx, `RateLimitExceeded`), or answered with something that is not the API's JSON |
 | 7 | timeout | The request exceeded `--timeout`; or `--wait-ready` expired with the server answering, or found the engine `failed` or `absent` |

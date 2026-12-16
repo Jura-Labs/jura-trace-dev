@@ -509,6 +509,13 @@ fn exit_4_when_the_server_says_the_file_is_empty() {
     assert_eq!(code(&jura(&base, Some(KEY), &["verify", p(&file)])), 4);
 }
 
+#[test]
+fn exit_4_when_the_server_says_the_file_is_too_large_to_check() {
+    let (base, _) = stub(|_| err(400, "FileTooLarge"));
+    let (_d, file) = photo();
+    assert_eq!(code(&jura(&base, Some(KEY), &["verify", p(&file)])), 4);
+}
+
 // ── 5: unsupported content ──────────────────────────────────────────────────
 
 #[test]

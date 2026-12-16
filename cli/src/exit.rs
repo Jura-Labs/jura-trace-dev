@@ -73,7 +73,10 @@ impl fmt::Display for Failure {
 pub fn from_api_error(status: u16, code: Option<&str>) -> Exit {
     match code {
         Some("Unauthorized") => Exit::Auth,
-        Some("EmptyFile") | Some("PayloadTooLarge") => Exit::File,
+        // FileTooLarge (v1.3.1): an image over the pixel limit or a PDF over
+        // the size limit. An older server answers 400 with BadRequest, which
+        // is exit 1.
+        Some("EmptyFile") | Some("PayloadTooLarge") | Some("FileTooLarge") => Exit::File,
         Some("UnsupportedFormat")
         | Some("FileSystem")
         | Some("C2pa")
@@ -126,6 +129,8 @@ mod tests {
         assert_eq!(from_api_error(400, Some("MissingField")), Exit::Usage);
         assert_eq!(from_api_error(422, Some("UnsupportedFormat")), Exit::Format);
         assert_eq!(from_api_error(413, Some("PayloadTooLarge")), Exit::File);
+        // v1.3.1: too large to check is HTTP 400 too, and exits 4.
+        assert_eq!(from_api_error(400, Some("FileTooLarge")), Exit::File);
         assert_eq!(from_api_error(401, Some("Unauthorized")), Exit::Auth);
         assert_eq!(from_api_error(429, Some("RateLimitExceeded")), Exit::Server);
         assert_eq!(
