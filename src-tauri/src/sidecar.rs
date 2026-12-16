@@ -825,6 +825,28 @@ pub struct ClipStatus {
 /// data in RAM for the full duration of a verify run.
 const SIDECAR_FILE_CACHE_MAX_BYTES: u64 = 20 * 1024 * 1024; // 20 MiB
 
+/// The cached file bytes, shared by every sidecar call that sends them.
+///
+/// Each call streams its multipart body from one shared buffer, so a group
+/// of parallel calls holds the file in memory once, not once per call
+/// (WS-13, 4g). Before this, each call cloned the whole buffer: a deep Check
+/// held eight copies at the peak of its parallel group (the cache plus one
+/// per call). The bytes sent are the same.
+#[derive(Clone, Debug)]
+struct SharedBytes(std::sync::Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for SharedBytes {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl PartialEq<Vec<u8>> for SharedBytes {
+    fn eq(&self, other: &Vec<u8>) -> bool {
+        *self.0 == *other
+    }
+}
+
 /// HTTP client for the Python ML sidecar.
 ///
 /// Cheaply cloneable — the inner `reqwest::blocking::Client` uses an `Arc`
@@ -840,7 +862,7 @@ pub struct SidecarClient {
     /// `cache_file_bytes` / `clear_file_cache` in the verify pipeline.
     /// Wrapped in `Arc` so cloned clients share the same cache.
     #[allow(clippy::type_complexity)]
-    file_cache: std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf, Vec<u8>)>>>,
+    file_cache: std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf, SharedBytes)>>>,
     /// The per-session sidecar API key (the value of `JURA_SIDECAR_KEY` at
     /// the moment this client was constructed). Stored here so async Tauri
     /// commands that build their own reqwest
@@ -908,7 +930,7 @@ impl SidecarClient {
             return;
         }
         if let Ok(mut guard) = self.file_cache.lock() {
-            *guard = Some((path.to_path_buf(), bytes));
+            *guard = Some((path.to_path_buf(), SharedBytes(std::sync::Arc::new(bytes))));
         }
     }
 
@@ -1702,28 +1724,31 @@ impl SidecarClient {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| "image.bin".to_string());
 
-        // Check the cache first — avoid re-reading the file from disk.
-        let bytes = if let Ok(guard) = self.file_cache.lock() {
-            if let Some((cached_path, cached_bytes)) = guard.as_ref() {
-                if cached_path == image_path {
-                    cached_bytes.clone()
-                } else {
-                    drop(guard);
-                    std::fs::read(image_path).map_err(|e| {
-                        format!("Failed to read image {}: {e}", image_path.display())
-                    })?
-                }
-            } else {
-                drop(guard);
-                std::fs::read(image_path)
-                    .map_err(|e| format!("Failed to read image {}: {e}", image_path.display()))?
-            }
-        } else {
-            std::fs::read(image_path)
-                .map_err(|e| format!("Failed to read image {}: {e}", image_path.display()))?
-        };
+        // Check the cache first — avoid re-reading the file from disk. A hit
+        // shares the cached buffer (a reference count, not a copy); the part
+        // is given its length, so the request keeps the same Content-Length
+        // and the same multipart framing as a part built from owned bytes.
+        let cached = self.file_cache.lock().ok().and_then(|guard| {
+            guard
+                .as_ref()
+                .filter(|(cached_path, _)| cached_path == image_path)
+                .map(|(_, cached_bytes)| cached_bytes.clone())
+        });
 
-        let part = reqwest::blocking::multipart::Part::bytes(bytes)
+        let part = match cached {
+            Some(shared) => {
+                let len = shared.0.len() as u64;
+                reqwest::blocking::multipart::Part::reader_with_length(
+                    std::io::Cursor::new(shared),
+                    len,
+                )
+            }
+            None => reqwest::blocking::multipart::Part::bytes(
+                std::fs::read(image_path)
+                    .map_err(|e| format!("Failed to read image {}: {e}", image_path.display()))?,
+            ),
+        };
+        let part = part
             .file_name(file_name)
             .mime_str("application/octet-stream")
             .map_err(|e| format!("Failed to create multipart part: {e}"))?;
@@ -3062,6 +3087,161 @@ mod tests {
         assert!(
             guard.is_some(),
             "payload at exactly the cap should be stored in the file cache"
+        );
+    }
+
+    /// WS-13: forms built from the cache share the cached buffer. While two
+    /// forms are alive the buffer has three owners (the cache and the two
+    /// forms) and one allocation; dropping the forms leaves the cache alone.
+    #[test]
+    fn cached_forms_share_one_allocation() {
+        let client = SidecarClient::new("http://localhost:0", "");
+        let path = std::path::PathBuf::from("/tmp/ws13_shared.jpg");
+        let bytes = vec![7u8; 4096];
+        let heap_ptr = bytes.as_ptr();
+        client.cache_file_bytes(&path, bytes);
+
+        let shared = || {
+            let guard = client.file_cache.lock().unwrap();
+            guard.as_ref().unwrap().1.clone()
+        };
+        assert_eq!(
+            shared().0.as_ptr(),
+            heap_ptr,
+            "caching must not copy the bytes"
+        );
+
+        let first = client.build_image_form(&path).unwrap();
+        let second = client.build_image_form(&path).unwrap();
+        // The cache, the two forms and the probe taken here.
+        let probe = shared();
+        assert_eq!(std::sync::Arc::strong_count(&probe.0), 4);
+        assert_eq!(probe.0.as_ptr(), heap_ptr);
+        drop(probe);
+
+        drop(first);
+        drop(second);
+        assert_eq!(std::sync::Arc::strong_count(&shared().0), 2);
+    }
+
+    /// One raw HTTP request as the sidecar would receive it, with the random
+    /// multipart boundary replaced by a fixed token.
+    fn capture_request(send: impl FnOnce(String) + Send + 'static) -> Vec<u8> {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let sender = {
+            let url = url.clone();
+            std::thread::spawn(move || send(url))
+        };
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut raw = Vec::new();
+        let mut length = None;
+        let mut boundary = None;
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            raw.extend_from_slice(line.as_bytes());
+            if line == "\r\n" || line.is_empty() {
+                break;
+            }
+            let lower = line.to_ascii_lowercase();
+            if let Some(v) = lower.strip_prefix("content-length:") {
+                length = Some(v.trim().parse::<usize>().unwrap());
+            }
+            if let Some(i) = line.find("boundary=") {
+                boundary = Some(line[i + "boundary=".len()..].trim().to_string());
+            }
+        }
+        let length = length.expect("the request must carry Content-Length");
+        let mut body = vec![0u8; length];
+        reader.read_exact(&mut body).unwrap();
+        raw.extend_from_slice(&body);
+        let mut stream = stream;
+        let _ = stream.write_all(
+            b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+        );
+        sender.join().unwrap();
+
+        let boundary = boundary.expect("multipart boundary");
+        let host = url.trim_start_matches("http://").to_string();
+        replace_all(&replace_all(&raw, &boundary, b"BOUNDARY"), &host, b"HOST")
+    }
+
+    fn replace_all(haystack: &[u8], needle: &str, with: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(haystack.len());
+        let mut rest = haystack;
+        while let Some(i) = rest
+            .windows(needle.len())
+            .position(|w| w == needle.as_bytes())
+        {
+            out.extend_from_slice(&rest[..i]);
+            out.extend_from_slice(with);
+            rest = &rest[i + needle.len()..];
+        }
+        out.extend_from_slice(rest);
+        out
+    }
+
+    /// WS-13: a request built from the shared cache is byte for byte the
+    /// request built the old way (the whole buffer copied into
+    /// `Part::bytes`): same request line, headers, Content-Length and
+    /// multipart framing, same body. Checked against the disk path too.
+    #[test]
+    fn cached_request_is_byte_equal_to_owned_bytes_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("synthetic photo.jpg");
+        let data: Vec<u8> = (0..300_000u32).map(|i| (i * 31 % 251) as u8).collect();
+        std::fs::write(&path, &data).unwrap();
+
+        // Before: the cached bytes were cloned into an owned part.
+        let p = path.clone();
+        let d = data.clone();
+        let before = capture_request(move |url| {
+            let client = SidecarClient::new(&url, "test-key");
+            let part = reqwest::blocking::multipart::Part::bytes(d.clone())
+                .file_name(p.file_name().unwrap().to_string_lossy().to_string())
+                .mime_str("application/octet-stream")
+                .unwrap();
+            let form = reqwest::blocking::multipart::Form::new().part("file", part);
+            let _ = client
+                .client
+                .post(format!("{}/forensics/dct-analysis", client.base_url))
+                .multipart(form)
+                .timeout(Duration::from_secs(30))
+                .send();
+        });
+
+        // After: the same call through the shared cache.
+        let p = path.clone();
+        let d = data.clone();
+        let cached = capture_request(move |url| {
+            let client = SidecarClient::new(&url, "test-key");
+            client.cache_file_bytes(&p, d);
+            assert!(client.analyse_dct(&p).is_err());
+        });
+
+        // And with nothing cached (read from disk, unchanged code path).
+        let p = path.clone();
+        let from_disk = capture_request(move |url| {
+            let client = SidecarClient::new(&url, "test-key");
+            assert!(client.analyse_dct(&p).is_err());
+        });
+
+        assert!(before.ends_with(b"--BOUNDARY--\r\n"));
+        assert!(before.windows(data.len()).any(|w| w == data.as_slice()));
+        assert!(
+            cached == before,
+            "cached request differs from the old one ({} vs {} bytes)",
+            cached.len(),
+            before.len()
+        );
+        assert!(
+            from_disk == before,
+            "disk request differs from the old one ({} vs {} bytes)",
+            from_disk.len(),
+            before.len()
         );
     }
 }

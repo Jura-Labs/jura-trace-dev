@@ -1331,6 +1331,18 @@ pub fn verify_content_inner_with(
         .map(|a| a.camera_authenticity_bonus)
         .unwrap_or(0.0);
 
+    // PERF: read the file once and cache it in the sidecar client before the
+    // first sidecar call. The content-type call and every call in the
+    // standard and deep groups send the cached bytes instead of re-reading
+    // the disk, and the parallel calls share one buffer (WS-13). The cache
+    // is cleared after the deep group (see `sidecar.clear_file_cache()`
+    // below).
+    if sidecar_up {
+        if let Ok(file_bytes) = std::fs::read(&path) {
+            sidecar.cache_file_bytes(&path, file_bytes);
+        }
+    }
+
     // ── Content-type classification (screenshot/document guard) ─────────────
     // Run before the standard parallel group so the result is available to
     // suppress AI-detection signals in trust scoring when the classifier
@@ -1387,17 +1399,6 @@ pub fn verify_content_inner_with(
     // and avoids the overhead of a separate thread pool. Each thread
     // receives a cheap `SidecarClient::clone()` (Arc-based connection pool)
     // and an owned `PathBuf`.
-    // PERF: read the file once and cache in the sidecar client before the
-    // standard group. All parallel sidecar calls (4 standard + 5 deep) will
-    // use the cached bytes instead of re-reading from disk, saving 4–9×
-    // file_size in redundant I/O and peak RAM. The cache is cleared after
-    // the deep group (see `sidecar.clear_file_cache()` below).
-    if sidecar_up {
-        if let Ok(file_bytes) = std::fs::read(&path) {
-            sidecar.cache_file_bytes(&path, file_bytes);
-        }
-    }
-
     let (
         ela_score_raw,
         ela_result_raw,
