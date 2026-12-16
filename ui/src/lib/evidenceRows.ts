@@ -258,7 +258,6 @@ function fileRow(f: FileRowInput, documentMode: boolean, kind: NoScoreKind | nul
 
 export const AI_LABEL_FOUND =
   'The file says it was made with AI. Anyone can add or remove this label, so read it with the other evidence.';
-export const AI_LABEL_NONE = 'No AI label in this file. A missing label tells you nothing.';
 export const AI_LABEL_MORE_THAN_ONE = 'This file has more than one label.';
 export const AI_LABEL_DISAGREE = 'This file has more than one label, and they do not agree.';
 /** A label is there but its contents are not a standard AI label value. */
@@ -269,8 +268,7 @@ export const AI_LABEL_GUESS =
 export const AI_LABEL_HEADING = 'AI label in the file';
 
 export interface AiLabelView {
-  /** `found` when the file carries a label, `none` when the key is absent. */
-  state: 'found' | 'none';
+  state: 'found';
   /** The first sentence: the approved line for this state. */
   headline: string;
   /** More than one label, or labels that disagree. Null when neither. */
@@ -334,9 +332,9 @@ function iptcDetails(d: NonNullable<DeclaredAiLabels['iptcAiFields']>): string[]
 }
 
 /**
- * What to say about AI labels for a result, or null for no line at all: a
- * result with no score (PDF, video, audio) and any file that is not an image.
- * The key is read as it comes: absent is "no label", with no second reading.
+ * What to say about AI labels for a result, or null for no line at all: the
+ * key is absent, a result has no score (PDF, video, audio), or the file is not
+ * an image.
  */
 export function aiLabelView(
   result: Pick<VerificationResult, 'verdict' | 'contentType' | 'declaredAiLabels'> | null | undefined,
@@ -347,9 +345,10 @@ export function aiLabelView(
   const d = result.declaredAiLabels;
   const labels = d?.labels ?? [];
   const iptc = d?.iptcAiFields ?? null;
-  if (!d || (labels.length === 0 && !iptc)) {
-    return { state: 'none', headline: AI_LABEL_NONE, agreement: null, details: [] };
-  }
+  // Key absent (or empty): no row. An absent key does not mean the file has
+  // no label (too large, work limit, changed during the check, older result),
+  // so nothing is said. Help carries "a missing label tells you nothing".
+  if (!d || (labels.length === 0 && !iptc)) return null;
   // A readable label with a standard value, or an IPTC AI field, says the
   // file was made with AI. A label that is only unreadable, or has a value
   // that is not 1, 2 or 3, does not.

@@ -47,7 +47,6 @@ import {
   AI_LABEL_GUESS,
   AI_LABEL_HEADING,
   AI_LABEL_MORE_THAN_ONE,
-  AI_LABEL_NONE,
   AI_LABEL_UNREADABLE,
   aiLabelLines,
   aiLabelView,
@@ -125,12 +124,9 @@ const STATES: Record<string, DeclaredAiLabels | undefined> = {
 };
 
 describe('aiLabelView: every state', () => {
-  it('none: the key is absent on an image check', () => {
-    const v = aiLabelView(imageResult())!;
-    expect(v.state).toBe('none');
-    expect(v.headline).toBe('No AI label in this file. A missing label tells you nothing.');
-    expect(v.agreement).toBeNull();
-    expect(v.details).toEqual([]);
+  it('none: the key is absent, so there is no row at all', () => {
+    expect(aiLabelView(imageResult())).toBeNull();
+    expect(aiLabelView(imageResult(null))).toBeNull();
   });
 
   it('one: the approved line, then where it was found', () => {
@@ -234,7 +230,7 @@ describe('aiLabelView: every state', () => {
   });
 
   it('an empty block is the same as no key', () => {
-    expect(aiLabelView(imageResult({ labels: [], moreThanOneLabel: false, labelsDisagree: false }))!.state).toBe('none');
+    expect(aiLabelView(imageResult({ labels: [], moreThanOneLabel: false, labelsDisagree: false }))).toBeNull();
   });
 
   it('no-score kinds (PDF, video, audio) get no row, even with the key', () => {
@@ -270,7 +266,7 @@ describe('the File details row', () => {
 
   it('never changes a status, a class or a sub-line, whatever the label says', () => {
     const without = evidenceRows(input({}, null));
-    for (const key of Object.keys(STATES)) {
+    for (const key of Object.keys(STATES).filter((k) => k !== 'none')) {
       const withLabel = evidenceRows(input({}, aiLabelView(imageResult(STATES[key]))));
       for (let i = 0; i < without.length; i++) {
         const { aiLabel: _ignored, ...rest } = withLabel[i];
@@ -306,10 +302,10 @@ describe('the PDF report', () => {
     return written.join('\n');
   }
 
-  it('none: says there is no label', async () => {
+  it('none: no section and no "no label" line', async () => {
     const text = await report(imageResult());
-    expect(text).toContain(AI_LABEL_HEADING);
-    expect(text).toContain(AI_LABEL_NONE);
+    expect(text).not.toContain(AI_LABEL_HEADING);
+    expect(text).not.toContain('No AI label');
   });
 
   it('one: the approved line and where it was found', async () => {
@@ -346,7 +342,7 @@ describe('the PDF report', () => {
     for (const kind of ['pdf', 'video', 'audio'] as const) {
       const text = await report(noScore(kind, STATES.one));
       expect(text).not.toContain(AI_LABEL_HEADING);
-      expect(text).not.toContain(AI_LABEL_NONE);
+      expect(text).not.toContain('No AI label');
       expect(text).not.toContain(AI_LABEL_FOUND);
     }
   });
@@ -382,7 +378,7 @@ describe('copy rules', () => {
   const dashes = /[—–]|\s-\s/;
 
   const allText = (): string[] => {
-    const out: string[] = [AI_LABEL_GUESS, AI_LABEL_FOUND, AI_LABEL_NONE, AI_LABEL_MORE_THAN_ONE, AI_LABEL_DISAGREE, AI_LABEL_UNREADABLE, AI_LABEL_HEADING];
+    const out: string[] = [AI_LABEL_GUESS, AI_LABEL_FOUND, AI_LABEL_MORE_THAN_ONE, AI_LABEL_DISAGREE, AI_LABEL_UNREADABLE, AI_LABEL_HEADING];
     for (const key of Object.keys(STATES)) {
       const v = aiLabelView(imageResult(STATES[key]));
       if (v) out.push(...aiLabelLines(v));
@@ -401,7 +397,6 @@ describe('copy rules', () => {
     expect(AI_LABEL_FOUND).toBe(
       'The file says it was made with AI. Anyone can add or remove this label, so read it with the other evidence.',
     );
-    expect(AI_LABEL_NONE).toBe('No AI label in this file. A missing label tells you nothing.');
     expect(AI_LABEL_MORE_THAN_ONE).toBe('This file has more than one label.');
     expect(AI_LABEL_DISAGREE).toBe('This file has more than one label, and they do not agree.');
   });

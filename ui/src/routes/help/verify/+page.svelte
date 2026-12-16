@@ -603,10 +603,10 @@
         <li><strong class="text-text-light dark:text-text-dark">More than one label:</strong>
           the standard allows one per file. When there are several, the row also says whether
           they agree.</li>
-        <li><strong class="text-text-light dark:text-text-dark">No AI label in this file:</strong>
-          no label was found. Most files have none, sharing apps often remove file details, and
-          a file that is too large to read is not read for a label. A missing label tells you
-          nothing.</li>
+        <li><strong class="text-text-light dark:text-text-dark">No AI label row:</strong>
+          no label was found, or the file could not be read for one. Most files have none,
+          sharing apps often remove file details, and a file that is too large to read is not
+          read for a label. A missing label tells you nothing, so the row is not shown.</li>
       </ul>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
         A label can hold a code for the maker or for the app that shared the file. Codes can
