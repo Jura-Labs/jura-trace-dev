@@ -179,6 +179,7 @@
   import Pager from '$lib/components/Pager.svelte';
   import { PAGE_SIZES, PAGE_SIZE_KEYS, browserStore, clampPage, pageSlice, readStoredPageSize, saveStoredPageSize, showingLine } from '$lib/paging';
   import Banner from '$lib/components/ui/Banner.svelte';
+  import { skippedFilesNotice, oversizeSkipFor, type SkippedNotice } from '$lib/skippedFiles';
   import ErrorBanner from '$lib/components/ui/ErrorBanner.svelte';
 
   // ── State ──────────────────────────────────────────────────────────
@@ -244,6 +245,8 @@
   // Batch state
   let batchItems = $state<BatchItem[]>([]);
   let batchRunning = $state(false);
+  // v1.3.1: files this run left out for being over the pixel limit, told once at the end.
+  let batchSkippedNotice: SkippedNotice | null = $state(null);
   let batchDragOver = $state(false);
   let expandedBatchId = $state<string | null>(null);
   // Batch table pages (W48-17). Paged on screen only: the totals above the
@@ -2104,6 +2107,7 @@
   async function runBatch() {
     if (batchRunning) return;
     batchRunning = true;
+    batchSkippedNotice = null;
 
     async function processItem(item: BatchItem) {
       batchItems = batchItems.map(i => i.id === item.id ? { ...i, status: 'running' as BatchItemStatus, startedAt: Date.now() } : i);
@@ -2123,6 +2127,13 @@
     for (const item of queued) {
       await processItem(item);
     }
+    const ranIds = new Set(queued.map(q => q.id));
+    batchSkippedNotice = skippedFilesNotice(
+      batchItems
+        .filter(i => ranIds.has(i.id) && i.status === 'error')
+        .map(i => oversizeSkipFor(i.fileName, i.error))
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    );
     batchRunning = false;
     persistBatchList();
   }
@@ -2160,6 +2171,7 @@
 
   function clearBatch() {
     batchItems = [];
+    batchSkippedNotice = null;
     batchPage = 1;
     expandedBatchId = null;
     batchDrilldownActive = false;
@@ -2603,6 +2615,17 @@
               <p class="text-xs muted-help mt-1">JPEG · PNG · TIFF · WebP · HEIC · AVIF · PDF · MP4 · MOV · M4A</p>
             </div>
           </button>
+
+          <!-- v1.3.1: one notice at the end of a run, listing the files left out. -->
+          {#if batchSkippedNotice && !batchRunning}
+            <Banner tone="review" title={batchSkippedNotice.heading} dismissLabel="Hide this message" ondismiss={() => { batchSkippedNotice = null; }} class="mt-4" data-testid="batch-skipped">
+              <ul class="list-disc pl-5">
+                {#each batchSkippedNotice.lines as line (line)}
+                  <li>{line}</li>
+                {/each}
+              </ul>
+            </Banner>
+          {/if}
 
           <!-- Batch controls -->
           {#if batchItems.length > 0}

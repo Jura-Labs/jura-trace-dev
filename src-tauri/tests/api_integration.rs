@@ -839,6 +839,49 @@ async fn test_verify_image_over_the_pixel_limit_is_refused_with_a_message() {
     );
 }
 
+/// In a batch, an image over the pixel limit fails alone with its message and
+/// the files after it are still checked (v1.3.1). The response shape is the
+/// same as before.
+#[tokio::test]
+async fn test_batch_oversized_image_fails_alone_and_the_rest_carry_on() {
+    let (base_url, auth, _) = server_with_key().await;
+    let part = |bytes: Vec<u8>, name: &str| {
+        reqwest::multipart::Part::bytes(bytes)
+            .file_name(name.to_string())
+            .mime_str("image/png")
+            .unwrap()
+    };
+    let form = reqwest::multipart::Form::new()
+        .text("mode", "quick")
+        .part("files", part(minimal_png(), "a.png"))
+        .part("files", part(header_only_png(50_000, 50_000), "huge.png"))
+        .part("files", part(minimal_png(), "c.png"));
+    let resp = reqwest::Client::new()
+        .post(format!("{base_url}/api/v1/verify/batch"))
+        .header("Authorization", auth)
+        .multipart(form)
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body: Value = resp.json().await.expect("json");
+    let items = body["data"]["items"].as_array().expect("items array");
+    assert_eq!(items.len(), 3, "every file gets an item");
+    assert_eq!(items[1]["filename"], "huge.png");
+    assert_eq!(items[1]["success"], false);
+    assert!(
+        items[1]["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("too large to check (50000 \u{d7} 50000"),
+        "{:?}",
+        items[1]["error"]
+    );
+    // The file after the oversized one was still attempted.
+    assert_eq!(items[2]["filename"], "c.png");
+    assert!(body["data"].get("skipped").is_none(), "shape unchanged");
+}
+
 /// Test 12: Fingerprint endpoint returns hashes for a valid image.
 #[tokio::test]
 async fn test_fingerprint_endpoint() {

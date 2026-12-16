@@ -538,6 +538,10 @@ them.
 - Files are verified **one after another**, not in parallel.
 - One file failing does not fail the request. **(v1.2.0)** That includes a
   file of an unsupported type, which fails alone with its reason in `error`.
+  **(v1.3.1)** An image over the pixel limit (20,000 pixels on a side, or
+  178,956,970 pixels in total) also fails alone, with its size and the limit
+  in `error`, and the files after it are still checked. The response shape
+  is unchanged.
 
 ```json
 {

@@ -45,6 +45,27 @@ pub fn refusal_for_size(width: u32, height: u32) -> Option<String> {
     Some(message)
 }
 
+/// The short reason an image of this size is skipped in a batch, in plain
+/// words, or `None` when it is within the limits. The side limit is named
+/// first because it is the plainer of the two to act on.
+pub fn skip_reason_for_size(width: u32, height: u32) -> Option<String> {
+    let pixels = u64::from(width) * u64::from(height);
+    if width > MAX_SIDE_PX || height > MAX_SIDE_PX {
+        Some("Too large to check: over 20,000 pixels on one side".to_string())
+    } else if pixels > MAX_PIXELS {
+        Some("Too large to check: over 179 megapixels in total".to_string())
+    } else {
+        None
+    }
+}
+
+/// The skip reason for the image at `path`, read from its header alone.
+/// `None` when it is within the limits or when the header cannot be read.
+pub fn skip_reason_for_path(path: &Path) -> Option<String> {
+    let (width, height) = crate::metadata::get_image_dimensions(path)?;
+    skip_reason_for_size(width, height)
+}
+
 /// The refusal for the image at `path`, read from its header alone. `None`
 /// when it is within the limits or when the header cannot be read.
 pub fn refusal_for_path(path: &Path) -> Option<String> {
@@ -118,6 +139,32 @@ pub(crate) mod tests {
             " - ",
         ] {
             assert!(!msg.contains(banned), "{msg}");
+        }
+    }
+
+    #[test]
+    fn skip_reasons_name_the_limit_in_plain_words() {
+        assert_eq!(skip_reason_for_size(20_000, 8_947), None);
+        assert_eq!(
+            skip_reason_for_size(20_001, 100).as_deref(),
+            Some("Too large to check: over 20,000 pixels on one side")
+        );
+        assert_eq!(
+            skip_reason_for_size(50_000, 50_000).as_deref(),
+            Some("Too large to check: over 20,000 pixels on one side")
+        );
+        assert_eq!(
+            skip_reason_for_size(19_000, 19_000).as_deref(),
+            Some("Too large to check: over 179 megapixels in total")
+        );
+        for reason in [
+            skip_reason_for_size(20_001, 1).unwrap(),
+            skip_reason_for_size(19_000, 19_000).unwrap(),
+        ] {
+            let lower = reason.to_lowercase();
+            for banned in ["verif", "prove", "authentic", "fake", "\u{2014}", " - "] {
+                assert!(!lower.contains(banned), "{reason}");
+            }
         }
     }
 

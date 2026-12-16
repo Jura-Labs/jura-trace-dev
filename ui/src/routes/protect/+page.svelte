@@ -36,6 +36,7 @@
   import ContextualHelpLink from '$lib/components/ContextualHelpLink.svelte';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Banner from '$lib/components/ui/Banner.svelte';
+  import { skippedFilesNotice, type SkippedNotice } from '$lib/skippedFiles';
   import ErrorBanner from '$lib/components/ui/ErrorBanner.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Card from '$lib/components/ui/Card.svelte';
@@ -150,12 +151,15 @@
           const { accepted: paths, refused } = splitProtectable(event.payload.paths ?? []);
           error = null;
           refusal = protectRefusal(refused);
+          skippedNotice = null;
           if (paths.length > 0) {
             importingCount = paths.length;
             importProgressDone  = 0;
             importProgressTotal = paths.length;
             currentImportFile   = '';
-            importFiles(paths).then((imported) => {
+            importFiles(paths).then((outcome) => {
+              const imported = outcome.assets;
+              skippedNotice = skippedFilesNotice(outcome.skipped);
               if (imported.length) {
                 assets = [...imported, ...assets];
                 stepsDone(1);
@@ -279,6 +283,8 @@
 
   // ── Post-import completion notice ────────────────────────────────
   // shown after a batch import finishes; holds the count of imported files.
+  // v1.3.1: files an import left out for being over the pixel limit.
+  let skippedNotice: SkippedNotice | null = $state(null);
   let lastImportCount = $state(0);
   let showImportNotice = $state(false);
   let importNoticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -752,8 +758,11 @@
     currentImportFile   = '';
     error = null;
     refusal = null;
+    skippedNotice = null;
     try {
-      const imported = await openFileDialog();
+      const outcome = await openFileDialog();
+      const imported = outcome.assets;
+      skippedNotice = skippedFilesNotice(outcome.skipped);
       if (imported.length) {
         assets = [...imported, ...assets];
         stepsDone(1);
@@ -807,13 +816,16 @@
     const { accepted: paths, refused } = splitProtectable(allPaths);
     error = null;
     refusal = protectRefusal(refused);
+    skippedNotice = null;
     if (paths.length === 0) return;
     importingCount = paths.length;
     importProgressDone  = 0;
     importProgressTotal = paths.length;
     currentImportFile   = '';
     try {
-      const imported = await importFiles(paths);
+      const outcome = await importFiles(paths);
+      const imported = outcome.assets;
+      skippedNotice = skippedFilesNotice(outcome.skipped);
       if (imported.length) {
         assets = [...imported, ...assets];
         stepsDone(1);
@@ -1535,6 +1547,17 @@
     {/snippet}
     <Banner tone="error" dismissLabel="Hide this message" ondismiss={() => { refusal = null; }} actions={refusal.files.length > 0 ? refusalActions : undefined} data-testid="protect-refusal">
       {refusal.message}
+    </Banner>
+  {/if}
+
+  <!-- v1.3.1: one notice at the end of an import, listing the files left out. -->
+  {#if skippedNotice && importingCount === 0}
+    <Banner tone="review" title={skippedNotice.heading} dismissLabel="Hide this message" ondismiss={() => { skippedNotice = null; }} data-testid="protect-skipped">
+      <ul class="list-disc pl-5">
+        {#each skippedNotice.lines as line (line)}
+          <li>{line}</li>
+        {/each}
+      </ul>
     </Banner>
   {/if}
 

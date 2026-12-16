@@ -375,11 +375,13 @@ async fn import_files(
     app: tauri::AppHandle,
     paths: Vec<String>,
     state: State<'_, Arc<Mutex<AppState>>>,
-) -> Result<Vec<Asset>, AppError> {
+) -> Result<ImportOutcome, AppError> {
     log::info!("Importing {} file(s)", paths.len());
 
     let total = paths.len();
     let mut imported: Vec<Asset> = Vec::new();
+    // Files left out of the batch because they are over the size limit.
+    let mut skipped: Vec<SkippedFile> = Vec::new();
     // Collect image assets that need background fingerprinting.
     let mut fingerprint_jobs: Vec<FingerprintJob> = Vec::new();
 
@@ -453,11 +455,16 @@ async fn import_files(
         let (meta_json, width, height) = if info.content_type == format_router::ContentType::Image {
             // Decompression bomb guard: read only the image header to obtain
             // the size before any full decode (see `image_limits`). An image
-            // over the limit stops the import with a message, as an empty
-            // file does, so it is never skipped without a word.
-            if let Some(refusal) = image_limits::refusal_for_path(&path) {
-                log::warn!("Refusing an image over the size limit: {refusal}");
-                return Err(AppError::Validation(refusal));
+            // over the limit is skipped and the batch carries on; the user
+            // is told at the end of the run (Paul, 16 Dec 2026).
+            if let Some(skip) = skip_oversized_image(&path) {
+                log::warn!("Skipping an image over the size limit: {}", skip.reason);
+                skipped.push(skip);
+                let _ = app.emit(
+                    "protect:import-progress",
+                    serde_json::json!({ "done": idx + 1, "total": total, "path": path_str }),
+                );
+                continue;
             }
 
             let exif_data = metadata::extract_exif(&path);
@@ -628,7 +635,38 @@ async fn import_files(
     //    cause memory pressure on large batches.
     spawn_fingerprint_jobs(app.clone(), Arc::clone(&*state), fingerprint_jobs);
 
-    Ok(imported)
+    Ok(ImportOutcome {
+        assets: imported,
+        skipped,
+    })
+}
+
+/// What an import returns: the files catalogued, and the files left out
+/// because they are over the pixel limit (empty when none were).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportOutcome {
+    assets: Vec<Asset>,
+    skipped: Vec<SkippedFile>,
+}
+
+/// One file left out of an import, with the reason in plain words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SkippedFile {
+    file_name: String,
+    reason: String,
+}
+
+/// `Some` when the image at `path` is over the pixel limit and must be left
+/// out of a batch; read from the header alone.
+fn skip_oversized_image(path: &Path) -> Option<SkippedFile> {
+    let reason = image_limits::skip_reason_for_path(path)?;
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    Some(SkippedFile { file_name, reason })
 }
 
 /// Asset IDs with fingerprinting under way, so a retry never runs an asset
@@ -6557,6 +6595,42 @@ mod on_demand_pdf_tests {
 
     /// The on-demand checks share the pixel limit (v1.3.1): an image over
     /// it never reaches the sidecar.
+    #[test]
+    fn a_batch_skips_oversized_images_and_lists_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let ok = dir.path().join("ok.png");
+        image::RgbImage::new(64, 48).save(&ok).unwrap();
+        let wide = dir.path().join("wide.png");
+        image_limits::tests::write_header_only_png(&wide, 25_000, 100);
+        let huge = dir.path().join("huge.png");
+        image_limits::tests::write_header_only_png(&huge, 19_000, 19_000);
+        let junk = dir.path().join("junk.png");
+        std::fs::write(&junk, b"not an image at all, just text").unwrap();
+
+        // The same decision `import_files` makes for each file in turn.
+        let skipped: Vec<SkippedFile> = [&ok, &wide, &junk, &huge]
+            .iter()
+            .filter_map(|p| skip_oversized_image(p))
+            .collect();
+        assert_eq!(
+            skipped,
+            vec![
+                SkippedFile {
+                    file_name: "wide.png".into(),
+                    reason: "Too large to check: over 20,000 pixels on one side".into()
+                },
+                SkippedFile {
+                    file_name: "huge.png".into(),
+                    reason: "Too large to check: over 179 megapixels in total".into()
+                },
+            ]
+        );
+        // The outcome reaches the screen with these field names.
+        let json = serde_json::to_value(&skipped[0]).unwrap();
+        assert_eq!(json["fileName"], "wide.png");
+        assert!(json["reason"].as_str().unwrap().starts_with("Too large"));
+    }
+
     #[test]
     fn on_demand_checks_refuse_an_image_over_the_pixel_limit() {
         let dir = tempfile::tempdir().unwrap();
