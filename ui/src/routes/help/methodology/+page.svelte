@@ -140,7 +140,8 @@
     <ul class="space-y-1.5 text-sm muted-help mb-6 pl-4 list-disc list-inside">
       <li>the file's Content Credentials failed their check (the file or the signature no longer matches). A signer who is not on a trust list does not count as a failure;</li>
       <li>the file's own Content Credentials leave part of the file outside their signature, so that part could have been changed without the credentials noticing;</li>
-      <li>nothing positive was found. Positive means one of: a camera maker's note (MakerNote) in the metadata, valid Content Credentials that do not declare AI, or a known camera make and model with the exposure details a camera records (exposure time, aperture, ISO, focal length and capture time) and clean metadata;</li>
+      <li>a check that was asked for did not finish, so part of the evidence is missing;</li>
+      <li>nothing positive was found. Positive means one of: a camera maker's note (MakerNote) in the metadata, valid Content Credentials that do not declare AI from a signer on a trust list or from this computer's own signing, or a known camera make and model with the exposure details a camera records (exposure time, aperture, ISO, focal length and capture time) and clean metadata;</li>
       <li>AI detection returned "inconclusive"; or</li>
       <li>AI detection returned "synthetic".</li>
     </ul>
@@ -792,7 +793,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">How it works</dt>
               <dd class="muted-help leading-relaxed">
-                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the Check page detector list when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, false-positive rate on real photographs 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison into one AI score. The AI image comparison is a logistic regression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its results will be published with v1.3.0. A combined AI score above 0.66 counts as a synthetic verdict, and one below 0.25 as looking like a camera photo.
+                Extracts an 84-feature vector across six feature classes: <strong>noise statistics</strong> (LSB randomness, LSB entropy, LF/HF ratio, anisotropy); <strong>spectral decay patterns</strong>; <strong>Local Binary Pattern (LBP) texture descriptors</strong>; <strong>Grey-Level Co-occurrence Matrix (GLCM) contrast measures</strong>; <strong>demosaic inter-channel coherence</strong>; and <strong>PRNU sensor pattern consistency</strong>. The PRNU class measures spatial autocorrelation of the noise residual following the Lukáš/Fridrich/Goljan 2006 PRNU framework, which exposes asymmetric horizontal-vertical noise patterns that distinguish diffusion-model outputs from real camera sensor noise. The PRNU asymmetry signal surfaces in the Check page list of checks when it triggers. The AI classifier was trained on the first 80 of these features; the four added since (LF/HF ratio, noise anisotropy mean and spread, and demosaic inter-channel coherence) are extracted but not used by the shipped model. A gradient boosting classifier (GBM, trained on over 10,000 images from 14 generator families, cross-validation AUC&#8209;ROC 0.9868, false-positive rate on real photographs 4.54% at a 0.5 threshold, measured on its training images) assigns a probability score. This is combined with the AI image comparison into one AI score. The AI image comparison is a logistic regression classifier on 1,664 image features from three encoders, CLIP ViT&#8209;B/32, PE&#8209;Core&#8209;B16 and Community Forensics ViT&#8209;S/16, trained on the v10 training set (which includes platform-forwarded and PNG, TIFF, WebP and HEIC copies) plus images from 2026 generators. Its v1.3.0 test results, for the AI check as a whole, are on the Model cards page. A combined AI score above 0.66 counts as a synthetic reading, and one below 0.25 as looking like a camera photo.
               </dd>
             </div>
             <div>
@@ -804,7 +805,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known false positive triggers</dt>
               <dd class="muted-help leading-relaxed">
-                Heavily processed photographs, CGI renders, composite illustrations, and images that have undergone multiple rounds of compression may exhibit AI-like statistical properties. Real photographs wrongly flagged as AI: 4.54% for the AI classifier, measured on its training images, so likely optimistic. Results for the AI image comparison will be published with v1.3.0. Review every result.
+                Heavily processed photographs, CGI renders, composite illustrations, and images that have undergone multiple rounds of compression may exhibit AI-like statistical properties. Real photographs wrongly flagged as AI: 4.54% for the AI classifier, measured on its training images, so likely optimistic. The v1.3.0 test results for the AI check as a whole are on the Model cards page. Review every result.
               </dd>
             </div>
             <div>
@@ -1043,7 +1044,7 @@
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
               <dd class="muted-help leading-relaxed">
-                Results for the AI image comparison will be published with v1.3.0. Non-photographic content (paintings, digital illustrations) may still trigger false positives. Requires the CLIP ViT&#8209;B/32 vision encoder, which ships with the installer; the detector is skipped if it is missing. If either of the other two encoders is missing or damaged, the probe reports itself unavailable rather than falling back to an older model. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a> for full documentation.
+                The v1.3.0 test results are for the AI check as a whole and are on the model card. Non-photographic content (paintings, digital illustrations) may still trigger false positives. Requires the CLIP ViT&#8209;B/32 vision encoder, which ships with the installer; the check is skipped if it is missing. If either of the other two encoders is missing or damaged, the probe reports itself unavailable rather than falling back to an older model. See the <a href="/help/model-cards#univfd-probe" class="text-lapis dark:text-lapis-light underline hover:no-underline">model card</a> for full documentation.
               </dd>
             </div>
             <div id="clip-detection">
@@ -1108,7 +1109,7 @@
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Active in modes</dt>
-              <dd class="muted-help">Quick &#183; Deep (video files only)</dd>
+              <dd class="muted-help">None in this release. MP4 and MOV files are read for Content Credentials only.</dd>
             </div>
             <div>
               <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
@@ -1189,7 +1190,7 @@
               <div>
                 <dt class="font-medium text-text-light dark:text-quartz mb-0.5">Known limitations</dt>
                 <dd class="muted-help leading-relaxed">
-                  The Tan et al. (AAAI 2024) framework uses NPR features as input to a trained classifier rather than as a standalone threshold; a hand-tuned NPR statistic is partly redundant with the AI checks, which encodes upsampling artefacts at a higher level of abstraction via CLIP features. It stays available for manual investigation of pixel-relationship patterns. Also computationally intensive and less effective on highly compressed content where pixel neighbour relationships are already disrupted by quantisation.
+                  The Tan et al. (CVPR 2024) framework uses NPR features as input to a trained classifier rather than as a standalone threshold; a hand-tuned NPR statistic is partly redundant with the AI checks, which encodes upsampling artefacts at a higher level of abstraction via CLIP features. It stays available for manual investigation of pixel-relationship patterns. Also computationally intensive and less effective on highly compressed content where pixel neighbour relationships are already disrupted by quantisation.
                 </dd>
               </div>
             </dl>

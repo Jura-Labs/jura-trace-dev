@@ -13,7 +13,7 @@ A photo that reaches you through a chat app is rarely the file the camera saved.
 Besides the picture itself, a file straight from a camera or an editing app can carry several kinds of information.
 
 - **Camera details.** The camera make and model, when the photo was taken, the exposure settings, sometimes the location, and the software that last saved it. None of this is signed, and free tools can rewrite all of it.
-- **A statement of how it was made.** Some AI tools write a field into the file's metadata saying the picture was made with AI. Like camera details, it is easy to add or remove.
+- **A statement of how it was made.** Some AI tools write a field into the file's metadata saying the picture was made with AI. Like camera details, it is easy to add or remove. When the file's IPTC digital source type, or the creator tool its XMP names, says AI made it, Jura Trace counts that in the result. Other AI labels, such as China's AI content label and the IPTC AI system fields, are shown in File details and never change the score or the band. A missing label tells you nothing.
 - **Content Credentials.** A signed record that some cameras and editing tools attach to a picture. It records who signed, when, the tool used, and what the signer declared about how the picture was made. Because it is signed, a change to the file after signing shows as a failed signature when the file is checked.
 - **An invisible watermark.** A pattern hidden in the pixels. The Protect page can add one, and Check looks for that kind.
 
@@ -64,7 +64,7 @@ See also, in the app's Help: Reading the results, Model cards.
 
 ## What about PDFs, video and audio?
 
-- **PDF files** get no score. Jura Trace checks the file's structure and recorded history and reads any Content Credentials. The image checks do not run, and images inside the PDF are not examined. What a PDF records about itself, such as the software that made it, can be changed by anyone who edits the file.
+- **PDF files** get no score. Jura Trace checks the file's structure and recorded history and reads any Content Credentials. The File details row shows what the PDF says about itself: the software it names as its creator and producer, its dates, its PDF version and its number of pages. A PDF that names an AI image tool as that software is put at Low Trust. The image checks do not run, and images inside the PDF are not examined. What a PDF records about itself, such as the software that made it, can be changed by anyone who edits the file.
 - **MP4 and MOV video, and M4A audio,** get Content Credentials only and no score. Jura Trace does not look at the pictures or listen to the sound. Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, so finding none tells you nothing about the recording itself.
 - Jura Trace is a C2PA Conformant Validator for JPEG, PNG, TIFF and WebP. That listing does not cover PDF, video or audio.
 

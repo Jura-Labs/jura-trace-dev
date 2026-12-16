@@ -26,7 +26,7 @@
       protect:
         'Content Credentials, invisible watermark, perceptual fingerprint, full metadata',
       verify:
-        'All image checks. Quick mode: camera metadata, Content Credentials, ELA, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, JPEG ghost, regional ELA and colour temperature.',
+        'All image checks. Quick mode: camera metadata, ELA, the AI classifier and the AI image comparison, plus Content Credentials and the watermark. Deep mode adds noise analysis, copy-move check, JPEG ghost, regional ELA, colour temperature, DCT and Fourier.',
       coverage: 'full',
     },
     {
@@ -35,7 +35,7 @@
       protect:
         'Content Credentials, invisible watermark, perceptual fingerprint, full metadata',
       verify:
-        'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
+        'Camera metadata, Content Credentials, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, colour temperature, DCT and Fourier. ELA, regional ELA and JPEG ghost are switched off, because they only work on JPEG.',
       coverage: 'partial',
     },
     {
@@ -44,7 +44,7 @@
       protect:
         'WebP: Content Credentials, invisible watermark and perceptual fingerprint. HEIC, HEIF and AVIF: perceptual fingerprint only, made once the Analysis Engine is running. They cannot be signed or watermarked.',
       verify:
-        'EXIF anomaly, Content Credentials, AI detection and CLIP. Deep mode adds noise analysis, copy-move and colour temperature. ELA, segmented ELA and JPEG Ghost are switched off, because they only work on JPEG.',
+        'Camera metadata, Content Credentials, the AI classifier and the AI image comparison. Deep mode adds noise analysis, copy-move check, colour temperature, DCT and Fourier. ELA, regional ELA and JPEG ghost are switched off, because they only work on JPEG.',
       coverage: 'partial',
       note: 'iPhone photos arrive as HEIC. HEIC and AVIF support ships inside the analysis engine on macOS, Windows and Linux, so nothing extra needs installing.',
     },
@@ -53,7 +53,7 @@
       formats: 'PDF',
       protect: 'Jura Trace protects images only. You can still check PDFs on the Check page.',
       verify:
-        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The image checks do not run on PDFs. Accepted in single and batch checks, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
+        "Read only. Jura Trace reads Content Credentials and checks the file's structure and recorded history. The File details row shows what the PDF says about itself: the software it names as its creator and producer, its dates, its PDF version and its number of pages. The image checks do not run on PDFs. Accepted in single and batch checks, the jura command line and the REST API. No score is shown: the band comes from Content Credentials, and from whether the file names an AI tool as the software that made it (see Document mode on the How analysis works page).",
       coverage: 'provenance-only',
       note: 'Images inside a PDF are not examined. A signature field in the PDF is listed, but Jura Trace does not check the signature. A PDF with more than one set of Content Credentials cannot be read yet. PDFs over 200 MB are refused. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not PDF.',
     },
@@ -80,7 +80,8 @@
       family: 'Other video',
       formats: 'WebM, MKV, AVI',
       protect: 'Not supported',
-      verify: 'Not supported. No detector path, so these are left out of the file picker.',
+      verify:
+        'Left out of the file picker. Sent through the REST API, or named on its own on the jura command line, such a file is treated like MP4: no examination of the pictures or sound, and no score.',
       coverage: 'none',
     },
     {
@@ -88,7 +89,7 @@
       formats: 'WAV, MP3, FLAC, OGG, AAC',
       protect: 'Not supported',
       verify:
-        'Not supported, apart from M4A (see Phone video and audio above). Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest detector would need retraining on ASVspoof and WaveFake with held-out speakers.',
+        'Not supported, apart from M4A (see Phone video and audio above). Sent through the REST API, or named on its own on the jura command line, these files are treated like M4A: no examination of the sound, and no score. Audio analysis is not in the app. The audio model was withdrawn before the first release because its training data covered only 2 speakers and 1 text-to-speech engine; an honest check would need retraining on ASVspoof and WaveFake with held-out speakers.',
       coverage: 'none',
     },
     {
@@ -194,6 +195,13 @@
         </tbody>
       </table>
     </div>
+    <p id="size-limit" class="text-sm text-text-light dark:text-quartz leading-relaxed mt-4 scroll-mt-20">
+      <strong class="font-semibold text-text-light dark:text-text-dark">Size limit.</strong>
+      An image over 20,000 pixels on a side, or over 179 megapixels in total, is too large to
+      check. Jura Trace reads only its size from the file and refuses it with a message that gives
+      the size. A batch check or a Protect import skips it, carries on with the other files and
+      lists it at the end. PDFs over 200 MB are refused.
+    </p>
   </section>
 
   <section aria-labelledby="excluded-heading" class="mb-12">

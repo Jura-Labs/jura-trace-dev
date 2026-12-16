@@ -266,7 +266,7 @@
                 (real photographs incorrectly flagged as AI),
                 <span class="tabular-nums">92.5%</span> recall on AI-generated
                 content. Measured on its own training images (over 10,000), so likely optimistic.
-                Results on held-out images will be published with v1.3.0.
+                The v1.3.0 test results, for the AI check as a whole, are on the
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -276,7 +276,7 @@
             <td class="py-3 align-top">
               <p class="text-xs section-label mb-1">Accuracy on photographs</p>
               <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-                Results for this probe will be published with v1.3.0.
+                The v1.3.0 test results, for the AI check as a whole, are on the
                 <a
                   href="/help/model-cards"
                   class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded"
@@ -290,8 +290,10 @@
 
     <div class="rounded-md border border-lapis/20 bg-lapis/[0.04] dark:bg-lapis/[0.06] p-4 mb-4">
             <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
-        The figures above are for each model on its own. Results for the
-        combined check will be published with v1.3.0. In practice the two
+        The figures above are for the AI classifier on its own. The v1.3.0 test
+        results for the combined check are on the
+        <a href="/help/model-cards" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">Model cards</a>
+        page. In practice the two
         models run together with some simpler checks, and the AI result is the
         weighted sum (0.20 × simpler checks + 0.30 × AI classifier + 0.50 × AI
         image comparison). A synthetic result needs the combined score to be
