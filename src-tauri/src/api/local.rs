@@ -36,6 +36,10 @@
 //! A matched request skips the `Sec-Fetch-Site` rule, as an allowed origin
 //! always has: the key already had to match.
 //!
+//! One exemption: `POST /api/v1/pair` with no key, from a well-formed
+//! extension origin, while a pairing code is live (see [`super::pairing`]).
+//! With no code live it gets the same refusal as any other route.
+//!
 //! Which `Origin` and `Sec-Fetch-Site` a real extension background sends
 //! has not been captured from real browsers yet. This follows the
 //! discovery note's assumption (the extension's own scheme and ID).
@@ -88,6 +92,9 @@ pub const ALLOW_ORIGINS_ENV: &str = "JURA_API_ALLOW_ORIGINS";
 pub struct LocalAccess {
     keyless: Arc<AtomicBool>,
     allowed_origins: Arc<Vec<String>>,
+    /// Pairing a browser extension (v1.3.1). No code is live by default,
+    /// and only the desktop app starts one.
+    pairing: super::pairing::Pairing,
 }
 
 impl LocalAccess {
@@ -96,7 +103,13 @@ impl LocalAccess {
         Self {
             keyless: Arc::new(AtomicBool::new(keyless)),
             allowed_origins: Arc::new(allowed_origins),
+            pairing: super::pairing::Pairing::default(),
         }
+    }
+
+    /// The pairing state, shared by every clone.
+    pub fn pairing(&self) -> &super::pairing::Pairing {
+        &self.pairing
     }
 
     /// Whether keyless local access is on.
@@ -200,6 +213,17 @@ fn refuse(code: &'static str, message: &'static str) -> Response {
     ApiError::new(StatusCode::FORBIDDEN, code, message).into_response()
 }
 
+/// The refusal for a request from a browser extension origin. Shared with
+/// the pairing route, so a code that expires between the guard and the
+/// handler gets the same answer the guard gives.
+pub fn refuse_extension() -> Response {
+    refuse(
+        "OriginNotAllowed",
+        "This browser extension is not paired with this copy of Jura Trace, or it asked for \
+         something a paired extension may not do.",
+    )
+}
+
 /// The requests a paired extension may make: checking a file or a batch
 /// (as for any check key), and asking whether the engine is ready. Exact
 /// method and path; the `/api` prefix as the outer router sees it is
@@ -271,6 +295,12 @@ pub async fn guard_browser_requests(
 
     // A browser extension: its own paired key, a paired route, or nothing.
     if let Some(o) = origin.filter(|o| crate::db::is_extension_scheme(o)) {
+        // The single exemption (v1.3.1): the pairing route, with no key,
+        // while a code is live. With no code live this falls through to the
+        // refusal below, exactly as for a path with no route.
+        if super::pairing::guard_exempts(access.pairing(), &request, o) {
+            return next.run(request).await;
+        }
         let o = o.to_owned();
         let allowed = match paired_lookup(&o, &request) {
             Some((origin, hash)) => key_hash_is_bound_to(app.clone(), origin, hash).await,
@@ -285,11 +315,7 @@ pub async fn guard_browser_requests(
             request.method(),
             request.uri().path()
         );
-        return refuse(
-            "OriginNotAllowed",
-            "This browser extension is not paired with this copy of Jura Trace, or it asked for \
-             something a paired extension may not do.",
-        );
+        return refuse_extension();
     }
     let allowed = origin.is_some_and(|o| access.origin_allowed(o));
 

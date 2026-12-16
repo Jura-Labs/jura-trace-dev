@@ -23,6 +23,11 @@
 //! `Sec-Fetch-Site` other than `none` or `same-origin` (see [`local`]).
 //! No origin is allowed by default, so CORS grants nothing (v1.3.0).
 //!
+//! # Pairing a browser extension (v1.3.1)
+//! `POST /api/v1/pair` takes no key: while the app shows a pairing code, an
+//! extension sends it and gets a check key bound to its origin. With no
+//! code live the route answers as a path with no route (see [`pairing`]).
+//!
 //! # Keyless local access
 //! Off by default. When on, programs on this computer may use the checking
 //! routes without a key; everything else still needs one (see [`local`]).
@@ -39,13 +44,14 @@ pub mod auth;
 pub mod error;
 pub mod host;
 pub mod local;
+pub mod pairing;
 pub mod rate_limit;
 pub mod routes;
 pub mod types;
 
 use axum::{
     middleware,
-    routing::{delete, get, post},
+    routing::{any, delete, get, post},
     Router,
 };
 use std::net::SocketAddr;
@@ -296,6 +302,15 @@ pub fn build_router_with(state: Arc<Mutex<AppState>>, access: local::LocalAccess
             access.clone(),
             local::keyless_gate,
         ))
+        // Pairing a browser extension (v1.3.1). Added after the layers
+        // above, so it is outside the key check, the keyless gate and the
+        // per-key rate limiter: it has its own code and its own limit. Every
+        // method, so a method other than POST is a 404 like a path with no
+        // route, not a 405 that would show the route is there.
+        .route(
+            "/v1/pair",
+            any(pairing::pair).with_state((access.pairing().clone(), state.clone())),
+        )
         .with_state(state.clone());
 
     // OpenAPI spec and Swagger UI (no auth). The Swagger assets are compiled
