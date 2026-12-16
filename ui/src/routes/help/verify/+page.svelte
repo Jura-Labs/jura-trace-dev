@@ -581,6 +581,44 @@
       </p>
     </div>
 
+    <div id="ai-label">
+      <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+        AI label in the file (images)
+      </h3>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        Some AI tools and apps write a label into the file's own details to say it was made
+        with AI. China's standard for AI content labels (GB 45438-2025) asks for one, and the
+        IPTC photo metadata standard has AI fields too. Jura Trace reads both in image files
+        and shows what it finds in File details, with the place it found it, for example
+        "AIGC label in PNG text" or "IPTC: AI system used".
+      </p>
+      <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-2 list-disc pl-5">
+        <li><strong class="text-text-light dark:text-text-dark">The file says it was made with AI:</strong>
+          a label was found. Anyone can add or remove a label, so it says what the file claims
+          and not how the image was made. Read it with the other evidence.</li>
+        <li><strong class="text-text-light dark:text-text-dark">What the label says:</strong>
+          China's standard has three values: made by AI, may have been made by AI, and suspected
+          of being made by AI. The last two are guesses, which are weaker than a label saying it
+          was made by AI.</li>
+        <li><strong class="text-text-light dark:text-text-dark">More than one label:</strong>
+          the standard allows one per file. When there are several, the row also says whether
+          they agree.</li>
+        <li><strong class="text-text-light dark:text-text-dark">No AI label row:</strong>
+          no label was found, or the file could not be read for one. Most files have none,
+          sharing apps often remove file details, and a file that is too large to read is not
+          read for a label. A missing label tells you nothing, so the row is not shown.</li>
+      </ul>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
+        A label can hold a code for the maker or for the app that shared the file. Codes can
+        contain personal details, so Jura Trace shows only how many characters a code has and
+        never the code itself. It has no control to remove or change a label.
+      </p>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
+        The label never changes the combined signal score or the band. PDF, video and audio
+        files have no AI label row.
+      </p>
+    </div>
+
     <div>
       <h3 class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2">
         Forensic details (expandable)
