@@ -105,7 +105,7 @@ Behind the scenes:
 
 - Groundwork for a browser extension in a later release. The local API can
   issue check-only keys, which may check files and nothing else. It can
-  accept requests from one paired browser extension, with a check-only key
+  accept requests from a paired browser extension, with a check-only key
   tied to that extension; such uploads are limited to 50 MB and never kept
   in History. It also has the server side of pairing: a short single-use
   code exchanged for such a key. Nothing changes on screen, and no
