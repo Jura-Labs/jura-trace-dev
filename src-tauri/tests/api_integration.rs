@@ -832,6 +832,7 @@ async fn test_verify_image_over_the_pixel_limit_is_refused_with_a_message() {
         .expect("request");
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     let body: Value = resp.json().await.expect("json");
+    assert_eq!(body["code"], "FileTooLarge", "{body}");
     assert_eq!(
         body["message"],
         "This image is too large to check (50000 \u{d7} 50000, 2500 megapixels). \

@@ -129,6 +129,12 @@ impl ApiError {
         Self::new(StatusCode::BAD_REQUEST, "BadRequest", message)
     }
 
+    /// An image over the pixel limit or a PDF over the size limit (v1.3.1).
+    /// Status 400, as before; the code is new.
+    pub fn file_too_large(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "FileTooLarge", message)
+    }
+
     /// A required multipart field was not sent.
     pub fn missing_field(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "MissingField", message)
@@ -291,6 +297,9 @@ impl From<AppError> for ApiError {
                 // Validation messages are constructed by our own code and safe to surface.
                 Self::bad_request(msg.clone())
             }
+            // Still 400 (older clients match on the status); the code lets a
+            // client tell "too large" from a malformed request.
+            AppError::TooLarge(msg) => Self::file_too_large(msg.clone()),
             AppError::FileSystem(_) => Self::new(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "FileSystem",
@@ -319,5 +328,24 @@ impl From<AppError> for ApiError {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod too_large_tests {
+    use super::*;
+
+    /// Both refusals (an image over the pixel limit, a PDF over the size
+    /// limit) keep status 400 and carry their own code and message (v1.3.1).
+    #[test]
+    fn too_large_is_400_with_its_own_code_and_the_same_message() {
+        let msg = "This PDF is larger than 200 MB, so Jura Trace did not open it.";
+        let api = ApiError::from(AppError::TooLarge(msg.to_string()));
+        assert_eq!(api.status, StatusCode::BAD_REQUEST);
+        assert_eq!(api.code, "FileTooLarge");
+        assert_eq!(api.message, msg);
+        // A plain validation refusal is unchanged.
+        let plain = ApiError::from(AppError::Validation("x".into()));
+        assert_eq!(plain.code, "BadRequest");
     }
 }

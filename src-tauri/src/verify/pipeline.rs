@@ -956,7 +956,7 @@ pub fn verify_content_inner_with(
     let is_pdf = format_router::is_pdf(&info);
     if is_pdf {
         if let Some(refusal) = pdf_size_refusal(file_size, format_router::MAX_PDF_BYTES) {
-            return Err(AppError::Validation(refusal));
+            return Err(AppError::TooLarge(refusal));
         }
     }
 
@@ -964,7 +964,7 @@ pub fn verify_content_inner_with(
     // decode (see `image_limits`). Under the limit nothing changes.
     if info.content_type == format_router::ContentType::Image {
         if let Some(refusal) = crate::image_limits::refusal_for_path(&path) {
-            return Err(AppError::Validation(refusal));
+            return Err(AppError::TooLarge(refusal));
         }
     }
 
@@ -4736,7 +4736,7 @@ mod pixel_limit_pipeline_tests {
             &state(dir.path()),
         );
         match r {
-            Err(AppError::Validation(msg)) => assert_eq!(
+            Err(AppError::TooLarge(msg)) => assert_eq!(
                 msg,
                 "This image is too large to check (50000 \u{d7} 50000, 2500 megapixels). \
                  Jura Trace checks images up to 179 megapixels."
@@ -4755,7 +4755,7 @@ mod pixel_limit_pipeline_tests {
             Some("quick"),
             &state(dir.path()),
         );
-        assert!(matches!(r, Err(AppError::Validation(m)) if m.contains("20,000 pixels on a side")));
+        assert!(matches!(r, Err(AppError::TooLarge(m)) if m.contains("20,000 pixels on a side")));
     }
 
     #[test]
@@ -4773,6 +4773,6 @@ mod pixel_limit_pipeline_tests {
         );
         // No analysis engine here, so the result may be degraded, but the
         // size limit never refuses it.
-        assert!(!matches!(r, Err(AppError::Validation(m)) if m.contains("too large to check")));
+        assert!(!matches!(r, Err(AppError::TooLarge(m)) if m.contains("too large to check")));
     }
 }

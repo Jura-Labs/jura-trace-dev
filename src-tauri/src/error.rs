@@ -44,6 +44,14 @@ pub enum AppError {
     #[error("{0}")]
     Validation(String),
 
+    /// An image over the pixel limit or a PDF over the size limit was
+    /// refused before it was opened. The string is the same user-facing text
+    /// a `Validation` refusal carries. It reaches the screen as `Validation`
+    /// (so the desktop app shows what it always did) and the REST API as
+    /// `FileTooLarge`, so the CLI can exit 4 rather than 1.
+    #[error("{0}")]
+    TooLarge(String),
+
     /// A C2PA signing or verification operation failed.
     #[error("Content credential operation failed")]
     C2pa(String),
@@ -128,6 +136,7 @@ impl AppError {
             AppError::FileSystem(detail) => log::error!("FileSystem error: {detail}"),
             AppError::Sidecar(detail) => log::error!("Sidecar error: {detail}"),
             AppError::Validation(detail) => log::warn!("Validation error: {detail}"),
+            AppError::TooLarge(detail) => log::warn!("Too large to check: {detail}"),
             AppError::C2pa(detail) => log::error!("C2PA error: {detail}"),
             AppError::Internal(detail) => log::error!("Internal error: {detail}"),
             AppError::Ris { kind, message, .. } => {
@@ -158,7 +167,8 @@ impl serde::Serialize for AppError {
             AppError::Database(_) => "Database",
             AppError::FileSystem(_) => "FileSystem",
             AppError::Sidecar(_) => "Sidecar",
-            AppError::Validation(_) => "Validation",
+            // Same code as a validation refusal: the screen branches on it.
+            AppError::Validation(_) | AppError::TooLarge(_) => "Validation",
             AppError::C2pa(_) => "C2pa",
             AppError::Internal(_) => "Internal",
             AppError::Ris { .. } => "Ris",
@@ -267,6 +277,7 @@ mod tests {
             (AppError::FileSystem("f".into()), "FileSystem"),
             (AppError::Sidecar("s".into()), "Sidecar"),
             (AppError::Validation("v".into()), "Validation"),
+            (AppError::TooLarge("t".into()), "Validation"),
             (AppError::C2pa("c".into()), "C2pa"),
             (AppError::Internal("i".into()), "Internal"),
             (
