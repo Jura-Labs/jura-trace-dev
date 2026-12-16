@@ -352,6 +352,10 @@ send; it has not yet been checked against real browsers.
 
 #### Pairing (v1.3.1)
 
+Nothing on screen in this release starts pairing: the app has the
+commands for it, and the Settings screen comes in a later release with the
+extension. What follows is the API that screen and the extension will use.
+
 A bound key is made by pairing. The person at the computer starts pairing
 in the Jura Trace desktop app, which shows a code such as `7KQ2-M9XD`. They
 type the code into the extension, and the extension sends it:

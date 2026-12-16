@@ -101,8 +101,9 @@ pub enum Attempt {
     Accepted,
 }
 
-/// A code just started, for the app to show.
-#[derive(Debug, Clone, Serialize)]
+/// A code just started, for the app to show. No `Debug`, so it cannot be
+/// logged by accident.
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartedCode {
     /// The code as shown, `XXXX-XXXX`.
@@ -139,9 +140,11 @@ impl Pairing {
         self.start_with_lifetime(CODE_LIFETIME)
     }
 
-    /// Start pairing with a given lifetime. The app uses [`Self::start`];
-    /// this exists so tests can make a code that has already expired.
+    /// Start pairing with a given lifetime, never longer than
+    /// [`CODE_LIFETIME`]. The app uses [`Self::start`]; this exists so tests
+    /// can make a code that has already expired.
     pub fn start_with_lifetime(&self, lifetime: Duration) -> StartedCode {
+        let lifetime = lifetime.min(CODE_LIFETIME);
         let code = new_code();
         let now = Instant::now();
         self.lock().live = Some(LiveCode {
@@ -550,6 +553,9 @@ mod tests {
         // A zero lifetime is expired at once.
         p.start_with_lifetime(Duration::ZERO);
         assert!(!p.is_live());
+        // Never longer than the standard life.
+        let started = p.start_with_lifetime(Duration::from_secs(86_400));
+        assert_eq!(started.expires_in_seconds, CODE_LIFETIME.as_secs());
     }
 
     #[test]

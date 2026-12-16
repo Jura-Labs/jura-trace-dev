@@ -1682,6 +1682,23 @@ async fn test_a6_the_api_document_matches_the_wire() {
         take(resp.json().await.unwrap());
     }
 
+    // A pairing (v1.3.1), on a server whose pairing state this test holds.
+    let access = LocalAccess::default();
+    let pair_base = start_server_with(build_test_state_async().await, access.clone()).await;
+    let code = access.pairing().start().code;
+    take(
+        client
+            .post(format!("{pair_base}/api/v1/pair"))
+            .header("Origin", FX_ORIGIN)
+            .json(&serde_json::json!({ "code": code }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap(),
+    );
+
     // The request bodies in the examples are not responses; their fields
     // are checked against the request types instead.
     let request_fields = ["url", "mode", "claim", "context", "name", "rate_limit"];
@@ -4760,28 +4777,36 @@ async fn test_a_code_makes_one_key_when_sent_twice_at_once() {
     assert_eq!(key_count(&state), 5);
 }
 
-/// Strip the fields that change from one check to the next.
-fn without_volatile(mut v: Value) -> Value {
-    fn walk(v: &mut Value) {
-        match v {
-            Value::Object(map) => {
-                map.retain(|k, _| {
-                    let k = k.to_ascii_lowercase();
-                    !(k.contains("time")
-                        || k.ends_with("at")
-                        || k.ends_with("id")
-                        || k.contains("duration")
-                        || k.ends_with("ms"))
-                });
-                for (_, v) in map.iter_mut() {
-                    walk(v);
-                }
+/// The leaf paths where `a` and `b` differ: the fields that change from
+/// one check of the same file to the next.
+fn differing_paths(a: &Value, b: &Value, path: String, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for k in x.keys().chain(y.keys()) {
+                let (va, vb) = (
+                    x.get(k).unwrap_or(&Value::Null),
+                    y.get(k).unwrap_or(&Value::Null),
+                );
+                differing_paths(va, vb, format!("{path}/{k}"), out);
             }
-            Value::Array(a) => a.iter_mut().for_each(walk),
-            _ => {}
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (va, vb)) in x.iter().zip(y).enumerate() {
+                differing_paths(va, vb, format!("{path}/{i}"), out);
+            }
+        }
+        _ if a != b => out.push(path),
+        _ => {}
+    }
+}
+
+/// `v` with the given paths set to null.
+fn masked(mut v: Value, paths: &[String]) -> Value {
+    for p in paths {
+        if let Some(slot) = v.pointer_mut(p) {
+            *slot = Value::Null;
         }
     }
-    walk(&mut v);
     v
 }
 
@@ -4809,18 +4834,37 @@ async fn test_full_key_verify_is_unchanged_by_pairing() {
                 .await
                 .unwrap();
             assert_eq!(resp.status(), StatusCode::OK, "{mode}");
-            out.push(without_volatile(resp.json().await.unwrap()));
+            out.push(resp.json::<Value>().await.unwrap());
         }
         out
     };
-    let before = check().await;
-    // Not an empty comparison: the result and its verdict survive the strip.
+    // Two checks before any pairing say which fields are volatile; only
+    // those are masked.
+    let first = check().await;
+    let second = check().await;
+    let mut volatile = Vec::new();
+    for (a, b) in first.iter().zip(&second) {
+        differing_paths(a, b, String::new(), &mut volatile);
+    }
+    volatile.sort();
+    volatile.dedup();
+    // Only the two clock fields change between identical checks.
+    assert!(
+        volatile
+            .iter()
+            .all(|p| p == "/data/methodology/analysedAt" || p == "/data/provenance/timestampUtc"),
+        "{volatile:?}"
+    );
+    let mask =
+        |v: Vec<Value>| -> Vec<Value> { v.into_iter().map(|x| masked(x, &volatile)).collect() };
+    let before = mask(first);
+    // Not an empty comparison: the result and its verdict are compared.
     for v in &before {
         assert!(v["data"]["verdict"].is_object(), "{v}");
         assert!(v["data"].as_object().unwrap().len() > 5, "{v}");
     }
     let code = access.pairing().start().code;
-    assert_eq!(check().await, before, "with a code live");
+    assert_eq!(mask(check().await), before, "with a code live");
     let resp = pair(
         &client,
         &base,
@@ -4829,5 +4873,5 @@ async fn test_full_key_verify_is_unchanged_by_pairing() {
     )
     .await;
     assert_eq!(resp.status(), StatusCode::CREATED);
-    assert_eq!(check().await, before, "after a pairing");
+    assert_eq!(mask(check().await), before, "after a pairing");
 }
