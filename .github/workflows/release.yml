@@ -1,6 +1,11 @@
 name: Release
 
 on:
+  # scripts/release.sh starts a release by pushing the tag, so the trigger
+  # stays. A tag pushed for any other reason (such as the "(source)" release
+  # on jura-trace-dev) after the installer release is published now stops in
+  # create-release, which refuses a published release (BL-REL-012), and the
+  # run shows red by design.
   push:
     tags:
       - "v*"
@@ -167,34 +172,34 @@ jobs:
           # Write the full body via heredoc — no shell interpolation
           # of the changelog text (single-quoted FOOTER heredoc).
           cat > "$body_file" <<HEADER
-          ![Jura Trace — Know What's Real.](https://raw.githubusercontent.com/Jura-Labs/jura-trace/main/docs/branding/jura-trace-og-1280x640.png)
+          ![Jura Trace. Know What's Real.](https://raw.githubusercontent.com/Jura-Labs/jura-trace/main/docs/branding/jura-trace-og-1280x640.png)
 
           ## Jura Trace ${tag}
 
-          > **First-time pilot tester?** Read the **[Getting Started guide](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)** — install + your first Content Credentials verification in 10 minutes.
+          > **New to Jura Trace?** Read the **[Getting Started guide](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)**: install it and run your first Check in about 10 minutes.
 
-          **Jura Trace** examines images, videos and documents and tells you what it finds — honestly, and without certainty where none exists. Twelve forensic detectors plus full C2PA Content Credentials verification, running entirely on your device. No cloud, no accounts, no telemetry.
+          **Jura Trace** checks images and documents, reads Content Credentials in video and audio, and tells you what it finds, honestly, and without certainty where none exists. Forensic checks plus a full C2PA Content Credentials check, all on your own device. No cloud, no accounts, no telemetry.
 
           ## Download
 
-          | If you have… | Download | Signed by |
+          | If you have | Download | Signed by |
           |---|---|---|
-          | **Mac** (Apple Silicon — M1/M2/M3/M4) | **[${dmg_name}](${base}/${dmg_name})** | Apple Developer ID (notarised) |
-          | **Windows** (64-bit) — *recommended* | **[${msi_name}](${base}/${msi_name})** | Azure Trusted Signing |
-          | **Windows** (64-bit) — *NSIS installer* | **[${exe_name}](${base}/${exe_name})** | Azure Trusted Signing |
-          | **Linux** (x86\_64) — *AppImage* | **[${appimage_name}](${base}/${appimage_name})** | Self-signed (AGPL source build) |
-          | **Linux** (x86\_64) — *DEB package* | **[${deb_name}](${base}/${deb_name})** | Self-signed (AGPL source build) — install with \`sudo apt install ./<file>\` |
-          | **Linux server** (x86\_64, no desktop) | **[JuraTrace-${ver}-Linux-x86_64-server.tar.gz](${base}/JuraTrace-${ver}-Linux-x86_64-server.tar.gz)** | Self-signed (AGPL source build) — \`jura-trace-api\` and \`jura\`; see README.txt inside |
+          | **Mac** (Apple Silicon, M1/M2/M3/M4) | **[${dmg_name}](${base}/${dmg_name})** | Apple Developer ID (notarised) |
+          | **Windows** (64-bit), *recommended* | **[${msi_name}](${base}/${msi_name})** | Azure Trusted Signing |
+          | **Windows** (64-bit), *NSIS installer* | **[${exe_name}](${base}/${exe_name})** | Azure Trusted Signing |
+          | **Linux** (x86\_64), *AppImage* | **[${appimage_name}](${base}/${appimage_name})** | Self-signed (AGPL source build) |
+          | **Linux** (x86\_64), *DEB package* | **[${deb_name}](${base}/${deb_name})** | Self-signed (AGPL source build). Install with \`sudo apt install ./<file>\` |
+          | **Linux server** (x86\_64, no desktop) | **[JuraTrace-${ver}-Linux-x86_64-server.tar.gz](${base}/JuraTrace-${ver}-Linux-x86_64-server.tar.gz)** | Self-signed (AGPL source build). \`jura-trace-api\` and \`jura\`; see README.txt inside |
 
-          **Verify your download:** grab **[SHA256SUMS.txt](${base}/SHA256SUMS.txt)** and run \`shasum -a 256 -c SHA256SUMS.txt\` (macOS / Linux) or \`certutil -hashfile <filename> SHA256\` (Windows).
+          **Check your download:** get **[SHA256SUMS.txt](${base}/SHA256SUMS.txt)** and run \`shasum -a 256 -c SHA256SUMS.txt\` (macOS / Linux) or \`certutil -hashfile <filename> SHA256\` (Windows).
 
-          **Check where it was built:** files built by our release workflow carry a signed build provenance attestation. With the GitHub CLI, run \`gh attestation verify <file> -R Jura-Labs/jura-trace-dev\`. A macOS file built on our own Mac and attached by hand has none; the checksum above still covers it. Details: [Verifying a download](https://github.com/Jura-Labs/jura-trace-dev/blob/main/SECURITY.md#verifying-a-download).
+          **Check where it was built:** files built by our release workflow carry a signed build provenance attestation. With the GitHub CLI, run \`gh attestation verify <file> -R Jura-Labs/jura-trace-dev\`. A macOS file built on our own Mac and attached by hand has none; the checksum above still covers it. Details: [how to check a download](https://github.com/Jura-Labs/jura-trace-dev/blob/main/SECURITY.md#verifying-a-download).
 
           **Software bill of materials (CycloneDX):** [Rust app](${base}/JuraTrace-${ver}-sbom-rust.cdx.json) • [Python sidecar](${base}/JuraTrace-${ver}-sbom-sidecar.cdx.json) • [UI](${base}/JuraTrace-${ver}-sbom-ui.cdx.json).
 
           **Model cards:** from v1.3.0 the AI image check is the B2 AI-image probe, combined with the GBM v4 classifier. B2 replaces the v10onnx probe and is not blended with it. B2 card: **[model-card-b2.json](${base}/model-card-b2.json)** (its evaluation figures come with the sealed test results). GBM v4 card: **[model-card-gbm.json](${base}/model-card-gbm.json)**. The v10onnx probe is still in the installer as a fallback, used when the B2 probe file is missing, so its card stays here, with recall by generator family: **[model-card-univfd.json](${base}/model-card-univfd.json)**.
 
-          Full install + first-test walkthrough: **[GETTING_STARTED.md](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)**.
+          Full install and first Check walkthrough: **[GETTING_STARTED.md](https://github.com/Jura-Labs/jura-trace/blob/main/GETTING_STARTED.md)**.
 
           ---
 
@@ -223,12 +228,23 @@ jobs:
           # Truncate to 124 KB (well under GitHub's 125 KB body limit)
           if [ "$(wc -c < "$body_file")" -gt 125000 ]; then
             head -c 124500 "$body_file" > "$body_file.tmp"
-            printf '\n\n...(truncated — see [CHANGELOG.md](https://github.com/Jura-Labs/jura-trace/blob/main/CHANGELOG.md) for full details)\n' >> "$body_file.tmp"
+            printf '\n\n...(truncated, see [CHANGELOG.md](https://github.com/Jura-Labs/jura-trace/blob/main/CHANGELOG.md) for full details)\n' >> "$body_file.tmp"
             mv "$body_file.tmp" "$body_file"
           fi
 
           echo "body_file=$body_file" >> "$GITHUB_OUTPUT"
           echo "Built release body: $(wc -c < "$body_file") bytes"
+
+      # BL-REL-012: the body is what every person offered an update reads
+      # (the update service serves it as the notes). v1.3.0 went out saying
+      # "First-time pilot tester?", "Content Credentials verification" and
+      # "before the v1.3.0 tag is cut". Check the assembled body, template
+      # and CHANGELOG section together, after truncation, before anything is
+      # created or uploaded. The banned list is in the script.
+      - name: Check the release notes wording
+        env:
+          RELEASE_BODY_FILE: ${{ steps.changelog.outputs.body_file }}
+        run: python3 scripts/check_release_notes.py "$RELEASE_BODY_FILE"
 
       - name: Create draft release
         id: create
@@ -250,11 +266,41 @@ jobs:
             const body = fs.readFileSync(process.env.RELEASE_BODY_FILE, 'utf8');
             const prerelease = /-(rc|beta|alpha)/.test(tag);
 
-            // Idempotent: workflow_dispatch can re-run this workflow on an
-            // existing tag (e.g. to validate a single-platform fix without
-            // burning the other platform's CI minutes).  In that case the
-            // release on jura-trace already exists; reuse it instead of
-            // failing with HTTP 422.  Only the body is refreshed — everything
+            // Never touch a PUBLISHED release (BL-REL-012). On 14 December
+            // 2026 pushing the v1.3.0 tag to jura-trace-dev, to cut the
+            // source release, started this workflow against the published
+            // v1.3.0. It reused that release, rewrote its body, and the build
+            // jobs re-uploaded four assets with --clobber; two then no longer
+            // matched SHA256SUMS.txt. Every job that writes to the release
+            // (build, sbom, publish-release) needs this job, so failing here,
+            // before any write, stops them all.
+            //
+            // getReleaseByTag returns published releases only and is not
+            // limited by the page size of listReleases below, so ask it first.
+            try {
+              const { data: published } = await github.rest.repos.getReleaseByTag({
+                owner: 'juralabs',
+                repo: 'jura-trace',
+                tag,
+              });
+              if (published && !published.draft) {
+                core.setFailed(
+                  `Release ${published.id} for ${tag} on juralabs/jura-trace is already published. ` +
+                  'This run will not edit its notes or upload to it. If this run came from a tag push ' +
+                  '(for example a source release), nothing needs doing. To change a published release, ' +
+                  'do it by hand, and re-check SHA256SUMS.txt and latest.json afterwards.'
+                );
+                return;
+              }
+            } catch (e) {
+              if (e.status !== 404) throw e;
+            }
+
+            // Reuse a DRAFT only: workflow_dispatch can re-run this workflow
+            // on an existing tag (e.g. to validate a single-platform fix
+            // without burning the other platform's CI minutes). In that case
+            // the draft on jura-trace already exists; reuse it instead of
+            // failing with HTTP 422. Only the body is refreshed; everything
             // else is left as-is so previously-uploaded assets survive.
             // `getReleaseByTag` does NOT return draft releases: GitHub resolves
             // that endpoint through the published tag, and a draft has no
@@ -281,8 +327,13 @@ jobs:
             // so fall back to its name, which is set from the tag.
             const existing = releases.find(r => r.tag_name === tag)
               || releases.find(r => r.draft && r.name === `Jura Trace ${tag}` && r.tag_name.startsWith('untagged-'));
+            // Second guard, in case getReleaseByTag ever misses one.
+            if (existing && !existing.draft) {
+              core.setFailed(`Release ${existing.id} for ${tag} on juralabs/jura-trace is already published. This run will not edit or upload to it.`);
+              return;
+            }
             if (existing) {
-              console.log(`Reusing existing release ${existing.id} for tag ${tag} (draft: ${existing.draft})`);
+              console.log(`Reusing existing draft release ${existing.id} for tag ${tag}`);
               // tag_name must be sent again. Editing a DRAFT without it makes
               // GitHub drop the draft's tag and report it as "untagged-<hash>",
               // after which every `gh release upload <tag>` in the build jobs

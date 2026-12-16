@@ -650,3 +650,10 @@ jobs:
       # stdlib only, nothing is installed.
       - name: Test the identity check tools
         run: python3 -m unittest scripts/test_identity_check.py
+
+      # ── release notes wording check (BL-REL-012) ────────────────────────────
+      # scripts/check_release_notes.py runs in release.yml before the draft
+      # release is created. Its tests also check that the body template in
+      # release.yml passes it. Stdlib only, nothing is installed.
+      - name: Test the release notes check
+        run: python3 -m unittest scripts/test_check_release_notes.py
