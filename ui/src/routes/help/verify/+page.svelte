@@ -221,6 +221,32 @@
         </p>
       </div>
     </div>
+
+    <div>
+      <h3 id="file-manager" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
+        Check from your file manager
+      </h3>
+      <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
+        You can send JPEG, PNG, TIFF, WebP, HEIC and AVIF images to Jura Trace from the
+        file manager. If Jura Trace is already open, the files go to that window. One file
+        is checked straight away in your saved mode, and several go to the batch list.
+        PDF, MP4, MOV and M4A files are not offered there, so open those from the Check page.
+      </p>
+      <ul class="space-y-2">
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+          <span><strong class="text-text-light dark:text-text-dark">macOS:</strong> in Finder, Control-click an image, choose Open With, then Jura Trace. You can also drop images on the Jura Trace icon in the Dock. Jura Trace does not become the default app for any file type.</span>
+        </li>
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+          <span><strong class="text-text-light dark:text-text-dark">Windows:</strong> in File Explorer, right-click an image and choose Check with Jura Trace. On Windows 11 it is under Show more options. The entry comes with the EXE installer (the file ending in setup.exe) only for now, so an install from the MSI file does not have it. Your default app for images does not change, and uninstalling Jura Trace removes the entry.</span>
+        </li>
+        <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
+          <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
+          <span><strong class="text-text-light dark:text-text-dark">Linux:</strong> in your file manager, right-click an image, choose Open With, then Jura Trace. This comes with the .deb package. The AppImage does not add it.</span>
+        </li>
+      </ul>
+    </div>
   </div>
 </section>
 
