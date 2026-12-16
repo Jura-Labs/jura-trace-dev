@@ -29,9 +29,11 @@ os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "178956970")
 
 from fastapi import FastAPI, Request, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 from app.api import content_type, forensics, health  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.services.memory import release_memory  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +189,12 @@ async def verify_api_key(request: Request, call_next: object) -> Response:
                 status_code=401,
                 media_type="text/plain",
             )
+        response = await call_next(request)
+        # One release per forensics response (W48-17, WS-12). The handler has
+        # finished, so its image buffers are garbage by now. Run off the event
+        # loop; release_memory never raises.
+        await run_in_threadpool(release_memory)
+        return response
     return await call_next(request)
 
 
