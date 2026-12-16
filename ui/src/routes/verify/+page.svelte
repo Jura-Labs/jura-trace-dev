@@ -94,6 +94,8 @@
   import { clueStatuses } from '$lib/credentialsMissing';
   import {
     evidenceRows,
+    aiLabelView,
+    AI_LABEL_HEADING,
     hostOf,
     scoreAriaLabel,
     scoreOutOf,
@@ -1015,6 +1017,7 @@
           .map((f: AnomalyFinding) => f.title),
         pdf: result.pdfProvenance ?? null,
         checksNotRecorded: result.detectorsRun == null,
+        aiLabel: aiLabelView(result),
       },
     });
   });
@@ -4584,6 +4587,36 @@
                         </button>
                         <p class="mt-1.5 text-xs text-flint-dark dark:text-flint-light">Needs the internet. Sends this photo's location and date, not the photo, to Open-Meteo. Data: Open-Meteo, CC BY.</p>
                       {/if}
+                    </div>
+                  </div>
+                </li>
+              {/if}
+
+              <!-- AI label the file carries about itself (v1.3.1, WS-06b).
+                   Reports only: it never changes the score, the band or the
+                   status above. No control to remove or edit a label. The
+                   provider code is never shown, only its length. -->
+              {#if rowFor('file')?.aiLabel}
+                {@const aiLabel = rowFor('file')!.aiLabel!}
+                <li class="px-5 py-4" data-testid="ai-label-row">
+                  <div class="flex items-start gap-3">
+                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-flint-dark dark:text-flint-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>
+                    </svg>
+                    <div class="flex-1 min-w-0">
+                      <span class="block text-sm font-medium text-obsidian dark:text-quartz mb-1">{AI_LABEL_HEADING}</span>
+                      <p class="text-xs text-flint-dark dark:text-flint-light leading-relaxed break-words" data-testid="ai-label-headline">{aiLabel.headline}</p>
+                      {#if aiLabel.agreement}
+                        <p class="text-xs mt-1 text-flint-dark dark:text-flint-light leading-relaxed" data-testid="ai-label-agreement">{aiLabel.agreement}</p>
+                      {/if}
+                      {#if aiLabel.details.length > 0}
+                        <ul class="mt-1 space-y-0.5 text-xs text-flint-dark dark:text-flint-light" aria-label="Where the AI label was found" data-testid="ai-label-details">
+                          {#each aiLabel.details as line}
+                            <li>{line}</li>
+                          {/each}
+                        </ul>
+                      {/if}
+                      <a href="/help/verify#ai-label" class="mt-1 inline-block text-xs text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">What an AI label is</a>
                     </div>
                   </div>
                 </li>

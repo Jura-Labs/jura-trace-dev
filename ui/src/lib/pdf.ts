@@ -5,7 +5,7 @@
  * Client-side only — no server calls, no canvas dependency.
  */
 
-import { scorePercent } from './evidenceRows';
+import { AI_LABEL_HEADING, aiLabelView, scorePercent } from './evidenceRows';
 import { jsPDF } from 'jspdf';
 import type { VerificationResult, VerifyMode } from './types';
 import { trustLevelLabel } from './types';
@@ -1177,6 +1177,18 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
         y += descLines.length * 3 + 2;
       }
     }
+    y += SECTION_GAP;
+  }
+
+  // ── AI label the file carries about itself (v1.3.1, WS-06b) ──
+  // What the file says about itself. It is not part of the score. The
+  // provider code is never written here, only its length.
+  const aiLabel = aiLabelView(result);
+  if (aiLabel) {
+    heading(AI_LABEL_HEADING);
+    paragraph(aiLabel.headline);
+    if (aiLabel.agreement) paragraph(aiLabel.agreement);
+    for (const line of aiLabel.details) paragraph(line, 7);
     y += SECTION_GAP;
   }
 

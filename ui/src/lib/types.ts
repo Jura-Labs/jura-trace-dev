@@ -723,6 +723,16 @@ export interface VerificationResult {
    */
   pdfProvenance?: PdfProvenance | null;
   /**
+   * AI labels the file carries about itself (v1.3.1): the Chinese AI content
+   * label (GB 45438-2025) and the IPTC 2025.1 AI fields. Image files only.
+   * Absent when none was found. A missing key can also mean the file was not
+   * read for labels (over the import limit, work limit used up, or the file
+   * changed during the check), and older saved results never had it. Reports
+   * only: it never changes the score or the band. Codes are masked by the
+   * engine, so no field here holds a raw provider code.
+   */
+  declaredAiLabels?: DeclaredAiLabels | null;
+  /**
    * Why the Content Credentials could not be read, in plain English, ready
    * to show: a damaged PDF or store (B5, A2), a check that could not run,
    * or what happened to credentials kept online (C3). Absent when they
@@ -1968,3 +1978,55 @@ export const SUPPORTED_EXTENSIONS: Record<ContentType, string[]> = {
   audio: ['.wav', '.mp3', '.flac', '.ogg', '.aac', '.m4a', '.aiff', '.opus'],
   unknown: [],
 };
+
+// ── AI labels declared in the file (v1.3.1, WS-06) ───────────────────
+
+/** A value the engine reports by length only. */
+export interface DeclaredLength {
+  length: number;
+}
+
+/** A maker or sharing platform code, masked by the engine. */
+export interface DeclaredProviderCode {
+  /** Masked form. Not shown by the app: only `length` is. */
+  shown: string;
+  masked: boolean;
+  form: 'standardCode' | 'name' | 'other' | string;
+  subject?: string | null;
+  service?: string | null;
+  length: number;
+}
+
+export interface DeclaredAiLabel {
+  scheme: string;
+  /** Where it was found, as the engine's enum value. */
+  foundIn: string;
+  foundInText?: string;
+  readable: boolean;
+  labelValue?: string | null;
+  otherLabelValue?: DeclaredLength | null;
+  labelSays?: string | null;
+  contentProducer?: DeclaredProviderCode | null;
+  contentPropagator?: DeclaredProviderCode | null;
+  sharedByMaker?: boolean | null;
+  produceId?: DeclaredLength | null;
+  propagateId?: DeclaredLength | null;
+  reservedCode1?: DeclaredLength | null;
+  reservedCode2?: DeclaredLength | null;
+  notes?: string[] | null;
+}
+
+export interface DeclaredIptcAiFields {
+  foundIn: string;
+  aiSystemUsed?: { shown?: string | null; length: number } | null;
+  aiSystemVersionUsed?: { shown?: string | null; length: number } | null;
+  aiPromptInformation?: DeclaredLength | null;
+  aiPromptWriterName?: DeclaredLength | null;
+}
+
+export interface DeclaredAiLabels {
+  labels: DeclaredAiLabel[];
+  moreThanOneLabel: boolean;
+  labelsDisagree: boolean;
+  iptcAiFields?: DeclaredIptcAiFields | null;
+}
