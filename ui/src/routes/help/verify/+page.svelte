@@ -596,6 +596,10 @@
         <li><strong class="text-text-light dark:text-text-dark">The file says it was made with AI:</strong>
           a label was found. Anyone can add or remove a label, so it says what the file claims
           and not how the image was made. Read it with the other evidence.</li>
+        <li><strong class="text-text-light dark:text-text-dark">What the label says:</strong>
+          China's standard has three values: made by AI, may have been made by AI, and suspected
+          of being made by AI. The last two are guesses, which are weaker than a label saying it
+          was made by AI.</li>
         <li><strong class="text-text-light dark:text-text-dark">More than one label:</strong>
           the standard allows one per file. When there are several, the row also says whether
           they agree.</li>

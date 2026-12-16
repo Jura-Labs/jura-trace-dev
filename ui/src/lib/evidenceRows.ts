@@ -264,6 +264,8 @@ export const AI_LABEL_DISAGREE = 'This file has more than one label, and they do
 /** A label is there but its contents are not a standard AI label value. */
 export const AI_LABEL_UNREADABLE =
   'The file has an AI label that Jura Trace could not read. Anyone can add or remove this label, so read it with the other evidence.';
+export const AI_LABEL_GUESS =
+  'A platform marked this as a guess, which is weaker than a label saying it was made by AI.';
 export const AI_LABEL_HEADING = 'AI label in the file';
 
 export interface AiLabelView {
@@ -309,6 +311,9 @@ function codeLine(what: string, code: { length: number } | null | undefined): st
 
 function labelDetails(l: DeclaredAiLabel): string[] {
   const out = [aiLabelPlace(l.foundIn)];
+  // The engine turns the standard's three values into words (labelSays).
+  if (l.readable && l.labelSays) out.push(`The label says: ${l.labelSays}.`);
+  if (l.readable && (l.labelValue === '2' || l.labelValue === '3')) out.push(AI_LABEL_GUESS);
   const producer = codeLine('Provider code', l.contentProducer);
   if (producer) out.push(producer);
   const propagator = codeLine('Sharing platform code', l.contentPropagator);
@@ -350,7 +355,8 @@ export function aiLabelView(
   // that is not 1, 2 or 3, does not.
   const says = !!iptc || labels.some((l) => l.readable && !!l.labelValue);
   const several = d.moreThanOneLabel || labels.length > 1;
-  const details = [...labels.flatMap(labelDetails), ...(iptc ? iptcDetails(iptc) : [])];
+  // The guess line is said once, however many labels give a 2 or a 3.
+  const details = [...new Set(labels.flatMap(labelDetails)), ...(iptc ? iptcDetails(iptc) : [])];
   return {
     state: 'found',
     headline: says ? AI_LABEL_FOUND : AI_LABEL_UNREADABLE,

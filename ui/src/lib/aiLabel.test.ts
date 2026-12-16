@@ -44,6 +44,7 @@ import { exportCaseZip } from './zip';
 import {
   AI_LABEL_DISAGREE,
   AI_LABEL_FOUND,
+  AI_LABEL_GUESS,
   AI_LABEL_HEADING,
   AI_LABEL_MORE_THAN_ONE,
   AI_LABEL_NONE,
@@ -156,6 +157,34 @@ describe('aiLabelView: every state', () => {
   it('disagree wins even when the flag for several is not set', () => {
     const v = aiLabelView(imageResult(labels({ labelsDisagree: true })))!;
     expect(v.agreement).toBe(AI_LABEL_DISAGREE);
+  });
+
+  it('says what the label says, for all four values', () => {
+    const cases: [string | null, string | null, string, boolean][] = [
+      ['1', 'made by AI', 'The label says: made by AI.', false],
+      ['2', 'may have been made by AI', 'The label says: may have been made by AI.', true],
+      ['3', 'suspected of being made by AI', 'The label says: suspected of being made by AI.', true],
+      [null, 'not a standard label value', 'The label says: not a standard label value.', false],
+    ];
+    for (const [value, says, line, guess] of cases) {
+      const v = aiLabelView(imageResult(labels({ labels: [label({ labelValue: value, labelSays: says })] })))!;
+      expect(v.details[0]).toBe('AIGC label in PNG text');
+      expect(v.details[1]).toBe(line);
+      expect(v.details.includes(AI_LABEL_GUESS)).toBe(guess);
+    }
+  });
+
+  it('the guess line is said once when two labels give 2 and 3', () => {
+    const v = aiLabelView(
+      imageResult(
+        labels({
+          labels: [label({ labelValue: '2', labelSays: 'may have been made by AI' }), label({ labelValue: '3', labelSays: 'suspected of being made by AI', foundIn: 'xmp' })],
+          moreThanOneLabel: true,
+          labelsDisagree: true,
+        }),
+      ),
+    )!;
+    expect(v.details.filter((d) => d === AI_LABEL_GUESS)).toHaveLength(1);
   });
 
   it('masked: only the length of a provider code is shown', () => {
@@ -290,6 +319,12 @@ describe('the PDF report', () => {
     expect(text).not.toContain(AI_LABEL_MORE_THAN_ONE);
   });
 
+  it('values 2 and 3: says what the label says and that it is a guess', async () => {
+    const text = await report(imageResult(labels({ labels: [label({ labelValue: '3', labelSays: 'suspected of being made by AI' })] })));
+    expect(text).toContain('The label says: suspected of being made by AI.');
+    expect(text).toContain(AI_LABEL_GUESS);
+  });
+
   it('several: says more than one', async () => {
     const text = await report(imageResult(STATES.several));
     expect(text).toContain(AI_LABEL_MORE_THAN_ONE);
@@ -347,7 +382,7 @@ describe('copy rules', () => {
   const dashes = /[—–]|\s-\s/;
 
   const allText = (): string[] => {
-    const out: string[] = [AI_LABEL_FOUND, AI_LABEL_NONE, AI_LABEL_MORE_THAN_ONE, AI_LABEL_DISAGREE, AI_LABEL_UNREADABLE, AI_LABEL_HEADING];
+    const out: string[] = [AI_LABEL_GUESS, AI_LABEL_FOUND, AI_LABEL_NONE, AI_LABEL_MORE_THAN_ONE, AI_LABEL_DISAGREE, AI_LABEL_UNREADABLE, AI_LABEL_HEADING];
     for (const key of Object.keys(STATES)) {
       const v = aiLabelView(imageResult(STATES[key]));
       if (v) out.push(...aiLabelLines(v));
