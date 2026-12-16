@@ -10,6 +10,7 @@
 
 import { SUPPORTED_EXTENSIONS } from './supportedFormats';
 import type { Annotation, AppErrorResponse, AppStats, Asset, AudioMetadataResult, AuditLogEntry, CatalogueMatch, ConformantCertificateInfo, Fingerprint, HistoryPage, HistoryQuery, LicenceTier, ManifestInfo, MetadataSigningWarning, MonitorAlertCount, MonitorEvent, MonitorOverview, MonitorUrl, NetworkMode, NprResult, RisPreflight, RisSearchResult, RisStatus, ShadowConsistencyResult, SidecarHealth, SidecarStartupSnapshot, SidecarStartupStatus, SigningMode, SimilarAsset, SolarPosition, SpliceBoundaryResult, TimeEstimate, VerificationResult, VerificationSummary, VerifyMode, VideoDeepfakeResult, VideoFramesResult, VideoMetadataResult, WatermarkEmbedResult } from './types';
+import type { SkippedFile } from './skippedFiles';
 import type { VerificationRecordExport } from './verificationRecord';
 import type { HowMade } from './howMade';
 
@@ -132,12 +133,12 @@ export const VERIFY_FILE_FILTERS: { name: string; extensions: string[] }[] = [
  * Import files into the PROTECT pipeline.
  * In browser mode, returns mock assets for UI development.
  */
-export async function importFiles(paths: string[]): Promise<Asset[]> {
+export async function importFiles(paths: string[]): Promise<ImportOutcome> {
   if (isTauri) {
-    return invoke<Asset[]>('import_files', { paths });
+    return invoke<ImportOutcome>('import_files', { paths });
   }
   // Browser mock: simulate importing by returning stub assets
-  return paths.map((p, i) => ({
+  const assets: Asset[] = paths.map((p, i) => ({
     assetId: `mock-${Date.now()}-${i}`,
     filePath: p,
     fileName: p.split('/').pop() || p.split('\\').pop() || p,
@@ -151,11 +152,21 @@ export async function importFiles(paths: string[]): Promise<Asset[]> {
     fingerprinted: false,
     createdAt: new Date().toISOString(),
   }));
+  return { assets, skipped: [] };
+}
+
+/**
+ * What an import gives back: the files catalogued, and the files left out
+ * for being over the pixel limit, each with its reason (v1.3.1).
+ */
+export interface ImportOutcome {
+  assets: Asset[];
+  skipped: SkippedFile[];
 }
 
 /**
  * Open a native file picker dialog and import selected files.
- * Returns the imported assets or an empty array if cancelled.
+ * Returns an empty outcome if cancelled.
  */
 /**
  * v1.3.0: fingerprint the HEIC and AVIF pictures in the library that have
@@ -171,7 +182,7 @@ export async function retryPendingFingerprints(): Promise<string[]> {
   }
 }
 
-export async function openFileDialog(): Promise<Asset[]> {
+export async function openFileDialog(): Promise<ImportOutcome> {
   if (!isTauri) {
     // Browser fallback: use HTML file input
     return new Promise((resolve) => {
@@ -183,7 +194,7 @@ export async function openFileDialog(): Promise<Asset[]> {
           const paths = Array.from(input.files).map((f) => f.name);
           resolve(await importFiles(paths));
         } else {
-          resolve([]);
+          resolve({ assets: [], skipped: [] });
         }
       };
       input.click();
@@ -197,7 +208,7 @@ export async function openFileDialog(): Promise<Asset[]> {
     filters: PROTECT_FILE_FILTERS,
   });
 
-  if (!selected) return [];
+  if (!selected) return { assets: [], skipped: [] };
   const paths = Array.isArray(selected) ? selected : [selected];
   return importFiles(paths);
 }
