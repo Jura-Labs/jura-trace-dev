@@ -762,7 +762,7 @@
     images inside the PDF are not examined.
   </p>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    Jura Trace shows no score for a PDF. A number is kept with the stored result, but it does not set the band. The band comes from its Content Credentials and from whether the file names an AI tool as the software that made it: credentials
+    The app, the PDF report and the <code class="font-mono text-xs">jura</code> command line show no score for a PDF. A number is kept with the stored result, and is in the JSON output, but it does not set the band. The band comes from its Content Credentials and from whether the file names an AI tool as the software that made it: credentials
     that declare AI generation, or that fail validation, or a file that names an AI tool, give Low Trust; valid
     credentials from a signer on a C2PA trust list give Uncertain; anything else gives
     Inconclusive. A signer on no trust list adds nothing. See

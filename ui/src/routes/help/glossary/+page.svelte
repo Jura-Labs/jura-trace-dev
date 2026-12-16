@@ -843,7 +843,7 @@
         <dt
           id="term-signer"
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        ><span id="term-issuer"></span>Signer (and issuer)</dt>
+        >Signer</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
           The person or organisation whose certificate signed a file's
           <a href="#term-content-credentials" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Content Credentials</a>.
