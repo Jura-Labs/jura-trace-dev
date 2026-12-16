@@ -347,9 +347,77 @@ program (curl, a script), with the same limits (check routes only, 50 MB,
 nothing saved). Treat a paired key like any other key, and revoke it if it
 may have been copied.
 
-Pairing itself is not in this version: nothing in the API makes a bound
-key yet. The rule above is written to the Origin an extension is expected
-to send; it has not yet been checked against real browsers.
+The rule above is written to the Origin an extension is expected to
+send; it has not yet been checked against real browsers.
+
+#### Pairing (v1.3.1)
+
+Nothing on screen in this release starts pairing: the app has the
+commands for it, and the Settings screen comes in a later release with the
+extension. What follows is the API that screen and the extension will use.
+
+A bound key is made by pairing. The person at the computer starts pairing
+in the Jura Trace desktop app, which shows a code such as `7KQ2-M9XD`. They
+type the code into the extension, and the extension sends it:
+
+```http
+POST /api/v1/pair HTTP/1.1
+Host: 127.0.0.1:8300
+Origin: moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90
+Content-Type: application/json
+
+{"code": "7KQ2-M9XD", "name": "Firefox on the office laptop"}
+```
+
+The answer is `201` with the key, shown once, and `Cache-Control: no-store`:
+
+```json
+{
+  "key": "jt_<64 hex characters>",
+  "keyId": "…",
+  "name": "Firefox on the office laptop",
+  "scope": "check",
+  "boundOrigin": "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90",
+  "rateLimit": 100
+}
+```
+
+The key is a `check` key bound to the request's `Origin` header, never to
+anything in the body. From then on it follows the rules above. `name` is
+optional (at most 64 characters, control characters removed); without it
+the name is "Firefox extension" or "Browser extension".
+
+| Rule | Value |
+|---|---|
+| Code | 8 characters from `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (40 bits), shown as two groups of four. Case, hyphens and spaces are ignored; `O` is read as `0`, `I` and `L` as `1` |
+| Life | 5 minutes, held in memory only. Starting pairing again replaces the live code; restarting the app ends it |
+| Use | Once. A right code is spent at once, so two requests with it make one key |
+| Wrong codes | `403` `PairingCodeWrong`. A missing, empty or unreadable `code`, and a body over 4 KB, count as wrong |
+| Limit | 5 wrong codes in any minute, for all callers together. The sixth attempt, right or wrong, is `429` `TooManyAttempts` with `Retry-After`, and the code is not compared. The limit never cancels the code, and starting pairing again clears the count |
+| Body | `Content-Type: application/json` only. Any other type is refused as a wrong code (`403` `PairingCodeWrong`) and is not counted, so a sender on another origin would need a preflight, which is refused |
+| Pairing again | A new key for an origin revokes the keys that origin was given before |
+| Who may send it | A request with no `Authorization` header, by `POST`, from a well-formed `moz-extension://` or `chrome-extension://` origin, while a code is live |
+
+**With no code live the route does not exist.** Before pairing starts,
+after the code is spent or has expired, and for any caller other than the
+one in the last row, `/api/v1/pair` answers exactly as a path with no
+route: `404` with an empty body from a program, `403` `OriginNotAllowed`
+from an extension or a web page. Callers refused this way do not count
+against the limit. Codes and keys are never written to the log.
+
+The headless `jura-trace-api` has no way to start pairing, so there the
+route never exists. The desktop app has three commands (start pairing,
+list paired clients, revoke a paired client); the screen for them in
+Settings comes in a later release, with the extension. Until then a paired
+key can be revoked like any other key (`DELETE /api/v1/auth/keys/{keyId}`
+or Settings, API keys).
+
+**What the code guards.** Any program on this computer can send any
+`Origin` it likes, so the origin binding does not stop a local program
+from pairing. The code does: it is shown only in the app, to the person at
+the computer, and 40 bits against at most 5 guesses a minute for the 5
+minutes a code lives leaves less than one chance in 40 thousand million
+of a guess landing.
 
 ---
 
@@ -468,6 +536,7 @@ All paths are under `http://127.0.0.1:8300`. Upload routes take
 | `POST /api/v1/protect/watermark/embed` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404` |
 | `POST /api/v1/protect/watermark/extract` | Not available. `503` in v1.1.0; **(v1.2.0)** the route is gone, `404`; **(v1.3.0)** removed. Marks are read by the verify routes (`watermarkCheck`) |
 | `GET /api/v1/stats` | Counts from the local database |
+| `POST /api/v1/pair` | **(v1.3.1)** Pair a browser extension with a code shown in the app (no key). Exists only while a code is live; see [Pairing](#pairing-v131) |
 | `POST /api/v1/auth/keys` | Create a key |
 | `GET /api/v1/auth/keys` | List keys |
 | `DELETE /api/v1/auth/keys/{keyId}` | Revoke a key |
@@ -1083,6 +1152,8 @@ not set it, so it is never present. A `429` adds `rateLimitInfo`, and
 | `KeyRequired` | 403 | **(v1.3.0)** A keyless request asked for `record=history` |
 | `HistoryNotAllowed` | 403 | **(v1.3.1)** A key paired with a browser extension asked for `record=history`. See [Paired browser extensions](#paired-browser-extensions-v131) |
 | `OutOfScope` | 403 | **(v1.3.1)** The key is valid but its scope does not cover this route. See [Key scope](#key-scope-v131) |
+| `PairingCodeWrong` | 403 | **(v1.3.1)** The pairing code sent is not the live one. See [Pairing](#pairing-v131) |
+| `TooManyAttempts` | 429 | **(v1.3.1)** Five wrong pairing codes in the last minute; wait for `Retry-After`. See [Pairing](#pairing-v131) |
 | `TimestampChoiceRequired` | 409 | Signing in Standard network mode before the timestamp choice is made |
 | `FileSystem` | 422 | The file could not be read or written |
 | `C2pa` | 422 | A Content Credentials operation failed |

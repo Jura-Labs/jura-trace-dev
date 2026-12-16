@@ -1725,6 +1725,23 @@ async fn test_a6_the_api_document_matches_the_wire() {
         take(resp.json().await.unwrap());
     }
 
+    // A pairing (v1.3.1), on a server whose pairing state this test holds.
+    let access = LocalAccess::default();
+    let pair_base = start_server_with(build_test_state_async().await, access.clone()).await;
+    let code = access.pairing().start().code;
+    take(
+        client
+            .post(format!("{pair_base}/api/v1/pair"))
+            .header("Origin", FX_ORIGIN)
+            .json(&serde_json::json!({ "code": code }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap(),
+    );
+
     // The request bodies in the examples are not responses; their fields
     // are checked against the request types instead.
     let request_fields = ["url", "mode", "claim", "context", "name", "rate_limit"];
@@ -3722,6 +3739,9 @@ async fn every_route(base: &str, target_key_id: &str) -> Vec<(reqwest::Method, S
         ("GET", "/openapi.json"),
         ("GET", "/swagger-ui/"),
         ("GET", "/api/v1/no-such-route"),
+        // The pairing route, with no code live (v1.3.1 WS-10c).
+        ("POST", "/api/v1/pair"),
+        ("GET", "/api/v1/pair"),
         ("OPTIONS", "/api/v1/verify"),
         ("OPTIONS", "/api/v1/verify/batch"),
         ("GET", "/api/v1/verify"),
@@ -4251,5 +4271,792 @@ async fn test_unbound_keys_keep_the_200_mb_limit() {
             .unwrap();
         assert_ne!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
         assert_ne!(resp.status(), StatusCode::FORBIDDEN);
+    }
+}
+
+// ── Pairing code (v1.3.1 WS-10c, W48-17) ────────────────────────────────────
+//
+// The app starts pairing and shows a code. POST /api/v1/pair with that code,
+// no key and an extension Origin returns one check key bound to that origin.
+// With no code live the route answers exactly as a path with no route.
+
+/// Status, headers (minus `date`) and body bytes: what a caller can see.
+async fn seen(resp: reqwest::Response) -> (StatusCode, Vec<(String, String)>, Vec<u8>) {
+    let status = resp.status();
+    let mut headers: Vec<(String, String)> = resp
+        .headers()
+        .iter()
+        .filter(|(k, _)| k.as_str() != "date")
+        .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
+        .collect();
+    headers.sort();
+    let body = resp.bytes().await.unwrap().to_vec();
+    (status, headers, body)
+}
+
+/// One request to `path`, as a given caller.
+fn caller_request(
+    client: &reqwest::Client,
+    base: &str,
+    method: &reqwest::Method,
+    path: &str,
+    origin: Option<&str>,
+    auth: Option<&str>,
+    body: &Value,
+) -> reqwest::RequestBuilder {
+    let mut req = client.request(method.clone(), format!("{base}{path}"));
+    if let Some(o) = origin {
+        req = req.header("Origin", o);
+    }
+    if let Some(a) = auth {
+        req = req.header("Authorization", a);
+    }
+    if *method != reqwest::Method::GET {
+        req = req.json(body);
+    }
+    req
+}
+
+/// Send `body` to /api/v1/pair from `origin` with no key.
+async fn pair(
+    client: &reqwest::Client,
+    base: &str,
+    origin: &str,
+    body: Value,
+) -> reqwest::Response {
+    client
+        .post(format!("{base}/api/v1/pair"))
+        .header("Origin", origin)
+        .json(&body)
+        .send()
+        .await
+        .unwrap()
+}
+
+/// Every caller and method gets from /api/v1/pair exactly what it gets from
+/// a path with no route, except `skip` (the one request pairing serves).
+async fn assert_pair_route_is_dead(
+    base: &str,
+    auths: &[(&str, Option<&str>)],
+    code: &str,
+    skip_live_extension_post: bool,
+) {
+    let client = reqwest::Client::new();
+    let origins: [(&str, Option<&str>); 5] = [
+        ("no origin", None),
+        ("web origin", Some("http://attacker.example")),
+        ("extension", Some(FX_ORIGIN)),
+        ("other extension", Some(CR_ORIGIN)),
+        ("malformed extension", Some("moz-extension://x/popup.html")),
+    ];
+    let methods = ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"];
+    let body = serde_json::json!({ "code": code });
+    let mut compared = 0;
+    for (who, origin) in origins {
+        for (key_name, auth) in auths {
+            for m in methods {
+                let m: reqwest::Method = m.parse().unwrap();
+                if skip_live_extension_post
+                    && m == reqwest::Method::POST
+                    && auth.is_none()
+                    && matches!(who, "extension" | "other extension")
+                {
+                    continue;
+                }
+                let pair_seen = seen(
+                    caller_request(&client, base, &m, "/api/v1/pair", origin, *auth, &body)
+                        .send()
+                        .await
+                        .unwrap(),
+                )
+                .await;
+                let none_seen = seen(
+                    caller_request(
+                        &client,
+                        base,
+                        &m,
+                        "/api/v1/no-such-route",
+                        origin,
+                        *auth,
+                        &body,
+                    )
+                    .send()
+                    .await
+                    .unwrap(),
+                )
+                .await;
+                assert_eq!(pair_seen, none_seen, "{who}, {key_name}, {m}");
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared >= 5 * 6 * auths.len() - 2 * auths.len());
+}
+
+#[tokio::test]
+async fn test_pair_route_with_no_code_live_is_a_path_with_no_route() {
+    let state = build_test_state_async().await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let (bound, _) = add_paired_key(state.clone(), FX_ORIGIN).await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let auths = [
+        ("no key", None),
+        ("full key", Some(full.as_str())),
+        ("bound key", Some(bound.as_str())),
+    ];
+    let keys_before = key_count(&state);
+
+    // Never started.
+    assert_pair_route_is_dead(&base, &auths, "ABCD-EFGH", false).await;
+    // Expired.
+    let code = access.pairing().start_with_lifetime(Duration::ZERO).code;
+    assert_pair_route_is_dead(&base, &auths, &code, false).await;
+    // Cancelled.
+    let code = access.pairing().start().code;
+    access.pairing().cancel();
+    assert_pair_route_is_dead(&base, &auths, &code, false).await;
+    // While a code is live, everything but a keyless POST from an extension
+    // still sees no route.
+    let code = access.pairing().start().code;
+    assert_pair_route_is_dead(&base, &auths, &code, true).await;
+    assert!(
+        access.pairing().is_live(),
+        "a dead-route request spent the code"
+    );
+
+    assert_eq!(key_count(&state), keys_before, "a key was made");
+}
+
+#[tokio::test]
+async fn test_pairing_returns_one_bound_check_key() {
+    let state = build_test_state_async().await;
+    let (full, full_id) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+
+    let started = access.pairing().start();
+    assert_eq!(started.code.len(), 9);
+    // Typed as a person might: lower case, no hyphen, spaces round it.
+    let typed = format!(" {} ", started.code.replace('-', "").to_lowercase());
+    let resp = pair(
+        &client,
+        &base,
+        FX_ORIGIN,
+        serde_json::json!({ "code": typed, "name": "Firefox on the office laptop" }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    assert_eq!(
+        resp.headers().get("cache-control").unwrap(),
+        "no-store",
+        "the key must not be cached"
+    );
+    let body: Value = resp.json().await.unwrap();
+    let key = body["key"].as_str().unwrap().to_string();
+    let key_id = body["keyId"].as_str().unwrap().to_string();
+    assert!(key.starts_with("jt_") && key.len() == 67, "{body}");
+    assert_eq!(body["scope"], "check");
+    assert_eq!(body["boundOrigin"], FX_ORIGIN);
+    assert_eq!(body["name"], "Firefox on the office laptop");
+    assert!(!access.pairing().is_live(), "the code was not spent");
+
+    // Stored as a check key bound to the origin, listed as a paired client.
+    let clients = jura_trace_lib::paired_clients(&state.lock().unwrap().db).unwrap();
+    assert_eq!(clients.len(), 1);
+    assert_eq!(clients[0].key_id, key_id);
+    assert_eq!(clients[0].origin, FX_ORIGIN);
+    assert_eq!(clients[0].name, "Firefox on the office laptop");
+    assert!(!clients[0].revoked);
+
+    // Single use: the same code again sees no route.
+    let again = seen(
+        pair(
+            &client,
+            &base,
+            FX_ORIGIN,
+            serde_json::json!({ "code": started.code }),
+        )
+        .await,
+    )
+    .await;
+    let none = seen(
+        client
+            .post(format!("{base}/api/v1/no-such-route"))
+            .header("Origin", FX_ORIGIN)
+            .json(&serde_json::json!({ "code": started.code }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(again, none, "a spent code");
+
+    // The key works on /verify from its own origin, and without one.
+    let auth = format!("Bearer {key}");
+    for origin in [Some(FX_ORIGIN), None] {
+        let mut req = client
+            .post(format!("{base}/api/v1/verify"))
+            .header("Authorization", &auth)
+            .multipart(verify_form());
+        if let Some(o) = origin {
+            req = req.header("Origin", o);
+        }
+        let resp = req.send().await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{origin:?}");
+    }
+    // Not from another extension.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &auth)
+        .header("Origin", CR_ORIGIN)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_extension_refused(resp, "another extension").await;
+    // Refused everywhere else: from its origin by the guard, without an
+    // origin by its scope.
+    for (method, path) in every_route(&base, &full_id).await {
+        if (method == reqwest::Method::POST
+            && matches!(path.as_str(), "/api/v1/verify" | "/api/v1/verify/batch"))
+            || (method == reqwest::Method::GET && path == "/api/v1/ready")
+        {
+            continue;
+        }
+        let resp = ext_request(&client, &base, &method, &path, Some(&auth), FX_ORIGIN)
+            .send()
+            .await
+            .unwrap();
+        assert_extension_refused(resp, &format!("{method} {path}")).await;
+    }
+    for (method, path) in documented_routes(&base, &full_id).await {
+        if CHECK_ROUTES
+            .iter()
+            .chain(OPEN_ROUTES.iter())
+            .any(|(m, p)| method.as_str() == *m && path == *p)
+        {
+            continue;
+        }
+        let resp = request_for(&client, &base, &method, &path, &auth)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        let body: Value = resp.json().await.unwrap();
+        assert_eq!(body["code"], "OutOfScope", "{method} {path}: {body}");
+    }
+    assert!(
+        !key_revoked(&state, &full_id),
+        "the paired key revoked a key"
+    );
+    assert_eq!(history_rows(&state), 0, "a paired check was saved");
+
+    // Revoke: only a paired key, and then it stops working.
+    assert!(
+        jura_trace_lib::revoke_paired(&state.lock().unwrap().db, &full_id).is_err(),
+        "revoked an ordinary key as a paired client"
+    );
+    assert!(!key_revoked(&state, &full_id));
+    jura_trace_lib::revoke_paired(&state.lock().unwrap().db, &key_id).unwrap();
+    let clients = jura_trace_lib::paired_clients(&state.lock().unwrap().db).unwrap();
+    assert!(clients[0].revoked);
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &auth)
+        .header("Origin", FX_ORIGIN)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_extension_refused(resp, "revoked, with its origin").await;
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &auth)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        resp.status(),
+        StatusCode::UNAUTHORIZED,
+        "revoked, no origin"
+    );
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["reason"], "revoked_key");
+
+    // The full key is untouched by all of this.
+    let resp = client
+        .post(format!("{base}/api/v1/verify"))
+        .header("Authorization", &full)
+        .multipart(verify_form())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn test_chrome_extension_pairs_with_a_default_name() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let code = access.pairing().start().code;
+    let resp = pair(
+        &client,
+        &base,
+        CR_ORIGIN,
+        serde_json::json!({ "code": code }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["boundOrigin"], CR_ORIGIN);
+    assert_eq!(body["name"], "Browser extension");
+    assert_eq!(body["scope"], "check");
+}
+
+#[tokio::test]
+async fn test_wrong_and_expired_codes_make_no_key() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+
+    let code = access.pairing().start().code;
+    let mut wrong = code.replace('-', "").into_bytes();
+    wrong[0] = if wrong[0] == b'Z' { b'Y' } else { b'Z' };
+    let wrong = String::from_utf8(wrong).unwrap();
+    for body in [
+        serde_json::json!({ "code": wrong }),
+        serde_json::json!({ "code": "" }),
+        serde_json::json!({ "name": "no code" }),
+        serde_json::json!({ "code": format!("{}X", code) }),
+    ] {
+        let resp = pair(&client, &base, FX_ORIGIN, body.clone()).await;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{body}");
+        let got: Value = resp.json().await.unwrap();
+        assert_eq!(got["code"], "PairingCodeWrong", "{body}: {got}");
+        assert!(!got.to_string().contains("jt_"), "{got}");
+    }
+    assert_eq!(key_count(&state), 0, "a wrong code made a key");
+    assert!(
+        access.pairing().is_live(),
+        "a wrong code spent the live one"
+    );
+
+    // Expired: the right code after its time sees no route.
+    let code = access.pairing().start_with_lifetime(Duration::ZERO).code;
+    let expired = seen(
+        pair(
+            &client,
+            &base,
+            FX_ORIGIN,
+            serde_json::json!({ "code": code }),
+        )
+        .await,
+    )
+    .await;
+    let none = seen(
+        client
+            .post(format!("{base}/api/v1/no-such-route"))
+            .header("Origin", FX_ORIGIN)
+            .json(&serde_json::json!({ "code": code }))
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(expired, none, "an expired code");
+    assert_eq!(key_count(&state), 0, "an expired code made a key");
+}
+
+#[tokio::test]
+async fn test_sixth_wrong_code_in_a_minute_is_refused() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let code = access.pairing().start().code;
+
+    // From two origins: the limit is not per origin.
+    for i in 0..5 {
+        let origin = if i % 2 == 0 { FX_ORIGIN } else { CR_ORIGIN };
+        let resp = pair(
+            &client,
+            &base,
+            origin,
+            serde_json::json!({ "code": "0000-0000" }),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN, "attempt {}", i + 1);
+    }
+    let resp = pair(
+        &client,
+        &base,
+        FX_ORIGIN,
+        serde_json::json!({ "code": "0000-0000" }),
+    )
+    .await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::TOO_MANY_REQUESTS,
+        "sixth wrong code"
+    );
+    assert!(resp.headers().contains_key("retry-after"));
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["code"], "TooManyAttempts");
+    // The right code is refused too while the limit holds: it is not
+    // compared, so guessing cannot go on at speed.
+    let resp = pair(
+        &client,
+        &base,
+        CR_ORIGIN,
+        serde_json::json!({ "code": code }),
+    )
+    .await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::TOO_MANY_REQUESTS,
+        "right code, limited"
+    );
+    assert_eq!(key_count(&state), 0);
+    assert!(access.pairing().is_live(), "the limit spent the code");
+}
+
+/// A web page, a local program with no Origin, a malformed extension origin
+/// and an extension that sends a key are all refused while a code is live,
+/// and none of them uses up an attempt or the code.
+#[tokio::test]
+async fn test_only_a_keyless_extension_may_pair() {
+    let state = build_test_state_async().await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let code = access.pairing().start().code;
+    let body = serde_json::json!({ "code": code });
+
+    for _ in 0..6 {
+        // A web page.
+        let resp = client
+            .post(format!("{base}/api/v1/pair"))
+            .header("Origin", "https://attacker.example")
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_origin_refused(resp, "web origin").await;
+        // A program with no Origin, with and without a key.
+        for auth in [None, Some(full.as_str())] {
+            let mut req = client.post(format!("{base}/api/v1/pair")).json(&body);
+            if let Some(a) = auth {
+                req = req.header("Authorization", a);
+            }
+            let resp = req.send().await.unwrap();
+            assert_eq!(resp.status(), StatusCode::NOT_FOUND, "no origin, {auth:?}");
+        }
+        // Malformed extension origins, and an extension sending a key.
+        for origin in [
+            "moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90/",
+            "moz-extension://",
+            "chrome-extension://abc:8300",
+        ] {
+            let resp = pair(&client, &base, origin, body.clone()).await;
+            assert_extension_refused(resp, origin).await;
+        }
+        let resp = client
+            .post(format!("{base}/api/v1/pair"))
+            .header("Origin", FX_ORIGIN)
+            .header("Authorization", &full)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_extension_refused(resp, "extension with a key").await;
+    }
+    assert_eq!(key_count(&state), 1, "a refused caller made a key");
+    assert!(access.pairing().is_live());
+    // None of that counted against the limit: the code still works.
+    let resp = pair(&client, &base, FX_ORIGIN, body).await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+}
+
+/// Two right answers at once make one key.
+#[tokio::test]
+async fn test_a_code_makes_one_key_when_sent_twice_at_once() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    for _ in 0..5 {
+        let code = access.pairing().start().code;
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let (client, base, code) = (client.clone(), base.clone(), code.clone());
+                let origin = if i % 2 == 0 { FX_ORIGIN } else { CR_ORIGIN };
+                tokio::spawn(async move {
+                    pair(&client, &base, origin, serde_json::json!({ "code": code }))
+                        .await
+                        .status()
+                })
+            })
+            .collect();
+        let mut statuses = Vec::new();
+        for h in handles {
+            statuses.push(h.await.unwrap());
+        }
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|s| **s == StatusCode::CREATED)
+                .count(),
+            1,
+            "{statuses:?}"
+        );
+    }
+    assert_eq!(key_count(&state), 5);
+}
+
+/// The leaf paths where `a` and `b` differ: the fields that change from
+/// one check of the same file to the next.
+fn differing_paths(a: &Value, b: &Value, path: String, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for k in x.keys().chain(y.keys()) {
+                let (va, vb) = (
+                    x.get(k).unwrap_or(&Value::Null),
+                    y.get(k).unwrap_or(&Value::Null),
+                );
+                differing_paths(va, vb, format!("{path}/{k}"), out);
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (va, vb)) in x.iter().zip(y).enumerate() {
+                differing_paths(va, vb, format!("{path}/{i}"), out);
+            }
+        }
+        _ if a != b => out.push(path),
+        _ => {}
+    }
+}
+
+/// `v` with the given paths set to null.
+fn masked(mut v: Value, paths: &[String]) -> Value {
+    for p in paths {
+        if let Some(slot) = v.pointer_mut(p) {
+            *slot = Value::Null;
+        }
+    }
+    v
+}
+
+/// A full key's /verify answer is the same with pairing in play: a code
+/// live, a paired key stored, and after a pairing.
+#[tokio::test]
+async fn test_full_key_verify_is_unchanged_by_pairing() {
+    let state = build_test_state_async().await;
+    let (full, _) = add_scoped_key(state.clone(), KeyScope::Full).await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let check = || async {
+        let mut out = Vec::new();
+        for mode in ["quick", "standard"] {
+            let resp = client
+                .post(format!("{base}/api/v1/verify?record=none"))
+                .header("Authorization", &full)
+                .multipart(
+                    reqwest::multipart::Form::new()
+                        .text("mode", mode)
+                        .part("file", png_part()),
+                )
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "{mode}");
+            out.push(resp.json::<Value>().await.unwrap());
+        }
+        out
+    };
+    // Two checks before any pairing say which fields are volatile; only
+    // those are masked.
+    let first = check().await;
+    let second = check().await;
+    let mut volatile = Vec::new();
+    for (a, b) in first.iter().zip(&second) {
+        differing_paths(a, b, String::new(), &mut volatile);
+    }
+    volatile.sort();
+    volatile.dedup();
+    // Only the two clock fields change between identical checks.
+    assert!(
+        volatile
+            .iter()
+            .all(|p| p == "/data/methodology/analysedAt" || p == "/data/provenance/timestampUtc"),
+        "{volatile:?}"
+    );
+    let mask =
+        |v: Vec<Value>| -> Vec<Value> { v.into_iter().map(|x| masked(x, &volatile)).collect() };
+    let before = mask(first);
+    // Not an empty comparison: the result and its verdict are compared.
+    for v in &before {
+        assert!(v["data"]["verdict"].is_object(), "{v}");
+        assert!(v["data"].as_object().unwrap().len() > 5, "{v}");
+    }
+    let code = access.pairing().start().code;
+    assert_eq!(mask(check().await), before, "with a code live");
+    let resp = pair(
+        &client,
+        &base,
+        FX_ORIGIN,
+        serde_json::json!({ "code": code }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    assert_eq!(mask(check().await), before, "after a pairing");
+}
+
+/// Wrong codes sent before pairing starts cannot lock the new code: only
+/// the person at the desktop can start pairing, and starting clears the
+/// count (security review of #433, item 1a).
+#[tokio::test]
+async fn test_a_lockout_before_start_does_not_lock_the_new_code() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    access.pairing().start();
+    for _ in 0..6 {
+        pair(
+            &client,
+            &base,
+            CR_ORIGIN,
+            serde_json::json!({ "code": "0000-0000" }),
+        )
+        .await;
+    }
+    let resp = pair(
+        &client,
+        &base,
+        CR_ORIGIN,
+        serde_json::json!({ "code": "0000-0000" }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    let code = access.pairing().start().code;
+    let resp = pair(
+        &client,
+        &base,
+        FX_ORIGIN,
+        serde_json::json!({ "code": code }),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+}
+
+/// A body that is not `application/json` is refused (as a wrong code while
+/// a code is live, as no route when none is), is never counted, and never
+/// spends the code (security review of #433, item 1b).
+#[tokio::test]
+async fn test_pairing_needs_a_json_body() {
+    let state = build_test_state_async().await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let send = |ct: &'static str, code: String| {
+        client
+            .post(format!("{base}/api/v1/pair"))
+            .header("Origin", FX_ORIGIN)
+            .header("Content-Type", ct)
+            .body(serde_json::json!({ "code": code }).to_string())
+            .send()
+    };
+    // No code live: the same as a path with no route.
+    let dead = seen(send("text/plain", "ABCD-EFGH".into()).await.unwrap()).await;
+    let none = seen(
+        client
+            .post(format!("{base}/api/v1/no-such-route"))
+            .header("Origin", FX_ORIGIN)
+            .header("Content-Type", "text/plain")
+            .body("x")
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(dead.0, none.0);
+    assert_eq!(dead.2, none.2);
+
+    let code = access.pairing().start().code;
+    for ct in [
+        "text/plain",
+        "text/plain;charset=UTF-8",
+        "application/x-www-form-urlencoded",
+        "multipart/form-data; boundary=x",
+        "application/jsonx",
+    ] {
+        // More than the limit, to show none of them is counted.
+        for _ in 0..3 {
+            let resp = send(ct, code.clone()).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{ct}");
+            let body: Value = resp.json().await.unwrap();
+            assert_eq!(body["code"], "PairingCodeWrong", "{ct}");
+        }
+    }
+    assert_eq!(key_count(&state), 0);
+    assert!(access.pairing().is_live());
+    let resp = send("application/json; charset=utf-8", code).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+}
+
+/// Pairing the same extension again replaces its earlier key; another
+/// extension's key is untouched (security review of #433, item 3).
+#[tokio::test]
+async fn test_pairing_again_revokes_the_origins_earlier_keys() {
+    let state = build_test_state_async().await;
+    let (other, other_id) = add_paired_key(state.clone(), CR_ORIGIN).await;
+    let access = LocalAccess::default();
+    let base = start_server_with(state.clone(), access.clone()).await;
+    let client = reqwest::Client::new();
+    let mut ids = Vec::new();
+    let mut keys = Vec::new();
+    for _ in 0..2 {
+        let code = access.pairing().start().code;
+        let body: Value = pair(
+            &client,
+            &base,
+            FX_ORIGIN,
+            serde_json::json!({ "code": code }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+        ids.push(body["keyId"].as_str().unwrap().to_string());
+        keys.push(format!("Bearer {}", body["key"].as_str().unwrap()));
+    }
+    assert!(key_revoked(&state, &ids[0]), "the earlier key still works");
+    assert!(!key_revoked(&state, &ids[1]));
+    assert!(
+        !key_revoked(&state, &other_id),
+        "another extension's key was revoked"
+    );
+    for (auth, origin, want) in [
+        (&keys[0], FX_ORIGIN, false),
+        (&keys[1], FX_ORIGIN, true),
+        (&other, CR_ORIGIN, true),
+    ] {
+        let resp = client
+            .post(format!("{base}/api/v1/verify"))
+            .header("Authorization", auth)
+            .header("Origin", origin)
+            .multipart(verify_form())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status() == StatusCode::OK, want, "{origin}");
     }
 }

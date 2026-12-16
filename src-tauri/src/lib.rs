@@ -3387,6 +3387,98 @@ fn revoke_api_key(key_id: String, state: State<'_, Arc<Mutex<AppState>>>) -> Res
     guard.db.revoke_api_key(&key_id).map_err(Into::into)
 }
 
+// ===== Pairing a browser extension (v1.3.1, WS-10c) =====
+//
+// Commands only; the Settings screen comes with the extension. See
+// `api::pairing` for the rules.
+
+/// Start pairing a browser extension: returns the code to show the person
+/// at this computer and when it stops working. Replaces any live code. The
+/// code is never logged.
+#[tauri::command]
+fn start_api_pairing(app_handle: tauri::AppHandle) -> Result<serde_json::Value, AppError> {
+    #[cfg(feature = "api")]
+    {
+        let access = app_handle
+            .try_state::<api::local::LocalAccess>()
+            .ok_or_else(|| AppError::Internal("The local API is not running".into()))?;
+        serde_json::to_value(access.pairing().start())
+            .map_err(|e| AppError::Internal(e.to_string()))
+    }
+    #[cfg(not(feature = "api"))]
+    {
+        let _ = app_handle;
+        Err(AppError::Internal("This build has no local API".into()))
+    }
+}
+
+/// A browser extension paired with this copy of Jura Trace (no hash).
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PairedClientInfo {
+    pub key_id: String,
+    pub name: String,
+    pub origin: String,
+    pub revoked: bool,
+    pub created_at: String,
+}
+
+/// The keys bound to a browser extension, revoked ones included, newest
+/// first.
+#[tauri::command]
+fn list_paired_clients(
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<Vec<PairedClientInfo>, AppError> {
+    let guard = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    paired_clients(&guard.db)
+}
+
+/// The paired clients in `db`, for [`list_paired_clients`].
+pub fn paired_clients(db: &db::Database) -> Result<Vec<PairedClientInfo>, AppError> {
+    let records = db
+        .list_api_keys()
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(records
+        .into_iter()
+        .filter_map(|r| {
+            let origin = r.bound_origin?;
+            Some(PairedClientInfo {
+                key_id: r.key_id,
+                name: r.client_name.unwrap_or(r.name),
+                origin,
+                revoked: r.revoked,
+                created_at: r.created_at,
+            })
+        })
+        .collect())
+}
+
+/// Revoke a paired browser extension's key. Refused for a key that is not
+/// bound to an extension, so this cannot revoke an ordinary key.
+#[tauri::command]
+fn revoke_paired_client(
+    key_id: String,
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<(), AppError> {
+    let guard = state
+        .lock()
+        .map_err(|_| AppError::Internal("State lock failed".into()))?;
+    revoke_paired(&guard.db, &key_id)
+}
+
+/// Revoke `key_id` if it is a paired client's key, for
+/// [`revoke_paired_client`].
+pub fn revoke_paired(db: &db::Database, key_id: &str) -> Result<(), AppError> {
+    if !paired_clients(db)?.iter().any(|c| c.key_id == key_id) {
+        return Err(AppError::Validation(
+            "No paired browser extension has that key".into(),
+        ));
+    }
+    db.revoke_api_key(key_id).map_err(Into::into)
+}
+
 // ===== Conformant Signing (BYOC) Commands =====
 
 /// Import an institution-provided conformant certificate for C2PA signing.
@@ -5615,6 +5707,9 @@ pub fn run() {
             create_api_key,
             list_api_keys,
             revoke_api_key,
+            start_api_pairing,
+            list_paired_clients,
+            revoke_paired_client,
             import_conformant_certificate,
             get_signing_mode,
             set_signing_mode,

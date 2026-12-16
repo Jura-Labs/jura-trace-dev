@@ -394,3 +394,54 @@ fn the_cli_checks_a_file_without_a_key_when_the_server_allows_it() {
     stop(child);
     assert_eq!(out.status.code(), Some(3));
 }
+
+/// The headless server has no way to start pairing, so `/api/v1/pair` is
+/// always a path with no route: the same status, headers and body as one,
+/// from a program and from an extension origin, for every method (v1.3.1).
+#[test]
+fn the_pairing_route_is_dead_without_the_app() {
+    let (_dir, db) = temp_db();
+    let port = free_port();
+    let (child, _) = start(port, &db);
+    let client = reqwest::blocking::Client::new();
+    let seen = |path: &str, method: &str, origin: Option<&str>| {
+        let mut req = client
+            .request(
+                method.parse().unwrap(),
+                format!("http://127.0.0.1:{port}{path}"),
+            )
+            .body(r#"{"code":"ABCD-EFGH"}"#)
+            .header("Content-Type", "application/json");
+        if let Some(o) = origin {
+            req = req.header("Origin", o);
+        }
+        let resp = req.send().unwrap();
+        let mut headers: Vec<(String, String)> = resp
+            .headers()
+            .iter()
+            .filter(|(k, _)| k.as_str() != "date")
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
+            .collect();
+        headers.sort();
+        (
+            resp.status().as_u16(),
+            headers,
+            resp.bytes().unwrap().to_vec(),
+        )
+    };
+    for origin in [
+        None,
+        Some("moz-extension://0f3c2a8e-5d1b-4c7a-9e21-6b8f4d2c1a90"),
+        Some("chrome-extension://abcdefghijklmnopabcdefghijklmnop"),
+        Some("http://attacker.example"),
+    ] {
+        for method in ["POST", "GET", "PUT", "DELETE", "OPTIONS"] {
+            assert_eq!(
+                seen("/api/v1/pair", method, origin),
+                seen("/api/v1/no-such-route", method, origin),
+                "{method} {origin:?}"
+            );
+        }
+    }
+    let _ = stop(child);
+}
