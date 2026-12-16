@@ -105,6 +105,11 @@
       description: 'Steps for newsrooms and fact-checkers, human-rights documenters, charities whose pictures are copied, creators and tipline teams.',
     },
     {
+      href: '/help/what-a-picture-can-tell-you',
+      title: 'What a picture can and cannot tell you',
+      description: 'What a file carries, what sharing removes, and what that means for each part of a Check result.',
+    },
+    {
       href: '/help/faq-journalists',
       title: 'Questions from journalists and human-rights defenders',
       description: 'Answers on relying on a result, what a Check can miss, reports and the Berkeley Protocol, working offline, and what leaves your computer.',
