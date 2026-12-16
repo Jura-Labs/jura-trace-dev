@@ -90,6 +90,16 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           echo "Testing $tag"
+          # The right-click and Open With entries arrive in v1.3.1 (W48-17).
+          # Earlier installers do not have them, so those checks are skipped
+          # for older tags rather than failing.
+          core="${tag#v}"; core="${core%%-*}"
+          if [ "$(printf '%s\n' 1.3.1 "$core" | sort -V | head -n1)" = "1.3.1" ]; then
+            echo "file_manager=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "file_manager=false" >> "$GITHUB_OUTPUT"
+            echo "File manager entries: not checked, $tag predates v1.3.1."
+          fi
 
       - name: Download the .deb from the release
         env:
@@ -162,6 +172,38 @@ jobs:
           dpkg -L "$pkg" | grep -E 'bin/|\.desktop$' | sed 's/^/  /'
           echo "── dpkg version ──"
           dpkg -s "$pkg" | grep '^Version:'
+
+      # W48-17, v1.3.1: Open With. The desktop file lists the image types
+      # (MimeType=) and takes the chosen files (%F), so a file manager can
+      # offer Jura Trace under Open With. It must not make Trace the
+      # default: a desktop file alone never does, and nothing else is added.
+      - name: Open With entry in the desktop file
+        if: steps.tag.outputs.file_manager == 'true'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          deb="./dl/JuraTrace-${VERSION}-Linux-x86_64.deb"
+          echo "── desktop files in the package (dpkg -c) ──"
+          dpkg -c "$deb" | grep -E 'usr/share/applications/.*\.desktop$'
+          desktop=$(dpkg -L "$(cat /tmp/pkgname)" | grep -E '^/usr/share/applications/.*\.desktop$' | head -n1)
+          echo "── $desktop ──"
+          cat "$desktop"
+          fail=0
+          for mime in image/jpeg image/png image/tiff image/webp image/avif image/heic image/heif; do
+            if ! grep -E '^MimeType=' "$desktop" | tr ';=' '\n\n' | grep -qx "$mime"; then
+              echo "::error::MimeType= does not list $mime"; fail=1
+            fi
+          done
+          if ! grep -Eq '^Exec=.* %F$' "$desktop"; then
+            echo "::error::Exec= does not end with %F, so Open With would start the app without the file"; fail=1
+          fi
+          for mime in application/pdf video/mp4; do
+            if grep -E '^MimeType=' "$desktop" | tr ';=' '\n\n' | grep -qx "$mime"; then
+              echo "::error::MimeType= lists $mime, which is not an image type"; fail=1
+            fi
+          done
+          exit $fail
 
       # Launch the installed binary, not a build output. The REST API on
       # 127.0.0.1:8300 starts by default (the `api` feature is in
@@ -372,6 +414,16 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          # The right-click and Open With entries arrive in v1.3.1 (W48-17).
+          # Earlier installers do not have them, so those checks are skipped
+          # for older tags rather than failing.
+          core="${tag#v}"; core="${core%%-*}"
+          if [ "$(printf '%s\n' 1.3.1 "$core" | sort -V | head -n1)" = "1.3.1" ]; then
+            echo "file_manager=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "file_manager=false" >> "$GITHUB_OUTPUT"
+            echo "File manager entries: not checked, $tag predates v1.3.1."
+          fi
 
       - name: Download the Windows installers
         shell: bash
@@ -396,6 +448,13 @@ jobs:
       # user who installed with the NSIS setup.exe is the one the updater can
       # strand: it detects the downloaded artefact's format and runs the
       # matching installer without checking how the app was installed.
+      # W48-17, v1.3.1: record each image type's opener before anything is
+      # installed, so the right-click checks below can show it is unchanged.
+      - name: "Right-click entry: openers before install"
+        if: steps.tag.outputs.file_manager == 'true'
+        shell: pwsh
+        run: ./.github/installer-test/right-click.ps1 -Mode snapshot
+
       - name: Install with the NSIS installer (/S)
         shell: pwsh
         env:
@@ -423,6 +482,48 @@ jobs:
           "paths<<EOF" >> $env:GITHUB_OUTPUT
           $found -join "`n" >> $env:GITHUB_OUTPUT
           "EOF" >> $env:GITHUB_OUTPUT
+
+      # ── W48-17, v1.3.1: "Check with Jura Trace" on the right-click menu ────
+      # The NSIS hooks write one per-user verb per image type under
+      # HKCU\Software\Classes\SystemFileAssociations\.<ext>\shell and the
+      # uninstaller removes them. The MSI has no such entry yet (Help says
+      # so), so it is not checked there. CI cannot open a menu: a person must
+      # look once on Windows.
+      - name: "Right-click entry: present after the NSIS install"
+        if: steps.tag.outputs.file_manager == 'true'
+        shell: pwsh
+        run: |
+          $exe = Get-Content artefacts/nsis-paths.txt | Where-Object { (Split-Path $_ -Leaf) -eq 'jura-trace.exe' } | Select-Object -First 1
+          if (-not $exe) { throw "jura-trace.exe not among the NSIS install paths" }
+          ./.github/installer-test/right-click.ps1 -Mode present -Exe $exe
+
+      - name: "Right-click entry: gone after the NSIS uninstall"
+        if: steps.tag.outputs.file_manager == 'true'
+        shell: pwsh
+        run: |
+          $exe = Get-Content artefacts/nsis-paths.txt | Where-Object { (Split-Path $_ -Leaf) -eq 'jura-trace.exe' } | Select-Object -First 1
+          $dir = Split-Path $exe -Parent
+          $un = Join-Path $dir 'uninstall.exe'
+          if (-not (Test-Path $un)) { throw "no uninstaller at $un" }
+          # _?= runs the uninstaller in place and waits for it; without it
+          # the uninstaller copies itself to TEMP and returns at once.
+          $p = Start-Process -FilePath $un -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          Write-Host "uninstall exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "NSIS uninstall failed with $($p.ExitCode)" }
+          ./.github/installer-test/right-click.ps1 -Mode absent
+
+      # Put the NSIS install back, so the MSI-over-NSIS steps below test
+      # what they always tested.
+      - name: "Right-click entry: reinstall with NSIS for the steps below"
+        if: steps.tag.outputs.file_manager == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          $exe = "dl/JuraTrace-$env:VERSION-Windows-x64-setup.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "/S" -Wait -PassThru
+          Write-Host "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "NSIS reinstall failed with $($p.ExitCode)" }
 
       # ── Now the MSI, which is what the updater would serve ────────────────
       - name: Install with the MSI (/qn), as an update would
@@ -750,6 +851,143 @@ jobs:
           path: artefacts/
           retention-days: 14
           if-no-files-found: warn
+  # W48-17, v1.3.1: Open With and drop on the Dock icon. The published
+  # app must declare the image types as a Viewer with LSHandlerRank
+  # Alternate, so macOS offers Jura Trace under Open With but never picks
+  # it as the default app. Older tags have no declaration and are skipped.
+  macos-open-with:
+    name: macOS (Open With declaration)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Resolve the tag under test
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-${EVENT_TAG:-}}"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --repo Jura-Labs/jura-trace --json tagName --jq .tagName)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          core="${tag#v}"; core="${core%%-*}"
+          if [ "$(printf '%s\n' 1.3.1 "$core" | sort -V | head -n1)" = "1.3.1" ]; then
+            echo "file_manager=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "file_manager=false" >> "$GITHUB_OUTPUT"
+            echo "Open With declaration: not checked, $tag predates v1.3.1."
+          fi
+
+      - name: Info.plist declares the image types, rank Alternate
+        if: steps.tag.outputs.file_manager == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          asset="JuraTrace-${VERSION}-macOS-AppleSilicon.dmg"
+          mkdir -p dl
+          gh release download "$TAG" --repo Jura-Labs/jura-trace --pattern "$asset" --dir dl
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "dl/$asset" >/dev/null
+          trap 'hdiutil detach "$mnt" -force >/dev/null || true' EXIT
+          plist=$(ls -d "$mnt"/*.app | head -n1)/Contents/Info.plist
+          plutil -extract CFBundleDocumentTypes json -o types.json "$plist"
+          python3 -m json.tool types.json
+          python3 - <<'PY'
+          import json, sys
+          types = json.load(open("types.json"))
+          want = {"jpg", "jpeg", "png", "tif", "tiff", "webp", "avif", "heic", "heif"}
+          seen, bad = set(), []
+          for t in types:
+              exts = set(t.get("CFBundleTypeExtensions", []))
+              seen |= exts
+              if t.get("LSHandlerRank") != "Alternate":
+                  bad.append(f"{sorted(exts)}: LSHandlerRank is {t.get('LSHandlerRank')!r}, not 'Alternate'")
+              if t.get("CFBundleTypeRole") != "Viewer":
+                  bad.append(f"{sorted(exts)}: CFBundleTypeRole is {t.get('CFBundleTypeRole')!r}, not 'Viewer'")
+          if seen != want:
+              bad.append(f"extensions declared {sorted(seen)}, expected {sorted(want)}")
+          for b in bad:
+              print(f"::error::{b}")
+          sys.exit(1 if bad else 0)
+          PY
+
+  # W48-17, v1.3.1. The jobs above test a published release, so on their
+  # own they cannot see a change to the installer hooks until it ships.
+  # This job builds the branch's src-tauri/installer-hooks.nsi into a small
+  # test installer (.github/installer-test/hooks-harness.nsi) and checks
+  # that install writes the right-click entry for every image type,
+  # uninstall removes it, and the default opener of each type is the same
+  # before, during and after. It downloads nothing from a release.
+  windows-hooks:
+    name: Windows right-click hooks (this branch)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Find or install makensis
+        id: nsis
+        shell: pwsh
+        run: |
+          $m = Get-Command makensis -ErrorAction SilentlyContinue
+          if (-not $m) {
+            $guess = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+            if (-not (Test-Path $guess)) {
+              choco install nsis -y --no-progress
+              if ($LASTEXITCODE -ne 0) { throw "choco install nsis failed" }
+            }
+            $m = Get-Item $guess
+            $path = $m.FullName
+          } else { $path = $m.Source }
+          Write-Host "makensis: $path"
+          & $path /VERSION
+          "makensis=$path" >> $env:GITHUB_OUTPUT
+
+      - name: Build the hooks test installer
+        shell: pwsh
+        env:
+          MAKENSIS: ${{ steps.nsis.outputs.makensis }}
+        run: |
+          New-Item -ItemType Directory -Force -Path artefacts | Out-Null
+          $hooks = (Resolve-Path src-tauri/installer-hooks.nsi).Path
+          $out = Join-Path (Resolve-Path artefacts).Path 'hooks-test-setup.exe'
+          & $env:MAKENSIS /V3 "/DHOOKS=$hooks" "/DOUTFILE=$out" .github/installer-test/hooks-harness.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
+
+      - name: Openers before install
+        shell: pwsh
+        run: ./.github/installer-test/right-click.ps1 -Mode snapshot
+
+      - name: Install, then the entry is present
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath artefacts/hooks-test-setup.exe -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "test install failed with $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'JuraTraceHooksTest\jura-trace.exe'
+          ./.github/installer-test/right-click.ps1 -Mode present -Exe $exe
+
+      - name: Uninstall, then the entry is gone
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'JuraTraceHooksTest'
+          $p = Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "test uninstall failed with $($p.ExitCode)" }
+          ./.github/installer-test/right-click.ps1 -Mode absent
+
+      - name: Upload artefacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-hooks-test
+          path: artefacts/
+
 
   updater-contract:
     name: Updater manifest contract

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-config-schema/schema.json",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "jpg",
+          "jpeg"
+        ],
+        "name": "JPEG image",
+        "mimeType": "image/jpeg",
+        "contentTypes": [
+          "public.jpeg"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "png"
+        ],
+        "name": "PNG image",
+        "mimeType": "image/png",
+        "contentTypes": [
+          "public.png"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "tif",
+          "tiff"
+        ],
+        "name": "TIFF image",
+        "mimeType": "image/tiff",
+        "contentTypes": [
+          "public.tiff"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "webp"
+        ],
+        "name": "WebP image",
+        "mimeType": "image/webp",
+        "contentTypes": [
+          "org.webmproject.webp"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "avif"
+        ],
+        "name": "AVIF image",
+        "mimeType": "image/avif",
+        "contentTypes": [
+          "public.avif"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "heic"
+        ],
+        "name": "HEIC image",
+        "mimeType": "image/heic",
+        "contentTypes": [
+          "public.heic"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "heif"
+        ],
+        "name": "HEIF image",
+        "mimeType": "image/heif",
+        "contentTypes": [
+          "public.heif"
+        ],
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
+  }
+}
