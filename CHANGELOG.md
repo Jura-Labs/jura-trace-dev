@@ -6,6 +6,143 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased: v1.3.1, Check from your file manager
+
+No model, threshold or scoring rule changed in this release, so the score
+and the band for a given image are the same as in v1.3.0. The basis is an
+identity run: the same development files were checked with v1.3.0 and with
+this release, and every field of every result was compared. Two things are
+new in a result: an image that is too large to check is refused, and an AI
+label the file carries about itself is reported. The public benchmark
+figures published with v1.3.0 (MNW and Synthbuster) still describe this
+release; they were not run again.
+
+Video and audio, Content Credentials only:
+
+- Jura Trace now accepts MP4 and MOV video and M4A audio in single and
+  batch checks. It reads and validates any Content Credentials in the file.
+  It does not examine the pictures or the sound for AI or editing. The
+  result says that first and shows no score; its band comes from the
+  Content Credentials alone. History and Home show the band without a
+  score.
+- When such a file carries no Content Credentials, the result says that
+  most video and audio shared through messaging apps arrives with its
+  credentials removed.
+- Other video and audio (WebM, MKV, WAV, MP3, Opus) are still left out of
+  the file picker. Sent through the REST API, or named on its own on the
+  `jura` command line, such a file is read for Content Credentials only,
+  with no score.
+
+Check from your file manager:
+
+- On macOS, Jura Trace now appears under Open With for JPEG, PNG, TIFF,
+  WebP, HEIC and AVIF images, and you can drop images on its Dock icon. On
+  Windows, the EXE installer adds "Check with Jura Trace" to the
+  right-click menu for the same images. On Linux, the .deb package adds
+  Jura Trace to Open With. Jura Trace does not become the default app for
+  any file type, and uninstalling removes the Windows entry.
+- Only one copy of Jura Trace runs at a time. Opening a file with Jura
+  Trace while it is already open brings the open window forward and checks
+  the file there. One file is checked straight away; several go to the
+  batch list. Files Jura Trace does not check, folders and web addresses
+  are left out with a message.
+- A file opened while the Analysis Engine is starting, or while a check is
+  running, waits, and the Check page says so.
+
+AI labels a file declares (report only):
+
+- When a file carries an AI label about itself, File details and the PDF
+  report show it, with where it was found. Jura Trace reads China's AI
+  content label (GB 45438-2025) and the IPTC 2025.1 AI fields. Provider
+  codes show their length only.
+- The label never changes the score or the band. Anyone can add or remove
+  it, so read it with the other evidence. A file with no label shows no
+  row, and a missing label tells you nothing.
+- REST API: the result has a new key, `declaredAiLabels`, present only
+  when a label is found.
+
+Files too large to check:
+
+- An image over 179 megapixels, or over 20,000 pixels on a side, is now
+  refused with a message that gives its size, instead of failing inside
+  the Analysis Engine. Smaller images are unaffected.
+- In a batch, the other files are still checked, and the files that were
+  too large are listed when the batch ends.
+- Importing on the Protect page no longer stops at an image that is too
+  large. That image is skipped and listed in one notice at the end.
+- REST API: a file that is too large (an image over the pixel limit, or a
+  PDF over 200 MB) now gets the code `FileTooLarge`, with the same message
+  and the same status, 400. Before, the code was `BadRequest`. The `jura`
+  command line exits 4 (file) for it, as its documentation says. A `jura`
+  from before v1.3.1 still exits 1.
+
+Memory:
+
+- The on-demand shadow consistency check has a lower peak memory on large
+  images. Its results are unchanged.
+- The Analysis Engine's checks now share one copy of the file while they
+  run side by side, instead of each holding its own.
+
+Help and guidance:
+
+- A new Help page, "Checking pictures in your work", has step-by-step
+  guides for newsrooms and fact-checkers, human-rights documentation,
+  charities whose pictures are copied, creators and tipline teams.
+- A new Help page, "What a picture can and cannot tell you", explains what
+  a picture file can carry, what messaging apps, social media, websites
+  and screenshots remove, and what that means for each part of a Check
+  result, with a section on PDF, video and audio.
+- Help and the guides now say what happens to a file that is too large to
+  check, show the AI label in the PDF report, describe video and audio
+  checks as they work, and correct the description of PDF results and of
+  the shared-copy clue.
+- Model cards: the older AI image probe's AUC figure is now labelled as
+  coming from a test split that overlaps its training data, so it is
+  likely optimistic. The page no longer promises a training run in a later
+  release.
+
+Behind the scenes:
+
+- Groundwork for a browser extension in a later release. The local API can
+  issue check-only keys, which may check files and nothing else. It can
+  accept requests from one paired browser extension, with a check-only key
+  tied to that extension; such uploads are limited to 50 MB and never kept
+  in History. It also has the server side of pairing: a short single-use
+  code exchanged for such a key. Nothing changes on screen, and no
+  extension can pair yet. The database moves to schema 15. An older
+  version refuses check-only keys; full keys keep working.
+- Update checks share one cached lookup of the latest release, and keep
+  answering from the last good copy if GitHub is unavailable.
+- Release workflow: the release tag and platform choice reach the build
+  steps as environment values rather than script text, and the tag is
+  checked once at the start.
+- Four checks for a future retraining of the AI image probe are built and
+  unit tested on made-up data. They were not run on any data, and no model
+  was trained for this release.
+- Tests: a comparison tool and run script for identity runs; a test that
+  pins the shadow consistency answer; two tests that failed now and then
+  under load are fixed.
+
+Known limitations:
+
+- On Windows 11, "Check with Jura Trace" is under Show more options. The
+  MSI installer does not add the entry; the EXE installer does.
+- The video and audio read was tested with files signed by a command-line
+  tool. No real signed phone video has been tested.
+- The form Jimeng uses for its AI label is unconfirmed, so a Jimeng label
+  may not be found.
+- DNG files are still read as TIFF images.
+- The development files held no file that carries an AI label, so the
+  label output was tested by unit tests only.
+- Some older pages still say Jura Trace runs 15 checks.
+- Carried from v1.3.0: certificate revocation is not checked; the AI checks
+  are statistical and can be wrong in both directions; PDF signatures are
+  not checked; images inside a PDF are not examined; a PDF with more than
+  one set of Content Credentials cannot be read; PDFs over 200 MB are
+  refused; the C2PA conformance listing covers JPEG, PNG, TIFF and WebP,
+  not PDF; on macOS, an installation kept off the startup disk cannot
+  update itself.
+
 ## 13 December 2026: v1.3.0, clearer evidence, fewer false alarms
 
 Pictures on the Check page:
