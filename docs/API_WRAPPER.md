@@ -15,9 +15,8 @@ This document describes the server as it is in the code today. Every
 statement was checked against `src-tauri/src/api/` and the pipeline it calls
 on 1 October 2026. Where the server behaves in a way that is surprising or
 known to be wrong, this document says so rather than describing what it ought
-to do. The changes planned for v1.2.0 are in
-[`docs/design/v1.2.0-headless-api-and-cli.md`](design/v1.2.0-headless-api-and-cli.md)
-and are marked **(v1.2.0)** where they matter to a caller.
+to do. Changes are marked with the release that made them, for example
+**(v1.2.0)** or **(v1.3.1)**, where they matter to a caller.
 
 ---
 
@@ -356,9 +355,10 @@ Nothing on screen in this release starts pairing: the app has the
 commands for it, and the Settings screen comes in a later release with the
 extension. What follows is the API that screen and the extension will use.
 
-A bound key is made by pairing. The person at the computer starts pairing
-in the Jura Trace desktop app, which shows a code such as `7KQ2-M9XD`. They
-type the code into the extension, and the extension sends it:
+A bound key is made by pairing. In the planned flow, the person at the
+computer starts pairing in the Jura Trace desktop app, which shows a code
+such as `7KQ2-M9XD`. They type the code into the extension, and the
+extension sends it:
 
 ```http
 POST /api/v1/pair HTTP/1.1
@@ -559,7 +559,7 @@ Other fields are ignored. Returns the envelope with a
 | Status | When |
 |---|---|
 | `200` | Analysed. Includes degraded results and low trust scores |
-| `400` | No `file` field, an empty file, or malformed multipart. `BadRequest` for all three in v1.1.0; **(v1.2.0)** `MissingField`, `EmptyFile` and `BadRequest` respectively, plus `InvalidParameter` and `UnsupportedParameter` |
+| `400` | No `file` field, an empty file, or malformed multipart. `BadRequest` for all three in v1.1.0; **(v1.2.0)** `MissingField`, `EmptyFile` and `BadRequest` respectively, plus `InvalidParameter` and `UnsupportedParameter`. **(v1.3.1)** `BadRequest` also for an image over the pixel limit (20,000 pixels on a side, or 178,956,970 pixels in total); the message gives its size and the limit, and `jura` exits 1 |
 | `401` | Key problem |
 | `413` | **(v1.2.0)** `PayloadTooLarge`: the body is over 200 MB. v1.1.0 answers `413` with no JSON body |
 | `422` | The file could not be read or processed (`FileSystem`, `C2pa`). **(v1.2.0)** Also `UnsupportedFormat`, for content that is not an image, video, audio or document type the pipeline analyses; v1.1.0 answers `200` with `contentType: "unknown"` and a score no detector stands behind. **(v1.3.0)** Among documents only PDF is analysed: DOCX, ODT, EPUB, RTF and Office spreadsheets and presentations are `UnsupportedFormat` |

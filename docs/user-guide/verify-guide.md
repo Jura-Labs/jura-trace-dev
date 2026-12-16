@@ -18,11 +18,13 @@ The Check page of Jura Trace looks at a file and gives you a structured picture 
 3. [Metadata analysis](#metadata-analysis)
 4. [Forensic signals](#forensic-signals)
 5. [Content Credentials](#content-credentials-in-a-check)
-6. [Video files](#video-files)
-7. [PDF documents](#pdf-documents)
-8. [Exporting results](#exporting-results)
-9. [Investigate further](#investigate-further)
-10. [Limitations and honest disclaimers](#limitations-and-honest-disclaimers)
+6. [Video and audio files](#video-and-audio-files)
+7. [Images that are too large](#images-that-are-too-large)
+8. [Check from your file manager](#check-from-your-file-manager)
+9. [PDF documents](#pdf-documents)
+10. [Exporting results](#exporting-results)
+11. [Investigate further](#investigate-further)
+12. [Limitations and honest disclaimers](#limitations-and-honest-disclaimers)
 
 ---
 
@@ -154,9 +156,21 @@ This is correct and deliberate behaviour. A valid credential on an AI image says
 
 This is one case where a valid credential goes with a Low Trust band. A valid credential tells you what was signed. It does not tell you that what was signed was real.
 
+### AI label in the file (images)
+
+Some AI tools and apps write a label into the file's own details to say it was made with AI. China's standard for AI content labels (GB 45438-2025) asks for one, and the IPTC photo metadata standard has AI fields too. Jura Trace reads both in image files and shows what it finds in File details and in the PDF report, with the place it found it.
+
+- Anyone can add or remove a label, so it says what the file claims and not how the image was made. Read it with the other evidence.
+- China's standard has three values: made by AI, may have been made by AI, and suspected of being made by AI. The last two are guesses.
+- When a file has more than one label, the row also says whether they agree.
+- A label can hold a code for the maker or for the app that shared the file. Codes can contain personal details, so Jura Trace shows only how many characters a code has, never the code itself.
+- When no label is found there is no row. A missing label tells you nothing: most files have none, and sharing apps often remove file details.
+
+The label never changes the combined signal score or the band. PDF, video and audio files have no AI label row.
+
 ### What a valid credential does and does not show
 
-A valid credential shows that the file you are looking at has not changed since it was signed with Jura Trace (or another C2PA-compatible tool). Who signed it is confirmed only when the signer is on a trust list. It does not show:
+A valid credential shows that the file you are looking at has not changed since it was signed with Jura Trace (or another C2PA-compatible tool). Who signed it is shown only when the signer is on a trust list. It does not show:
 - That the content depicts what it claims to depict
 - That the events shown occurred
 - That the file was not manipulated before it was signed
@@ -174,9 +188,25 @@ The watermark check never changes the combined signal score or the band.
 
 ---
 
-## Video files
+## Video and audio files
 
-In 1.3, Jura Trace reads the Content Credentials and camera metadata of MP4 and MOV files and shows a preview. It does not analyse the frames for signs of editing or AI generation, and it does not analyse audio.
+MP4 and MOV video and M4A audio are read for their Content Credentials only. Jura Trace reads and validates any Content Credentials in the file and shows a preview of a video. It does not read the video's or audio's own details, it does not examine the pictures or the sound for AI or editing, and the result says so first. There is no score. The band comes from the Content Credentials alone: credentials that declare AI generation, or that fail validation, give Low Trust; valid credentials from a signer on a C2PA trust list give Uncertain; anything else gives Inconclusive.
+
+Most video and audio shared through messaging apps or social media arrives with its Content Credentials removed, so finding none tells you nothing about the recording itself. The C2PA conformance listing covers JPEG, PNG, TIFF and WebP, not video or audio.
+
+The app's file picker leaves out other video and audio, such as WebM, MKV, WAV and MP3. Sent through the REST API, or named on its own on the `jura` command line, such a file is treated like MP4: no examination of the pictures or sound, and no score.
+
+## Images that are too large
+
+An image over 20,000 pixels on a side, or over 179 megapixels in total, is too large to check. Jura Trace reads only the image's size from the file, says it is too large, gives its size and does not check it. In a batch, the other files are still checked and the files that were too large are listed when the batch ends. An import on the Protect page skips them the same way.
+
+## Check from your file manager
+
+You can send JPEG, PNG, TIFF, WebP, HEIC and AVIF images to Jura Trace from the file manager. If Jura Trace is already open, the files go to that window. One file is checked straight away in your saved mode, and several go to the batch list. PDF, MP4, MOV and M4A files are not offered there, so open those from the Check page.
+
+- **macOS:** in Finder, Control-click an image, choose Open With, then Jura Trace. You can also drop images on the Jura Trace icon in the Dock. Jura Trace does not become the default app for any file type.
+- **Windows:** in File Explorer, right-click an image and choose Check with Jura Trace. On Windows 11 it is under Show more options. The entry comes with the EXE installer (the file ending in setup.exe) only for now, so an install from the MSI file does not have it. Your default app for images does not change, and uninstalling Jura Trace removes the entry.
+- **Linux:** in your file manager, right-click an image, choose Open With, then Jura Trace. This comes with the .deb package. The AppImage does not add it.
 
 ---
 
@@ -194,11 +224,11 @@ Jura Trace analyses PDF files read only, in a document mode. PDFs are accepted i
 - The watermark check.
 - Images inside the PDF are not examined.
 
-**No score.** A PDF gets a band but no score. The band comes from its Content Credentials alone:
+**No score.** A PDF gets a band but no score. The band comes from its Content Credentials and from whether the file names an AI image tool as the software that made it:
 
 | Content Credentials | Band |
 |---|---|
-| Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too | Low Trust |
+| Declare AI generation, or fail validation. A declaration of AI generation in the file's XMP metadata counts too, and so does a PDF that names an AI image tool as its producer or creator | Low Trust |
 | Valid, from a signer on a C2PA trust list | Uncertain |
 | Anything else: none, valid from a signer on no trust list, or could not be read | Inconclusive |
 

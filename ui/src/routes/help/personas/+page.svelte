@@ -436,8 +436,8 @@
         corpus of over 10,000 images (balanced camera photos and AI-generated, from 14
         generator families) with a cross-validation AUC-ROC of 0.9868 and a
         false-positive rate on camera photos of 4.54%. It is combined with the AI image comparison
-        (CLIP, PE-Core and Community Forensics features; results will be published
-        with v1.3.0) into an ensemble score. Be aware of
+        (CLIP, PE-Core and Community Forensics features; the v1.3.0 test results
+        are on the Model cards page) into an ensemble score. Be aware of
         the training-data scope when drawing conclusions about content types or
         generators outside that distribution.
       </li>

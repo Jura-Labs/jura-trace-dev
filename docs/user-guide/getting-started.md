@@ -153,13 +153,13 @@ The buttons under a result save it in three ways:
 - **Export Case** saves the result and its evidence together, for your own
   records.
 - **Examination Record** saves a signed, tamper-evident record of the
-  checks that ran. Someone else can confirm it has not been changed, using
+  checks that ran. Someone else can check that it has not been changed, using
   OpenSSL rather than Jura Trace. See
   [Examination Record](../VERIFICATION_RECORD.md) for what it contains and
   how to check one.
 
-An Examination Record shows which checks ran and what they found. It is not
-a finding that the file is authentic or fake.
+An Examination Record shows which checks ran and what they found. It does
+not say whether the picture shows what really happened.
 
 ## Sign your own photos
 

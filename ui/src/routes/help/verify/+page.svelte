@@ -167,6 +167,13 @@
         <a href="#video-and-audio" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">File scope</a>
         below). MP4, MOV and M4A files are read for their Content Credentials only.
       </p>
+      <p id="too-large" class="text-sm text-text-light dark:text-quartz leading-relaxed mt-2 scroll-mt-20">
+        An image over 20,000 pixels on a side, or over 179 megapixels in total, is too large to
+        check. Jura Trace reads only the image's size from the file, says it is too large, gives
+        its size and does not check it. In a batch, the other files are still checked and the
+        files that were too large are listed when the batch ends. An import on the Protect page
+        skips them the same way.
+      </p>
     </div>
 
     <div>
@@ -615,7 +622,7 @@
         Some AI tools and apps write a label into the file's own details to say it was made
         with AI. China's standard for AI content labels (GB 45438-2025) asks for one, and the
         IPTC photo metadata standard has AI fields too. Jura Trace reads both in image files
-        and shows what it finds in File details, with the place it found it, for example
+        and shows what it finds in File details and in the PDF report, with the place it found it, for example
         "AIGC label in PNG text" or "IPTC: AI system used".
       </p>
       <ul class="space-y-1 text-sm text-text-light dark:text-quartz leading-relaxed mb-2 list-disc pl-5">
@@ -733,8 +740,9 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
     Jura Trace analyses still images: JPEG, PNG, TIFF, WebP, HEIC, and AVIF.
-    All the image checks (ELA, noise, copy-move, the AI classifier, JPEG ghost,
-    regional ELA, colour temperature, the AI image comparison) apply to these formats.
+    The image checks (camera metadata, the AI classifier, the AI image comparison, and in
+    Deep mode noise, copy-move, colour temperature, DCT and Fourier) run on all of these.
+    ELA, JPEG ghost and regional ELA run on JPEG files only.
   </p>
 
   <h3 id="document-analysis" class="text-base font-heading font-semibold text-text-light dark:text-text-dark tracking-heading mb-2 scroll-mt-20">
@@ -851,8 +859,10 @@
   <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4 mb-6">
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed">
       <strong class="text-text-light dark:text-text-dark">Other video, audio and documents are not supported in this release.</strong>
-      WebM, MKV, WAV, MP3 and other audio files are left out of the file picker. DOCX, TXT, CSV
-      and other Office files are left out too, and batch checks, the command line and the REST API
+      WebM, MKV, WAV, MP3 and other audio files are left out of the file picker. Sent through the
+      REST API, or named on its own on the <code class="font-mono text-xs">jura</code> command line, such a file is treated like
+      MP4: no examination of the pictures or sound, and no score. DOCX, TXT, CSV and other Office
+      files are left out of the file picker too, and batch checks, the command line and the REST API
       refuse them.
     </p>
   </div>

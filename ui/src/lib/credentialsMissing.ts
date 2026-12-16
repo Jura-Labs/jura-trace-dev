@@ -53,7 +53,8 @@ export const CLUES: readonly ClueText[] = [
   {
     id: 'shared',
     title: 'Signs of a shared copy',
-    canShow: 'Whether an app seems to have shrunk the image and removed its details.',
+    canShow:
+      'Whether this is a JPEG with no camera details and no Content Credentials, which is how most shared copies arrive.',
     cannotShow: 'Anything about where it came from, or whether it was edited.',
   },
   {

@@ -27,6 +27,16 @@ describe('credentials-missing clues', () => {
     expect(clueStatuses({ ...base, risSearched: true }).ris).toBe('');
   });
 
+  it('describes the shared-copy clue as the backend tests it, a JPEG with no camera details and no credentials', () => {
+    // src-tauri/src/verify/credentials.rs: probably_stripped is a JPEG image
+    // with no EXIF and no Content Credentials. Nothing measures size.
+    const shared = CLUES.find((c) => c.id === 'shared')!;
+    expect(shared.canShow).toMatch(/JPEG/);
+    expect(shared.canShow).toMatch(/no camera details/);
+    expect(shared.canShow).toMatch(/no Content Credentials/);
+    expect(shared.canShow).not.toMatch(/shr[iu]nk|smaller|resiz/i);
+  });
+
   it('has no total, colour or score', () => {
     // Only the link uses lapis; nothing carries a band or warning colour.
     expect(panelSource).not.toMatch(/amber|cinnabar|malachite/);
