@@ -132,6 +132,14 @@
       (High Trust, Uncertain, Low Trust or Inconclusive) and a plain next step.
     </p>
 
+    <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
+      The band is worked out from the unrounded score, and the number on screen is
+      rounded to a whole number. So a score just under a boundary can show the
+      boundary's number and still sit in the band below it: a score from 69.5 to
+      69.99 shows as 70 out of 100 and is Uncertain, and a score from 39.5 to 39.99
+      shows as 40 out of 100 and is Low Trust.
+    </p>
+
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-2">
       <span class="font-medium">When a high score is still shown as Uncertain.</span>
       A score of 70 or more is moved down to Uncertain, and the result says why,
@@ -260,14 +268,17 @@
       <code class="font-mono text-xs">jura</code> command line and the REST API
       (see
       <a href="/help/format-support" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Format support</a>).
-      Jura Trace checks the file's structure and its recorded history, and reads
+      Jura Trace checks the file's structure and its recorded history (the PDF
+      details check, the one forensic check for PDFs), and reads
       its Content Credentials if it has any. The image checks above do not run,
       and images inside the PDF are not examined. Other document types, such as
       DOCX, TXT and CSV, are refused.
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      A PDF gets no score. Its band comes from its Content Credentials, and from
+      Jura Trace shows no score for a PDF, on the screen or in the report. A number
+      is kept with the stored result, but it does not set the band. The band comes
+      from its Content Credentials, and from
       whether the file names an AI tool as the software that made it. Nothing
       else about the file moves it:
     </p>
@@ -347,8 +358,9 @@
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
       Choose a mode before you start. Quick is faster and suits routine checks.
-      Deep adds five more checks and suits a file you have a specific concern
-      about.
+      Deep adds seven more checks, five that count in the score and two (DCT and
+      Fourier) that are shown but do not change it, and suits a file you have a
+      specific concern about.
     </p>
 
     <div class="overflow-x-auto mb-4">
@@ -357,7 +369,7 @@
           <tr class="border-b border-border-light dark:border-border-dark">
             <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Mode</th>
             <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Typical time</th>
-            <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Detectors active</th>
+            <th class="text-left py-2 pr-6 font-medium text-text-light dark:text-quartz">Checks that run</th>
             <th class="text-left py-2 font-medium text-text-light dark:text-quartz">Best for</th>
           </tr>
         </thead>
@@ -365,13 +377,13 @@
           <tr>
             <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Quick</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">~15 s</td>
-            <td class="py-2.5 pr-6 muted-help">Camera metadata, Content Credentials, ELA (JPEG only), AI classifier, AI image comparison</td>
+            <td class="py-2.5 pr-6 muted-help">4 image checks: camera metadata, ELA (JPEG only), AI classifier, AI image comparison. Content Credentials and the watermark are read too</td>
             <td class="py-2.5 muted-help">Routine triage and quick first checks</td>
           </tr>
           <tr>
             <td class="py-2.5 pr-6 font-medium text-text-light dark:text-quartz">Deep</td>
             <td class="py-2.5 pr-6 tabular-nums muted-help">~60 s</td>
-            <td class="py-2.5 pr-6 muted-help">Everything in Quick, plus noise analysis, copy-move check, JPEG ghost (JPEG only), regional ELA (JPEG only) and colour temperature</td>
+            <td class="py-2.5 pr-6 muted-help">Everything in Quick, plus noise analysis, copy-move check, JPEG ghost (JPEG only), regional ELA (JPEG only), colour temperature, DCT and Fourier: 11 image checks for a JPEG, 8 for other image formats</td>
             <td class="py-2.5 muted-help">Investigating specific concerns or disputed content</td>
           </tr>
         </tbody>
@@ -379,9 +391,9 @@
     </div>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      Noise analysis, copy-move check, JPEG ghost and the regional checks
-      (regional ELA and colour temperature) run in Deep mode only. Quick
-      mode leaves those sections blank. ELA, regional ELA and JPEG ghost rely on
+      Noise analysis, copy-move check, JPEG ghost, the regional checks
+      (regional ELA and colour temperature), DCT and Fourier run in Deep mode
+      only. Quick mode leaves those sections blank. ELA, regional ELA and JPEG ghost rely on
       JPEG compression blocks, so they run on JPEG files only, in either mode.
     </p>
 
@@ -417,13 +429,15 @@
     </p>
 
     <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
-      The ten <strong class="text-text-light dark:text-quartz font-medium">automatic detectors</strong>
-      run on every check, in the modes shown in each entry's
-      <em>Active in modes</em> line, and feed the combined signal score. Video deepfake analysis is
+      Jura Trace has 15 forensic checks: 14 for images and 1 for PDFs. The entries
+      below cover the <strong class="text-text-light dark:text-quartz font-medium">automatic checks</strong>
+      that feed the combined signal score, in the modes shown in each entry's
+      <em>Active in modes</em> line, with Content Credentials, which is provenance
+      and counted apart from the 15. Video deepfake analysis is
       listed last for reference only: it is
       <strong class="text-text-light dark:text-quartz font-medium">not in this release</strong>.
-      DCT Analysis and Fourier Analysis are shown in the results for information
-      only and are explained on the
+      DCT analysis and Fourier analysis run in Deep mode and are shown in the
+      results for information only. They are explained on the
       <a href="/help/forensic-detectors" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Detector reference</a> page.
       These detectors run on still images only. MP4, MOV and M4A files are read
       for Content Credentials only, and PDFs take document mode (see
@@ -436,6 +450,11 @@
     </p>
 
     <!--
+      Current count (v1.3, BL-DOC-009): 15 forensic checks, 14 for images and
+      1 for PDFs, as docs/forensic-checks.md counts them and
+      ui/src/lib/helpCounts.test.ts checks against engine_detectors_expected.
+      The notes below are the history of the lineup.
+
       Detector lineup after Sprint 28 tech-debt audit (April 2026) and the
       S28 follow-up Option 2 reconciliation (April 2026):
 

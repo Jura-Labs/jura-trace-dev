@@ -90,7 +90,7 @@ All services live in `sidecar/app/services/`. They are grouped below by how they
 
 ### Forensic detectors (run automatically)
 
-These contribute to the numeric trust score. Together with the two Rust-side detectors (EXIF anomaly and C2PA), they make up the 10 automatic detectors in the v1.0 lineup.
+These contribute to the numeric trust score. With the Rust-side camera metadata check (EXIF anomaly) and the sidecar's DCT and Fourier analysis (`dct_analysis`, `fourier_analysis`, Deep mode, shown but not scored), they make up the 11 image checks that run automatically in a Deep check of a JPEG. Content Credentials (C2PA, Rust) is provenance and counted apart. See [forensic-checks.md](forensic-checks.md) for the count.
 
 | Service | Dependencies | Purpose |
 |---------|-------------|---------|
@@ -150,9 +150,9 @@ Video deepfake and all audio analysis ship in v1.0.1. Jura Trace's own watermark
 | `enf_analysis` | SciPy, NumPy | Electrical Network Frequency (mains hum) analysis for temporal and geographic provenance |
 | `trustmark` | onnxruntime, Pillow | TrustMark-Q (BCH_5) embed and read for Protect and Verify; reports a candidate only, which the Rust side matches |
 
-## Detector Lineup (v1.0)
+## Check lineup (v1.3)
 
-13 forensic detectors. 10 run automatically: EXIF anomaly and C2PA (Rust core), plus ELA, noise, copy-move, the deepfake GBM + UnivFD ensemble, JPEG Ghost (0.5x weight), segmented ELA, colour temperature, and CLIP detection (sidecar). 3 are on-demand investigation tools: NPR, shadow consistency, and splice boundary; they inform investigator judgement but do not contribute to the numeric trust score. The database persists the exact lineup per verification (`detectors_run`, schema v6) so report renderers can distinguish "detector ran and returned null" from "detector not run in this build or mode".
+15 forensic checks: 14 for images and 1 for PDFs, as counted in [forensic-checks.md](forensic-checks.md). 11 image checks run automatically in a Deep check of a JPEG: camera metadata (EXIF anomaly, Rust core), plus ELA, noise, copy-move, the AI classifier, the AI image comparison (CLIP probe), JPEG Ghost (0.5x weight), segmented ELA, colour temperature, DCT and Fourier (sidecar). Quick runs 4 of them: camera metadata, ELA (JPEG only), the AI classifier and the AI image comparison. 3 are on-demand investigation tools: NPR, shadow consistency, and splice boundary; they inform investigator judgement but do not contribute to the numeric trust score. The PDF details check (`pdf_provenance.rs`) is the one check for PDFs. Content Credentials (C2PA) and the watermark lookup are provenance, counted apart. The database persists the exact lineup per verification (`detectors_run`, schema v6) so report renderers can distinguish "detector ran and returned null" from "detector not run in this build or mode".
 
 ## Database Schema
 

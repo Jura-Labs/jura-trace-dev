@@ -66,7 +66,7 @@ Jura Trace is a native desktop application built on the Tauri v2 framework (Rust
 | Desktop shell | Tauri v2 (Rust) | Application window, IPC bridge, file system access |
 | Frontend | SvelteKit 5, TailwindCSS | User interface (PROTECT, VERIFY, MONITOR, SETTINGS) |
 | Core engine | Rust (c2pa-rs, rusqlite, image_hasher) | C2PA signing/verification, perceptual hashing, EXIF analysis, metadata extraction |
-| ML sidecar | Python 3.13, FastAPI | 12 automatic forensic detectors plus 3 on-demand investigation tools — image forensics, deepfake detection, watermark operations |
+| ML sidecar | Python 3.13, FastAPI | The image checks that look at pixels (10 automatic, 3 on demand): image forensics, AI image checks, watermark operations |
 | Database | SQLite | Local storage of asset metadata, analysis results, audit log |
 
 ### Network exposure
@@ -92,9 +92,13 @@ When a user submits an image, video, audio file, or PDF to Jura Trace:
 
 ### Forensic detectors
 
-All 12 automatic forensic detectors plus 3 on-demand investigation tools run locally via the Python sidecar. No detector sends data to an external service.
+Jura Trace has 15 forensic checks: 14 for images and 1 for PDFs (see [forensic-checks.md](forensic-checks.md)). All run locally, in the Rust core or the Python sidecar. No check sends data to an external service.
 
-**12 automatic detectors (contribute to trust scoring)**: EXIF anomaly + XMP AI-provenance, C2PA manifest verification, Error Level Analysis (ELA), noise analysis, copy-move (SIFT) detection, deepfake (GBM v4 + AI image probe ensemble), JPEG ghost, segmented ELA, colour temperature consistency, CLIP detection (the AI image probe's score, with zero-shot label bars), watermark embed/extract, video deepfake (per-frame + temporal).
+**11 automatic image checks (Deep check of a JPEG)**: camera metadata (EXIF anomaly + XMP AI-provenance, Rust core), Error Level Analysis (ELA), noise analysis, copy-move (SIFT) detection, the AI classifier (GBM v4), the AI image comparison (the AI image probe, with zero-shot label bars), JPEG ghost, segmented ELA, colour temperature consistency, DCT and Fourier. DCT and Fourier are shown but do not change the score. Quick runs 4 of them: camera metadata, ELA (JPEG only), the AI classifier and the AI image comparison.
+
+**1 PDF check**: PDF details (`pdf_provenance.rs`, Rust core).
+
+**Provenance, counted apart**: C2PA manifest validation (Rust core) and the TrustMark watermark lookup. Video and audio files get a Content Credentials read only in this release.
 
 **3 on-demand investigation tools (do not contribute to trust score)**: NPR (neighbouring pixel relationships), shadow consistency, splice boundary.
 

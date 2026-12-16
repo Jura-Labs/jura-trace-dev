@@ -120,9 +120,9 @@ Colour temperature counts towards the score only when regional ELA also flags th
 
 **DCT and Fourier** (Deep): look at the frequency patterns of the image for signs left by resizing, re-saving or generation. They are shown but do not change the score.
 
-### On-demand checks (from a Deep result)
+### On-demand checks (from a Quick or Deep result)
 
-These three checks are started by you from a Deep result. They do not change the score.
+These three checks are started by you from a Quick or Deep result. They do not change the score.
 
 **Neighbouring Pixel Relationships (NPR)**: looks at how each pixel relates to its neighbours, where upsampling in many image generators leaves traces (Tan et al., CVPR 2024).
 

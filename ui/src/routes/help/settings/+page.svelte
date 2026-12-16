@@ -143,9 +143,12 @@
       </h3>
       <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-3">
         This indicator shows the status of the Analysis Engine, which runs locally on
-        the 127.0.0.1 loopback interface. The Analysis Engine provides all 13 forensic
-        detectors: the 10 automatic detectors and the 3 on-demand investigation
-        tools (neighbouring pixels, shadow consistency, splice boundary).
+        the 127.0.0.1 loopback interface. The Analysis Engine runs the image checks
+        that look at the pixels: the 10 that run by themselves in a Deep check of a JPEG
+        (ELA, noise, copy-move, the AI classifier, the AI image comparison, JPEG ghost,
+        regional ELA, colour temperature, DCT and Fourier) and the 3 you start yourself
+        (neighbouring pixels, shadow consistency, splice boundary). The camera metadata
+        check, the PDF details check and Content Credentials are read in the app itself.
       </p>
       <div class="overflow-x-auto">
         <table class="w-full text-sm border-collapse">

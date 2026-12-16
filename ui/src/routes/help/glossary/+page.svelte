@@ -294,10 +294,12 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Deep mode</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The check depth that runs every automatic detector: Quick mode plus
-          noise analysis, copy-move detection, JPEG Ghost and the regional detectors
-          (segmented ELA and colour temperature). JPEG Ghost and segmented ELA run on JPEG
-          files only. More thorough than Quick mode. Typical analysis time: 30 to 60
+          The check depth that runs every automatic check: Quick mode plus
+          noise analysis, the copy-move check, JPEG ghost, the regional checks
+          (regional ELA and colour temperature), DCT and Fourier. That is 11 image checks
+          for a JPEG and 8 for other image formats, because ELA, JPEG ghost and regional
+          ELA run on JPEG files only. DCT and Fourier are shown and do not change the
+          score. More thorough than Quick mode. Typical analysis time: 30 to 60
           seconds depending on file size.
         </dd>
       </div>
@@ -655,7 +657,9 @@
           How Jura Trace checks a PDF. It reads the file's structure and recorded history
           (the software that made it, whether it has more than one saved section, signature fields,
           redaction marks) and its Content Credentials, if it has any. The image checks do
-          not run, a PDF gets no score, and Jura Trace never changes the file. See
+          not run. No score is shown: the band comes from the Content Credentials and from
+          whether the file names an AI tool as the software that made it, and a file that
+          does is put at Low Trust. Jura Trace never changes the file. See
           <a href="/help/verify#document-analysis" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Checking a file</a>.
         </dd>
       </div>
@@ -705,11 +709,12 @@
           class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
         >Quick mode</dt>
         <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          The default check depth. Runs the camera metadata check, Content Credentials,
-          error level analysis (JPEG only), the AI classifier and AI image comparison.
+          The default check depth. Runs 4 image checks: camera metadata, error level
+          analysis (JPEG only), the AI classifier and the AI image comparison. It also
+          reads Content Credentials and looks for a watermark.
           Typically completes in about 15 seconds. Use Deep mode to add noise analysis,
-          the copy-move check, JPEG ghost and the regional detectors when investigating
-          possible composite images. Not to be confused with Standard network mode (see
+          the copy-move check, JPEG ghost, the regional checks, DCT and Fourier when
+          investigating possible composite images. Not to be confused with Standard network mode (see
           <a href="#term-network-modes" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Network modes</a>).
         </dd>
       </div>
@@ -752,6 +757,29 @@
           and is not reachable from other machines by default.
           <code class="font-mono text-xs">jura-trace-api</code> runs it without the app
           window.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-result"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        ><span id="term-verdict"></span>Result</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          Two things in Jura Trace. The overall result is shown as a headline with the
+          result name and a plain next step: High Trust (70 and above), Uncertain (40 to
+          69), Low Trust (below 40) or
+          <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>
+          (when the main checks did not run). A high score
+          is shown as Uncertain when the file's own Content Credentials fail, when a
+          check that was asked for did not finish, when no positive sign was found, or
+          when the AI reading is inconclusive or synthetic, and the result says why.
+          Separately, the AI check gives its own
+          reading (<a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Looks like a camera photo</a>,
+          Inconclusive or
+          <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>)
+          which feeds into the overall result.
+          Consider both together.
         </dd>
       </div>
 
@@ -808,6 +836,22 @@
           images often contain elements from different source photographs, so shadows in
           different regions can point in conflicting directions. An on-demand
           investigation tool, run from the result's Signs of editing card; it does not contribute to the combined signal score.
+        </dd>
+      </div>
+
+      <div>
+        <dt
+          id="term-signer"
+          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
+        ><span id="term-issuer"></span>Signer (and issuer)</dt>
+        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
+          The person or organisation whose certificate signed a file's
+          <a href="#term-content-credentials" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Content Credentials</a>.
+          When the credentials are valid and the signer is on a
+          <a href="#term-trust-list" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">trust list</a>, the result names
+          them under "Issued by". Otherwise it shows the name under "Name in the certificate", because
+          anyone can make a certificate with any name in it. A signer on no trust list
+          adds nothing to the score.
         </dd>
       </div>
 
@@ -885,8 +929,8 @@
           <a href="/help/methodology#scoring-formula" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">methodology page</a>.
           A high combined signal score means few anomalies were detected; a low score means
           multiple detectors raised concerns or a ceiling has been applied. The combined signal score is a summary of the checks. It does not tell you a file is real. The
-          <a href="#term-verdict" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Verdict</a>
-          is the primary classification output.
+          <a href="#term-result" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Result</a>
+          is the headline to read first.
         </dd>
       </div>
 
@@ -914,28 +958,6 @@
       class="text-2xl font-heading text-text-light dark:text-text-dark tracking-heading mb-4 scroll-mt-16"
     >V</h2>
     <dl class="space-y-5">
-
-      <div>
-        <dt
-          id="term-verdict"
-          class="font-medium text-base text-text-light dark:text-text-dark scroll-mt-20"
-        >Verdict</dt>
-        <dd class="mt-1 text-sm text-text-light dark:text-quartz leading-relaxed max-w-prose">
-          Two things in Jura Trace. The overall result is shown as a headline with the
-          result name and a plain next step: High Trust (70 and above), Uncertain (40 to
-          69), Low Trust (below 40) or
-          <a href="#term-inconclusive" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Inconclusive</a>
-          (when the main checks did not run). A high score
-          is shown as Uncertain when no positive sign was found, when the
-          file's own Content Credentials fail, or when the AI verdict is inconclusive
-          or synthetic, and the result says why. Separately, the AI check gives its own
-          reading (<a href="#term-authentic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Looks like a camera photo</a>,
-          Inconclusive or
-          <a href="#term-synthetic" class="text-lapis dark:text-lapis-light underline decoration-lapis/30 hover:decoration-lapis dark:decoration-lapis-light/30 dark:hover:decoration-lapis-light">Synthetic</a>)
-          which feeds into the overall result.
-          Consider both together.
-        </dd>
-      </div>
 
       <div>
         <dt

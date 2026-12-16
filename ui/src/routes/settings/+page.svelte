@@ -392,7 +392,7 @@
       tier: 'community',
       name: 'Community',
       codename: 'Flint',
-      description: 'Free for everyone under AGPL-3.0-or-later. Full checking pipeline (10 automatic detectors plus 3 on-demand investigation tools), batch processing, PDF trust reports, Case Export ZIP, and Watched Locations monitoring. Community support by email at feedback@juralabs.org.',
+      description: 'Free for everyone under AGPL-3.0-or-later. Full checking pipeline (15 forensic checks: 11 image checks that run by themselves, 3 you start yourself and 1 for PDFs), batch processing, PDF trust reports, Case Export ZIP, and Watched Locations monitoring. Community support by email at feedback@juralabs.org.',
       badgeClass: 'bg-flint/15 border border-flint/30',
       badgeTextClass: 'text-flint-dark dark:text-flint-light',
     },

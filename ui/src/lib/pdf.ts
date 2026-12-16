@@ -143,6 +143,18 @@ const DETECTOR_THRESHOLDS: Record<string, number | null> = {
   jpegGhost: null,
 };
 
+/**
+ * The check mode as the screen names it (BL-DOC-009): Quick or Deep. The
+ * backend calls Quick `standard` (and accepts `quick` from the API), and
+ * `archival` was retired on 2026-04-22 and aliased to `deep`, so a legacy
+ * archival record prints as Deep. The report never prints "Standard" for a
+ * check mode; "Standard" is only the offline network mode.
+ */
+export function reportModeLabel(mode: string | null | undefined): 'Quick' | 'Deep' {
+  const m = (mode ?? '').toLowerCase();
+  return m === 'deep' || m === 'archival' ? 'Deep' : 'Quick';
+}
+
 /** Report format: 'standard' for the default report, 'berkeley' for Berkeley Protocol legal evidence format. */
 export type ReportFormat = 'standard' | 'berkeley';
 
@@ -549,11 +561,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
     // aliased to 'deep' in the Rust backend. Render legacy archival
     // result records as "Deep" so the PDF doesn't claim a mode the
     // current build no longer offers — the analysis was the same.
-    const berkeleyRawMode = result.mode ?? 'standard';
-    const berkeleyAnalysisMode =
-      berkeleyRawMode === 'archival' ? 'Deep' :
-      berkeleyRawMode === 'deep' ? 'Deep' :
-      'Standard';
+    const berkeleyAnalysisMode = reportModeLabel(result.mode);
 
     const berkeleyDetectors: string[] = [];
     // Names from the shared table (VER-090).
@@ -654,9 +662,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // notice for a missing detector.
   const isPartialAnalysis =
     (!documentMode && expectedCount > 0 && actualCount < expectedCount) || failedNote !== null;
-  const noticeModeLabel =
-    (result.mode ?? 'standard') === 'archival' || (result.mode ?? 'standard') === 'deep'
-      ? 'Deep' : 'Standard';
+  const noticeModeLabel = reportModeLabel(result.mode);
 
   if (isPartialAnalysis) {
     const partialMsg =
@@ -1526,11 +1532,7 @@ export async function generateTrustReport(result: VerificationResult, meta: Repo
   // 2026-04-22 and aliased to 'deep' in the Rust backend; render
   // legacy records as "Deep" rather than naming a mode the current
   // build no longer offers.
-  const analysisMode = result.mode ?? 'standard';
-  const modeLabel =
-    analysisMode === 'archival' ? 'Deep' :
-    analysisMode === 'deep' ? 'Deep' :
-    'Standard';
+  const modeLabel = reportModeLabel(result.mode);
 
   // Build the list of detectors that actually ran.
   //
