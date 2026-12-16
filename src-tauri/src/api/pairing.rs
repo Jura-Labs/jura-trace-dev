@@ -17,6 +17,12 @@
 //!   after that every attempt is refused with 429 without the code being
 //!   compared, so a right code sent sixth is refused too. The limit is
 //!   global, not per origin, because a caller chooses its own `Origin`.
+//!   Starting pairing clears the count, so wrong codes sent before cannot
+//!   lock a new code. The code is not cancelled by the limit.
+//! - The body must be `application/json`, so a cross-origin sender needs a
+//!   preflight, which the guard refuses. Any other body type is refused as
+//!   a wrong code without being counted.
+//! - Pairing again from the same origin revokes that origin's earlier keys.
 //! - The route accepts a request with no key only while a code is live,
 //!   and only from a `moz-extension://` or `chrome-extension://` origin.
 //!   With no code live, or from any other caller, it answers exactly as a
@@ -86,6 +92,8 @@ struct LiveCode {
 struct Inner {
     live: Option<LiveCode>,
     failures: VecDeque<Instant>,
+    /// Whether this lockout has been logged, so it is logged once.
+    limit_logged: bool,
 }
 
 /// What [`Pairing::attempt`] decided.
@@ -94,7 +102,11 @@ pub enum Attempt {
     /// No code is live (never started, spent, or expired).
     NotLive,
     /// Too many wrong attempts in the window; the code was not compared.
-    Limited { retry_after_secs: u64 },
+    Limited {
+        retry_after_secs: u64,
+        /// True for the first refusal of this lockout (the one to log).
+        first: bool,
+    },
     /// The code was wrong. Counted.
     Wrong,
     /// The code was right and is now spent.
@@ -147,10 +159,19 @@ impl Pairing {
         let lifetime = lifetime.min(CODE_LIFETIME);
         let code = new_code();
         let now = Instant::now();
-        self.lock().live = Some(LiveCode {
-            code,
-            expires: now + lifetime,
-        });
+        {
+            let mut inner = self.lock();
+            inner.live = Some(LiveCode {
+                code,
+                expires: now + lifetime,
+            });
+            // Only the person at the desktop can start pairing, so a fresh
+            // code gets a fresh count: someone sending wrong codes cannot
+            // keep every new code locked. 40 bits make the extra guesses
+            // harmless.
+            inner.failures.clear();
+            inner.limit_logged = false;
+        }
         log::info!(
             "API: pairing started; a code is live for {} seconds",
             lifetime.as_secs()
@@ -202,10 +223,14 @@ impl Pairing {
         if inner.failures.len() >= MAX_FAILURES {
             let oldest = inner.failures.front().copied().unwrap_or(now);
             let wait = FAILURE_WINDOW.saturating_sub(now.saturating_duration_since(oldest));
+            let first = !inner.limit_logged;
+            inner.limit_logged = true;
             return Attempt::Limited {
                 retry_after_secs: wait.as_secs().max(1),
+                first,
             };
         }
+        inner.limit_logged = false;
         if codes_match(&code, sent) {
             inner.live = None;
             inner.failures.clear();
@@ -365,6 +390,19 @@ pub async fn pair(
         return super::local::refuse_extension();
     }
 
+    // JSON only, so a cross-origin caller needs a preflight (which the
+    // guard refuses) and cannot send a blind text/plain post. Refused like
+    // a wrong code, but not counted, so it cannot lock pairing.
+    let is_json = request
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(';').next())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"));
+    if !is_json {
+        return wrong_code();
+    }
+
     // An unreadable or oversized body is a wrong attempt like any other.
     let body = to_bytes(request.into_body(), MAX_BODY)
         .await
@@ -374,8 +412,16 @@ pub async fn pair(
 
     match pairing.attempt(sent_code) {
         Attempt::NotLive => super::local::refuse_extension(),
-        Attempt::Limited { retry_after_secs } => {
-            log::warn!("API: pairing attempt refused: too many wrong codes in the last minute");
+        Attempt::Limited {
+            retry_after_secs,
+            first,
+        } => {
+            if first {
+                log::warn!(
+                    "API: pairing locked for {retry_after_secs} seconds: too many wrong codes \
+                     in the last minute (logged once per lockout)"
+                );
+            }
             let mut resp = ApiError::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 "TooManyAttempts",
@@ -392,12 +438,7 @@ pub async fn pair(
         }
         Attempt::Wrong => {
             log::warn!("API: wrong pairing code from the extension origin {origin:?}");
-            ApiError::new(
-                StatusCode::FORBIDDEN,
-                "PairingCodeWrong",
-                "That pairing code is not right. Type the code shown in Jura Trace.",
-            )
-            .into_response()
+            wrong_code()
         }
         Attempt::Accepted => {
             let name = client_name(parsed.as_ref().and_then(|p| p.name.as_deref()), &origin);
@@ -406,7 +447,18 @@ pub async fn pair(
     }
 }
 
-/// Store a check key bound to `origin` and return it once.
+/// The answer to a wrong code (and to a body that is not JSON).
+fn wrong_code() -> Response {
+    ApiError::new(
+        StatusCode::FORBIDDEN,
+        "PairingCodeWrong",
+        "That pairing code is not right. Type the code shown in Jura Trace.",
+    )
+    .into_response()
+}
+
+/// Store a check key bound to `origin` and return it once. Keys bound to
+/// the same origin before are revoked: pairing again replaces the pairing.
 async fn make_key(app: Arc<Mutex<AppState>>, name: String, origin: String) -> Response {
     let (raw_key, key_hash) = super::auth::new_key();
     let key_id = uuid::Uuid::new_v4().to_string();
@@ -414,15 +466,41 @@ async fn make_key(app: Arc<Mutex<AppState>>, name: String, origin: String) -> Re
         let (key_id, name, origin) = (key_id.clone(), name.clone(), origin.clone());
         move || {
             let guard = app.lock().map_err(|_| "State lock poisoned".to_owned())?;
-            guard
+            guard.db.create_paired_api_key(
+                &key_id,
+                &name,
+                &key_hash,
+                PAIRED_RATE_LIMIT,
+                &origin,
+            )?;
+            let earlier: Vec<String> = guard
                 .db
-                .create_paired_api_key(&key_id, &name, &key_hash, PAIRED_RATE_LIMIT, &origin)
+                .list_api_keys()
+                .map_err(|e| format!("Could not list keys: {e}"))?
+                .into_iter()
+                .filter(|k| {
+                    !k.revoked
+                        && k.key_id != key_id
+                        && k.bound_origin.as_deref() == Some(origin.as_str())
+                })
+                .map(|k| k.key_id)
+                .collect();
+            for id in &earlier {
+                guard
+                    .db
+                    .revoke_api_key(id)
+                    .map_err(|e| format!("Could not revoke an earlier key: {e}"))?;
+            }
+            Ok::<usize, String>(earlier.len())
         }
     })
     .await;
     match stored {
-        Ok(Ok(())) => {
-            log::info!("API: paired the extension origin {origin:?} as key id {key_id}");
+        Ok(Ok(replaced)) => {
+            log::info!(
+                "API: paired the extension origin {origin:?} as key id {key_id}; \
+                 {replaced} earlier key(s) for that origin revoked"
+            );
             let mut resp = (
                 StatusCode::CREATED,
                 Json(PairResponse {
@@ -441,8 +519,14 @@ async fn make_key(app: Arc<Mutex<AppState>>, name: String, origin: String) -> Re
             );
             resp
         }
-        _ => {
-            log::error!("API: pairing code accepted but the key could not be stored");
+        Ok(Err(e)) => {
+            // The database's own message: no code or key is in it.
+            log::error!("API: pairing code accepted but the key could not be stored: {e}");
+            ApiError::internal("The key could not be stored. Start pairing again in Jura Trace.")
+                .into_response()
+        }
+        Err(e) => {
+            log::error!("API: pairing code accepted but the key task failed: {e}");
             ApiError::internal("The key could not be stored. Start pairing again in Jura Trace.")
                 .into_response()
         }
@@ -514,6 +598,7 @@ mod tests {
                 expires: Instant::now() + CODE_LIFETIME,
             }),
             failures: VecDeque::new(),
+            limit_logged: false,
         };
         let p = Pairing {
             inner: Arc::new(Mutex::new(inner)),
@@ -596,13 +681,14 @@ mod tests {
         let at = t0 + Duration::from_secs(10);
         assert!(matches!(
             p.attempt_at("WRONGXXX", at),
-            Attempt::Limited { .. }
+            Attempt::Limited { first: true, .. }
         ));
         // The right code is not even compared while the limit holds.
         assert!(matches!(
             p.attempt_at(&code, at),
             Attempt::Limited {
-                retry_after_secs: 50
+                retry_after_secs: 50,
+                first: false
             }
         ));
         // Refused attempts are not counted, so the window rolls on: a minute
@@ -612,19 +698,47 @@ mod tests {
     }
 
     #[test]
-    fn the_limit_holds_across_codes() {
+    fn a_new_code_starts_with_a_fresh_count() {
         let p = Pairing::default();
         p.start();
         let t0 = Instant::now();
         for _ in 0..MAX_FAILURES {
             assert_eq!(p.attempt_at("WRONGXXX", t0), Attempt::Wrong);
         }
-        // Starting again does not clear the count.
+        assert!(matches!(
+            p.attempt_at("WRONGXXX", t0),
+            Attempt::Limited { first: true, .. }
+        ));
+        // Only the person at the desktop can start pairing, so a lockout
+        // before start() does not touch the new code.
         p.start();
         let code = code_of(&p);
+        assert_eq!(p.attempt_at(&code, t0), Attempt::Accepted);
+    }
+
+    #[test]
+    fn a_lockout_is_reported_once() {
+        let p = Pairing::default();
+        p.start();
+        let t0 = Instant::now();
+        for _ in 0..MAX_FAILURES {
+            p.attempt_at("WRONGXXX", t0);
+        }
+        let firsts: Vec<bool> = (0..4)
+            .map(|_| match p.attempt_at("WRONGXXX", t0) {
+                Attempt::Limited { first, .. } => first,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(firsts, [true, false, false, false]);
+        // After the window, a new lockout is reported again.
+        let t1 = t0 + FAILURE_WINDOW;
+        for _ in 0..MAX_FAILURES {
+            assert_eq!(p.attempt_at("WRONGXXX", t1), Attempt::Wrong);
+        }
         assert!(matches!(
-            p.attempt_at(&code, t0 + Duration::from_secs(1)),
-            Attempt::Limited { .. }
+            p.attempt_at("WRONGXXX", t1),
+            Attempt::Limited { first: true, .. }
         ));
     }
 

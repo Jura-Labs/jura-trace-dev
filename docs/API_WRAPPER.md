@@ -393,7 +393,9 @@ the name is "Firefox extension" or "Browser extension".
 | Life | 5 minutes, held in memory only. Starting pairing again replaces the live code; restarting the app ends it |
 | Use | Once. A right code is spent at once, so two requests with it make one key |
 | Wrong codes | `403` `PairingCodeWrong`. A missing, empty or unreadable `code`, and a body over 4 KB, count as wrong |
-| Limit | 5 wrong codes in any minute, for all callers together. The sixth attempt, right or wrong, is `429` `TooManyAttempts` with `Retry-After`, and the code is not compared |
+| Limit | 5 wrong codes in any minute, for all callers together. The sixth attempt, right or wrong, is `429` `TooManyAttempts` with `Retry-After`, and the code is not compared. The limit never cancels the code, and starting pairing again clears the count |
+| Body | `Content-Type: application/json` only. Any other type is refused as a wrong code (`403` `PairingCodeWrong`) and is not counted, so a sender on another origin would need a preflight, which is refused |
+| Pairing again | A new key for an origin revokes the keys that origin was given before |
 | Who may send it | A request with no `Authorization` header, by `POST`, from a well-formed `moz-extension://` or `chrome-extension://` origin, while a code is live |
 
 **With no code live the route does not exist.** Before pairing starts,
