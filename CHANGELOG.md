@@ -100,6 +100,26 @@ Help and guidance:
   coming from a test split that overlaps its training data, so it is
   likely optimistic. The page no longer promises a training run in a later
   release.
+- Help now matches the code on the number of checks: 15 forensic checks,
+  14 for images and 1 for PDFs. A Deep check of a JPEG runs 11 image checks
+  by itself (4 in Quick mode), and you can start 3 more yourself. The Quick
+  and Deep lists now include DCT and Fourier, which are shown but do not
+  change the score.
+- Help says plainly that no score is shown for a PDF, on the screen or in
+  the report, and the glossary uses "Result" in place of "Verdict" and adds
+  an entry for "Signer".
+- JPEG ghost: the result row shows the weight it really had in the
+  combined signal score (0.15 to 0.5, lower for more compressed files)
+  instead of a fixed 0.5. Help now describes how the pixel checks are
+  combined (a weighted average, then the lowest of three readings), says
+  the row does not appear for files that are not JPEG, and says that JPEG
+  ghost finds little once a photo has been shared.
+
+PDF report:
+
+- There is now one PDF report. The Short and Full choice is gone: both
+  printed the same report, and the hint for Full described pages it did
+  not have. A longer report is planned for a later release.
 
 Behind the scenes:
 
@@ -116,6 +136,8 @@ Behind the scenes:
 - Release workflow: the release tag and platform choice reach the build
   steps as environment values rather than script text, and the tag is
   checked once at the start.
+- Release workflow: the tools that list the software in each release
+  (the SBOM) are pinned again, so they install with hash checking.
 - Four checks for a future retraining of the AI image probe are built and
   unit tested on made-up data. They were not run on any data, and no model
   was trained for this release.
