@@ -164,6 +164,7 @@
     PROVENANCE_CHECK_IDS,
     INTEGRITY_CHECK_IDS,
     AI_CHECK_IDS,
+    jpegGhostWeight,
   } from '$lib/scoring';
   import type { CheckState, DotState } from '$lib/scoring';
   import SignalAgreement from '$lib/components/SignalAgreement.svelte';
@@ -4855,11 +4856,11 @@
                   helpLabel={`What does ${DETECTOR_ID_LABELS.jpeg_ghost} check?`}
                 >
                   {#snippet badges()}
-                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG ghost counts for half in the combined signal score until it is tested further." />
+                    <ExperimentalPill variant="uncalibrated" tooltip="JPEG ghost counts for half or less in the combined signal score until it is tested further." />
                   {/snippet}
                   {#snippet rawScore()}
                     {#if showRawScores}
-                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {jg.score.toFixed(4)} · weight: 0.5×</span>
+                      <span class="text-xs text-flint-dark dark:text-flint-light tabular-nums">score: {jg.score.toFixed(4)} · weight: {jpegGhostWeight(result?.inputQuality?.jpegQualityEstimate).toFixed(2)}×</span>
                     {/if}
                   {/snippet}
                   {#if jg.heatmapUrl}

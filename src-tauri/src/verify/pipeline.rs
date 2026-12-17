@@ -249,7 +249,7 @@ pub(crate) fn run_deep_sidecar_group(
     //   - NPR: demoted to on-demand in Sprint 28 (S28-3, April 2026).
     //     Option<NprResult> field kept on VerificationResult for the
     //     on-demand endpoint.
-    // JPEG Ghost remains pending S28-4 weight calibration.
+    // JPEG Ghost weight: 0.5 base, scaled by the quality band (trust.rs, S28-4).
     let noise_path = path.to_path_buf();
     let cm_path = path.to_path_buf();
     let jg_path = path.to_path_buf();

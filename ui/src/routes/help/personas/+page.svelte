@@ -565,7 +565,9 @@
     You investigate potentially fraudulent claims by analysing submitted photographs and
     documents for signs of manipulation, cloning, or AI generation. Copy-move detection
     and JPEG ghost analysis are the two detectors most relevant to composite fraud images;
-    both are active in Deep mode.
+    both are active in Deep mode. JPEG ghost works only on JPEGs and finds little once a
+    photo has been shared through a messaging app or social network, so ask for the
+    original file where you can.
   </p>
 
   <!-- Recommended workflow -->
