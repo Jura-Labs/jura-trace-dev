@@ -1125,7 +1125,7 @@
 
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-6">
     Once analysis is complete, use <strong class="text-text-light dark:text-text-dark">Save evidence</strong>
-    at the bottom of the result. It offers the PDF report (Short or Full), the case files as
+    at the bottom of the result. It offers the PDF report, the case files as
     a ZIP, and a signed record of the result (the Examination Record).
   </p>
 
@@ -1145,7 +1145,7 @@
       </li>
       <li class="flex gap-2 text-sm text-text-light dark:text-quartz leading-relaxed">
         <span class="text-lapis dark:text-lapis-light mt-0.5 flex-none font-semibold">→</span>
-        <span>The PDF comes in two lengths, Short and Full. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What a check cannot show on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
+        <span>There is one PDF report. A report laid out to follow the <a href="/help/berkeley-protocol" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">Berkeley Protocol</a> on Digital Open Source Investigations is planned but not available yet. No report makes the result legal evidence (see What a check cannot show on the <a href="/help/methodology#limitations" class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline">How analysis works</a> page).</span>
       </li>
     </ul>
     <div class="bg-white dark:bg-graphite rounded-lg border border-border-light dark:border-border-dark p-4">
@@ -1206,7 +1206,7 @@
       </thead>
       <tbody class="muted-help">
         <tr class="border-b border-border-light/50 dark:border-border-dark/50">
-          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report (Short or Full)</td>
+          <td class="py-2 pr-4 font-semibold text-text-light dark:text-text-dark align-top">PDF report</td>
           <td class="py-2 pr-4 align-top">Sharing with non-technical colleagues, editorial review</td>
           <td class="py-2 align-top">Band, score, detector summaries, metadata, Content Credentials</td>
         </tr>
