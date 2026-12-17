@@ -301,3 +301,13 @@ export const ALL_STATUS_WORDS: readonly string[] = [
   SIGNER_ON_TRUST_LIST,
   SIGNER_NOT_ON_TRUST_LIST,
 ];
+
+/**
+ * The weight JPEG ghost had in the combined signal score, for display only.
+ * Mirrors src-tauri/src/verify/trust.rs (JPEG_GHOST_BASE_WEIGHT 0.5 times
+ * max(band / 100, 0.3)); 0.5 when the band is unknown. Range 0.15 to 0.5.
+ */
+export function jpegGhostWeight(band: number | null | undefined): number {
+  if (band == null || !Number.isFinite(band)) return 0.5;
+  return 0.5 * Math.max(band / 100, 0.3);
+}

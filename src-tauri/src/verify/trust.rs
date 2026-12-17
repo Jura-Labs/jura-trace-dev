@@ -358,7 +358,7 @@ pub(crate) fn compute_trust_with_caps(
         // Rationale (v3 corpus evidence, 2026-04-11):
         //   • Q ≈ 95 (direct upload from camera): weight ≈ 0.475 — near full
         //   • Q ≈ 75 (Twitter / WhatsApp re-encode): weight ≈ 0.375 — reduced
-        //   • Q ≤ 60 (heavy compression): weight = 0.30 (floor) — heavily
+        //   • Q ≤ 30 (heavy compression): weight = 0.15 (the 0.3 quality floor times 0.5) — heavily
         //     attenuated because platform re-encoding wipes differential ghost
         //     signatures; p95 score for authentic heavily-compressed images
         //     (0.349) exceeds many spliced subtypes, making the signal unreliable

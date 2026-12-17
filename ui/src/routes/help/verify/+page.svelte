@@ -381,9 +381,11 @@
   <ol class="space-y-2 mb-4 text-sm text-text-light dark:text-quartz leading-relaxed list-decimal list-inside pl-2">
     <li>
       <strong class="text-text-light dark:text-text-dark">Forensic signal analysis (primary):</strong>
-      worst case across the pixel checks (ELA, noise, copy-move, JPEG ghost,
-      the AI checks, regional ELA, colour temperature). Worst-case prevents a
-      single strong negative signal from being averaged away. When regional ELA
+      ELA, noise, copy-move and JPEG ghost are averaged by weight into one
+      manipulation reading. The AI reading and the regional reading (regional
+      ELA, colour temperature) are kept apart, and the lowest of the three is
+      used, so a single strong sign is not averaged away by clean results
+      elsewhere. When regional ELA
       did not run (it never runs on files that are not JPEG), the colour temperature
       row is shown but does not change the score.
     </li>
