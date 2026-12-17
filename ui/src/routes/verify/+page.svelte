@@ -228,7 +228,8 @@
   let analystCaseRef = $state('');
   let analystDate = $state('');
   let analystNote = $state('');
-  let reportFormat = $state<ReportFormat>('standard');
+  // One PDF report in v1.3.1. A longer report is planned for v1.4.0.
+  const reportFormat: ReportFormat = 'standard';
 
   // Forensic question card expand state
   type CardKey = 'credentials' | 'file' | 'integrity' | 'ai';
@@ -2320,15 +2321,6 @@
           <label for="v2-case-ref" class="block text-xs muted-help mb-1">Case reference (optional)</label>
           <input id="v2-case-ref" type="text" bind:value={analystCaseRef}
             class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis" />
-        </div>
-        <div>
-          <label for="v2-report-format" class="block text-xs muted-help mb-1">Format</label>
-          <select id="v2-report-format" bind:value={reportFormat}
-            class="w-full bg-gray-50 dark:bg-obsidian border border-flint rounded px-3 py-2 text-sm text-obsidian dark:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis">
-            <option value="standard">Short</option>
-            <option value="detailed">Full</option>
-          </select>
-          <p class="mt-1 text-xs muted-help">Full adds the technical appendix and a declaration for you to sign.</p>
         </div>
       </div>
       <div class="flex gap-3 justify-end pt-2">
@@ -5755,7 +5747,7 @@
                   onclick={() => { saveMenuOpen = false; showReportModal = true; }}
                 >
                   <span class="block text-sm font-medium text-obsidian dark:text-quartz">PDF report</span>
-                  <span class="block text-xs text-flint-dark dark:text-flint-light">Short or Full. A readable summary of this result.</span>
+                  <span class="block text-xs text-flint-dark dark:text-flint-light">A readable summary of this result.</span>
                 </button>
               </li>
               <li>

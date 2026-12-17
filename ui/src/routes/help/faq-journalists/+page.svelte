@@ -77,7 +77,7 @@
       After a Check, the Save evidence menu offers three things.
     </p>
     <ul class="list-disc pl-6 space-y-2 text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-      <li><strong class="text-text-light dark:text-text-dark font-semibold">The PDF report</strong> (Short or Full). It holds the band, the combined signal score, the check mode, a summary of each check, camera details, any Content Credentials details, the Jura Trace version, and the date and time of the Check. You can add an analyst declaration (name, organisation, case reference, date), which appears at the top.</li>
+      <li><strong class="text-text-light dark:text-text-dark font-semibold">The PDF report</strong>. It holds the band, the combined signal score, the check mode, a summary of each check, camera details, any Content Credentials details, the Jura Trace version, and the date and time of the Check. You can add an analyst declaration (name, organisation, case reference, date), which appears at the top.</li>
       <li><strong class="text-text-light dark:text-text-dark font-semibold">The case ZIP.</strong> The result data (JSON), method notes and the pictures from the checks. It does not copy your original file, so add that yourself.</li>
       <li><strong class="text-text-light dark:text-text-dark font-semibold">The Examination Record.</strong> A signed record of the checks run on one file, saved as a ZIP. A HOW-TO-CHECK.txt inside explains how anyone can confirm, with OpenSSL and without Jura Trace, that it has not been altered. It is signed with a key made on your computer, so it shows the record is unchanged. It does not show who made it.</li>
     </ul>
