@@ -184,7 +184,7 @@
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Methodology documentation</td>
           <td class="py-2.5 pr-6 tabular-nums muted-help">Paras 25, 210(b)</td>
-          <td class="py-2.5 muted-help">13 forensic detectors documented in-app (10 automatic, 3 on-demand investigation tools); combined signal score formula fully disclosed</td>
+          <td class="py-2.5 muted-help">15 forensic checks documented in-app (14 for images, 1 for PDFs; 3 of the image checks are started by you); combined signal score formula fully disclosed</td>
         </tr>
         <tr>
           <td class="py-2.5 pr-6 text-text-light dark:text-text-dark font-medium">Analyst accountability</td>
@@ -370,11 +370,12 @@
            class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:text-lapis-dark dark:hover:text-quartz focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-obsidian motion-safe:transition-colors">
           How analysis works
         </a>
-        page documents all 13 forensic detectors: what each one measures, how it
-        works, its known false-positive triggers, and the investigation modes in
-        which it runs. Of the 13, three (neighbouring pixels, shadow consistency, splice boundary)
-        run on demand and inform the investigator's judgement but do not contribute
-        to the numeric combined signal score.
+        page, with the Detector reference page, documents the 15 forensic checks: what
+        each one measures, how it works, its known false-positive triggers, and the
+        modes in which it runs. Three of them (neighbouring pixels, shadow consistency,
+        splice boundary) are started by you and inform the investigator's judgement but
+        do not contribute to the numeric combined signal score. DCT and Fourier run in
+        Deep mode and are shown without changing the score.
       </span>
     </li>
     <li class="flex gap-3 text-sm text-text-light dark:text-quartz leading-relaxed">
@@ -582,9 +583,8 @@
       <span class="text-flint-dark dark:text-flint-light flex-none mt-0.5">✓</span>
       <span class="muted-help leading-relaxed">
         <strong class="text-text-light dark:text-text-dark">Checking never modifies the source file.</strong>
-        When you submit a file for analysis, Jura Trace reads it into memory. The
-        forensic pipeline operates on the in-memory copy. The file on disk is not
-        touched, renamed, or moved.
+        Jura Trace only reads the file. The checks work on the bytes it has read,
+        and the file on disk is not changed, renamed or moved.
       </span>
     </li>
     <li class="flex gap-2 text-sm">
@@ -789,7 +789,7 @@
          class="text-lapis dark:text-lapis-light underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lapis rounded">
         How analysis works
       </a>
-      <span class="muted-help">: full documentation of all 13 forensic detectors, the combined signal score formula, and known limitations</span>
+      <span class="muted-help">: full documentation of the 15 forensic checks, the combined signal score formula, and known limitations</span>
     </li>
     <li>
       <a href="/help/verify"

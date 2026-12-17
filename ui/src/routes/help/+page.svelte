@@ -180,7 +180,7 @@
 
 <PageHeader
   title="Documentation and guidance"
-  description="Jura Trace runs up to 13 forensic checks to show what evidence exists about where a file came from, and whether it has signs of editing or AI generation: 10 that run by themselves (5 in Quick mode, all 10 in Deep mode) and 3 you start yourself. It can also add Content Credentials to your own images. These guides explain how each feature works, the methodology behind our analysis, and practical workflows for different use cases."
+  description="Jura Trace has 15 forensic checks (14 for images, 1 for PDFs) to show what evidence exists about where a file came from, and whether it has signs of editing or AI generation. A Deep check of a JPEG runs 11 image checks by itself (4 in Quick mode), and you can start 3 more yourself. Content Credentials and the watermark lookup are read as well, and are counted apart. It can also add Content Credentials to your own images. These guides explain how each feature works, the methodology behind our analysis, and practical workflows for different use cases."
 />
 
 <div class="earth-line mb-8" role="separator" aria-hidden="true"></div>

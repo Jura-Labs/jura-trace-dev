@@ -28,7 +28,7 @@ The app offers two modes.
 
 **Quick** runs 4 image checks: camera metadata, ELA (JPEG only), the AI classifier and the AI image comparison. It also reads Content Credentials and looks for a watermark.
 
-**Deep** runs everything in Quick, plus noise, copy-move, JPEG ghost, regional ELA, colour temperature, DCT and Fourier: 11 image checks in all (8 for a file that is not a JPEG, because ELA, JPEG ghost and regional ELA are JPEG only). A Deep check also lets you start the 3 on-demand checks from the result: neighbouring pixels, shadow consistency and splice boundary. They do not change the score.
+**Deep** runs everything in Quick, plus noise, copy-move, JPEG ghost, regional ELA, colour temperature, DCT and Fourier: 11 image checks in all (8 for a file that is not a JPEG, because ELA, JPEG ghost and regional ELA are JPEG only). From a Quick or Deep result you can also start the 3 on-demand checks yourself: neighbouring pixels, shadow consistency and splice boundary. They do not change the score.
 
 **A PDF** gets the PDF details check and a Content Credentials read in either mode. The image checks do not run on a PDF. Video and audio files get a Content Credentials read only in this release.
 

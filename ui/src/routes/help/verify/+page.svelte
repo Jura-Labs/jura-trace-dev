@@ -284,8 +284,9 @@
           <td class="py-3 pr-4 font-semibold text-text-light dark:text-text-dark align-top">Quick</td>
           <td class="py-3 pr-4 align-top whitespace-nowrap">~15 s</td>
           <td class="py-3">
-            Camera metadata, Content Credentials, error level analysis (ELA), the AI
-            classifier and the AI image comparison
+            4 image checks: camera metadata, error level analysis (ELA, JPEG only), the
+            AI classifier and the AI image comparison. Content Credentials and the
+            watermark are read too
           </td>
         </tr>
         <tr>
@@ -293,7 +294,10 @@
           <td class="py-3 pr-4 align-top whitespace-nowrap">~60 s</td>
           <td class="py-3">
             All Quick checks, plus: noise analysis, copy-move check, JPEG ghost,
-            regional ELA (8 × 8 grid) and colour temperature. The three on-demand
+            regional ELA (8 × 8 grid), colour temperature, DCT and Fourier: 11 image
+            checks for a JPEG, 8 for other image formats, because ELA, JPEG ghost and
+            regional ELA run on JPEG files only. DCT and Fourier are shown and do not
+            change the score. The three on-demand
             tools (neighbouring pixels, shadow consistency, splice boundary) can be
             run by hand in either mode. Deep mode is recommended for suspected
             composites, digitised archive material, or any file where Quick gives
@@ -758,7 +762,7 @@
     images inside the PDF are not examined.
   </p>
   <p class="text-sm text-text-light dark:text-quartz leading-relaxed mb-4">
-    A PDF gets no score. Its band comes from its Content Credentials and from whether the file names an AI tool as the software that made it: credentials
+    The app, the PDF report and the <code class="font-mono text-xs">jura</code> command line show no score for a PDF. A number is kept with the stored result, and is in the JSON output, but it does not set the band. The band comes from its Content Credentials and from whether the file names an AI tool as the software that made it: credentials
     that declare AI generation, or that fail validation, or a file that names an AI tool, give Low Trust; valid
     credentials from a signer on a C2PA trust list give Uncertain; anything else gives
     Inconclusive. A signer on no trust list adds nothing. See

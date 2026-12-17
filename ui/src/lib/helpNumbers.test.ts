@@ -75,7 +75,7 @@ describe('help/methodology quotes the numbers the code uses', () => {
     );
   });
 
-  it('document mode: a PDF band comes from Content Credentials, with no score (B5)', () => {
+  it('document mode: a PDF band comes from Content Credentials, and no score is shown (B5)', () => {
     // The rule as the code has it: AI declared or invalid first, then valid
     // from a trusted signer, then everything else.
     const fn = verdict.match(/fn document_band\([\s\S]*?\n\}\n/)?.[0];
@@ -85,7 +85,10 @@ describe('help/methodology quotes the numbers the code uses', () => {
     );
     // The page says the same, in the labels the app shows.
     expect(page).toContain('id="document-mode"');
-    expect(page).toMatch(/A PDF gets no score\. Its band comes from its Content Credentials, and from\s+whether the file names an AI tool/);
+    // A number is kept with the stored result (document_trust), but none is
+    // shown and it does not set the band (BL-DOC-009, docs/scoring.md 3.9).
+    expect(trust).toMatch(/pub\(crate\) fn document_trust\(/);
+    expect(page).toMatch(/Jura Trace shows no score for a PDF, on the screen or in the report\. A number\s+is kept with the stored result, but it does not set the band\. The band comes\s+from its Content Credentials, and from\s+whether the file names an AI tool/);
     const row = (cond: string, band: string) =>
       new RegExp(`<td[^>]*>${cond}[^<]*</td>\\s*<td[^>]*>${band}</td>`);
     expect(page).toMatch(row('Declare AI generation, or fail validation', 'Low Trust'));
