@@ -93,7 +93,7 @@ crc32fast = "1"
 # through c2pa, lopdf, png and zip at this version; no new crate.
 flate2 = "1"
 csv = "1"
-thiserror = "1"
+thiserror = "2"
 log = "0.4"
 env_logger = "0.11"
 
