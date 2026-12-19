@@ -273,14 +273,17 @@ The PDF report is designed to be attached to editorial decisions, institutional 
 
 ### ZIP Case Export
 
-Click **'Export case'** to generate a ZIP archive containing:
+Choose **Save evidence**, then **Case files (ZIP)**, to save a ZIP archive containing:
 
-- The PDF report
-- A JSON file with the full structured results data (all scores, all check outputs, all metadata)
-- A copy of the analysed file (optional; you can deselect this)
-- The ELA heatmap, noise heatmap, and copy-move visualisation as separate image files
+- `README.txt`
+- `report.json`: the whole result, including the file's SHA-256, the Trace and engine versions, the full model hashes and the Content Credentials block
+- `methodology.txt`
+- `detectors-run.json`: the exact checks that ran
+- a `heatmaps` folder with the pictures and a note on reading them
 
-The ZIP export is designed for analysts who need to share findings with colleagues, retain evidence, or import results into another system. The JSON file contains all the raw data that the PDF summarises.
+The ZIP does not hold the PDF report or a copy of the original file. Add them yourself if you want them in the same archive. [Keeping a check fit for a case file](case-file.md) says what each export holds.
+
+The ZIP export is designed for analysts who need to share findings with colleagues, retain evidence, or import results into another system. `report.json` holds all the data that the PDF summarises.
 
 ---
 
@@ -329,6 +332,9 @@ These tools are designed to support the judgement of the person using them, not 
 ## Related guides
 
 - [Getting Started with Jura Trace](./getting-started.md): installation and first steps
+- [Reading a result](./reading-a-result.md): what each result means and what to do next
+- [What has been tested, and by whom](./testing-and-evidence.md): independent checks, outside benchmarks and our own tests
+- [Keeping a check fit for a case file](./case-file.md): hashes, exports, the activity log and case notes
 - [Protect Workflow Guide](./protect-guide.md): embedding C2PA credentials and watermarks
 - [Architecture overview](../ARCHITECTURE.md): technical detail on how the pipeline works
 - In-app Methodology: available from the '?' menu inside Jura Trace; explains every check in plain language, with its limits and the mode in which it runs
