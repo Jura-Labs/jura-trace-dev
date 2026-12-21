@@ -33,7 +33,7 @@ anyio==4.14.2
 certifi==2026.10.19
 idna==3.19
 Pillow==13.0.0
-imagehash==4.3.2
+imagehash==5.0.3
 numpy==2.5.5
 opencv-python-headless==5.0.0.93
 scikit-learn==1.8.0
