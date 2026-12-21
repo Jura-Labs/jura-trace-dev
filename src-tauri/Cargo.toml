@@ -172,7 +172,7 @@ tokio = { version = "1", features = ["net", "rt", "rt-multi-thread", "macros", "
 # process instead of waiting on a taskkill child. Already in Cargo.lock as a
 # transitive dependency; only the three API families it needs are enabled.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
 
 [dev-dependencies]
 # Integration test helpers (API wrapper tests)
