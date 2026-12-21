@@ -152,7 +152,7 @@ tempfile = "3"
 base64 = "0.23"
 
 # PDF internal provenance parsing (Feature 4)
-lopdf = "0.45"
+lopdf = "0.48"
 
 # Invisible watermarks are TrustMark-Q in the sidecar (B1); see watermark.rs.
 
