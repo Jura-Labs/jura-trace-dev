@@ -3,7 +3,7 @@
 
 # Pinned by digest (OpenSSF Scorecard, Pinned-Dependencies); the tag is kept
 # for readers. Dependabot's docker updates move both together.
-FROM python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 AS base
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS base
 
 # System deps for opencv-python-headless
 RUN apt-get update \
